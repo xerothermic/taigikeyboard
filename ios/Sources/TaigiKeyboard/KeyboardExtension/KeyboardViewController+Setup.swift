@@ -122,6 +122,7 @@ extension KeyboardViewController {
         lastResolvedKeyHeightScale = keyboardSettings
             .resolvedAppearance(for: state.keyboardContext.colorScheme).keyHeightScale
         lastCandidateDisplayMode = state.keyboardContext.candidateDisplayMode
+        lastSplitGapFraction = currentSplitGapFraction
     }
 
     /// Called at initial setup and from syncSettings() when input mode changes.
@@ -229,6 +230,10 @@ extension KeyboardViewController {
             lastActiveCustomLayout = currentCustomLayout
             state.keyboardContext.notifyDisplayChange()
         }
+
+        // A host-app change of the Split Keyboard setting; size changes come through
+        // `viewDidLayoutSubviews` instead. Same context path, no composition reset.
+        refreshSplitKeyboardIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
