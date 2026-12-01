@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.siansiansu.TaigiKeyboard</string>
+		<string>group.com.pcintaiwan.TaigiKeyboard</string>
 	</array>
 </dict>
 </plist>
