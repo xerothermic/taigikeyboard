@@ -138,8 +138,8 @@ extension ActionHandler {
     /// under Romanization Only) — bracket units are always spaced apart, as one
     /// composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
     /// roadmap D2). Also gates the swap of that space. Not for the raw-preedit
-    /// and English-word commits (`appendAutoSpaceIfEarned`), which are not
-    /// bracket units.
+    /// commits (`appendAutoSpaceIfEarned`), which are not bracket units, nor
+    /// for an English pick, which is spaced as English is (`writeEnglishPick`).
     // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
     // `spacesCandidateCommits`. Drift causes silent divergence (one platform gluing
     // bracket units).
@@ -186,7 +186,9 @@ extension ActionHandler {
         ))
     }
 
-    private func appendAutoSpace(ifEarned isEarned: Bool) {
+    /// The same site for a verdict already reached: the engine's, or an
+    /// English pick's (`writeEnglishPick`), which does not ask Auto-Space.
+    func appendAutoSpace(ifEarned isEarned: Bool) {
         guard isEarned else { return }
         hostText.insert(" ")
         armAutoSpaceSwap()
