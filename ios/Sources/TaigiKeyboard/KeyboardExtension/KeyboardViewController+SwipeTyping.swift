@@ -1,4 +1,4 @@
-// Swipe typing (experimental, phase 0 capture spike): starts and stops the touch watcher with the
+// Swipe typing (experimental): starts and stops the touch watcher with the
 // Swipe Typing setting. With the setting off nothing is installed — no recogniser, no trail view,
 // no key-frame measuring — so the keyboard is exactly what it was.
 
@@ -16,6 +16,9 @@ extension KeyboardViewController {
                 surface: swipeTypingSurface,
                 dependencies: SwipeTypingController.Dependencies(
                     isAllowed: { [weak self] in self?.isSwipeTypingAllowedNow ?? false },
+                    lexiconKind: { [weak self] in
+                        (self?.keyboardSettings.inputMode).flatMap(SwipeLexiconStore.Kind.init(inputMode:))
+                    },
                     actionHandler: { [weak self] in self?.actionHandler },
                     trailColor: { [weak self] in self?.swipeTrailColor ?? .label },
                     recordingDirectory: { [weak self] in
@@ -36,7 +39,7 @@ extension KeyboardViewController {
         swipeTyping = nil
     }
 
-    /// Swipes compose Taigi romanization only: a Tâi-lô / Pe̍h-ōe-jī letter page. Panels are the
+    /// Swipes write Latin letters: a Tâi-lô / Pe̍h-ōe-jī / English letter page. Panels are the
     /// keyboard view's to report (`SwipeTypingSurface.isPanelOpen`).
     private var isSwipeTypingAllowedNow: Bool {
         SwipeTypingKeys.isAllowed(

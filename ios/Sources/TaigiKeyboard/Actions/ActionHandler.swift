@@ -65,7 +65,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Words whose correction the user took back: left as typed until the keyboard goes away.
     private var keptEnglishWords: Set<String> = []
 
-    /// Swipe typing (phase 0 spike): a touch has become a swipe across the letter keys
+    /// Swipe typing: the words the last swipe could also have meant, which the autocomplete
+    /// services offer in the candidate strip (`ActionHandler+SwipeTyping`).
+    let swipeAlternatives = SwipeAlternativesStore()
+
+    /// Swipe typing: a touch has become a swipe across the letter keys
     /// (`SwipeTypingController`). KeyboardKit still tracks that touch as a press of its start
     /// key, so the character release it sends for the touch is swallowed, and long-press
     /// callouts stay away (`TaigiCallouts.isSwipeTypingActive`).
@@ -245,8 +249,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
-    private func performRelease(of action: KeyboardAction) {
+    func performRelease(of action: KeyboardAction) {
         var handled = false
+        // A key that writes moves the text on from the last swipe; the swipe paths set their
+        // alternatives after their own releases.
+        if !Self.keepsAutoSpaceArm(action) {
+            swipeAlternatives.current = nil
+        }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
             // Every release gets exactly one chance at the swap: the arm is
@@ -273,7 +282,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     // MARK: - Swipe Typing
 
-    /// A touch became a swipe: from now until `endSwipeTyping(typing:)` no key release types a
+    /// A touch became a swipe: from now until `endSwipeTyping(_:)` no key release types a
     /// character and no long-press callout opens.
     func beginSwipeTyping() {
         isSwipeTypingActive = true
@@ -282,17 +291,24 @@ public class ActionHandler: StandardKeyboardActionHandler {
         TaigiCallouts.isSwipeTypingActive = true
     }
 
-    /// The swipe's finger lifted (or the swipe was abandoned, `letters` empty). Types `letters`
-    /// one by one through the same path as key taps, so the pre-edit, the candidates and the
-    /// shift state behave exactly as if they had been tapped.
-    func endSwipeTyping(typing letters: [String]) {
+    /// The swipe's finger lifted (or the swipe was abandoned, `.nothing`). Decoded words are
+    /// written by `writeSwipedWords`; without a word list the letters of the keys passed are
+    /// typed one by one through the same path as key taps.
+    func endSwipeTyping(_ result: SwipeTypingResult) {
         isSwipeTypingActive = false
         TaigiCallouts.isSwipeTypingActive = false
         swipeTypingReleaseDeadline = hasSwallowedSwipeTypingRelease
             ? nil
             : ProcessInfo.processInfo.systemUptime + Self.swipeTypingReleaseWindow
-        for letter in letters {
-            performRelease(of: .character(letter))
+        switch result {
+        case .nothing:
+            break
+        case let .letters(letters):
+            for letter in letters {
+                performRelease(of: .character(letter))
+            }
+        case let .words(words):
+            writeSwipedWords(words)
         }
     }
 
@@ -424,7 +440,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 )
                 appendAutoSpace(ifEarned: takesSpace)
             }
+            // A swipe alternative took the swiped word's place: the word is offered in turn.
+            // Any other pick ends the swipe's alternatives.
+            swipeAlternatives.current = swipeAlternatives.current?.picking(suggestion.text, anchor: suggestion.text)
             keyboardController?.performAutocomplete()
+            return
+        }
+        // Taigi mode: a swipe alternative replaces the swiped letters in the pre-edit.
+        if let pick = suggestion.additionalInfo[SwipeAlternatives.infoKey] {
+            pickSwipeAlternative(pick)
             return
         }
         // Taigi mode: custom handling
