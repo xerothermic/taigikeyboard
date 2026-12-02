@@ -29,6 +29,7 @@ struct SettingsTab: View {
     @State private var oneHandedMode: OneHandedMode
     @State private var isSpaceFlickEnabled: Bool
     @State private var isSwipeTypingEnabled: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -75,6 +76,7 @@ struct SettingsTab: View {
         _oneHandedMode = State(initialValue: settings.oneHandedMode)
         _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
         _isSwipeTypingEnabled = State(initialValue: settings.isSwipeTypingEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
     }
 
     var body: some View {
@@ -294,6 +296,16 @@ struct SettingsTab: View {
                         settings.isSpaceFlickEnabled = newValue
                     }
 
+                    Toggle(isOn: $isEnglishAutocorrectEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsEnglishAutocorrect))
+                            SettingInfoButton(description: lang.string(.settingsEnglishAutocorrectInfo))
+                        }
+                    }
+                    .onChange(of: isEnglishAutocorrectEnabled) { _, newValue in
+                        settings.isEnglishAutocorrectEnabled = newValue
+                    }
+
                     Toggle(isOn: $isSwipeTypingEnabled) {
                         HStack {
                             Text(lang.string(.settingsSwipeTyping))
@@ -469,6 +481,7 @@ struct SettingsTab: View {
         oneHandedMode = settings.oneHandedMode
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
         isSwipeTypingEnabled = settings.isSwipeTypingEnabled
+        isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

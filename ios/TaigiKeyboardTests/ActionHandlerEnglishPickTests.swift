@@ -1,8 +1,10 @@
 // Pins the host writes of an English-mode suggestion tap (issue #826): the pick
-// replaces the word before the caret, also once a space follows it. The edit
-// itself is pinned in `EnglishWordEditTests`.
+// replaces the word before the caret, also once a space follows it, and which
+// fields take auto-correction on Space. The edits themselves are pinned in
+// `EnglishWordEditTests`.
 
 @testable import TaigiKeyboard
+import UIKit
 import XCTest
 
 @MainActor
@@ -66,6 +68,21 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         ActionHandler.writeEnglishPick("Windows", madeFor: nil, to: proxy)
 
         XCTAssertEqual(proxy.calls, [.insert("Windows")])
+    }
+
+    // MARK: - Auto-correction gate
+
+    func testAllowsEnglishAutocorrection_inOrdinaryTextFields() {
+        XCTAssertTrue(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: nil, keyboardType: nil))
+        XCTAssertTrue(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .default, keyboardType: .default))
+        XCTAssertTrue(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .yes, keyboardType: .webSearch))
+    }
+
+    func testAllowsEnglishAutocorrection_notWhereTheFieldTurnsItOffOrTakesAnAddress() {
+        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .no, keyboardType: .default))
+        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .default, keyboardType: .URL))
+        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .yes, keyboardType: .emailAddress))
+        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: nil, keyboardType: .numberPad))
     }
 
     private func proxy(before: String?, after: String? = nil) -> RecordingTextDocumentProxy {

@@ -76,6 +76,29 @@ enum EnglishTypoModel {
         return letters.dropFirst().allSatisfy(\.isLowercase) || letters.allSatisfy(\.isUppercase)
     }
 
+    // MARK: - Auto-correction
+
+    /// How much cheaper than the next guess a guess must be to be applied on its own account.
+    static let clearLead = 0.25
+
+    /// The word Space writes in place of `typed`, or nil to leave it as typed. Only an obvious
+    /// slip is corrected: the cheapest guess is one finger slip away (`confidentCost`), and it
+    /// is either clearly ahead of the next guess (`clearLead`) or the checker's own first
+    /// choice. A guess that only continues the typed word is never applied unasked. `guesses`
+    /// is empty for a word spelled right or not to be corrected (`isCorrectable`).
+    static func autocorrection(typed: String, guesses: [String]) -> String? {
+        if typed == "i" {
+            return "I"
+        }
+        let typedKey = typed.lowercased()
+        let ranked = rank(guesses, typed: typed).filter { !$0.word.lowercased().hasPrefix(typedKey) }
+        guard let best = ranked.first, best.cost <= confidentCost else { return nil }
+        let isAlone = ranked.dropFirst().first.map { $0.cost >= best.cost + clearLead } ?? true
+        guard isAlone || best.word == guesses.first else { return nil }
+        let corrected = EnglishWordEdit.matchingCase(best.word, typed: typed)
+        return corrected == typed ? nil : corrected
+    }
+
     // MARK: - Ranking
 
     /// `guesses` ordered by `cost`, cheapest first; equal costs keep the checker's order.
