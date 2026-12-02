@@ -4159,6 +4159,42 @@
         }
       }
     },
+    "i18n_settings_spaceFlick": {
+      "comment": "Toggle label (default on): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 khang-pe̍h as in syllableSeparatorSpace, 揤鈕 tshi̍h-liú and 切換 tshiat-uānn as in globeKey) plus 滑 ku̍t and 英文 Ing-bûn; Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space-Bar Swipe Switches EN / Taigi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペースキーのスワイプで英語／台湾語を切替"
+          }
+        }
+      }
+    },
+    "i18n_settings_spaceFlickInfo": {
+      "comment": "Help text for the space-bar swipe toggle. TL/POJ reuse words of this file plus 倒爿 tò-pîng, 正爿 tsiànn-pîng, 頂一擺 tíng tsi̍t-pái; pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペースキーを左右にすばやくスワイプすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。"
+          }
+        }
+      }
+    },
     "i18n_settings_syllableSeparator": {
       "comment": "Picker label: how candidate / committed romanization separates syllables — the dictionary hyphen, a space, or nothing (tâi-uân / tâi uân / tâiuân); the neutral-tone -- becomes · under Space and None. Options: desktop.telexGuideHyphen, settings.syllableSeparatorSpace, settings.syllableSeparatorNone. All five platforms (host settings) plus the mobile keyboard settings overlay.",
       "extractionState": "manual",

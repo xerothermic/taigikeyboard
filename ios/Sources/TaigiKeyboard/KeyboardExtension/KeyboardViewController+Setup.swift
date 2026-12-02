@@ -230,6 +230,9 @@ extension KeyboardViewController {
             state.keyboardContext.notifyDisplayChange()
         }
 
+        // The space-bar flick switch (on by default), from the host app or the in-keyboard settings panel.
+        refreshSpaceFlickIfNeeded()
+
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
