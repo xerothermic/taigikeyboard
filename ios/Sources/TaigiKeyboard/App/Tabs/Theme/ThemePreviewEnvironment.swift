@@ -58,6 +58,15 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         false
     }
 
+    /// Nor a flick on its space bar.
+    var isSpaceFlickEnabled: Bool {
+        false
+    }
+
+    var lastTaigiInputMode: InputMode {
+        base.lastTaigiInputMode
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

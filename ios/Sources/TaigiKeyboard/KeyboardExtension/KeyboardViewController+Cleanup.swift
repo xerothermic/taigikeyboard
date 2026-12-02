@@ -23,6 +23,7 @@ extension KeyboardViewController {
 
         // Before the action handler goes: an open swipe ends through it.
         tearDownSwipeTyping()
+        tearDownSpaceFlick()
         cleanupInputState()
         cleanupServices()
 

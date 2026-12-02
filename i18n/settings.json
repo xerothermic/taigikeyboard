@@ -251,6 +251,16 @@
       "scope": { "platforms": ["ios"], "surfaces": ["host"] },
       "values": { "hanji": "試驗功能：指頭仔佇字母頂面滑過，就會拍出經過的字母。這馬猶袂認語詞。", "tailo": "Tshì-giām kong-lîng: tsíng-thâu-á tī jī-bó tíng-bīn ku̍t--kuè, tō ē phah-tshut king-kuè ê jī-bó. Tsit-má iáu bē jīn gí-sû.", "poj": "Chhì-giām kong-lêng: chéng-thâu-á tī jī-bó téng-bīn ku̍t--kòe, tō ē phah-chhut keng-kòe ê jī-bó. Chit-má iáu bē jīn gí-sû.", "en": "Experimental. Slide a finger across the letter keys of a Tâi-lô or Pe̍h-ōe-jī keyboard to type in one stroke. For now it types every letter the finger passes over; it does not recognise words yet.", "ja": "試験的な機能です。台羅・白話字キーボードの文字キーを指でなぞって入力します。現在は指が通った文字をそのまま入力するだけで、単語の認識はまだありません。" }
     },
+    "spaceFlick": {
+      "comment": "Toggle label (default on): a quick left or right flick on the space bar switches between English and the Taigi input mode used last. iOS only. TL/POJ reuse words of this file (空白 khang-pe̍h as in syllableSeparatorSpace, 揤鈕 tshi̍h-liú as in globeKey, 滑 ku̍t as in swipeTyping, 切換 tshiat-uānn as in globeKey, 英文 Ing-bûn); Taigi wording pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "空白揤鈕滑咧切換英文／台語", "tailo": "Khang-pe̍h tshi̍h-liú ku̍t leh tshiat-uānn Ing-bûn / Tâi-gí", "poj": "Khang-pe̍h chhi̍h-liú ku̍t leh chhiat-ōaⁿ Eng-bûn / Tâi-gí", "en": "Space-Bar Swipe Switches EN / Taigi", "ja": "スペースキーのスワイプで英語／台湾語を切替" }
+    },
+    "spaceFlickInfo": {
+      "comment": "Help text for the space-bar swipe toggle. TL/POJ reuse words of this file plus 倒爿 tò-pîng, 正爿 tsiànn-pîng, 頂一擺 tíng tsi̍t-pái; pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "佇空白揤鈕頂面向倒爿抑是正爿滑一下，就會佇英文佮頂一擺用的台語齒盤中間切換。揤一下仝款是空白，揤牢咧仝款是徙游標。", "tailo": "Tī khang-pe̍h tshi̍h-liú tíng-bīn hiòng tò-pîng iah-sī tsiànn-pîng ku̍t tsi̍t-ē, tō ē tī Ing-bûn kah tíng tsi̍t-pái iōng ê Tâi-gí khí-puânn tiong-kan tshiat-uānn. Tshi̍h tsi̍t-ē kāng-khuán sī khang-pe̍h, tshi̍h tiâu leh kāng-khuán sī suá iû-piau.", "poj": "Tī khang-pe̍h chhi̍h-liú téng-bīn hiòng tò-pêng iah-sī chiàⁿ-pêng ku̍t chi̍t-ē, tō ē tī Eng-bûn kah téng chi̍t-pái iōng ê Tâi-gí khí-pôaⁿ tiong-kan chhiat-ōaⁿ. Chhi̍h chi̍t-ē kāng-khoán sī khang-pe̍h, chhi̍h tiâu leh kāng-khoán sī sóa iû-piau.", "en": "Flick left or right on the space bar to switch between English and the Taigi keyboard used last (Tâi-lô, Pe̍h-ōe-jī or TPS). A tap still types a space, and a long press still moves the cursor.", "ja": "スペースキーを左右にすばやくスワイプすると、英語と最後に使った台湾語キーボード（台羅・白話字・TPS）を切り替えます。タップは今までどおりスペースを入力し、長押しはカーソルを動かします。" }
+    },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
