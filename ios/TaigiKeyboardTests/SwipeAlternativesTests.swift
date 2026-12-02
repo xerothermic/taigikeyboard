@@ -101,6 +101,22 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertFalse(SwipeTypingText.needsLeadingSpace(textBeforeCaret: "@"))
     }
 
+    func testSwipeTypingText_needsTrailingSpace_atTheEndOfTheTextALineOrBeforeAWord() {
+        XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: nil))
+        XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: ""))
+        XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: "\nnext line"))
+        XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: "next"))
+    }
+
+    /// `hello| world` + a swipe is `hello there world`, not `hello there  world`.
+    func testSwipeTypingText_needsTrailingSpace_notBeforeASpaceOrAnAttachingMark() {
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: " world"))
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: ", world"))
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: "."))
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: ")"))
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: "\u{201D} he said"))
+    }
+
     // MARK: - SwipeLexiconStore
 
     func testSwipeLexiconStoreKind_followsTheInputMode() {

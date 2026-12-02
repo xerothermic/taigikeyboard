@@ -70,6 +70,44 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         XCTAssertEqual(proxy.calls, [.insert("Windows")])
     }
 
+    // MARK: - Space after the keyboard's own space
+
+    private func spaceTakesOwnAutoSpace(
+        armed: Bool = true,
+        followsSpacePress: Bool = false,
+        before: String? = "hello ",
+        hasSelection: Bool = false,
+    ) -> Bool {
+        ActionHandler.spaceTakesOwnAutoSpace(
+            isOwnSpaceArmed: armed,
+            followsSpacePress: followsSpacePress,
+            textBeforeCaret: before,
+            hasSelection: hasSelection,
+        )
+    }
+
+    /// A swiped or picked word comes with its space: Space right after it adds no second one.
+    func testSpaceTakesOwnAutoSpace_afterASwipedOrPickedWord() {
+        XCTAssertTrue(spaceTakesOwnAutoSpace())
+        XCTAssertTrue(spaceTakesOwnAutoSpace(before: "hello, "), "the space a punctuation swap put back")
+    }
+
+    func testSpaceTakesOwnAutoSpace_notForASpaceTheUserTyped() {
+        XCTAssertFalse(spaceTakesOwnAutoSpace(armed: false))
+    }
+
+    /// The press after the one taken up is a double space: it writes the period.
+    func testSpaceTakesOwnAutoSpace_onlyTheFirstPress() {
+        XCTAssertFalse(spaceTakesOwnAutoSpace(followsSpacePress: true))
+    }
+
+    func testSpaceTakesOwnAutoSpace_notWhenTheSpaceIsGoneOrTextIsSelected() {
+        XCTAssertFalse(spaceTakesOwnAutoSpace(before: "hello"))
+        XCTAssertFalse(spaceTakesOwnAutoSpace(before: "hello\n"))
+        XCTAssertFalse(spaceTakesOwnAutoSpace(before: nil))
+        XCTAssertFalse(spaceTakesOwnAutoSpace(hasSelection: true))
+    }
+
     // MARK: - Auto-correction gate
 
     func testAllowsEnglishAutocorrection_inOrdinaryTextFields() {
