@@ -76,6 +76,8 @@ class RustEngineBridgeTest {
     @Test fun op_doubleSpacePeriod_periodOnlyInsideTheWindow() {
         assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a ", 0, fullWidth = false))
         assertEquals("。", RustEngineBridge.doubleSpacePeriod("a ", 299, fullWidth = true))
+        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a  ", 0, fullWidth = false))
+        assertNull(RustEngineBridge.doubleSpacePeriod("a   ", 0, fullWidth = false))
         assertNull(RustEngineBridge.doubleSpacePeriod("? ", 0, fullWidth = false))
         assertNull(RustEngineBridge.doubleSpacePeriod("a ", 300, fullWidth = false))
     }

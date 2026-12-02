@@ -39,6 +39,30 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
         )
     }
 
+    // MARK: - Double-space period
+
+    /// trace: `ActionHandler.doubleSpaceTrailingSpaces` — the spaces the period
+    /// replaces: "a " one (the first press), "a  " two (a space already after
+    /// the word, then the first press), so `word  ` becomes `word. `. U+3000
+    /// and a newline are not ASCII spaces. Mirrors Android
+    /// `doubleSpaceTrailingSpaces counts the ASCII spaces the text ends in`.
+    func testDoubleSpaceTrailingSpaces_countsTheASCIISpacesTheTextEndsIn() {
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a "), 1)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a  "), 2)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "\u{20895}  "), 2)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "ab"), 0)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: ""), 0)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a \u{3000}"), 0)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a\n "), 1)
+    }
+
+    /// The lookbehind holds the two spaces the engine may replace and the
+    /// Character before them, so the whole of `word  ` 's tail reaches the rule.
+    func testDoubleSpaceLookbehind_holdsTwoSpacesAndTheCharacterBeforeThem() {
+        XCTAssertEqual(String("word  ".suffix(ActionHandler.doubleSpaceLookbehind)), "d  ")
+        XCTAssertEqual(String("o\u{0358}  ".suffix(ActionHandler.doubleSpaceLookbehind)), "o\u{0358}  ")
+    }
+
     // MARK: - Auto-space verdict (the §42 refactor's shared predicate)
 
     /// trace: `ActionHandler.rawPreeditWritesRomanization` — the layout is the
