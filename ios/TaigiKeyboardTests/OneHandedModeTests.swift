@@ -45,4 +45,16 @@ final class OneHandedModeTests: XCTestCase {
         XCTAssertEqual(OneHandedMode.left.displayNameKey, .keyboardOneHandedLeft)
         XCTAssertEqual(OneHandedMode.right.displayNameKey, .keyboardOneHandedRight)
     }
+
+    func testKeyAreaSpan_docksToTheModeSide() {
+        let off = OneHandedMode.off.keyAreaSpan(inWidth: 400)
+        XCTAssertEqual(off.x, 0)
+        XCTAssertEqual(off.width, 400)
+        let left = OneHandedMode.left.keyAreaSpan(inWidth: 400)
+        XCTAssertEqual(left.x, 0)
+        XCTAssertEqual(left.width, 320, accuracy: 0.001)
+        let right = OneHandedMode.right.keyAreaSpan(inWidth: 400)
+        XCTAssertEqual(right.x, 80, accuracy: 0.001)
+        XCTAssertEqual(right.width, 320, accuracy: 0.001)
+    }
 }
