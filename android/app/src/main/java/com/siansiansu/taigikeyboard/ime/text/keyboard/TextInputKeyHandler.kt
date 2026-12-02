@@ -70,11 +70,6 @@ internal class TextInputKeyHandler(
         // emoji, flags, skin-tone modifiers) without scanning the whole field on
         // each backspace. Clusters have no hard length cap; this is pragmatic.
         private const val GRAPHEME_LOOKBEHIND = 64
-
-        // UTF-16 look-behind for the double-space check: a surrogate pair plus the two
-        // spaces the period may replace (engine `DOUBLE_SPACE_MAX_SPACES`).
-        // CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.doubleSpaceLookbehind` (Characters).
-        private const val DOUBLE_SPACE_LOOKBEHIND = 4
     }
 
     // Clears any residual host composing region without committing its
@@ -445,10 +440,11 @@ internal class TextInputKeyHandler(
      * Writes a space, or — when the previous event was a space press that
      * wrote a space, nothing is selected and the engine's `doubleSpacePeriod`
      * earns a period — replaces the spaces before the caret with it, so the
-     * period sits on the word: `word ` → `word. `, and also `word  ` →
-     * `word. ` when a space already stood after the word before the first
-     * press (the auto space after a pick). Always on, no setting. Returns the
-     * period written, or null for a plain space.
+     * period sits on the word: `word ` → `word. `, and the same however many
+     * spaces already stood after the word before the first press (the auto
+     * space after a pick, or spaces typed earlier): `word     ` → `word. `.
+     * Always on, no setting. Returns the period written, or null for a plain
+     * space.
      *
      * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.insertSpaceOrDoubleSpacePeriod`.
      */
@@ -461,9 +457,9 @@ internal class TextInputKeyHandler(
         val replacement =
             taigikeyboard.millisSincePlainSpace
                 ?.let { millis ->
-                    ic.getTextBeforeCursor(DOUBLE_SPACE_LOOKBEHIND, 0)?.let { text ->
+                    doubleSpaceContext { length -> ic.getTextBeforeCursor(length, 0) }?.let { text ->
                         trailingSpaces = doubleSpaceTrailingSpaces(text)
-                        RustEngineBridge.doubleSpacePeriod(text.toString(), millis, isFullWidthPunctuation)
+                        RustEngineBridge.doubleSpacePeriod(doubleSpaceTail(text), millis, isFullWidthPunctuation)
                     }
                 }?.takeIf { ic.getSelectedText(0).isNullOrEmpty() }
         if (replacement == null) {
@@ -776,13 +772,46 @@ internal fun lastGraphemeLength(text: String): Int {
 internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLength(text))
 
 /**
- * The spaces a double-space period replaces: every ASCII space the text sent
- * to the engine ends in. The engine earns a period only for one or two of
- * them, so the period lands right after the word.
+ * The spaces a double-space period replaces: every ASCII space the text
+ * before the caret ends in, so the period lands right after the word.
  * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.doubleSpaceTrailingSpaces`.
  */
 internal fun doubleSpaceTrailingSpaces(textBeforeCaret: CharSequence): Int =
     textBeforeCaret.length - textBeforeCaret.trimEnd(' ').length
+
+/** UTF-16 units the double-space rule reads before the caret at first. */
+private const val DOUBLE_SPACE_FIRST_READ = 64
+
+/** The most the double-space rule reads; a longer run of spaces earns no period. */
+private const val DOUBLE_SPACE_LONGEST_READ = 16_384
+
+/**
+ * The text before the caret the double-space rule needs, from [read] (the
+ * last so many UTF-16 units, as `InputConnection.getTextBeforeCursor`): every
+ * trailing ASCII space and the code point before them. It reads twice as far
+ * back while the spaces, or the spaces and half a surrogate pair, fill what
+ * it read. Null when the host gives no text.
+ */
+internal fun doubleSpaceContext(read: (Int) -> CharSequence?): CharSequence? {
+    var length = DOUBLE_SPACE_FIRST_READ
+    while (true) {
+        val text = read(length) ?: return null
+        val reachesThePrecedingCodePoint = text.length - doubleSpaceTrailingSpaces(text) >= 2
+        if (reachesThePrecedingCodePoint || text.length < length || length >= DOUBLE_SPACE_LONGEST_READ) return text
+        length *= 2
+    }
+}
+
+/**
+ * The end of [textBeforeCaret] the double-space rule reads: every trailing
+ * ASCII space and the code point before them (two UTF-16 units, less a split
+ * surrogate pair's low half), however many spaces.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.doubleSpaceTail` (Characters).
+ */
+internal fun doubleSpaceTail(textBeforeCaret: CharSequence): String {
+    val tail = textBeforeCaret.toString().takeLast(doubleSpaceTrailingSpaces(textBeforeCaret) + 2)
+    return if (tail.firstOrNull()?.isLowSurrogate() == true) tail.drop(1) else tail
+}
 
 /**
  * Whether the key [code] writes nothing and moves no caret — shift and the
