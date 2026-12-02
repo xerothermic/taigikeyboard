@@ -10,7 +10,7 @@ name: TestFlight (personal)
 #     UIView.reservedRegions (iOS 27.1 SDK) behind #available;
 #   - the build number is github.run_number + BUILD_NUMBER_OFFSET, so CI never
 #     pushes a counter commit and needs only a read-only token;
-#   - no watch profile, no "What to Test" step.
+#   - no watch profile; the "What to Test" text is the commits not on main.
 
 on:
   push:
@@ -58,6 +58,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the What to Test step lists the commits not on main.
+          fetch-depth: 0
         with:
           persist-credentials: false
 
@@ -320,6 +323,16 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Set TestFlight "What to Test"
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUNDLE_ID: com.pcintaiwan.TaigiKeyboard
+        run: python3 tools/release/set-testflight-notes.py
 
       - name: Summarise
         if: always()
