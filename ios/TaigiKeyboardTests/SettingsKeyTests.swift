@@ -114,6 +114,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.splitKeyboardMode, .automatic)
         XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
         XCTAssertTrue(settings.isSpaceFlickEnabled, "the space-bar flick ships on")
+        XCTAssertTrue(settings.isEnglishAutocorrectEnabled, "English auto-correction ships on")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
@@ -250,6 +251,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.splitKeyboardMode = .never
         settings.isSwipeTypingEnabled = true
         settings.isSpaceFlickEnabled = false
+        settings.isEnglishAutocorrectEnabled = false
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -262,6 +264,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.splitKeyboardMode, .automatic)
         XCTAssertFalse(settings.isSwipeTypingEnabled)
         XCTAssertTrue(settings.isSpaceFlickEnabled)
+        XCTAssertTrue(settings.isEnglishAutocorrectEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)

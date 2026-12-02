@@ -175,8 +175,9 @@ extension ActionHandler {
 
     // Do not add drag detection here — ActionHandler.handle intercepts the spacebar drag gesture first.
     func handleSpaceAction() -> Bool {
-        // English mode: insert space directly
+        // English mode: correct an obvious typo, then insert the space directly
         if settings.inputMode == .english {
+            applyEnglishAutocorrection()
             insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: false)
             return true
         }
@@ -252,9 +253,11 @@ extension ActionHandler {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 
-        // English mode: delete directly
+        // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
-            hostText.deleteBackward()
+            if !revertEnglishAutocorrection() {
+                hostText.deleteBackward()
+            }
             let caseAfter = String(describing: keyboardContext.keyboardCase)
             logger.debug("[AUTOCAP][BACKSPACE] AFTER delete: \(caseAfter)")
             return true

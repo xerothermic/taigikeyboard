@@ -55,6 +55,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var plainSpaceUptime: TimeInterval?
     private var plainSpaceUptimeAtEventStart: TimeInterval?
 
+    /// English auto-correction: the service that answers what Space writes in place of a typo
+    /// (`applyEnglishAutocorrection`). Set while the English service is the active one.
+    weak var englishAutocorrector: EnglishAutocompleteService?
+    /// The correction the current event's Space made, or nil. Event-scoped like the arm: only a
+    /// Backspace that comes right after it brings the typed word back.
+    private var englishAutocorrection: EnglishWordEdit.Autocorrection?
+    private var englishAutocorrectionAtEventStart: EnglishWordEdit.Autocorrection?
+    /// Words whose correction the user took back: left as typed until the keyboard goes away.
+    private var keptEnglishWords: Set<String> = []
+
     /// Swipe typing (phase 0 spike): a touch has become a swipe across the letter keys
     /// (`SwipeTypingController`). KeyboardKit still tracks that touch as a press of its start
     /// key, so the character release it sends for the touch is swallowed, and long-press
@@ -96,6 +106,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         isAutoSpaceArmed = false
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
+        englishAutocorrectionAtEventStart = englishAutocorrection
+        englishAutocorrection = nil
         hostText.beginEvent()
         defer {
             // The held commit is the IME's own write: keep `textWillChange`
@@ -141,6 +153,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     func clearSpaceMarks() {
         isAutoSpaceArmed = false
         plainSpaceUptime = nil
+        englishAutocorrection = nil
     }
 
     /// Marks the space this event wrote as a plain space press — the first half of a double space.
@@ -445,6 +458,67 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         proxy.insertText(edit.insertText)
         return edit.appendsSpace
+    }
+
+    // MARK: - English Auto-correction
+
+    /// Space in English, before the space is written: an obvious typo before the caret gives
+    /// way to its correction (`teh` → `the`), as the system keyboard corrects on Space. Only
+    /// with the setting on, in a field that has not turned auto-correction off, with nothing
+    /// selected and the caret at the end of a word the user has not taken a correction back
+    /// for. The service is asked now, for the word as it stands: the strip may lag behind.
+    func applyEnglishAutocorrection() {
+        guard settings.isEnglishAutocorrectEnabled, let service = englishAutocorrector else { return }
+        let proxy = controllerContext.textDocumentProxy
+        let isAllowed = Self.allowsEnglishAutocorrection(
+            autocorrectionType: proxy.autocorrectionType,
+            keyboardType: proxy.keyboardType,
+        )
+        guard isAllowed, (proxy.selectedText ?? "").isEmpty else { return }
+        let word = EnglishWordEdit.wordFinishedBySpace(
+            textBeforeCaret: proxy.documentContextBeforeInput,
+            textAfterCaret: proxy.documentContextAfterInput,
+        )
+        guard let typed = word, !keptEnglishWords.contains(typed) else { return }
+        guard let corrected = service.autocorrection(for: typed) else { return }
+        for _ in 0 ..< typed.count {
+            hostText.deleteBackward()
+        }
+        hostText.insert(corrected)
+        englishAutocorrection = EnglishWordEdit.Autocorrection(typed: typed, corrected: corrected)
+        logger.debug("[AUTOCORRECT] applied typedLength=\(typed.count) correctedLength=\(corrected.count)")
+    }
+
+    /// Backspace right after an auto-correction: the typed word comes back, with its space, and
+    /// is left alone from then on. False when the previous event corrected nothing, or the text
+    /// before the caret is no longer that correction; Backspace then deletes as always.
+    func revertEnglishAutocorrection() -> Bool {
+        guard let autocorrection = englishAutocorrectionAtEventStart else { return false }
+        let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput
+        guard let edit = EnglishWordEdit.revert(autocorrection, textBeforeCaret: textBeforeCaret) else { return false }
+        for _ in 0 ..< edit.deleteCount {
+            hostText.deleteBackward()
+        }
+        hostText.insert(edit.insertText)
+        keptEnglishWords.insert(autocorrection.typed)
+        logger.debug("[AUTOCORRECT] reverted")
+        return true
+    }
+
+    /// Whether the field takes auto-correction: not one that turned it off (user names,
+    /// passwords, code), nor one typed for an address or a number.
+    static func allowsEnglishAutocorrection(
+        autocorrectionType: UITextAutocorrectionType?,
+        keyboardType: UIKeyboardType?,
+    ) -> Bool {
+        guard autocorrectionType != .no else { return false }
+        switch keyboardType ?? .default {
+        case .URL, .emailAddress, .namePhonePad, .numberPad, .phonePad, .decimalPad, .asciiCapableNumberPad,
+             .numbersAndPunctuation:
+            return false
+        default:
+            return true
+        }
     }
 
     override public func handle(_ action: KeyboardAction) {

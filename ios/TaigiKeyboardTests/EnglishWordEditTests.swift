@@ -169,6 +169,44 @@ final class EnglishWordEditTests: XCTestCase {
         XCTAssertEqual(replacement("don't", before: "don\u{2019}t")?.deleteCount, 5)
     }
 
+    // MARK: - Auto-correction on Space
+
+    func testWordFinishedBySpace_isTheWordTheCaretEnds() {
+        XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "say teh", textAfterCaret: nil), "teh")
+        XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "(teh", textAfterCaret: ")"), "teh")
+        XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "teh", textAfterCaret: " world"), "teh")
+    }
+
+    func testWordFinishedBySpace_noneAfterASpaceAMarkOrInsideAWord() {
+        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "say teh ", textAfterCaret: nil))
+        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "teh,", textAfterCaret: nil))
+        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "te", textAfterCaret: "h"))
+        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "teh😀", textAfterCaret: nil))
+        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: nil, textAfterCaret: nil))
+    }
+
+    func testRevert_bringsBackTheTypedWordAndItsSpace() {
+        let autocorrection = EnglishWordEdit.Autocorrection(typed: "teh", corrected: "the")
+
+        XCTAssertEqual(
+            EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the "),
+            Replacement(deleteCount: 4, insertText: "teh ", appendsSpace: false),
+        )
+        XCTAssertEqual(
+            EnglishWordEdit.revert(.init(typed: "dont", corrected: "don't"), textBeforeCaret: "don't "),
+            Replacement(deleteCount: 6, insertText: "dont ", appendsSpace: false),
+        )
+    }
+
+    /// The text is no longer what the correction wrote: Backspace deletes as always.
+    func testRevert_declinedWhenTheCorrectionIsNotBeforeTheCaret() {
+        let autocorrection = EnglishWordEdit.Autocorrection(typed: "teh", corrected: "the")
+
+        XCTAssertNil(EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the"))
+        XCTAssertNil(EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the. "))
+        XCTAssertNil(EnglishWordEdit.revert(autocorrection, textBeforeCaret: nil))
+    }
+
     // MARK: - Case
 
     func testMatchingCase_followsTheTypedWord() {
