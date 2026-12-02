@@ -52,7 +52,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Uptime of the space the previous event's space press wrote, or nil. Not
     /// set by a space the keyboard adds itself (after a pick, a swiped word),
     /// which is no press: a double space after one replaces it together with
-    /// its own first space (`insertSpaceOrDoubleSpacePeriod`). Event-scoped
+    /// its own first space (`insertSpaceOrDoubleSpacePeriod`). In English the
+    /// first press after such a space writes nothing and is noted all the same
+    /// (`spaceTakesOwnAutoSpace`). Event-scoped
     /// like the arm: any other key or candidate tap in between clears it, so
     /// `Space → Backspace → Space` never reads as a double space.
     private var plainSpaceUptime: TimeInterval?

@@ -33,7 +33,8 @@ extension ActionHandler {
 
     /// English: the word goes straight to the document under the keyboard's case, with a space
     /// before it when it would run into the text there, and the keyboard's own space after it
-    /// (as after a pick; the next punctuation key swaps with it). The alternatives hold while
+    /// (as after a pick; the next punctuation key swaps with it, a Space press is taken up by
+    /// it) unless the text after the caret already spaces it. The alternatives hold while
     /// the word is still the one before the caret (`EnglishAutocompleteService`).
     private func writeSwipedEnglishWords(_ words: [String]) {
         let letterCase = keyboardContext.keyboardCase.asLetterCase
@@ -41,12 +42,13 @@ extension ActionHandler {
         guard let best = cased.first else { return }
         TraceContext.with(TraceId.next()) {
             performInputEvent {
-                let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput
-                if SwipeTypingText.needsLeadingSpace(textBeforeCaret: textBeforeCaret) {
+                let proxy = controllerContext.textDocumentProxy
+                if SwipeTypingText.needsLeadingSpace(textBeforeCaret: proxy.documentContextBeforeInput) {
                     hostText.insert(" ")
                 }
                 hostText.insert(best)
-                appendAutoSpace(ifEarned: true)
+                let textAfterCaret = proxy.documentContextAfterInput
+                appendAutoSpace(ifEarned: SwipeTypingText.needsTrailingSpace(textAfterCaret: textAfterCaret))
             }
         }
         // Reset single-shift (preserve Caps Lock), as a typed letter does.
