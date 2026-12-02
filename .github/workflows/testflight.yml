@@ -61,7 +61,6 @@ jobs:
         with:
           # Full history: the What to Test step lists the commits not on main.
           fetch-depth: 0
-        with:
           persist-credentials: false
 
       - name: Check required secrets
