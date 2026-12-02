@@ -112,6 +112,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertEqual(settings.splitKeyboardMode, .automatic)
+        XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -245,6 +246,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.setKeyboardLayoutType(.qwerty)
         settings.fontType = .system
         settings.splitKeyboardMode = .never
+        settings.isSwipeTypingEnabled = true
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -255,6 +257,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertEqual(settings.splitKeyboardMode, .automatic)
+        XCTAssertFalse(settings.isSwipeTypingEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
