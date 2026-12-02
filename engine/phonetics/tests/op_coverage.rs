@@ -452,6 +452,14 @@ fn double_space_period_after_a_letter_number_or_mark() {
         "台 ",
         "\u{20895} ",
         "x\u{20895} ",
+        // A space already stood after the word (auto space after a pick, a
+        // correction or a swiped word) before the first press: two spaces.
+        "a  ",
+        "7  ",
+        "o\u{0358}  ",
+        "台  ",
+        "\u{20895}  ",
+        "word  ",
     ] {
         assert_eq!(double_space(text, 0, false), ". ", "{text:?}");
         assert_eq!(double_space(text, 299, true), "。", "{text:?}");
@@ -461,12 +469,19 @@ fn double_space_period_after_a_letter_number_or_mark() {
 #[test]
 fn double_space_keeps_the_space_after_punctuation_whitespace_or_emoji() {
     // trace: "😀" = U+1F600 So; "\t " ends in a tab (Cc) before the space;
-    // "a" / "ab" end in no space; " " has nothing before its space.
+    // "a" / "ab" end in no space; " " / "  " have nothing before their
+    // spaces; "a   " ends in three, over `DOUBLE_SPACE_MAX_SPACES` = 2.
     for text in [
         ". ",
         "。 ",
         "? ",
         "  ",
+        ".  ",
+        "。  ",
+        "\n  ",
+        "\u{1F600}  ",
+        "a   ",
+        "a \u{3000}",
         "\t ",
         "\n ",
         "\u{1F600} ",

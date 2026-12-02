@@ -71,9 +71,10 @@ internal class TextInputKeyHandler(
         // each backspace. Clusters have no hard length cap; this is pragmatic.
         private const val GRAPHEME_LOOKBEHIND = 64
 
-        // UTF-16 look-behind for the double-space check: a surrogate pair plus the space.
+        // UTF-16 look-behind for the double-space check: a surrogate pair plus the two
+        // spaces the period may replace (engine `DOUBLE_SPACE_MAX_SPACES`).
         // CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.doubleSpaceLookbehind` (Characters).
-        private const val DOUBLE_SPACE_LOOKBEHIND = 3
+        private const val DOUBLE_SPACE_LOOKBEHIND = 4
     }
 
     // Clears any residual host composing region without committing its
@@ -427,6 +428,10 @@ internal class TextInputKeyHandler(
             // in-flight prediction query is dropped stale.
             composingManager?.commitComposition(ic)
             ic.commitText(" ", 1)
+            // A space press that wrote a space: the first half of a double
+            // space, as after a word typed without composing.
+            // CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.handleSpaceAction`.
+            taigikeyboard.notePlainSpace()
             smartbarManager.clearCandidates()
             return
         }
@@ -437,10 +442,13 @@ internal class TextInputKeyHandler(
     }
 
     /**
-     * Writes a space, or — when the previous event was a plain space, nothing
-     * is selected and the engine's `doubleSpacePeriod` earns a period —
-     * replaces that space with it. Always on, no setting. Returns the period
-     * written, or null for a plain space.
+     * Writes a space, or — when the previous event was a space press that
+     * wrote a space, nothing is selected and the engine's `doubleSpacePeriod`
+     * earns a period — replaces the spaces before the caret with it, so the
+     * period sits on the word: `word ` → `word. `, and also `word  ` →
+     * `word. ` when a space already stood after the word before the first
+     * press (the auto space after a pick). Always on, no setting. Returns the
+     * period written, or null for a plain space.
      *
      * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.insertSpaceOrDoubleSpacePeriod`.
      */
@@ -448,11 +456,13 @@ internal class TextInputKeyHandler(
         ic: InputConnection,
         isFullWidthPunctuation: Boolean,
     ): String? {
+        var trailingSpaces = 0
         // The selection is read last: most second spaces earn no period.
         val replacement =
             taigikeyboard.millisSincePlainSpace
                 ?.let { millis ->
                     ic.getTextBeforeCursor(DOUBLE_SPACE_LOOKBEHIND, 0)?.let { text ->
+                        trailingSpaces = doubleSpaceTrailingSpaces(text)
                         RustEngineBridge.doubleSpacePeriod(text.toString(), millis, isFullWidthPunctuation)
                     }
                 }?.takeIf { ic.getSelectedText(0).isNullOrEmpty() }
@@ -461,7 +471,7 @@ internal class TextInputKeyHandler(
             taigikeyboard.notePlainSpace()
             return null
         }
-        ic.deleteSurroundingText(1, 0)
+        ic.deleteSurroundingText(trailingSpaces, 0)
         ic.commitText(replacement, 1)
         return replacement.trimEnd()
     }
@@ -764,6 +774,15 @@ internal fun lastGraphemeLength(text: String): Int {
  * Drift causes silent divergence.
  */
 internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLength(text))
+
+/**
+ * The spaces a double-space period replaces: every ASCII space the text sent
+ * to the engine ends in. The engine earns a period only for one or two of
+ * them, so the period lands right after the word.
+ * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.doubleSpaceTrailingSpaces`.
+ */
+internal fun doubleSpaceTrailingSpaces(textBeforeCaret: CharSequence): Int =
+    textBeforeCaret.length - textBeforeCaret.trimEnd(' ').length
 
 /**
  * Whether the key [code] writes nothing and moves no caret — shift and the
