@@ -128,7 +128,9 @@ extension KeyboardViewController {
     /// Called at initial setup and from syncSettings() when input mode changes.
     func setupAutocompleteServiceForCurrentMode() {
         if keyboardSettings.inputMode == .english {
-            services.autocompleteService = EnglishAutocompleteService()
+            let autocompleteService = EnglishAutocompleteService()
+            services.autocompleteService = autocompleteService
+            loadUserLexicon(into: autocompleteService)
             setupLogger.debug("[AUTOCOMPLETE] Using EnglishAutocompleteService")
         } else {
             let autocompleteService = TaigiAutocompleteService()
@@ -143,6 +145,21 @@ extension KeyboardViewController {
         }
         // Note: KeyboardKit's services.autocompleteService didSet automatically
         // syncs handler.autocompleteService — no manual sync needed.
+    }
+
+    /// Hands the system's supplementary lexicon (contact names, Text Replacement shortcuts) to
+    /// the English service, which leaves those words uncorrected and offers their expansions.
+    /// The system answers later and on a queue of its choosing; a service replaced meanwhile
+    /// is gone and takes nothing.
+    private func loadUserLexicon(into service: EnglishAutocompleteService) {
+        requestSupplementaryLexicon { [weak service] lexicon in
+            let entries = lexicon.entries.map { entry in
+                EnglishUserLexicon.Entry(userInput: entry.userInput, documentText: entry.documentText)
+            }
+            DispatchQueue.main.async {
+                service?.setUserLexicon(EnglishUserLexicon(entries: entries))
+            }
+        }
     }
 
     /// Connects the Taigi composing provider to `TaigiAutocompleteService`. Called from
