@@ -38,6 +38,7 @@ struct SettingsSelectionOverlay: View {
     @State private var isGlobeKeyEnabled: Bool
     @State private var splitKeyboardMode: SplitKeyboardMode
     @State private var oneHandedMode: OneHandedMode
+    @State private var isSwipeTypingEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -90,6 +91,7 @@ struct SettingsSelectionOverlay: View {
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
         _splitKeyboardMode = State(initialValue: s.splitKeyboardMode)
         _oneHandedMode = State(initialValue: s.oneHandedMode)
+        _isSwipeTypingEnabled = State(initialValue: s.isSwipeTypingEnabled)
     }
 
     var body: some View {
@@ -165,6 +167,11 @@ struct SettingsSelectionOverlay: View {
                         options: OneHandedMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
                         onChange: onOneHandedModeChange,
                     )
+                    // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
+                    // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
+                    settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
+                        SharedSettings.shared.isSwipeTypingEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -225,6 +232,7 @@ struct SettingsSelectionOverlay: View {
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
             splitKeyboardMode = s.splitKeyboardMode
             oneHandedMode = s.oneHandedMode
+            isSwipeTypingEnabled = s.isSwipeTypingEnabled
             isReady = true
         }
     }

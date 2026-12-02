@@ -53,6 +53,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         .never
     }
 
+    /// The preview takes no swipes.
+    var isSwipeTypingEnabled: Bool {
+        false
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

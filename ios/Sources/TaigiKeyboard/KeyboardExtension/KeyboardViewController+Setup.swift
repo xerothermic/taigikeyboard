@@ -235,6 +235,9 @@ extension KeyboardViewController {
         // panel; size changes come through `viewDidLayoutSubviews` instead. Same context path, no composition reset.
         refreshSplitKeyboardIfNeeded()
 
+        // The experimental Swipe Typing switch, from the host app or the in-keyboard settings panel.
+        refreshSwipeTypingIfNeeded()
+
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled

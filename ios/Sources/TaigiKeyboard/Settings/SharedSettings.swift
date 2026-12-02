@@ -99,6 +99,8 @@ final class SharedSettings {
     private static let keyboardToolbarActionKey: SettingsKey<KeyboardToolbarAction> = .rawRep("keyboardToolbarAction", default: .dismiss)
     // iOS only so far; Android's split keyboard (#1005) should store the same raw strings.
     private static let splitKeyboardModeKey: SettingsKey<SplitKeyboardMode> = .rawRep("splitKeyboardMode", default: .automatic)
+    /// Experimental (phase 0 capture spike), iOS only so far.
+    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -587,6 +589,15 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.splitKeyboardModeKey) }
     }
 
+    // MARK: - Swipe typing
+
+    /// Experimental swipe typing: a finger slid across the letter keys of a Tâi-lô / Pe̍h-ōe-jī
+    /// keyboard types the letters it passes over (`SwipeTypingController`). Off by default.
+    var isSwipeTypingEnabled: Bool {
+        get { userDefaults.value(for: Self.isSwipeTypingEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
@@ -936,6 +947,7 @@ final class SharedSettings {
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
         splitKeyboardMode = .automatic
+        isSwipeTypingEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

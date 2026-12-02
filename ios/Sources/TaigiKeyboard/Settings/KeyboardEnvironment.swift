@@ -38,6 +38,8 @@ protocol KeyboardEnvironment: AnyObject {
     var oneHandedMode: OneHandedMode { get }
     // Live read: the controller re-evaluates it on every size change and settings sync.
     var splitKeyboardMode: SplitKeyboardMode { get }
+    // Live read: the keys publish their frames only while it is on, the controller watches touches only then.
+    var isSwipeTypingEnabled: Bool { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification`. The controller observes changes
