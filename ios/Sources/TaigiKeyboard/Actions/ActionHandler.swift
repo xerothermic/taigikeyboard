@@ -131,11 +131,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// True when the space in front of the caret is one this handler wrote and
     /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`). The
     /// settings are read live so switching them off stops the swap; the
-    /// provenance is the consumed arm.
+    /// provenance is the consumed arm. In English only a pick arms, and its
+    /// space asks no setting (`writeEnglishPick`), so neither does its swap.
     /// The stored flag is read first: it is false for almost every keystroke,
     /// which keeps the App-Group defaults read off the common path.
     var isAutoSpaceSwapArmed: Bool {
-        wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn
+        wasAutoSpaceArmedAtEventStart && (isCandidateSpacingOn || settings.inputMode == .english)
     }
 
     /// Forgets any armed space and plain-space mark — a new field's document is not ours to rewrite.
@@ -394,16 +395,22 @@ public class ActionHandler: StandardKeyboardActionHandler {
     override public func handle(_ suggestion: AutocompleteSuggestion) {
         // A tap is an event like any key: consume the arm first, so a commit
         // that writes no auto space leaves none for the next punctuation key.
-        // English mode: `writeEnglishPick`; the trailing space is ours, so it
-        // obeys Auto-Space and arms the punctuation swap. KK's own auto-learn has
-        // nothing to do here (`EnglishAutocompleteService` exposes an empty
-        // engine collection); the strip refreshes as after a key release.
-        // CROSS-PLATFORM INVARIANT — mirrors Android
-        // CandidateClickHandler.handleEnglishCandidateClick.
+        // English mode: `writeEnglishPick`; the trailing space is the
+        // keyboard's own, written whatever Auto-Space says (as the system
+        // keyboard does after a pick), and arms the punctuation swap. KK's own
+        // auto-learn has nothing to do here (`EnglishAutocompleteService`
+        // exposes an empty engine collection); the strip refreshes as after a
+        // key release.
+        // Android (`CandidateClickHandler.handleEnglishCandidateClick`) still
+        // replaces only up to the caret and spaces under Auto-Space alone.
         if settings.inputMode == .english {
             performInputEvent {
-                Self.writeEnglishPick(suggestion.text, to: controllerContext.textDocumentProxy)
-                appendAutoSpaceIfEarned(documentText: suggestion.text)
+                let takesSpace = Self.writeEnglishPick(
+                    suggestion.text,
+                    madeFor: suggestion.additionalInfo[EnglishWordEdit.wordInfoKey],
+                    to: controllerContext.textDocumentProxy,
+                )
+                appendAutoSpace(ifEarned: takesSpace)
             }
             keyboardController?.performAutocomplete()
             return
@@ -414,14 +421,31 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// Writes an English pick over the word fragment before the caret, read
-    /// at tap time (issue #826). Not `insertAutocompleteSuggestion`: since
-    /// KeyboardKit 11 it deletes only the suggestion's `deleteBackwardsCount`,
-    /// and a count fixed when the strip was built goes stale once Space
-    /// leaves that strip on screen. After a space the fragment is empty, so
-    /// the pick is inserted and nothing is deleted.
-    static func writeEnglishPick(_ text: String, to proxy: UITextDocumentProxy) {
-        proxy.replaceCurrentWordPreCursorPart(with: text)
+    /// Writes an English pick over the word before the caret, read at tap
+    /// time (issue #826), and answers whether the pick takes a trailing space
+    /// (`EnglishWordEdit.replacement`). The word is the one the strip was
+    /// built for: after Space that is the word before the space, so the pick
+    /// replaces it and keeps the space, where it used to be inserted as a
+    /// second word (`teh ` + `the` → `teh the`). A pick whose word (`word`,
+    /// carried by the suggestion) is no longer the one at the caret writes
+    /// nothing: the strip is stale and the caller refreshes it. Not
+    /// `insertAutocompleteSuggestion`: since KeyboardKit 11 it deletes only
+    /// the suggestion's `deleteBackwardsCount`, fixed when the strip was built.
+    @discardableResult
+    static func writeEnglishPick(_ text: String, madeFor word: String?, to proxy: UITextDocumentProxy) -> Bool {
+        guard let edit = EnglishWordEdit.replacement(
+            pick: text,
+            expectedWord: word,
+            textBeforeCaret: proxy.documentContextBeforeInput,
+            textAfterCaret: proxy.documentContextAfterInput,
+        ) else {
+            return false
+        }
+        for _ in 0 ..< edit.deleteCount {
+            proxy.deleteBackward()
+        }
+        proxy.insertText(edit.insertText)
+        return edit.appendsSpace
     }
 
     override public func handle(_ action: KeyboardAction) {
