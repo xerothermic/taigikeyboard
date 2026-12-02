@@ -90,6 +90,36 @@ enum EnglishWordEdit {
         return expected == fragment.word + textAfterCaret.prefix(while: isWordCharacter)
     }
 
+    // MARK: - Auto-correction on Space
+
+    /// A correction Space made: what the user typed and what was written instead.
+    struct Autocorrection: Equatable {
+        let typed: String
+        let corrected: String
+    }
+
+    /// The word a Space pressed now would finish, or nil when the caret does not end one: it
+    /// follows a space or a mark, or stands inside a word.
+    static func wordFinishedBySpace(textBeforeCaret: String?, textAfterCaret: String?) -> String? {
+        let fragment = Self.fragment(before: textBeforeCaret ?? "")
+        guard !fragment.word.isEmpty, fragment.tail.isEmpty else { return nil }
+        if let next = (textAfterCaret ?? "").first, isWordCharacter(next) {
+            return nil
+        }
+        return fragment.word
+    }
+
+    /// The edit a Backspace makes right after `autocorrection`: the corrected word and its space
+    /// give way to the typed word and a space, so typing goes on and Space does not correct the
+    /// word again. Nil when the text before the caret is no longer that correction.
+    static func revert(_ autocorrection: Autocorrection, textBeforeCaret: String?) -> Replacement? {
+        let written = autocorrection.corrected + " "
+        guard let text = textBeforeCaret, text.hasSuffix(written) else { return nil }
+        return Replacement(deleteCount: written.count, insertText: autocorrection.typed + " ", appendsSpace: false)
+    }
+
+    // MARK: - Case
+
     /// `suggestion` in the case the word was typed in: `Teh` → `The`, `TEH` → `THE`. A
     /// suggestion's own capitals are kept (`i` → `I`, `monday` → `Monday`).
     static func matchingCase(_ suggestion: String, typed: String) -> String {

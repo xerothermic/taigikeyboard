@@ -82,6 +82,42 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(EnglishTypoModel.rank(["typ", "tip"], typed: "tup").map(\.word), ["typ", "tip"])
     }
 
+    // MARK: - Auto-correction
+
+    private func autocorrection(_ typed: String, _ guesses: [String]) -> String? {
+        EnglishTypoModel.autocorrection(typed: typed, guesses: guesses)
+    }
+
+    func testAutocorrection_anObviousSlipIsCorrected() {
+        XCTAssertEqual(autocorrection("teh", ["tech", "the", "tea"]), "the")
+        XCTAssertEqual(autocorrection("dont", ["don't", "done", "font"]), "don't")
+        XCTAssertEqual(autocorrection("recieve", ["relieve", "receive"]), "receive")
+        XCTAssertEqual(autocorrection("i", []), "I")
+    }
+
+    func testAutocorrection_takesTheTypedCase() {
+        XCTAssertEqual(autocorrection("Teh", ["the"]), "The")
+        XCTAssertEqual(autocorrection("TEH", ["the"]), "THE")
+        XCTAssertEqual(autocorrection("im", ["I'm", "in"]), "I'm")
+    }
+
+    /// Two guesses one slip away: only the checker's own first choice is applied.
+    func testAutocorrection_aTieGoesToTheCheckersFirstChoiceOrToNoOne() {
+        XCTAssertEqual(autocorrection("teh", ["the", "ten"]), "the")
+        XCTAssertNil(autocorrection("teh", ["tech", "ten", "the"]), "ten and the tie, tech leads the checker")
+        XCTAssertEqual(autocorrection("tup", ["tip", "typ", "top"]), "tip")
+        XCTAssertNil(autocorrection("tup", ["top", "typ", "tip"]))
+    }
+
+    func testAutocorrection_anythingLessObviousIsLeftAsTyped() {
+        XCTAssertNil(autocorrection("hello", []), "spelled right: no guesses")
+        XCTAssertNil(autocorrection("thp", ["the", "top"]), "a whole edit away")
+        XCTAssertNil(autocorrection("alot", ["a lot", "allot"]), "splitting a word is offered, not applied")
+        XCTAssertNil(autocorrection("hel", ["hell", "hello"]), "a guess that continues the word is a completion")
+        XCTAssertNil(autocorrection("I", []))
+        XCTAssertNil(autocorrection("The", ["the"]), "nothing to change")
+    }
+
     // MARK: - Correctable words
 
     func testIsCorrectable_plainWords() {

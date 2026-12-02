@@ -40,6 +40,7 @@ struct SettingsSelectionOverlay: View {
     @State private var oneHandedMode: OneHandedMode
     @State private var isSwipeTypingEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -94,6 +95,7 @@ struct SettingsSelectionOverlay: View {
         _oneHandedMode = State(initialValue: s.oneHandedMode)
         _isSwipeTypingEnabled = State(initialValue: s.isSwipeTypingEnabled)
         _isSpaceFlickEnabled = State(initialValue: s.isSpaceFlickEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
     }
 
     var body: some View {
@@ -174,6 +176,10 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsSpaceFlick), isOn: $isSpaceFlickEnabled) {
                         SharedSettings.shared.isSpaceFlickEnabled = $0
                     }
+                    // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
+                    settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
+                        SharedSettings.shared.isEnglishAutocorrectEnabled = $0
+                    }
                     // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
                     // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
                     settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
@@ -241,6 +247,7 @@ struct SettingsSelectionOverlay: View {
             oneHandedMode = s.oneHandedMode
             isSwipeTypingEnabled = s.isSwipeTypingEnabled
             isSpaceFlickEnabled = s.isSpaceFlickEnabled
+            isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
             isReady = true
         }
     }

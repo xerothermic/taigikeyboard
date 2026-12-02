@@ -42,6 +42,15 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         )
     }
 
+    // MARK: - Auto-correction
+
+    /// The word Space writes in place of `word`, or nil to leave it (`EnglishTypoModel.autocorrection`).
+    /// Answered at once, from the word as it stands when Space is pressed: the strip is built
+    /// asynchronously and may still show an earlier prefix.
+    func autocorrection(for word: String) -> String? {
+        EnglishTypoModel.autocorrection(typed: word, guesses: guesses(for: word, lexicon: currentLexicon()))
+    }
+
     // MARK: - Private Helpers
 
     /// Suggestions for the word a pick replaces (`EnglishWordEdit`): the one being typed, or the
@@ -62,21 +71,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             completions = checker.completions(forPartialWordRange: range, in: word, language: language) ?? []
         }
 
-        // The user's own words and spellings (`isCorrectable`) are never corrected; a word the
-        // user taught the system is not reported misspelled in the first place.
-        var guesses: [String] = []
-        if EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) {
-            let misspelledRange = checker.rangeOfMisspelledWord(
-                in: word,
-                range: range,
-                startingAt: 0,
-                wrap: false,
-                language: language,
-            )
-            if misspelledRange.location != NSNotFound {
-                guesses = checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
-            }
-        }
+        let spellingGuesses = guesses(for: word, lexicon: lexicon)
 
         return EnglishTypoModel.suggestions(
             typed: word,
@@ -84,7 +79,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             expansion: lexicon.expansion(for: word),
             names: names,
             completions: completions,
-            guesses: guesses,
+            guesses: spellingGuesses,
             limit: Self.maxSuggestions,
         ).map { Self.suggestion($0, for: word) }
     }
@@ -98,6 +93,23 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             subtitle: nil,
             additionalInfo: [EnglishWordEdit.wordInfoKey: word],
         )
+    }
+
+    /// Spelling guesses for `word`, empty when it is spelled right. The user's own words and
+    /// spellings (`isCorrectable`) are never corrected; a word the user taught the system is not
+    /// reported misspelled in the first place.
+    private func guesses(for word: String, lexicon: EnglishUserLexicon) -> [String] {
+        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) else { return [] }
+        let range = NSRange(0 ..< word.utf16.count)
+        let misspelledRange = checker.rangeOfMisspelledWord(
+            in: word,
+            range: range,
+            startingAt: 0,
+            wrap: false,
+            language: language,
+        )
+        guard misspelledRange.location != NSNotFound else { return [] }
+        return checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
     }
 
     private func currentLexicon() -> EnglishUserLexicon {
