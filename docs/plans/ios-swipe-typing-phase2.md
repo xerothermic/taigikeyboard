@@ -36,8 +36,9 @@ All of it is pure Swift (`CoreGraphics` value types only, no UIKit, no clock) in
 
 ## Lexicons
 
-Two bundled text files, `text<TAB>count`, most frequent first, loaded lazily on the first swipe of
-a mode and dropped on a memory warning. They sit in `Input/SwipeTyping/` (a synchronized group of
+Three bundled text files, `text<TAB>count`, most frequent first, 12 000 words each. The list of
+the current input mode is read off the main thread when swipe typing starts (`SwipeLexiconStore`);
+one list is in memory at a time, and it is freed when swipe typing is switched off. They sit in `Input/SwipeTyping/` (a synchronized group of
 both the app and the keyboard target, so they are copied into the bundles with no project edit).
 
 - `swipe_words_taigi_tl.txt` / `swipe_words_taigi_poj.txt`: toneless key strings of the dictionary's
@@ -84,3 +85,20 @@ both the app and the keyboard target, so they are copied into the bundles with n
   (`SwipeTypingRecorder`) keeps real paths for retuning.
 - Whether the `.txt` resources land in the extension bundle through the synchronized group.
 - Memory: the lexicons are about 12 000 words per mode, a few MB at most, under the 64 MB cap.
+
+## Status
+
+Done: decoder, word lists and their build script, Taigi and English wiring, alternatives in the
+candidate strip. Nothing here has been compiled or run on a device yet (written on Linux).
+
+Open:
+
+- Key preview bubble: still stays up during a swipe. The KeyboardKit 11.3.2 call that dismisses
+  the input callout could not be confirmed (binary-only), so `SwipeTypingController.openSwipe`
+  carries a `TODO(swipe-typing)` instead of a guessed API.
+- A Taigi alternative picked from the strip is typed under the current shift state, so a capital
+  the swiped word had is not carried over.
+- The decoder constants were tuned on synthetic paths only; recorded device swipes should retune
+  them.
+- Check on a device that the three `.txt` lists land in the keyboard extension's bundle. If they
+  do not, the swipe falls back to typing the keys it passed (phase 1 behaviour).
