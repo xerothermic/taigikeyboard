@@ -1,20 +1,35 @@
-// English-mode autocomplete service — Apple UITextChecker only, no Taigi dictionary or composing.
+// English-mode autocomplete service — Apple UITextChecker plus the system's user lexicon, no Taigi dictionary or composing.
 
 import Foundation
 import KeyboardKit
 import UIKit
 
-/// Provides English completions and spelling suggestions through Apple's `UITextChecker`.
+/// Provides English completions and spelling corrections: `UITextChecker` supplies the words,
+/// `EnglishTypoModel` ranks and lays them out, `EnglishUserLexicon` keeps the user's own words
+/// (contact names, text replacements) from being corrected.
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
+    private static let maxSuggestions = 3
+
     private let checker = UITextChecker()
     private let language: String
+
+    /// Set from the main thread once the system answers, read wherever `autocomplete` runs.
+    private let lexiconLock = NSLock()
+    private var lexicon = EnglishUserLexicon.empty
 
     // MARK: - Initialization
 
     init(language: String = "en_US") {
         self.language = language
+    }
+
+    /// The user's own words (`UIInputViewController.requestSupplementaryLexicon`).
+    func setUserLexicon(_ lexicon: EnglishUserLexicon) {
+        lexiconLock.lock()
+        defer { lexiconLock.unlock() }
+        self.lexicon = lexicon
     }
 
     // MARK: - KeyboardKit Protocol Methods
@@ -29,46 +44,49 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     // MARK: - Private Helpers
 
-    // Completions first; spelling guesses only when there are none. Three suggestions max either way.
-    // The word is the one a pick replaces (`EnglishWordEdit`), shown in the case it was typed in.
+    /// Suggestions for the word a pick replaces (`EnglishWordEdit`): the one being typed, or the
+    /// one just finished when a space or a mark follows it, which then gets corrections only.
     private func getSuggestions(for text: String) -> [AutocompleteSuggestion] {
-        let currentWord = EnglishWordEdit.fragment(before: text).word
-        guard !currentWord.isEmpty else { return [] }
+        let fragment = EnglishWordEdit.fragment(before: text)
+        let word = fragment.word
+        guard !word.isEmpty else { return [] }
 
-        var words: [String] = []
+        let lexicon = currentLexicon()
+        let isWordFinished = fragment.isWordFinished
+        let range = NSRange(0 ..< word.utf16.count)
 
-        let range = NSRange(0 ..< currentWord.utf16.count)
-        if let completions = checker.completions(
-            forPartialWordRange: range,
-            in: currentWord,
-            language: language,
-        ) {
-            words = completions
+        var names: [String] = []
+        var completions: [String] = []
+        if !isWordFinished {
+            names = lexicon.completions(for: word, limit: Self.maxSuggestions)
+            completions = checker.completions(forPartialWordRange: range, in: word, language: language) ?? []
         }
 
-        if words.isEmpty {
+        // The user's own words and spellings (`isCorrectable`) are never corrected; a word the
+        // user taught the system is not reported misspelled in the first place.
+        var guesses: [String] = []
+        if EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) {
             let misspelledRange = checker.rangeOfMisspelledWord(
-                in: currentWord,
+                in: word,
                 range: range,
                 startingAt: 0,
                 wrap: false,
                 language: language,
             )
-
             if misspelledRange.location != NSNotFound {
-                if let guesses = checker.guesses(
-                    forWordRange: misspelledRange,
-                    in: currentWord,
-                    language: language,
-                ) {
-                    words = guesses
-                }
+                guesses = checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
             }
         }
 
-        return words.prefix(3).map { word in
-            Self.suggestion(EnglishWordEdit.matchingCase(word, typed: currentWord), for: currentWord)
-        }
+        return EnglishTypoModel.suggestions(
+            typed: word,
+            isWordFinished: isWordFinished,
+            expansion: lexicon.expansion(for: word),
+            names: names,
+            completions: completions,
+            guesses: guesses,
+            limit: Self.maxSuggestions,
+        ).map { Self.suggestion($0, for: word) }
     }
 
     /// A suggestion that names the word it was made for, so that a tap replaces that word and
@@ -80,5 +98,11 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             subtitle: nil,
             additionalInfo: [EnglishWordEdit.wordInfoKey: word],
         )
+    }
+
+    private func currentLexicon() -> EnglishUserLexicon {
+        lexiconLock.lock()
+        defer { lexiconLock.unlock() }
+        return lexicon
     }
 }
