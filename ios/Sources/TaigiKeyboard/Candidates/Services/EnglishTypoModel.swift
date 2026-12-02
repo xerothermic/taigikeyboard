@@ -21,10 +21,15 @@ enum EnglishTypoModel {
     /// - `names`: user-lexicon entries `typed` begins.
     /// - `completions`: dictionary words `typed` begins.
     /// - `guesses`: spelling guesses, empty when `typed` is spelled right or not to be corrected.
+    /// - `continuations`: longer words whose beginning `typed` is a slip of (`keybp` for
+    ///   `keyboard`), likeliest first.
+    /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
     ///
     /// A word still being typed is mostly an unfinished word, so completions lead and only a
     /// one-slip correction goes ahead of them; a guess that merely continues the word is a
-    /// completion, not a correction. Once whitespace follows the word (`isWordFinished`) only
+    /// completion, not a correction. When few words continue it, the typed letters are likely
+    /// a slip themselves: the words they were meant to begin follow, then every guess, likeliest
+    /// first (`rank`). Once whitespace follows the word (`isWordFinished`) only
     /// corrections are left to offer. Corrections and completions take the typed word's case;
     /// the user's own entries are written as stored.
     static func suggestions(
@@ -34,10 +39,12 @@ enum EnglishTypoModel {
         names: [String],
         completions: [String],
         guesses: [String],
+        continuations: [String] = [],
+        rarity: (String) -> Double? = { _ in nil },
         limit: Int = 3,
     ) -> [String] {
         let typedKey = typed.lowercased()
-        let ranked = rank(guesses, typed: typed)
+        let ranked = rank(guesses, typed: typed, rarity: rarity)
         var corrections = ranked.filter { !$0.word.lowercased().hasPrefix(typedKey) }
         if typed == "i" {
             corrections.insert((word: "I", cost: 0), at: 0)
@@ -54,6 +61,7 @@ enum EnglishTypoModel {
             words += corrections.filter { $0.cost <= confidentCost }.prefix(1).map { cased($0.word) }
             words += names
             words += completions.map(cased)
+            words += continuations.map(cased)
             // What is left when few words continue the typed one: every guess, likeliest first.
             words += ranked.map { cased($0.word) }
         }
@@ -81,31 +89,98 @@ enum EnglishTypoModel {
     /// How much cheaper than the next guess a guess must be to be applied on its own account.
     static let clearLead = 0.25
 
+    /// The dearest correction applied unasked: one whole edit (`definately` → `definitely`).
+    static let wholeEditCost = 1.0
+    /// Shortest word a whole-edit correction is applied to: shorter ones have too many
+    /// neighbours a whole edit away.
+    static let wholeEditMinimumLength = 4
+    /// How rare a word may be and still win a tie of finger slips on its frequency alone
+    /// (`the` over `ten` for `teh`): the few hundred most common words.
+    static let commonRarity = 0.3
+
     /// The word Space writes in place of `typed`, or nil to leave it as typed. Only an obvious
-    /// slip is corrected: the cheapest guess is one finger slip away (`confidentCost`), and it
-    /// is either clearly ahead of the next guess (`clearLead`) or the checker's own first
-    /// choice. A guess that only continues the typed word is never applied unasked. `guesses`
-    /// is empty for a word spelled right or not to be corrected (`isCorrectable`).
-    static func autocorrection(typed: String, guesses: [String]) -> String? {
+    /// correction is applied: the likeliest guess (`rank`) when it is
+    /// - one finger slip away (`confidentCost`) and clearly cheaper than every other guess
+    ///   (`clearLead`), or the checker's own first choice, or a very common word
+    ///   (`commonRarity`) clearly ahead of the next guess on `score`;
+    /// - one whole edit away (`wholeEditCost`), a word of the frequency list clearly ahead of
+    ///   the next guess on `score`, and `typed` has `wholeEditMinimumLength` letters or more
+    ///   and no capital: a capitalised word nobody knows is a name more often than a typo.
+    ///
+    /// A guess that only continues the typed word is never applied unasked.
+    ///
+    /// - `guesses`: the checker's guesses in its order, empty for a word spelled right or not
+    ///   to be corrected (`isCorrectable`).
+    /// - `listed`: the frequency list's words a slip away (`EnglishWordFrequencies.corrections`).
+    /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
+    static func autocorrection(
+        typed: String,
+        guesses: [String],
+        listed: [String] = [],
+        rarity: (String) -> Double? = { _ in nil },
+    ) -> String? {
         if typed == "i" {
             return "I"
         }
         let typedKey = typed.lowercased()
-        let ranked = rank(guesses, typed: typed).filter { !$0.word.lowercased().hasPrefix(typedKey) }
-        guard let best = ranked.first, best.cost <= confidentCost else { return nil }
-        let isAlone = ranked.dropFirst().first.map { $0.cost >= best.cost + clearLead } ?? true
-        guard isAlone || best.word == guesses.first else { return nil }
+        let ranked = rank(pooled(guesses, with: listed), typed: typed, rarity: rarity)
+            .filter { !$0.word.lowercased().hasPrefix(typedKey) }
+        guard let best = ranked.first else { return nil }
+        let others = ranked.dropFirst()
+        let bestScore = score(cost: best.cost, rarity: rarity(best.word))
+        let isAheadOnScore = others.first.map { next in
+            score(cost: next.cost, rarity: rarity(next.word)) >= bestScore + clearLead
+        } ?? true
+        let isObvious: Bool
+        if best.cost <= confidentCost {
+            let isCheapest = others.allSatisfy { $0.cost >= best.cost + clearLead }
+            let isCommon = (rarity(best.word) ?? 1) <= commonRarity
+            isObvious = isCheapest || best.word == guesses.first || (isAheadOnScore && isCommon)
+        } else {
+            isObvious = best.cost <= wholeEditCost
+                && typed.count >= wholeEditMinimumLength
+                && typed.first?.isUppercase != true
+                && rarity(best.word) != nil
+                && isAheadOnScore
+        }
+        guard isObvious else { return nil }
         let corrected = EnglishWordEdit.matchingCase(best.word, typed: typed)
         return corrected == typed ? nil : corrected
     }
 
+    /// The checker's `guesses` followed by the `listed` words it did not name, whatever their case.
+    static func pooled(_ guesses: [String], with listed: [String]) -> [String] {
+        var seen = Set(guesses.map { $0.lowercased() })
+        return guesses + listed.filter { seen.insert($0.lowercased()).inserted }
+    }
+
     // MARK: - Ranking
 
-    /// `guesses` ordered by `cost`, cheapest first; equal costs keep the checker's order.
-    static func rank(_ guesses: [String], typed: String) -> [(word: String, cost: Double)] {
+    /// How much the rarest known word is set back against the most common one, in edits: less
+    /// than one finger slip, so frequency orders the words of one cost and never lets a common
+    /// word two slips away pass a rare one that is one slip away.
+    static let rarityWeight = 0.45
+
+    /// What a word costs as the one meant by `typed`: its edit `cost` plus how rare it is.
+    /// `rarity` is 0 for the most common word to 1 for the rarest, nil for a word the
+    /// frequency list does not hold, which counts as the rarest.
+    static func score(cost: Double, rarity: Double?) -> Double {
+        cost + rarityWeight * (rarity ?? 1)
+    }
+
+    /// `guesses` ordered by `score`, likeliest first; equal scores keep the given order (the
+    /// checker's). Without `rarity` that is the order of `cost` alone.
+    static func rank(
+        _ guesses: [String],
+        typed: String,
+        rarity: (String) -> Double? = { _ in nil },
+    ) -> [(word: String, cost: Double)] {
         guesses.enumerated()
-            .map { (offset: $0.offset, word: $0.element, cost: cost(typed: typed, candidate: $0.element)) }
-            .sorted { ($0.cost, $0.offset) < ($1.cost, $1.offset) }
+            .map { guess -> (offset: Int, word: String, cost: Double, score: Double) in
+                let edits = cost(typed: typed, candidate: guess.element)
+                return (guess.offset, guess.element, edits, score(cost: edits, rarity: rarity(guess.element)))
+            }
+            .sorted { ($0.score, $0.offset) < ($1.score, $1.offset) }
             .map { (word: $0.word, cost: $0.cost) }
     }
 
@@ -121,8 +196,12 @@ enum EnglishTypoModel {
     /// | a missing space (`alot` → `a lot`) | 0.6 |
     /// | any other letter wrong, extra or missing | 1 |
     static func cost(typed: String, candidate: String) -> Double {
-        let from = Array(typed.lowercased())
-        let to = Array(candidate.lowercased())
+        editCost(from: Array(typed.lowercased()), to: Array(candidate.lowercased()))
+    }
+
+    /// `cost(typed:candidate:)` over lowercased characters, for callers that hold them already
+    /// (`EnglishWordFrequencies`).
+    static func editCost(from: [Character], to: [Character]) -> Double {
         guard !from.isEmpty else { return to.indices.reduce(0) { $0 + missingCost(to, at: $1) } }
         guard !to.isEmpty else { return Double(from.count) }
 

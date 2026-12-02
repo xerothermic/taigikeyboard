@@ -15,6 +15,8 @@ final class EnglishTypoModelTests: XCTestCase {
         names: [String] = [],
         completions: [String] = [],
         guesses: [String] = [],
+        continuations: [String] = [],
+        rarities: [String: Double] = [:],
     ) -> [String] {
         EnglishTypoModel.suggestions(
             typed: typed,
@@ -23,6 +25,8 @@ final class EnglishTypoModelTests: XCTestCase {
             names: names,
             completions: completions,
             guesses: guesses,
+            continuations: continuations,
+            rarity: { rarities[$0] },
         )
     }
 
@@ -118,6 +122,72 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertNil(autocorrection("The", ["the"]), "nothing to change")
     }
 
+    // MARK: - Frequency
+
+    func testScore_rarityOrdersTheWordsOfOneCostAndNeverPassesAFingerSlip() {
+        XCTAssertEqual(EnglishTypoModel.score(cost: 0.5, rarity: 0), 0.5)
+        XCTAssertEqual(
+            EnglishTypoModel.score(cost: 0.5, rarity: nil),
+            EnglishTypoModel.score(cost: 0.5, rarity: 1),
+            "a word the list does not hold counts as the rarest",
+        )
+        XCTAssertLessThan(
+            EnglishTypoModel.score(cost: 0.5, rarity: 1),
+            EnglishTypoModel.score(cost: 1, rarity: 0),
+        )
+    }
+
+    func testRank_theMoreCommonWordOfOneCostComesFirst() {
+        let rarities = ["the": 0.0, "ten": 0.6, "tech": 0.8]
+
+        let ranked = EnglishTypoModel.rank(["tech", "ten", "the"], typed: "teh") { rarities[$0] }
+
+        XCTAssertEqual(ranked.map(\.word), ["the", "ten", "tech"])
+        XCTAssertEqual(ranked.map(\.cost), [0.5, 0.5, 1])
+    }
+
+    func testPooled_addsTheListedWordsTheCheckerDidNotName() {
+        XCTAssertEqual(EnglishTypoModel.pooled(["The", "tech"], with: ["the", "ten"]), ["The", "tech", "ten"])
+        XCTAssertEqual(EnglishTypoModel.pooled([], with: ["the"]), ["the"])
+    }
+
+    /// `teh` is one slip from `the` and from `ten`: the checker's order no longer decides it.
+    func testAutocorrection_aVeryCommonWordWinsATieOfSlips() {
+        let rarities = ["the": 0.0, "ten": 0.6, "tech": 0.8]
+
+        XCTAssertEqual(
+            EnglishTypoModel.autocorrection(typed: "teh", guesses: ["tech", "ten", "the"]) { rarities[$0] },
+            "the",
+        )
+        XCTAssertEqual(
+            EnglishTypoModel.autocorrection(typed: "Teh", guesses: ["tech"], listed: ["the", "ten"]) { rarities[$0] },
+            "The",
+        )
+    }
+
+    /// `help` and `hello` are both one slip from `helo` and neither is among the commonest
+    /// words: both are offered, neither is applied. The list's first word is not the checker's.
+    func testAutocorrection_aTieOfListedWordsIsLeftAsTyped() {
+        let rarities = ["help": 0.41, "hello": 0.74]
+
+        XCTAssertNil(
+            EnglishTypoModel.autocorrection(typed: "helo", guesses: [], listed: ["help", "hello"]) { rarities[$0] },
+        )
+    }
+
+    func testAutocorrection_aWholeEditToAListedWordClearlyAhead() {
+        let rarities = ["definitely": 0.6, "think": 0.52, "thank": 0.66, "win": 0.4]
+        let autocorrection: (String, [String], [String]) -> String? = { typed, guesses, listed in
+            EnglishTypoModel.autocorrection(typed: typed, guesses: guesses, listed: listed) { rarities[$0] }
+        }
+
+        XCTAssertEqual(autocorrection("definately", ["defiantly"], ["definitely"]), "definitely")
+        XCTAssertNil(autocorrection("Definately", ["defiantly"], ["definitely"]), "a capitalised word may be a name")
+        XCTAssertNil(autocorrection("definately", ["defiantly", "definitively"], []), "no word of the list")
+        XCTAssertNil(autocorrection("thnk", [], ["think", "thank"]), "two words as likely")
+        XCTAssertNil(autocorrection("wic", [], ["win"]), "too short for a whole edit")
+    }
+
     // MARK: - Correctable words
 
     func testIsCorrectable_plainWords() {
@@ -162,6 +232,26 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(
             strip("recieve", guesses: ["relieve", "receive", "reprieve", "recite"]),
             ["receive", "relieve", "reprieve"],
+        )
+    }
+
+    /// Nothing continues `keybp`: the words its letters were meant to begin come before the
+    /// checker's guesses at the fragment.
+    func testSuggestions_whileTyping_aMistypedBeginningOffersTheWordsItMeant() {
+        XCTAssertEqual(
+            strip("keybp", guesses: ["keyed"], continuations: ["keyboard", "keyboards"]),
+            ["keyboard", "keyboards", "keyed"],
+        )
+        XCTAssertEqual(
+            strip("hel", completions: ["hello", "help", "held"], continuations: ["below"]),
+            ["hello", "help", "held"],
+        )
+    }
+
+    func testSuggestions_afterTheWord_theMoreCommonCorrectionComesFirst() {
+        XCTAssertEqual(
+            strip("wich", finished: true, guesses: ["witch", "which", "with"], rarities: ["with": 0.22, "which": 0.38]),
+            ["with", "which", "witch"],
         )
     }
 

@@ -1,16 +1,20 @@
-// English-mode autocomplete service — Apple UITextChecker plus the system's user lexicon, no Taigi dictionary or composing.
+// English-mode autocomplete service — Apple UITextChecker, the bundled word frequency list and the system's user lexicon; no Taigi dictionary or composing.
 
 import Foundation
 import KeyboardKit
 import UIKit
 
-/// Provides English completions and spelling corrections: `UITextChecker` supplies the words,
-/// `EnglishTypoModel` ranks and lays them out, `EnglishUserLexicon` keeps the user's own words
-/// (contact names, text replacements) from being corrected.
+/// Provides English completions and spelling corrections: `UITextChecker` says which words
+/// exist and guesses at a misspelled one, `EnglishWordFrequencies` adds the common words a slip
+/// away and how common every word is, `EnglishTypoModel` ranks and lays them out,
+/// `EnglishUserLexicon` keeps the user's own words (contact names, text replacements) from
+/// being corrected.
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
     private static let maxSuggestions = 3
+    /// How many words the frequency list is asked for; the checker then drops its misspellings.
+    private static let maxListedWords = 8
 
     private let checker = UITextChecker()
     private let language: String
@@ -27,6 +31,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     init(language: String = "en_US") {
         self.language = language
+        // Read off the main thread, so neither the first strip nor the first Space waits for it.
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = EnglishWordFrequencies.bundled
+        }
     }
 
     /// The user's own words (`UIInputViewController.requestSupplementaryLexicon`).
@@ -52,7 +60,13 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     /// Answered at once, from the word as it stands when Space is pressed: the strip is built
     /// asynchronously and may still show an earlier prefix.
     func autocorrection(for word: String) -> String? {
-        EnglishTypoModel.autocorrection(typed: word, guesses: guesses(for: word, lexicon: currentLexicon()))
+        let found = guesses(for: word, lexicon: currentLexicon())
+        return EnglishTypoModel.autocorrection(
+            typed: word,
+            guesses: found.checked,
+            listed: found.listed,
+            rarity: EnglishWordFrequencies.bundled.rarity(of:),
+        )
     }
 
     // MARK: - Private Helpers
@@ -74,11 +88,19 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let isWordFinished = fragment.isWordFinished
         let range = NSRange(0 ..< word.utf16.count)
 
+        let frequencies = EnglishWordFrequencies.bundled
         var names: [String] = []
         var completions: [String] = []
+        var continuations: [String] = []
         if !isWordFinished {
             names = lexicon.completions(for: word, limit: Self.maxSuggestions)
-            completions = checker.completions(forPartialWordRange: range, in: word, language: language) ?? []
+            // The common words first: the checker's completions come in no order of likelihood.
+            completions = spelledRight(frequencies.completions(of: word, limit: Self.maxListedWords))
+                + (checker.completions(forPartialWordRange: range, in: word, language: language) ?? [])
+            // Few words continue the typed letters: they may be a slip of another beginning.
+            if completions.count < Self.maxSuggestions, EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) {
+                continuations = spelledRight(frequencies.continuations(ofMistyped: word, limit: Self.maxListedWords))
+            }
         }
 
         let spellingGuesses = guesses(for: word, lexicon: lexicon)
@@ -89,7 +111,9 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             expansion: lexicon.expansion(for: word),
             names: names,
             completions: completions,
-            guesses: spellingGuesses,
+            guesses: EnglishTypoModel.pooled(spellingGuesses.checked, with: spellingGuesses.listed),
+            continuations: continuations,
+            rarity: frequencies.rarity(of:),
             limit: Self.maxSuggestions,
         ).map { Self.suggestion($0, for: word) }
     }
@@ -105,11 +129,13 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         )
     }
 
-    /// Spelling guesses for `word`, empty when it is spelled right. The user's own words and
-    /// spellings (`isCorrectable`) are never corrected; a word the user taught the system is not
-    /// reported misspelled in the first place.
-    private func guesses(for word: String, lexicon: EnglishUserLexicon) -> [String] {
-        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) else { return [] }
+    /// Spelling guesses for `word`, both empty when it is spelled right: the checker's own
+    /// (`checked`, in its order) and the common words a slip away (`listed`, likeliest first;
+    /// `EnglishWordFrequencies`), which the checker often does not think of. The user's own
+    /// words and spellings (`isCorrectable`) are never corrected; a word the user taught the
+    /// system is not reported misspelled in the first place.
+    private func guesses(for word: String, lexicon: EnglishUserLexicon) -> (checked: [String], listed: [String]) {
+        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) else { return ([], []) }
         let range = NSRange(0 ..< word.utf16.count)
         let misspelledRange = checker.rangeOfMisspelledWord(
             in: word,
@@ -118,8 +144,25 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             wrap: false,
             language: language,
         )
-        guard misspelledRange.location != NSNotFound else { return [] }
-        return checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
+        guard misspelledRange.location != NSNotFound else { return ([], []) }
+        let checked = checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
+        let listed = spelledRight(
+            EnglishWordFrequencies.bundled.corrections(for: word, limit: Self.maxListedWords),
+        )
+        return (checked, listed)
+    }
+
+    /// The words of `words` the checker accepts: the frequency list holds some misspellings.
+    private func spelledRight(_ words: [String]) -> [String] {
+        words.filter { word in
+            checker.rangeOfMisspelledWord(
+                in: word,
+                range: NSRange(0 ..< word.utf16.count),
+                startingAt: 0,
+                wrap: false,
+                language: language,
+            ).location == NSNotFound
+        }
     }
 
     private func currentLexicon() -> EnglishUserLexicon {
