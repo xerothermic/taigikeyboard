@@ -1394,6 +1394,14 @@ Known divergences left untouched because unifying them changes an observable pro
 | Settings-key table ×2 (macOS `SettingsStore.swift` ↔ desktop-core `keys.rs`) | needs a generator = new tooling |
 | Engine `WalkerSlot0` ↔ `RawCandidate` mirror, `bounded` fetch trio, `prefix_index.rs` four lookups, `SyllableReach` / `KeyFace` | each source doc explains a deliberate divergence (sign bridge D3, cap ordering, `INVARIANT_LEX_LOOKUP_ROWIDS_ORDER`) |
 
+### Mobile features one platform does not have yet
+
+Pending divergences (`docs/contributing/cross-platform-alignment.md` §3): the feature ships on one mobile platform and the other is to follow. Not an invariant until both have it; the last column is what the second platform takes over unchanged, and the row moves to a numbered section with a test on both platforms when it lands.
+
+| Feature | Has it | Missing on | To keep when the other platform gets it |
+|---|---|---|---|
+| Split keyboard — the Split Keyboard setting (Automatic / Always / Never) breaks the key rows into a left and a right half around a gap on a wide, near-square screen; the toolbar and the candidate strip stay full width, and one-handed docking is off while the rows are split | iOS (`Settings/SplitKeyboardMode.swift`, `Layout/SplitKeyboardTrigger.swift`, `Layout/SplitKeyboardLayout.swift`; tests `SplitKeyboardTests.swift`) | Android (#1005) | the stored raw values `automatic` / `always` / `never`, default `automatic`; the gap share `SplitKeyboardLayout.defaultGapFraction` (0.25) |
+
 ---
 
 ## Cross-references
