@@ -291,4 +291,18 @@ class TextInputKeyHandlerTest {
         val writes = listOf(KeyCode.VIEW_NUMERIC_ADVANCED, KeyCode.DELETE, KeyCode.ENTER, KeyCode.VIEW_CLIPBOARD, '?'.code)
         for (code in writes) assertFalse("$code", keepsAutoSpaceArm(code))
     }
+
+    @Test
+    fun `doubleSpaceTrailingSpaces counts the ASCII spaces the text ends in`() {
+        // trace: `doubleSpaceTrailingSpaces` — "a " one (the first press),
+        // "a  " two (a space already after the word, then the first press);
+        // U+3000 and a newline are not ASCII spaces.
+        assertEquals(1, doubleSpaceTrailingSpaces("a "))
+        assertEquals(2, doubleSpaceTrailingSpaces("a  "))
+        assertEquals(2, doubleSpaceTrailingSpaces("\uD842\uDC95  "))
+        assertEquals(0, doubleSpaceTrailingSpaces("ab"))
+        assertEquals(0, doubleSpaceTrailingSpaces(""))
+        assertEquals(0, doubleSpaceTrailingSpaces("a \u3000"))
+        assertEquals(1, doubleSpaceTrailingSpaces("a\n "))
+    }
 }

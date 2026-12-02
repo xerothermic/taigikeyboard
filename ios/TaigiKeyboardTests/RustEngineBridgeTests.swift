@@ -62,6 +62,12 @@ final class RustEngineBridgeTests: XCTestCase {
         // window `0..300` ms; "? " ends in punctuation.
         XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 0, fullWidth: false), ". ")
         XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 299, fullWidth: true), "。")
+        // A space already stood after the word before the first press: two
+        // spaces earn the period (`DOUBLE_SPACE_MAX_SPACES`), three do not.
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a  ", millisSincePlainSpace: 0, fullWidth: false), ". ")
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "台  ", millisSincePlainSpace: 0, fullWidth: true), "。")
+        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a   ", millisSincePlainSpace: 0, fullWidth: false))
+        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: ".  ", millisSincePlainSpace: 0, fullWidth: false))
         XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "? ", millisSincePlainSpace: 0, fullWidth: false))
         XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 300, fullWidth: false))
     }

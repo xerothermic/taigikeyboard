@@ -8,17 +8,20 @@ package com.siansiansu.taigikeyboard.engine.proto;
 /**
  * <pre>
  * `DoubleSpacePeriod` — what a second space press writes in place of the
- * first space: `. ` (half-width) or `。` (`full_width`, no space after it).
- * It earns one only when `millis_since_plain_space` is under the 300 ms
- * window and `text_before_caret` ends in one ASCII space after a letter,
- * number or combining mark — a code point, so a supplementary-plane Hanji and
- * POJ's U+0358 count; punctuation, emoji or a second space do not. Answers
- * `StringResult`; empty = write a plain space. Only the space and the code
- * point before it matter, so the platform sends a short tail of the context
- * (iOS two Characters, Android three UTF-16 units). The platform asks only when the
- * previous event wrote a plain space, nothing is selected and nothing is
- * composing (a composing space commits instead); English mode sends
- * `full_width` false.
+ * spaces before the caret: `. ` (half-width) or `。` (`full_width`, no space
+ * after it). It earns one only when `millis_since_plain_space` is under the
+ * 300 ms window and `text_before_caret` ends in one or two ASCII spaces after
+ * a letter, number or combining mark — a code point, so a supplementary-plane
+ * Hanji and POJ's U+0358 count; punctuation, emoji, a newline or a third space
+ * do not. Two spaces: one already stood after the word (the auto space after a
+ * pick, or one typed earlier) before the first press. Answers `StringResult`;
+ * empty = write a plain space. The platform deletes every trailing space of
+ * the text it sent before writing the answer, and sends a short tail of the
+ * context: the two spaces and the code point before them (iOS three
+ * Characters, Android four UTF-16 units). The platform asks only when the
+ * previous event was a space press that wrote a space (a plain one, or the one
+ * after the composition it committed) and nothing is selected; English mode
+ * sends `full_width` false.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.DoubleSpacePeriod}
@@ -217,17 +220,20 @@ public  final class DoubleSpacePeriod extends
   /**
    * <pre>
    * `DoubleSpacePeriod` — what a second space press writes in place of the
-   * first space: `. ` (half-width) or `。` (`full_width`, no space after it).
-   * It earns one only when `millis_since_plain_space` is under the 300 ms
-   * window and `text_before_caret` ends in one ASCII space after a letter,
-   * number or combining mark — a code point, so a supplementary-plane Hanji and
-   * POJ's U+0358 count; punctuation, emoji or a second space do not. Answers
-   * `StringResult`; empty = write a plain space. Only the space and the code
-   * point before it matter, so the platform sends a short tail of the context
-   * (iOS two Characters, Android three UTF-16 units). The platform asks only when the
-   * previous event wrote a plain space, nothing is selected and nothing is
-   * composing (a composing space commits instead); English mode sends
-   * `full_width` false.
+   * spaces before the caret: `. ` (half-width) or `。` (`full_width`, no space
+   * after it). It earns one only when `millis_since_plain_space` is under the
+   * 300 ms window and `text_before_caret` ends in one or two ASCII spaces after
+   * a letter, number or combining mark — a code point, so a supplementary-plane
+   * Hanji and POJ's U+0358 count; punctuation, emoji, a newline or a third space
+   * do not. Two spaces: one already stood after the word (the auto space after a
+   * pick, or one typed earlier) before the first press. Answers `StringResult`;
+   * empty = write a plain space. The platform deletes every trailing space of
+   * the text it sent before writing the answer, and sends a short tail of the
+   * context: the two spaces and the code point before them (iOS three
+   * Characters, Android four UTF-16 units). The platform asks only when the
+   * previous event was a space press that wrote a space (a plain one, or the one
+   * after the composition it committed) and nothing is selected; English mode
+   * sends `full_width` false.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.DoubleSpacePeriod}
