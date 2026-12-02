@@ -383,9 +383,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// Align with Android: skip autocomplete to preserve NextWord suggestions
-    /// when not composing and pressing space during NextWord.
+    /// when not composing and pressing space during NextWord. English has no
+    /// NextWord: its strip is refreshed, so that after a space it holds the
+    /// corrections of the word just finished and no longer its completions.
     private func shouldSkipAutocomplete(for action: KeyboardAction) -> Bool {
-        !composingManager.isComposing && action == .space
+        !composingManager.isComposing && action == .space && settings.inputMode != .english
     }
 
     // KeyboardKit entry for a candidate tap: English mode replaces the word before the caret, Taigi mode takes our path.
