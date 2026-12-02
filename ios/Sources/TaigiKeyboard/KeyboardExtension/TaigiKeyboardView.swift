@@ -24,8 +24,9 @@ struct TaigiKeyboardView: View {
     /// The layout's rows are split (`SplitKeyboardLayout`). One-handed docking is off meanwhile:
     /// the halves already sit at the edges.
     var isSplit: Bool
-    /// Where the letter keys report their frames for swipe typing; nil where no swipe is taken
-    /// (the theme preview). Used only while the Swipe Typing setting is on.
+    /// Where the letter keys report their frames for swipe typing and the space bar its frame for
+    /// the space-bar flick; nil where neither is taken (the theme preview). Used only while one of
+    /// the two settings is on.
     var swipeSurface: SwipeTypingSurface?
 
     @StateObject private var expandState = CandidateExpandState()
@@ -198,6 +199,12 @@ struct TaigiKeyboardView: View {
             // theme from the live colorScheme. Sizes / borders / shadows / font all come from
             // `settings.snapshot` (per-theme resolved) rather than separate @State mirrors.
             settingsRevision &+= 1
+            // A space-bar flick wrote the input mode from the controller (`SpaceFlickController`):
+            // the toolbar's selected mode follows, as it does for its own buttons.
+            if let swipeSurface, swipeSurface.needsInputModeSync {
+                swipeSurface.needsInputModeSync = false
+                currentInputMode = settings.inputMode
+            }
             // Best-effort in-process language sync. Apple only contracts didChangeNotification for
             // writes from this process, so the reliable cross-process re-read is the overlay's
             // .onAppear. Idempotent: an unchanged language leaves the store's didSet inert.
@@ -304,8 +311,11 @@ struct TaigiKeyboardView: View {
         isTPSLayout: Bool,
         oneHandedMode: OneHandedMode,
     ) -> some View {
-        // Swipe typing (experimental): nil while the setting is off, so the keys measure nothing.
-        let activeSwipeSurface = settings.isSwipeTypingEnabled ? swipeSurface : nil
+        // Swipe typing (experimental) measures the letter keys, the space-bar flick the space bar:
+        // nil while both settings are off, so the keys measure nothing.
+        let isSwipeTypingOn = settings.isSwipeTypingEnabled
+        let isSpaceFlickOn = settings.isSpaceFlickEnabled
+        let activeSwipeSurface = isSwipeTypingOn || isSpaceFlickOn ? swipeSurface : nil
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
             layout: layout,
@@ -337,8 +347,10 @@ struct TaigiKeyboardView: View {
             buttonView: { params in
                 let borderWidth = p.settings.keyBorderWidth
                 // The key's whole touch area (insets included), so the letter keys tile each row.
+                let reportsFrames = activeSwipeSurface != nil
                 let swipeFrames = SwipeTypingKeyFrameReporter(
-                    letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
+                    letter: reportsFrames && isSwipeTypingOn ? Self.swipeLetter(for: params.item.action) : nil,
+                    isSpaceBar: reportsFrames && isSpaceFlickOn && params.item.action == .space,
                 )
                 if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive

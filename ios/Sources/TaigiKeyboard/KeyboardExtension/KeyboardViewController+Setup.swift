@@ -238,6 +238,9 @@ extension KeyboardViewController {
         // The experimental Swipe Typing switch, from the host app or the in-keyboard settings panel.
         refreshSwipeTypingIfNeeded()
 
+        // The space-bar flick switch (on by default), from the same two places.
+        refreshSpaceFlickIfNeeded()
+
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled

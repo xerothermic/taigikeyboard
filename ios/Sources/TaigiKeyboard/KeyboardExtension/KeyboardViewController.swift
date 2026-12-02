@@ -65,6 +65,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let swipeTypingSurface = SwipeTypingSurface()
     var swipeTyping: SwipeTypingController?
 
+    /// Space-bar flick (English ↔ the Taigi mode used last): the touch watcher, which exists only
+    /// while the setting is on (`KeyboardViewController+SpaceFlick.swift`). It reads the space
+    /// bar's frame from `swipeTypingSurface`.
+    var spaceFlick: SpaceFlickController?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
