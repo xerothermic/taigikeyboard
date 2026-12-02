@@ -55,6 +55,20 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var plainSpaceUptime: TimeInterval?
     private var plainSpaceUptimeAtEventStart: TimeInterval?
 
+    /// Swipe typing (phase 0 spike): a touch has become a swipe across the letter keys
+    /// (`SwipeTypingController`). KeyboardKit still tracks that touch as a press of its start
+    /// key, so the character release it sends for the touch is swallowed, and long-press
+    /// callouts stay away (`TaigiCallouts.isSwipeTypingActive`).
+    private var isSwipeTypingActive = false
+    /// The swipe's touch has had its character release swallowed already.
+    private var hasSwallowedSwipeTypingRelease = false
+    /// Uptime until which one character release is still swallowed after the swipe's finger
+    /// lifted, or nil. KeyboardKit and the swipe recogniser see the same touch-up in no
+    /// guaranteed order, and KeyboardKit sends no release at all for a finger lifted far from
+    /// its key, so the swallow can neither wait for the release nor stay armed for long.
+    private var swipeTypingReleaseDeadline: TimeInterval?
+    private static let swipeTypingReleaseWindow: TimeInterval = 0.15
+
     /// Runs one user event — a key, a backspace repeat, a candidate tap, an
     /// emoji or symbol pick — as one host write.
     ///
@@ -195,6 +209,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
             return
         }
 
+        if swallowsReleaseForSwipeTyping(of: action) {
+            logger.debug("[SWIPE] swallowed release action=\(String(describing: action))")
+            return
+        }
+        performRelease(of: action)
+    }
+
+    /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
+    private func performRelease(of action: KeyboardAction) {
         var handled = false
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
@@ -217,7 +240,50 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if handled {
             return
         }
-        super.handle(gesture, on: action)
+        super.handle(.release, on: action)
+    }
+
+    // MARK: - Swipe Typing
+
+    /// A touch became a swipe: from now until `endSwipeTyping(typing:)` no key release types a
+    /// character and no long-press callout opens.
+    func beginSwipeTyping() {
+        isSwipeTypingActive = true
+        hasSwallowedSwipeTypingRelease = false
+        swipeTypingReleaseDeadline = nil
+        TaigiCallouts.isSwipeTypingActive = true
+    }
+
+    /// The swipe's finger lifted (or the swipe was abandoned, `letters` empty). Types `letters`
+    /// one by one through the same path as key taps, so the pre-edit, the candidates and the
+    /// shift state behave exactly as if they had been tapped.
+    func endSwipeTyping(typing letters: [String]) {
+        isSwipeTypingActive = false
+        TaigiCallouts.isSwipeTypingActive = false
+        swipeTypingReleaseDeadline = hasSwallowedSwipeTypingRelease
+            ? nil
+            : ProcessInfo.processInfo.systemUptime + Self.swipeTypingReleaseWindow
+        for letter in letters {
+            performRelease(of: .character(letter))
+        }
+    }
+
+    /// A new touch went down: a release that arrives from here on is its own.
+    func clearPendingSwipeTypingRelease() {
+        swipeTypingReleaseDeadline = nil
+    }
+
+    /// Whether this release is the one KeyboardKit sends for the touch that became a swipe —
+    /// its start key, or a callout character should a callout have opened after all.
+    private func swallowsReleaseForSwipeTyping(of action: KeyboardAction) -> Bool {
+        guard case .character = action else { return false }
+        if isSwipeTypingActive {
+            hasSwallowedSwipeTypingRelease = true
+            return true
+        }
+        guard let deadline = swipeTypingReleaseDeadline else { return false }
+        swipeTypingReleaseDeadline = nil
+        return ProcessInfo.processInfo.systemUptime <= deadline
     }
 
     /// Whether `action` writes nothing and moves no caret — shift and the

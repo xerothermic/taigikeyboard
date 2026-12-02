@@ -59,6 +59,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// (`KeyboardViewController+SplitKeyboard.swift`).
     var lastSplitGapFraction: CGFloat?
 
+    /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
+    /// the touch watcher, which exists only while the setting is on
+    /// (`KeyboardViewController+SwipeTyping.swift`).
+    let swipeTypingSurface = SwipeTypingSurface()
+    var swipeTyping: SwipeTypingController?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -222,6 +228,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             isSplit: splitGapFraction != nil,
+            swipeSurface: swipeTypingSurface,
         )
     }
 

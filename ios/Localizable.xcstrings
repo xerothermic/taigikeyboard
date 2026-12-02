@@ -4249,6 +4249,42 @@
         }
       }
     },
+    "i18n_settings_swipeTyping": {
+      "comment": "Toggle label (default off): experimental swipe typing, slide one finger across the letter keys instead of tapping them. Phase 0 only types the letters the finger passes over. iOS only. TL/POJ from the bundled dictionary (滑 ku̍t, 拍字 phah-jī as in feedbackSectionTitle, 試驗 tshì-giām); Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Typing (experimental)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なぞり入力（試験的）"
+          }
+        }
+      }
+    },
+    "i18n_settings_swipeTypingInfo": {
+      "comment": "Help text for the Swipe Typing toggle. TL/POJ from the bundled dictionary (指頭仔 tsíng-thâu-á, 字母 jī-bó, 滑 ku̍t, 經過 king-kuè, 拍 phah); pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimental. Slide a finger across the letter keys of a Tâi-lô or Pe̍h-ōe-jī keyboard to type in one stroke. For now it types every letter the finger passes over; it does not recognise words yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試験的な機能です。台羅・白話字キーボードの文字キーを指でなぞって入力します。現在は指が通った文字をそのまま入力するだけで、単語の認識はまだありません。"
+          }
+        }
+      }
+    },
     "i18n_settings_syllableSeparator": {
       "comment": "Picker label: how candidate / committed romanization separates syllables — the dictionary hyphen, a space, or nothing (tâi-uân / tâi uân / tâiuân); the neutral-tone -- becomes · under Space and None. Options: desktop.telexGuideHyphen, settings.syllableSeparatorSpace, settings.syllableSeparatorNone. All five platforms (host settings) plus the mobile keyboard settings overlay.",
       "extractionState": "manual",

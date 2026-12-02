@@ -241,6 +241,16 @@
       "scope": { "platforms": ["ios"], "surfaces": ["host"] },
       "values": { "hanji": "共齒盤分做兩爿，中央留空，予雙手較好揤。自動：齒盤夠闊的時才分開。", "tailo": "Kā khí-puânn pun tsò nn̄g-pîng, tiong-ng lâu khang, hōo siang-tshiú khah hó tshi̍h. Tsū-tōng: khí-puânn kàu khuah ê sî tsiah hun-khui.", "poj": "Kā khí-pôaⁿ pun chò nn̄g-pêng, tiong-ng lâu khang, hō͘ siang-chhiú khah hó chhi̍h. Chū-tōng: khí-pôaⁿ kàu khoah ê sî chiah hun-khui.", "en": "Splits the keys into a left and a right half with a gap in the middle, so both thumbs reach them on a wide screen such as an unfolded iPhone. Automatic splits only when the keyboard is wide and the screen close to square.", "ja": "キーを左右に分け、中央を空けて両手の親指で押しやすくします。自動：キーボードの幅が広く、画面が正方形に近いときだけ分割します。" }
     },
+    "swipeTyping": {
+      "comment": "Toggle label (default off): experimental swipe typing, slide one finger across the letter keys instead of tapping them. Phase 0 only types the letters the finger passes over. iOS only. TL/POJ from the bundled dictionary (滑 ku̍t, 拍字 phah-jī as in feedbackSectionTitle, 試驗 tshì-giām); Taigi wording pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "滑咧拍字（試驗）", "tailo": "Ku̍t leh phah-jī (tshì-giām)", "poj": "Ku̍t leh phah-jī (chhì-giām)", "en": "Swipe Typing (experimental)", "ja": "なぞり入力（試験的）" }
+    },
+    "swipeTypingInfo": {
+      "comment": "Help text for the Swipe Typing toggle. TL/POJ from the bundled dictionary (指頭仔 tsíng-thâu-á, 字母 jī-bó, 滑 ku̍t, 經過 king-kuè, 拍 phah); pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "試驗功能：指頭仔佇字母頂面滑過，就會拍出經過的字母。這馬猶袂認語詞。", "tailo": "Tshì-giām kong-lîng: tsíng-thâu-á tī jī-bó tíng-bīn ku̍t--kuè, tō ē phah-tshut king-kuè ê jī-bó. Tsit-má iáu bē jīn gí-sû.", "poj": "Chhì-giām kong-lêng: chéng-thâu-á tī jī-bó téng-bīn ku̍t--kòe, tō ē phah-chhut keng-kòe ê jī-bó. Chit-má iáu bē jīn gí-sû.", "en": "Experimental. Slide a finger across the letter keys of a Tâi-lô or Pe̍h-ōe-jī keyboard to type in one stroke. For now it types every letter the finger passes over; it does not recognise words yet.", "ja": "試験的な機能です。台羅・白話字キーボードの文字キーを指でなぞって入力します。現在は指が通った文字をそのまま入力するだけで、単語の認識はまだありません。" }
+    },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
