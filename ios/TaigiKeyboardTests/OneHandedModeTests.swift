@@ -39,4 +39,10 @@ final class OneHandedModeTests: XCTestCase {
         XCTAssertEqual(OneHandedMode.left.dockEdge, .left)
         XCTAssertEqual(OneHandedMode.right.dockEdge, .right)
     }
+
+    func testDisplayNameKey_reusesTheCalloutAndSidePanelLabels() {
+        XCTAssertEqual(OneHandedMode.off.displayNameKey, .keyboardOneHandedOff)
+        XCTAssertEqual(OneHandedMode.left.displayNameKey, .keyboardOneHandedLeft)
+        XCTAssertEqual(OneHandedMode.right.displayNameKey, .keyboardOneHandedRight)
+    }
 }
