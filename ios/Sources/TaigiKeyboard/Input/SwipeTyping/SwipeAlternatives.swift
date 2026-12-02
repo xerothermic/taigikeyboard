@@ -98,4 +98,15 @@ enum SwipeTypingText {
         guard let last = textBeforeCaret?.last, !last.isWhitespace else { return false }
         return !"([{<\"'\u{201C}\u{2018}-/@#".contains(last)
     }
+
+    /// Whether a swiped word gets the keyboard's own space after it: not when the text after
+    /// the caret already begins with a space, or with a mark that attaches to the word
+    /// (`word| next` stays one space apart, `(word|)` stays closed).
+    static func needsTrailingSpace(textAfterCaret: String?) -> Bool {
+        guard let next = textAfterCaret?.first else { return true }
+        if next.isNewline {
+            return true
+        }
+        return !next.isWhitespace && !".,!?;:)]}>\"'\u{201D}\u{2019}".contains(next)
+    }
 }

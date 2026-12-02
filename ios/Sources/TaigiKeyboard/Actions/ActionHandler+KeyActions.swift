@@ -177,6 +177,21 @@ extension ActionHandler {
     func handleSpaceAction() -> Bool {
         // English mode: correct an obvious typo, then insert the space directly
         if settings.inputMode == .english {
+            // The space the keyboard wrote itself after a swiped word or a pick is this
+            // press's space: nothing more is written (`word ` stays `word `, never `word  `).
+            // It stays ours for the next punctuation key, and counts as the first half of a
+            // double space, so a second press still writes the period.
+            let proxy = controllerContext.textDocumentProxy
+            if Self.spaceTakesOwnAutoSpace(
+                isOwnSpaceArmed: isAutoSpaceSwapArmed,
+                followsSpacePress: millisSincePlainSpace != nil,
+                textBeforeCaret: proxy.documentContextBeforeInput,
+                hasSelection: !(proxy.selectedText ?? "").isEmpty,
+            ) {
+                armAutoSpaceSwap()
+                notePlainSpace()
+                return true
+            }
             applyEnglishAutocorrection()
             insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: false)
             return true
@@ -212,6 +227,20 @@ extension ActionHandler {
             nextWordController.noteCharacterTypedOutsideComposition(period)
         }
         return true
+    }
+
+    /// Whether a Space press in English writes nothing because its space is already there: the
+    /// previous event ended in a space the keyboard added itself (after a swiped word or a
+    /// pick), that space is still right before the caret, and nothing is selected. A space the
+    /// user typed is never taken for it: only the keyboard's own write arms. Only the first
+    /// press is taken up; the one after it (`followsSpacePress`) is a double space.
+    static func spaceTakesOwnAutoSpace(
+        isOwnSpaceArmed: Bool,
+        followsSpacePress: Bool,
+        textBeforeCaret: String?,
+        hasSelection: Bool,
+    ) -> Bool {
+        isOwnSpaceArmed && !followsSpacePress && !hasSelection && textBeforeCaret?.last == " "
     }
 
     /// Writes a space, or — when the previous event was a space press that
