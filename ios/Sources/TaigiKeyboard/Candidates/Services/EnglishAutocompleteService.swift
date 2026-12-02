@@ -19,6 +19,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private let lexiconLock = NSLock()
     private var lexicon = EnglishUserLexicon.empty
 
+    /// Swipe typing: the other words the last swipe could have meant, offered in place of
+    /// corrections while the swiped word is still the one before the caret.
+    var swipeAlternatives: SwipeAlternativesStore?
+
     // MARK: - Initialization
 
     init(language: String = "en_US") {
@@ -59,6 +63,12 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let fragment = EnglishWordEdit.fragment(before: text)
         let word = fragment.word
         guard !word.isEmpty else { return [] }
+
+        // A swiped word comes with its space, so it is always a finished word here.
+        let swiped = fragment.isWordFinished ? swipeAlternatives?.alternatives(at: word) ?? [] : []
+        if !swiped.isEmpty {
+            return swiped.map { Self.suggestion($0, for: word) }
+        }
 
         let lexicon = currentLexicon()
         let isWordFinished = fragment.isWordFinished

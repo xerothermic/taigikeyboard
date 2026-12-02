@@ -1,11 +1,10 @@
-// Swipe typing, phase 0 (device spike): proves a swipe can be captured across the keys without
-// breaking taps, long-press callouts, the space drag, the split keyboard or one-handed mode.
-// There is no decoder yet — a swipe types the letter keys it passed through.
+// Swipe typing: captures a swipe across the letter keys without breaking taps, long-press
+// callouts, the space drag, the split keyboard or one-handed mode, and has it decoded into words.
 //
 // Flow: `SwipeTypingRecognizer` (touches) → `SwipeTypingTracker` (tap or swipe?) → on a swipe,
 // `ActionHandler.beginSwipeTyping()` keeps the start key from being typed and callouts away,
-// `SwipeTypingTrailView` draws the path, and on touch-up `ActionHandler.endSwipeTyping(typing:)`
-// types the letters through the normal character path.
+// `SwipeTypingTrailView` draws the path, and on touch-up `SwipeDecoder` matches the path against
+// the word list of the input mode and `ActionHandler.endSwipeTyping(_:)` writes the result.
 
 import UIKit
 
@@ -15,6 +14,8 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     struct Dependencies {
         /// Whether a swipe may start now (input mode, letter page); the panel state is the surface's.
         let isAllowed: () -> Bool
+        /// The word list swipes are decoded with now; nil where the input mode has none.
+        let lexiconKind: () -> SwipeLexiconStore.Kind?
         let actionHandler: () -> ActionHandler?
         /// The theme's key-text colour, for the trail.
         let trailColor: () -> UIColor
@@ -26,13 +27,15 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     private let dependencies: Dependencies
     private let recognizer = SwipeTypingRecognizer(target: nil, action: nil)
     private let trailView = SwipeTypingTrailView(frame: .zero)
+    private let lexicons = SwipeLexiconStore()
     private weak var hostView: UIView?
 
     private var tracker = SwipeTypingTracker()
     /// Samples of the tracked touch in the surface's coordinates: `[x, y, seconds since touch-down]`.
     private var samples: [[Double]] = []
     private var touchDownTime: TimeInterval = 0
-    /// Key frames as they were when the touch went down, for the recording.
+    /// Key frames as they were when the touch went down: what the path is decoded against, and
+    /// what the recording keeps.
     private var keyFramesAtTouchDown: [String: CGRect] = [:]
     /// `ActionHandler.beginSwipeTyping()` was called and its end is still owed.
     private var isSwipeOpen = false
@@ -47,6 +50,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     func install(in view: UIView) {
         hostView = view
         view.addGestureRecognizer(recognizer)
+        warmUpLexicon()
     }
 
     /// Stops watching and removes the trail; an open swipe ends without typing.
@@ -54,7 +58,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         recognizer.view?.removeGestureRecognizer(recognizer)
         trailView.removeFromSuperview()
         tracker.cancel()
-        closeSwipe(typing: [])
+        closeSwipe(.nothing)
         // Also when the action handler is already gone: the flag outlives every controller.
         TaigiCallouts.isSwipeTypingActive = false
     }
@@ -83,6 +87,8 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         guard isTracked else { return }
         touchDownTime = touch.timestamp
         keyFramesAtTouchDown = frames
+        // A no-op once the list is read; reads the new one after a change of input mode.
+        warmUpLexicon()
         appendSample(point, time: touch.timestamp)
     }
 
@@ -111,7 +117,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         if !keys.isEmpty {
             record(keys)
         }
-        closeSwipe(typing: keys)
+        closeSwipe(isSwipeOpen ? decode(passedKeys: keys) : .nothing)
         samples = []
         keyFramesAtTouchDown = [:]
     }
@@ -152,6 +158,10 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         }
         handler.beginSwipeTyping()
         isSwipeOpen = true
+        // TODO(swipe-typing): the start key's preview bubble (KeyboardKit's input callout) stays
+        // up for the whole swipe. It should be dismissed here, but the call that resets the
+        // input callout could not be confirmed for the binary-only KeyboardKit 11.3.2; a guessed
+        // name would break the build. Confirm it in Xcode, then hide the callout at this point.
 
         guard let hostView else { return }
         // KeyboardKit rebuilds the root view's subviews when it sets the keyboard view up again,
@@ -167,10 +177,30 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         }
     }
 
-    private func closeSwipe(typing keys: [String]) {
+    private func closeSwipe(_ result: SwipeTypingResult) {
         guard isSwipeOpen else { return }
         isSwipeOpen = false
-        dependencies.actionHandler()?.endSwipeTyping(typing: keys)
+        dependencies.actionHandler()?.endSwipeTyping(result)
+    }
+
+    /// What the finished swipe writes: the words its path decodes to on the keys as they were
+    /// at touch-down (`SwipeDecoder.result`).
+    private func decode(passedKeys keys: [String]) -> SwipeTypingResult {
+        guard !keys.isEmpty else { return .nothing }
+        let path = samples.compactMap { sample in
+            sample.count >= 2 ? CGPoint(x: sample[0], y: sample[1]) : nil
+        }
+        return SwipeDecoder.result(
+            passedKeys: keys,
+            path: path,
+            frames: keyFramesAtTouchDown,
+            lexicon: dependencies.lexiconKind().flatMap { lexicons.lexicon(for: $0) },
+        )
+    }
+
+    private func warmUpLexicon() {
+        guard let kind = dependencies.lexiconKind() else { return }
+        lexicons.warmUp(kind)
     }
 
     private func record(_ keys: [String]) {

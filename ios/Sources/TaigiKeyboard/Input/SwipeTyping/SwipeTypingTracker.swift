@@ -8,7 +8,7 @@ import Foundation
 /// Activation state machine of one touch.
 ///
 /// A touch may become a swipe only when it starts on a letter key while swiping is allowed (a
-/// Tâi-lô / Pe̍h-ōe-jī letter page, no panel open, no other finger down). It becomes one when the
+/// Tâi-lô / Pe̍h-ōe-jī / English letter page, no panel open, no other finger down). It becomes one when the
 /// finger enters a second letter key, far enough from where it went down, before the long-press
 /// delay; after that delay the touch belongs to the long-press callout. A second finger cancels.
 struct SwipeTypingTracker: Equatable {
@@ -151,12 +151,13 @@ enum SwipeTypingKeys {
             .key
     }
 
-    /// Whether swiping may start: only where letters compose Taigi romanization.
+    /// Whether swiping may start: on a letter page whose keys are Latin letters (Taigi
+    /// romanization or English), not on Bopomofo keys.
     static func isAllowed(inputMode: InputMode, isAlphabeticPage: Bool, isPanelOpen: Bool) -> Bool {
         guard isAlphabeticPage, !isPanelOpen else { return false }
         switch inputMode {
-        case .tl, .poj: return true
-        case .english, .tps: return false
+        case .tl, .poj, .english: return true
+        case .tps: return false
         }
     }
 }
