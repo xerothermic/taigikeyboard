@@ -199,10 +199,10 @@ final class SwipeTypingTests: XCTestCase {
         XCTAssertEqual(SwipeTypingKeys.key(at: Self.point(180), in: split), "d")
     }
 
-    func testSwipeTypingKeys_isAllowed_onlyOnATaigiRomanizationLetterPage() {
+    func testSwipeTypingKeys_isAllowed_onlyOnALatinLetterPage() {
         XCTAssertTrue(SwipeTypingKeys.isAllowed(inputMode: .tl, isAlphabeticPage: true, isPanelOpen: false))
         XCTAssertTrue(SwipeTypingKeys.isAllowed(inputMode: .poj, isAlphabeticPage: true, isPanelOpen: false))
-        XCTAssertFalse(SwipeTypingKeys.isAllowed(inputMode: .english, isAlphabeticPage: true, isPanelOpen: false))
+        XCTAssertTrue(SwipeTypingKeys.isAllowed(inputMode: .english, isAlphabeticPage: true, isPanelOpen: false))
         XCTAssertFalse(SwipeTypingKeys.isAllowed(inputMode: .tps, isAlphabeticPage: true, isPanelOpen: false))
         XCTAssertFalse(SwipeTypingKeys.isAllowed(inputMode: .tl, isAlphabeticPage: false, isPanelOpen: false))
         XCTAssertFalse(SwipeTypingKeys.isAllowed(inputMode: .tl, isAlphabeticPage: true, isPanelOpen: true))

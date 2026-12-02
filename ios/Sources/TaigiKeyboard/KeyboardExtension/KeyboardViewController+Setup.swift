@@ -175,9 +175,12 @@ extension KeyboardViewController {
         from service: any KeyboardKit.AutocompleteService,
         to handler: ActionHandler,
     ) {
-        handler.englishAutocorrector = service as? EnglishAutocompleteService
+        let englishService = service as? EnglishAutocompleteService
+        handler.englishAutocorrector = englishService
+        englishService?.swipeAlternatives = handler.swipeAlternatives
         guard let taigiService = service as? TaigiAutocompleteService else { return }
         taigiService.setComposingManager(handler.composingManager)
+        taigiService.swipeAlternatives = handler.swipeAlternatives
     }
 
     /// Re-read settings from App Group UserDefaults.
