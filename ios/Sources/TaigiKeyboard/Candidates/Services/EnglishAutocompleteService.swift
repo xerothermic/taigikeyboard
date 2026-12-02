@@ -30,11 +30,12 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Private Helpers
 
     // Completions first; spelling guesses only when there are none. Three suggestions max either way.
+    // The word is the one a pick replaces (`EnglishWordEdit`), shown in the case it was typed in.
     private func getSuggestions(for text: String) -> [AutocompleteSuggestion] {
-        let currentWord = Self.extractCurrentWord(from: text)
+        let currentWord = EnglishWordEdit.fragment(before: text).word
         guard !currentWord.isEmpty else { return [] }
 
-        var suggestions: [AutocompleteSuggestion] = []
+        var words: [String] = []
 
         let range = NSRange(0 ..< currentWord.utf16.count)
         if let completions = checker.completions(
@@ -42,12 +43,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             in: currentWord,
             language: language,
         ) {
-            suggestions = completions.prefix(3).map { completion in
-                AutocompleteSuggestion(text: completion)
-            }
+            words = completions
         }
 
-        if suggestions.isEmpty {
+        if words.isEmpty {
             let misspelledRange = checker.rangeOfMisspelledWord(
                 in: currentWord,
                 range: range,
@@ -62,26 +61,24 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
                     in: currentWord,
                     language: language,
                 ) {
-                    suggestions = guesses.prefix(3).map { guess in
-                        AutocompleteSuggestion(text: guess)
-                    }
+                    words = guesses
                 }
             }
         }
 
-        return suggestions
+        return words.prefix(3).map { word in
+            Self.suggestion(EnglishWordEdit.matchingCase(word, typed: currentWord), for: currentWord)
+        }
     }
 
-    /// The word being typed at the end of `text`: what follows the last whitespace or `.,!?;:`
-    /// once trailing whitespace is dropped. Apostrophe and hyphen do not split, so `don't` stays
-    /// one token.
-    /// CROSS-PLATFORM INVARIANT — mirrors Android `EnglishAutocompleteService.extractCurrentWord`.
-    static func extractCurrentWord(from text: String) -> String {
-        let word = text.reversed()
-            .drop(while: { $0.isWhitespace })
-            .prefix(while: { !$0.isWhitespace && !wordSeparators.contains($0) })
-        return String(word.reversed())
+    /// A suggestion that names the word it was made for, so that a tap replaces that word and
+    /// no other (`ActionHandler.writeEnglishPick`).
+    static func suggestion(_ text: String, for word: String) -> AutocompleteSuggestion {
+        AutocompleteSuggestion(
+            text: text,
+            title: text,
+            subtitle: nil,
+            additionalInfo: [EnglishWordEdit.wordInfoKey: word],
+        )
     }
-
-    private static let wordSeparators: Set<Character> = [".", ",", "!", "?", ";", ":"]
 }
