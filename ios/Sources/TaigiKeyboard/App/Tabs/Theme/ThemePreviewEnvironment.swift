@@ -62,6 +62,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         base.lastTaigiInputMode
     }
 
+    /// The preview takes no swipes.
+    var isSwipeTypingEnabled: Bool {
+        false
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

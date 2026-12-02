@@ -104,6 +104,8 @@ final class SharedSettings {
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
+    /// Experimental (phase 0 capture spike), iOS only so far.
+    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -635,6 +637,15 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSpaceFlickEnabledKey) }
     }
 
+    // MARK: - Swipe typing
+
+    /// Experimental swipe typing: a finger slid across the letter keys of a Tâi-lô / Pe̍h-ōe-jī
+    /// keyboard types the letters it passes over (`SwipeTypingController`). Off by default.
+    var isSwipeTypingEnabled: Bool {
+        get { userDefaults.value(for: Self.isSwipeTypingEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
@@ -986,6 +997,7 @@ final class SharedSettings {
         keyboardToolbarAction = .dismiss
         splitKeyboardMode = .never
         isSpaceFlickEnabled = false
+        isSwipeTypingEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
