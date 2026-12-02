@@ -108,6 +108,48 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         XCTAssertFalse(spaceTakesOwnAutoSpace(hasSelection: true))
     }
 
+    // MARK: - Auto-capitalisation
+
+    private func startsCapitalized(_ before: String?, _ type: UITextAutocapitalizationType? = .sentences) -> Bool {
+        ActionHandler.englishStartsCapitalized(textBeforeCaret: before, autocapitalizationType: type)
+    }
+
+    func testEnglishStartsCapitalized_atTheStartOfTheTextOrALine() {
+        XCTAssertTrue(startsCapitalized(nil))
+        XCTAssertTrue(startsCapitalized(""))
+        XCTAssertTrue(startsCapitalized("   "))
+        XCTAssertTrue(startsCapitalized("hello\n"))
+        XCTAssertTrue(startsCapitalized("hello\n  "))
+        XCTAssertTrue(startsCapitalized(nil, nil), "a field that names no capitalisation takes sentences")
+    }
+
+    /// Also after the period a double space wrote (`word. `), which no key typed.
+    func testEnglishStartsCapitalized_afterTheEndOfASentenceAndASpace() {
+        XCTAssertTrue(startsCapitalized("It leaves as is. "))
+        XCTAssertTrue(startsCapitalized("Really? "))
+        XCTAssertTrue(startsCapitalized("No!  "))
+        XCTAssertTrue(startsCapitalized("He said \u{201C}no.\u{201D} "))
+        XCTAssertTrue(startsCapitalized("(See below.) "))
+    }
+
+    func testEnglishStartsCapitalized_notInsideASentence() {
+        XCTAssertFalse(startsCapitalized("hello "))
+        XCTAssertFalse(startsCapitalized("hello, "))
+        XCTAssertFalse(startsCapitalized("hello."), "no space yet: `e.g.`, a URL")
+        XCTAssertFalse(startsCapitalized("H"), "Shift is spent after one letter")
+        XCTAssertFalse(startsCapitalized("It leaves as is. I"))
+        XCTAssertFalse(startsCapitalized("(hello) "))
+    }
+
+    func testEnglishStartsCapitalized_followsTheFieldsCapitalisation() {
+        XCTAssertFalse(startsCapitalized("", UITextAutocapitalizationType.none))
+        XCTAssertFalse(startsCapitalized("Hello. ", UITextAutocapitalizationType.none))
+        XCTAssertTrue(startsCapitalized("hello ", .words))
+        XCTAssertTrue(startsCapitalized("", .words))
+        XCTAssertFalse(startsCapitalized("hello", .words))
+        XCTAssertTrue(startsCapitalized("HELLO", .allCharacters))
+    }
+
     // MARK: - Auto-correction gate
 
     func testAllowsEnglishAutocorrection_inOrdinaryTextFields() {

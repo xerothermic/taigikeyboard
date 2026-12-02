@@ -236,6 +236,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                     TraceContext.with(TraceId.next()) {
                         logger.debug("[INPUT] fn=handle gesture=repeatPress action=\(String(describing: action))")
                         performInputEvent { _ = handleBackspaceAction() }
+                        syncEnglishKeyboardCase()
                     }
                 }
                 return
@@ -276,6 +277,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 if Self.keepsAutoSpaceArm(action) {
                     retainAutoSpaceArm()
                 }
+            }
+            if handled {
+                syncEnglishKeyboardCase()
             }
             if handled, !shouldSkipAutocomplete(for: action) {
                 keyboardController?.performAutocomplete()
@@ -455,6 +459,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             // A swipe alternative took the swiped word's place: the word is offered in turn.
             // Any other pick ends the swipe's alternatives.
             swipeAlternatives.current = swipeAlternatives.current?.picking(suggestion.text, anchor: suggestion.text)
+            syncEnglishKeyboardCase()
             keyboardController?.performAutocomplete()
             return
         }
@@ -555,6 +560,76 @@ public class ActionHandler: StandardKeyboardActionHandler {
         default:
             return true
         }
+    }
+
+    // MARK: - English Auto-capitalization
+
+    /// English, after an event of the keyboard's own that wrote to the document (a key, a
+    /// swiped word, a pick): Shift follows the text now before the caret, so the next letter or
+    /// swipe starts a sentence with a capital and nothing else does. These events never reach
+    /// KeyboardKit's `tryChangeKeyboardCase`, and the host's text-change callback, the only
+    /// other thing that sets the case, comes after the next key of a fast typist, or not at
+    /// all. Auto-capitalisation off and Caps Lock are left alone.
+    func syncEnglishKeyboardCase() {
+        guard settings.inputMode == .english,
+              keyboardContext.settings.isAutocapitalizationEnabled,
+              keyboardContext.keyboardCase != .capsLocked
+        else { return }
+        let proxy = controllerContext.textDocumentProxy
+        // A host that reports no text (an empty field, or one that never tells) is left to
+        // KeyboardKit: "no text" must not capitalise every letter there.
+        guard let textBeforeCaret = proxy.documentContextBeforeInput else { return }
+        let startsCapitalized = Self.englishStartsCapitalized(
+            textBeforeCaret: textBeforeCaret,
+            autocapitalizationType: proxy.autocapitalizationType,
+        )
+        let wanted: Keyboard.KeyboardCase = startsCapitalized ? .uppercased : .lowercased
+        if keyboardContext.keyboardCase != wanted {
+            keyboardContext.keyboardCase = wanted
+            logger.debug("[AUTOCAP][SYNC] english keyboardCase=\(String(describing: wanted))")
+        }
+    }
+
+    /// Whether the next English letter is a capital, as the system keyboard decides it from the
+    /// text before the caret and the field's capitalisation (sentences when it names none):
+    /// - sentences: at the start of the text or of a line, and after `.`, `!` or `?` (and any
+    ///   closing quote or bracket) followed by whitespace;
+    /// - words: at the start of the text and after whitespace;
+    /// - all characters: always; none: never.
+    static func englishStartsCapitalized(
+        textBeforeCaret: String?,
+        autocapitalizationType: UITextAutocapitalizationType?,
+    ) -> Bool {
+        let text = textBeforeCaret ?? ""
+        switch autocapitalizationType ?? .sentences {
+        case .none:
+            return false
+        case .allCharacters:
+            return true
+        case .words:
+            return text.last?.isWhitespace ?? true
+        case .sentences:
+            return startsSentence(after: text)
+        @unknown default:
+            return startsSentence(after: text)
+        }
+    }
+
+    private static func startsSentence(after text: String) -> Bool {
+        guard let last = text.last else { return true }
+        guard last.isWhitespace else { return false }
+        var rest = Substring(text)
+        while let character = rest.last, character.isWhitespace {
+            if character.isNewline {
+                return true
+            }
+            rest.removeLast()
+        }
+        while let character = rest.last, "\"')]}\u{201D}\u{2019}".contains(character) {
+            rest.removeLast()
+        }
+        guard let end = rest.last else { return true }
+        return ".!?".contains(end)
     }
 
     override public func handle(_ action: KeyboardAction) {

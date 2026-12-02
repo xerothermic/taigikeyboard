@@ -55,6 +55,7 @@ extension ActionHandler {
         if keyboardContext.keyboardCase == .uppercased {
             keyboardContext.keyboardCase = .lowercased
         }
+        syncEnglishKeyboardCase()
         swipeAlternatives.current = SwipeAlternatives(words: cased, anchor: best)
         keyboardController?.performAutocomplete()
     }
