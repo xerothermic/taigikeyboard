@@ -8,24 +8,21 @@ use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 /// A second space this soon after a plain space is a double space.
 const DOUBLE_SPACE_WINDOW_MS: i64 = 300;
 
-/// The most ASCII spaces a double space replaces: its own first press, and one
-/// space that already stood after the word (the keyboard's auto space after a
-/// pick, a correction or a swiped word, or one typed earlier).
-///
-/// CROSS-PLATFORM INVARIANT: the caller deletes every trailing space of the
-/// text it passed before writing the answer, so its lookbehind must hold this
-/// many spaces and the code point before them (iOS
-/// `ActionHandler.doubleSpaceLookbehind`, Android
-/// `TextInputKeyHandler.DOUBLE_SPACE_LOOKBEHIND`).
-const DOUBLE_SPACE_MAX_SPACES: usize = 2;
-
 /// What a double space writes in place of the spaces before the caret, or
 /// `None` when it writes a plain space: the press must come under
 /// [`DOUBLE_SPACE_WINDOW_MS`] after the plain one, and `text_before_caret`
-/// must end in one to [`DOUBLE_SPACE_MAX_SPACES`] ASCII spaces after a letter,
-/// number or combining mark (a code point, so a supplementary-plane Hanji and
-/// POJ's U+0358 both count; punctuation, emoji, a newline or more spaces do
-/// not). Full width writes `。` with no space; half width writes `. `.
+/// must end in one or more ASCII spaces after a letter, number or combining
+/// mark (a code point, so a supplementary-plane Hanji and POJ's U+0358 both
+/// count; punctuation, emoji and a newline do not). However many spaces: its
+/// own first press, and every space that already stood after the word (the
+/// keyboard's auto space after a pick, a correction or a swiped word, or
+/// spaces typed earlier). Full width writes `。` with no space; half width
+/// writes `. `.
+///
+/// CROSS-PLATFORM INVARIANT: the caller deletes every trailing space before
+/// the caret before writing the answer, so the text it passes must hold them
+/// all and the code point before them (iOS `ActionHandler.doubleSpaceTail`,
+/// Android `doubleSpaceTail`).
 pub(crate) fn double_space_period(
     text_before_caret: &str,
     millis_since_plain_space: i64,
@@ -35,8 +32,7 @@ pub(crate) fn double_space_period(
         return None;
     }
     let word = text_before_caret.trim_end_matches(' ');
-    let spaces = text_before_caret.len() - word.len();
-    if !(1..=DOUBLE_SPACE_MAX_SPACES).contains(&spaces) {
+    if word.len() == text_before_caret.len() {
         return None;
     }
     let previous = word.chars().next_back()?;

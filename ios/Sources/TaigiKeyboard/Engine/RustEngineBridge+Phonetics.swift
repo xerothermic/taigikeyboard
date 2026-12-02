@@ -63,7 +63,7 @@ public extension RustEngineBridge {
         return boolDispatch(method: .isSpacedPunctuation(payload), op: "isSpacedPunctuation")
     }
 
-    /// What a second space press writes in place of the one or two spaces
+    /// What a second space press writes in place of the spaces
     /// `textBeforeCaret` ends in (`. ` or `。`), or nil for a plain space — the
     /// engine's rule and window. Nil when the engine fails: a plain space.
     static func doubleSpacePeriod(textBeforeCaret: String, millisSincePlainSpace: Int64, fullWidth: Bool) -> String? {

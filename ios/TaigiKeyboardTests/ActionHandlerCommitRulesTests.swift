@@ -43,12 +43,15 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
 
     /// trace: `ActionHandler.doubleSpaceTrailingSpaces` — the spaces the period
     /// replaces: "a " one (the first press), "a  " two (a space already after
-    /// the word, then the first press), so `word  ` becomes `word. `. U+3000
-    /// and a newline are not ASCII spaces. Mirrors Android
+    /// the word, then the first press), and every one of a longer run, so
+    /// `word     ` becomes `word. `. U+3000 and a newline are not ASCII
+    /// spaces. Mirrors Android
     /// `doubleSpaceTrailingSpaces counts the ASCII spaces the text ends in`.
     func testDoubleSpaceTrailingSpaces_countsTheASCIISpacesTheTextEndsIn() {
         XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a "), 1)
         XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a  "), 2)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "word     "), 5)
+        XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a" + String(repeating: " ", count: 200)), 200)
         XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "\u{20895}  "), 2)
         XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "ab"), 0)
         XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: ""), 0)
@@ -56,11 +59,19 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
         XCTAssertEqual(ActionHandler.doubleSpaceTrailingSpaces(in: "a\n "), 1)
     }
 
-    /// The lookbehind holds the two spaces the engine may replace and the
-    /// Character before them, so the whole of `word  ` 's tail reaches the rule.
-    func testDoubleSpaceLookbehind_holdsTwoSpacesAndTheCharacterBeforeThem() {
-        XCTAssertEqual(String("word  ".suffix(ActionHandler.doubleSpaceLookbehind)), "d  ")
-        XCTAssertEqual(String("o\u{0358}  ".suffix(ActionHandler.doubleSpaceLookbehind)), "o\u{0358}  ")
+    /// The tail holds every trailing space and the whole Character before
+    /// them, however many spaces, so the rule sees what the period follows.
+    /// Mirrors Android `doubleSpaceTail holds every trailing space and the
+    /// code point before them`.
+    func testDoubleSpaceTail_holdsEveryTrailingSpaceAndTheCharacterBeforeThem() {
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "word "), "d ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "word     "), "d     ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "o\u{0358}  "), "o\u{0358}  ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "a\u{20895}   "), "\u{20895}   ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "word.   "), ".   ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "   "), "   ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "word"), "d")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: ""), "")
     }
 
     // MARK: - Auto-space verdict (the §42 refactor's shared predicate)

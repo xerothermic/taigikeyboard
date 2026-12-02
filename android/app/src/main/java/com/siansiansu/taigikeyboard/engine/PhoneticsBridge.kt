@@ -92,7 +92,7 @@ fun RustEngineBridge.isSpacedPunctuation(text: String): Boolean {
 }
 
 /**
- * What a second space press writes in place of the one or two spaces
+ * What a second space press writes in place of the spaces
  * [textBeforeCaret] ends in (`. ` or `。`), or null for a plain space — the
  * engine's rule and window. Null when the engine fails: a plain space.
  */

@@ -158,18 +158,18 @@ public nonisolated struct Taigi_Engine_IsSpacedPunctuation: Sendable {
 /// `DoubleSpacePeriod` — what a second space press writes in place of the
 /// spaces before the caret: `. ` (half-width) or `。` (`full_width`, no space
 /// after it). It earns one only when `millis_since_plain_space` is under the
-/// 300 ms window and `text_before_caret` ends in one or two ASCII spaces after
+/// 300 ms window and `text_before_caret` ends in one or more ASCII spaces after
 /// a letter, number or combining mark — a code point, so a supplementary-plane
-/// Hanji and POJ's U+0358 count; punctuation, emoji, a newline or a third space
-/// do not. Two spaces: one already stood after the word (the auto space after a
-/// pick, or one typed earlier) before the first press. Answers `StringResult`;
-/// empty = write a plain space. The platform deletes every trailing space of
-/// the text it sent before writing the answer, and sends a short tail of the
-/// context: the two spaces and the code point before them (iOS three
-/// Characters, Android four UTF-16 units). The platform asks only when the
-/// previous event was a space press that wrote a space (a plain one, or the one
-/// after the composition it committed) and nothing is selected; English mode
-/// sends `full_width` false.
+/// Hanji and POJ's U+0358 count; punctuation, emoji and a newline do not.
+/// However many spaces: all but the last stood after the word (the auto space
+/// after a pick, or spaces typed earlier) before the first press. Answers
+/// `StringResult`; empty = write a plain space. The platform deletes every
+/// trailing space before the caret before writing the answer, and sends the
+/// tail of the context that holds them all: the spaces and the code point
+/// before them (iOS one Character, Android two UTF-16 units). The platform
+/// asks only when the previous event was a space press that wrote a space (a
+/// plain one, or the one after the composition it committed) and nothing is
+/// selected; English mode sends `full_width` false.
 public nonisolated struct Taigi_Engine_DoubleSpacePeriod: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
