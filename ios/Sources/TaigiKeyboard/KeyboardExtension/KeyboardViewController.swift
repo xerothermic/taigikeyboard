@@ -54,6 +54,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// `syncSettings()` (the in-keyboard picker already goes through it).
     var lastCandidateDisplayMode: CandidateDisplayMode?
 
+    /// Gap of the split keyboard the current layout was built with; nil = whole rows. The split
+    /// is baked into the layout; `refreshSplitKeyboardIfNeeded()` re-renders when it changes
+    /// (`KeyboardViewController+SplitKeyboard.swift`).
+    var lastSplitGapFraction: CGFloat?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -124,6 +129,14 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         setupKeyboardCaseProtection()
     }
 
+    // MARK: - Size Changes
+
+    /// Fold / unfold and rotation resize the keyboard; the split keyboard follows the new width.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        refreshSplitKeyboardIfNeeded()
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         // Before KeyboardKit syncs its context, so the first frame already renders in the
         // theme's forced appearance.
@@ -172,7 +185,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         composingManager: ComposingManager,
     ) -> some View {
         let layoutService = CustomLayoutService()
-        let layout = layoutService.keyboardLayout(for: state.keyboardContext)
+        let splitGapFraction = lastSplitGapFraction
+        let layout = layoutService.keyboardLayout(for: state.keyboardContext, splitGapFraction: splitGapFraction)
 
         return TaigiKeyboardView(
             settings: keyboardSettings,
@@ -198,6 +212,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 // rows (§44), so the open list is fetched again, not repainted.
                 performAutocomplete()
             },
+            isSplit: splitGapFraction != nil,
         )
     }
 
