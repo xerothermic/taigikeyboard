@@ -9,8 +9,9 @@ import Foundation
 /// a frequency and only for a whole word. This list adds the likely words a slip of a finger
 /// away (`corrections`), the likely words a typed beginning leads to (`completions`), also when
 /// the beginning itself has a slip in it (`continuations`), and the rarity `EnglishTypoModel`
-/// ranks every guess with. The list holds lowercase words of plain letters only, a few of them
-/// misspellings: the caller keeps the words the checker accepts.
+/// ranks every guess with. The list holds lowercase words of plain letters and the contractions
+/// as they are written (`don't`, `I'm`), which a word typed without its apostrophe is a cheap
+/// slip of. A few of the words are misspellings: the caller keeps the words the checker accepts.
 struct EnglishWordFrequencies {
     static let empty = EnglishWordFrequencies(countedLines: "")
 
@@ -39,7 +40,9 @@ struct EnglishWordFrequencies {
     static let continuationMinimumLength = 3
 
     private struct Entry {
+        /// As the list writes it (`I'm`).
         let word: String
+        /// Lowercased, the apostrophe included.
         let letters: [Character]
         /// 0 for the most common word of the list to 1 for the rarest, on a log scale.
         let rarity: Double
@@ -54,17 +57,17 @@ struct EnglishWordFrequencies {
     }
 
     /// A list read from `word<TAB>count` lines; `#` lines are comments, lines that do not
-    /// parse are left out, and a word listed twice keeps its higher count.
+    /// parse are left out, and a word listed twice (whatever its case) keeps its higher count.
     init(countedLines text: String) {
         var counted: [(word: String, count: Double)] = []
         for line in text.split(whereSeparator: \.isNewline) where !line.hasPrefix("#") {
             let fields = line.split(separator: "\t")
             guard fields.count == 2, let count = Double(fields[1]), count > 0 else { continue }
-            counted.append((word: fields[0].lowercased(), count: count))
+            counted.append((word: String(fields[0]), count: count))
         }
         counted.sort { $0.count > $1.count }
         var listed: Set<String> = []
-        counted = counted.filter { listed.insert($0.word).inserted }
+        counted = counted.filter { listed.insert($0.word.lowercased()).inserted }
         let top = counted.first?.count ?? 1
         let span = log(top / (counted.last?.count ?? 1))
 
@@ -72,8 +75,9 @@ struct EnglishWordFrequencies {
         var rarities: [String: Double] = [:]
         for item in counted {
             let rarity = span > 0 ? log(top / item.count) / span : 0
-            entries.append(Entry(word: item.word, letters: Array(item.word), rarity: rarity))
-            rarities[item.word] = rarity
+            let key = item.word.lowercased()
+            entries.append(Entry(word: item.word, letters: Array(key), rarity: rarity))
+            rarities[key] = rarity
         }
         self.entries = entries
         self.rarities = rarities

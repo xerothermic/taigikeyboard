@@ -40,6 +40,19 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertNil(list.rarity(of: "taigi"))
     }
 
+    /// A contraction is offered as it is written and found whatever the case; typed without
+    /// its apostrophe it is the cheapest slip there is.
+    func testContractions_areOfferedAsWrittenForTheWordWithoutItsApostrophe() {
+        let contractions = EnglishWordFrequencies(countedLines: "in\t900\nI'm\t500\ndon't\t400\ndone\t300\nim\t1\n")
+
+        XCTAssertEqual(contractions.corrections(for: "im", limit: 1), ["I'm"])
+        XCTAssertEqual(contractions.corrections(for: "dont", limit: 2), ["don't", "done"])
+        XCTAssertEqual(contractions.completions(of: "do", limit: 2), ["don't", "done"])
+        XCTAssertEqual(contractions.completions(of: "i", limit: 2), ["in", "I'm"])
+        XCTAssertNotNil(contractions.rarity(of: "I'm"))
+        XCTAssertEqual(contractions.rarity(of: "i'm"), contractions.rarity(of: "I'M"))
+    }
+
     // MARK: - Completions
 
     func testCompletions_theWordsThePrefixBeginsMostCommonFirst() {
@@ -91,5 +104,8 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(bundled.corrections(for: "teh", limit: 1), ["the"])
         XCTAssertEqual(bundled.continuations(ofMistyped: "keybp", limit: 1), ["keyboard"])
         XCTAssertEqual(bundled.completions(of: "th", limit: 1), ["the"])
+        XCTAssertEqual(bundled.corrections(for: "dont", limit: 1), ["don't"])
+        XCTAssertEqual(bundled.corrections(for: "im", limit: 1), ["I'm"])
+        XCTAssertEqual(bundled.corrections(for: "youre", limit: 1), ["you're"])
     }
 }
