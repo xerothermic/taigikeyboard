@@ -576,6 +576,19 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.keyboardToolbarActionKey) }
     }
 
+    /// A pick of a mode in any picker (the long-press callout, the side panel, the keyboard
+    /// settings panel, the Settings tab). A side also becomes the toolbar button's action; `.off`
+    /// leaves the action unchanged. Writes only changed values: every App Group write also fires
+    /// `didChangeNotification` → `syncSettings()`.
+    func selectOneHandedMode(_ mode: OneHandedMode) {
+        if oneHandedMode != mode {
+            oneHandedMode = mode
+        }
+        if let action = KeyboardToolbarAction(mode: mode), keyboardToolbarAction != action {
+            keyboardToolbarAction = action
+        }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
