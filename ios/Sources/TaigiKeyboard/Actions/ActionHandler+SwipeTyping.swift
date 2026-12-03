@@ -20,11 +20,20 @@ extension ActionHandler {
 
     /// Taigi: the word's letters go into the pre-edit through the same path as key taps, so the
     /// engine's candidates, the shift state and next-word clearing behave as if it had been
-    /// tapped. The alternatives hold while the pre-edit stays as the swipe left it.
+    /// tapped. The alternatives hold while the pre-edit stays as the swipe left it, and a
+    /// Backspace pressed next takes the swiped letters out of it (`takeBackSwipedText`).
     private func writeSwipedTaigiWord(_ best: String, alternatives words: [String]) {
+        let rawInputBefore = composingManager.rawInput
         for letter in best {
             performRelease(of: .character(String(letter)))
         }
+        // After the last letter's event: the next event is the one that may take the swipe back.
+        noteSwipedText(
+            composingManager.isComposing
+                ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
+                : nil,
+            keepsArmBefore: false,
+        )
         swipeAlternatives.current = SwipeAlternatives(words: words, anchor: composingManager.rawInput)
         if swipeAlternatives.current != nil {
             keyboardController?.performAutocomplete()
@@ -35,7 +44,8 @@ extension ActionHandler {
     /// before it when it would run into the text there, and the keyboard's own space after it
     /// (as after a pick; the next punctuation key swaps with it, a Space press is taken up by
     /// it) unless the text after the caret already spaces it. The alternatives hold while
-    /// the word is still the one before the caret (`EnglishAutocompleteService`).
+    /// the word is still the one before the caret (`EnglishAutocompleteService`). A Backspace
+    /// pressed next takes the word and the spaces written with it back (`takeBackSwipedText`).
     private func writeSwipedEnglishWords(_ words: [String]) {
         let letterCase = keyboardContext.keyboardCase.asLetterCase
         let cased = words.map { SwipeTypingText.cased($0, as: letterCase) }
@@ -43,12 +53,23 @@ extension ActionHandler {
         TraceContext.with(TraceId.next()) {
             performInputEvent {
                 let proxy = controllerContext.textDocumentProxy
-                if SwipeTypingText.needsLeadingSpace(textBeforeCaret: proxy.documentContextBeforeInput) {
+                let hasLeadingSpace = SwipeTypingText.needsLeadingSpace(
+                    textBeforeCaret: proxy.documentContextBeforeInput,
+                )
+                if hasLeadingSpace {
                     hostText.insert(" ")
                 }
                 hostText.insert(best)
-                let textAfterCaret = proxy.documentContextAfterInput
-                appendAutoSpace(ifEarned: SwipeTypingText.needsTrailingSpace(textAfterCaret: textAfterCaret))
+                let hasTrailingSpace = SwipeTypingText.needsTrailingSpace(
+                    textAfterCaret: proxy.documentContextAfterInput,
+                )
+                appendAutoSpace(ifEarned: hasTrailingSpace)
+                let swiped = SwipedText.written(
+                    word: best,
+                    hasLeadingSpace: hasLeadingSpace,
+                    hasTrailingSpace: hasTrailingSpace,
+                )
+                noteSwipedText(swiped, keepsArmBefore: !hasLeadingSpace)
             }
         }
         // Reset single-shift (preserve Caps Lock), as a typed letter does.
@@ -74,8 +95,10 @@ extension ActionHandler {
         }
         TraceContext.with(TraceId.next()) {
             performInputEvent {
+                // One letter at a time, not `handleBackspaceAction`: right after the swipe that
+                // would take the whole swipe back on the first call.
                 for _ in 0 ..< current.word.count where composingManager.isComposing {
-                    _ = handleBackspaceAction()
+                    composingManager.deleteBackward()
                 }
                 for letter in pick {
                     _ = handleCharacterInput(String(letter))
