@@ -67,9 +67,13 @@ Intentional today:
 - Settings UI: SwiftUI `Form` + SF Symbols on iOS; the `ui/components/` row kit + `TaigiIcons` on Android; native toggle colours on each (`ui-style-guide.md` § Switch / Toggle).
 - Committed-text deletion: Android sends a raw key only to `TYPE_NULL` editors (`android-guidelines.md` §5); iOS always uses `deleteBackward()`.
 - Default keyboard font: iOS `system`, Android `openHuninn` — iOS bundles rare-character fonts Android does not (maintainer 2026-10-12).
-- Spacebar: iOS long-press drags the cursor (KeyboardKit); Android horizontal swipe moves the cursor and long-press opens the IME picker (Gboard / FlorisBoard convention). While composing, the Android spacebar ignores the swipe.
+- Spacebar: iOS long-press drags the cursor (KeyboardKit), and a quick left or right flick switches between English and the Taigi input mode used last (Flick Space Bar to Switch EN / Taigi, off by default); Android horizontal swipe moves the cursor and long-press opens the IME picker (Gboard / FlorisBoard convention), so it has no flick yet (pending, below). While composing, the Android spacebar ignores the swipe and the iOS one ignores the flick.
 - Layout conventions: Android English bottom row carries `,` `.` and the number row has fraction / superscript popups; iOS symbols bottom row has the emoji key where Android has the numeric-pad key. Letter-page bottom rows with a `,` key put it after the emoji key on iOS (`123 😊 ,`, the iOS keyboard's emoji-next-to-123 slot) and before it on Android (`?123 , 😊`, Gboard's order); custom layouts keep the same stored order and each platform renders its own.
 - Feedback and pickers: Settings reset gives a haptic on iOS and nothing on Android (a failure toast only); a dictionary search result opens an action sheet on iOS, expands inline on Android.
+
+Pending today (the feature ships on one mobile platform and the other is to follow; when it does, it becomes an `INVARIANT_*` entry in `behavioral-invariants.md` with a test on both platforms):
+
+- Space-bar flick: iOS only, Android to follow. With Flick Space Bar to Switch EN / Taigi on (off by default), a quick left or right flick on the space bar switches between English and the Taigi input mode used last; Android's horizontal swipe moves the cursor, so the switch needs its own gesture there. Keep the switch itself: English from any Taigi mode, from English the Taigi mode English was entered from, and nothing switches while composing or under a panel.
 
 ### 3a. Invariants: constants, tests and docs move together
 
