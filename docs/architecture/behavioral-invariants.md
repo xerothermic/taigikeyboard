@@ -1398,6 +1398,14 @@ Known divergences left untouched because unifying them changes an observable pro
 | Settings-key table ×2 (macOS `SettingsStore.swift` ↔ desktop-core `keys.rs`) | needs a generator = new tooling |
 | Engine `WalkerSlot0` ↔ `RawCandidate` mirror, `bounded` fetch trio, `prefix_index.rs` four lookups, `SyllableReach` / `KeyFace` | each source doc explains a deliberate divergence (sign bridge D3, cap ordering, `INVARIANT_LEX_LOOKUP_ROWIDS_ORDER`) |
 
+### Mobile features one platform does not have yet
+
+Pending divergences (`docs/contributing/cross-platform-alignment.md` §3): the feature ships on one mobile platform and the other is to follow. Not an invariant until both have it; the last column is what the second platform takes over unchanged, and the row moves to a numbered section with a test on both platforms when it lands.
+
+| Feature | Has it | Missing on | To keep when the other platform gets it |
+|---|---|---|---|
+| Space-bar flick — a quick left or right flick on the space bar switches between English and the Taigi input mode used last (TL, POJ or TPS); the Flick Space Bar to Switch EN / Taigi setting, off by default; a tap still types a space and a long press still moves the cursor | iOS (`Actions/SpaceFlick.swift`, `KeyboardExtension/SpaceFlickController.swift`; tests `SpaceFlickTests.swift`) | Android (its horizontal space-bar swipe moves the cursor, so the switch needs its own gesture there; no issue yet) | the switch itself: English from any Taigi mode, and from English the Taigi mode English was entered from; nothing switches while composing or under a panel |
+
 ---
 
 ## Cross-references
