@@ -338,6 +338,13 @@ extension ActionHandler {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 
+        // Right after a swipe: the whole swiped word goes (English: with the keyboard's own
+        // space; Taigi: its letters in the pre-edit). Never after a Space, so it cannot meet
+        // an auto-correction to take back.
+        if takeBackSwipedText() {
+            return true
+        }
+
         // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
             if !revertEnglishAutocorrection() {

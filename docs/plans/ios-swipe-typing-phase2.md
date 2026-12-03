@@ -34,6 +34,15 @@ All of it is pure Swift (`CoreGraphics` value types only, no UIKit, no clock) in
 `ios/Sources/TaigiKeyboard/Input/SwipeTyping/`, unit-tested in
 `ios/TaigiKeyboardTests/SwipeDecoderTests.swift`.
 
+## Backspace after a swipe
+
+The Backspace that comes right after a swipe takes the whole swipe back (`SwipedText`,
+`ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote around it,
+in Taigi the swiped letters of the pre-edit (letters typed before them stay). The mark is
+event-scoped like the auto-space arm: any other key, pick or swipe clears it, and it is checked
+against the text at the Backspace, so a moved caret deletes one character as always. Taking an
+English word back re-arms the space it was written after, if that space was the keyboard's own.
+
 ## Lexicons
 
 Three bundled text files, `text<TAB>count`, most frequent first, 12 000 words each. The list of
