@@ -8,7 +8,8 @@ import UIKit
 /// exist and guesses at a misspelled one, `EnglishWordFrequencies` adds the common words a slip
 /// away and how common every word is, `EnglishTypoModel` ranks and lays them out,
 /// `EnglishUserLexicon` keeps the user's own words (contact names, text replacements) from
-/// being corrected.
+/// being corrected. After a word with nothing to correct and its space, `EnglishNextWords`
+/// offers the words likely to come next, when the setting is on.
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
@@ -27,6 +28,15 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     /// corrections while the swiped word is still the one before the caret.
     var swipeAlternatives: SwipeAlternativesStore?
 
+    /// Whether the strip offers the words likely to follow a finished word (`EnglishNextWords`);
+    /// a live read of the setting (`KeyboardEnvironment.isEnglishNextWordEnabled`).
+    var isNextWordEnabled: () -> Bool = { false }
+
+    /// Set from the main thread after every event (`ActionHandler.syncEnglishKeyboardCase`),
+    /// read wherever `autocomplete` runs.
+    private let caseLock = NSLock()
+    private var nextWordStartsCapitalized = false
+
     // MARK: - Initialization
 
     init(language: String = "en_US") {
@@ -34,6 +44,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         // Read off the main thread, so neither the first strip nor the first Space waits for it.
         DispatchQueue.global(qos: .userInitiated).async {
             _ = EnglishWordFrequencies.bundled
+            _ = EnglishNextWords.bundled
         }
     }
 
@@ -42,6 +53,14 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         lexiconLock.lock()
         defer { lexiconLock.unlock() }
         self.lexicon = lexicon
+    }
+
+    /// Whether the next letter starts a capitalised word, as auto-capitalisation decides it:
+    /// the next words are offered in that case.
+    func setNextWordStartsCapitalized(_ startsCapitalized: Bool) {
+        caseLock.lock()
+        defer { caseLock.unlock() }
+        nextWordStartsCapitalized = startsCapitalized
     }
 
     // MARK: - KeyboardKit Protocol Methods
@@ -110,7 +129,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
         let spellingGuesses = guesses(for: word, lexicon: lexicon)
 
-        return EnglishTypoModel.suggestions(
+        let words = EnglishTypoModel.suggestions(
             typed: word,
             isWordFinished: isWordFinished,
             isKnownWord: isKnownWord,
@@ -121,7 +140,43 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             continuations: continuations,
             rarity: frequencies.rarity(of:),
             limit: Self.maxSuggestions,
-        ).map { Self.suggestion($0, for: word) }
+        )
+        guard words.isEmpty else {
+            return words.map { Self.suggestion($0, for: word) }
+        }
+        // Nothing to correct in a finished word: the strip offers the words likely to come next.
+        return Self.nextWordStrip(
+            after: fragment,
+            isEnabled: isNextWordEnabled(),
+            startsCapitalized: currentNextWordStartsCapitalized(),
+            nextWords: .bundled,
+        ).map { Self.nextWordSuggestion($0, after: word) }
+    }
+
+    /// The strip after a finished word and its space (`EnglishWordEdit.takesNextWords`): the
+    /// words likeliest to follow it, in as many cells as the strip has, cased as auto-capitalisation
+    /// wants the next word. Empty with the setting off, after a mark or a line break, and for a
+    /// word the list does not hold.
+    static func nextWordStrip(
+        after fragment: EnglishWordEdit.Fragment,
+        isEnabled: Bool,
+        startsCapitalized: Bool,
+        nextWords: EnglishNextWords,
+    ) -> [String] {
+        guard isEnabled, EnglishWordEdit.takesNextWords(fragment) else { return [] }
+        let words = nextWords.next(after: fragment.word, limit: maxSuggestions)
+        return EnglishNextWords.cased(words, startsCapitalized: startsCapitalized)
+    }
+
+    /// A next word, which names the word it was offered after: a tap writes it after that word
+    /// and its space, and only while they still stand before the caret (`ActionHandler.writeEnglishPick`).
+    static func nextWordSuggestion(_ text: String, after word: String) -> AutocompleteSuggestion {
+        AutocompleteSuggestion(
+            text: text,
+            title: text,
+            subtitle: nil,
+            additionalInfo: [EnglishWordEdit.previousWordInfoKey: word],
+        )
     }
 
     /// The strip while a swiped word is still the one before the caret: the word itself first,
@@ -186,5 +241,11 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         lexiconLock.lock()
         defer { lexiconLock.unlock() }
         return lexicon
+    }
+
+    private func currentNextWordStartsCapitalized() -> Bool {
+        caseLock.lock()
+        defer { caseLock.unlock() }
+        return nextWordStartsCapitalized
     }
 }

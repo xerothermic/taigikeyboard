@@ -104,6 +104,8 @@ final class SharedSettings {
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
     /// iOS only so far.
     private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: true)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     /// Experimental (phase 0 capture spike), iOS only so far.
@@ -658,6 +660,15 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isEnglishAutocorrectEnabledKey) }
     }
 
+    // MARK: - English next words
+
+    /// In English, after a finished word and its space, the strip offers the words likely to
+    /// come next (`EnglishNextWords`). Off by default.
+    var isEnglishNextWordEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishNextWordEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishNextWordEnabledKey) }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
@@ -1011,6 +1022,7 @@ final class SharedSettings {
         isSpaceFlickEnabled = false
         isSwipeTypingEnabled = false
         isEnglishAutocorrectEnabled = true
+        isEnglishNextWordEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

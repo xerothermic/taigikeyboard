@@ -8,6 +8,9 @@ import Foundation
 enum EnglishWordEdit {
     /// `AutocompleteSuggestion.additionalInfo` key: the word the suggestion was made for.
     static let wordInfoKey = "englishWord"
+    /// `AutocompleteSuggestion.additionalInfo` key of a next word (`EnglishNextWords`): the word
+    /// it was offered after. Such a suggestion carries no `wordInfoKey`.
+    static let previousWordInfoKey = "englishPreviousWord"
 
     /// The word before the caret and what was typed after it.
     struct Fragment: Equatable {
@@ -88,6 +91,30 @@ enum EnglishWordEdit {
         }
         guard !fragment.word.isEmpty, fragment.tail.isEmpty else { return false }
         return expected == fragment.word + textAfterCaret.prefix(while: isWordCharacter)
+    }
+
+    // MARK: - Next words
+
+    /// Whether the strip offers the words that follow `fragment.word`: a space (or a few)
+    /// follows it and nothing else. After a mark (`best, `, `end. `) or a line break it offers none.
+    static func takesNextWords(_ fragment: Fragment) -> Bool {
+        !fragment.word.isEmpty && !fragment.tail.isEmpty && fragment.tail.allSatisfy { $0 == " " }
+    }
+
+    /// The edit that writes the next word `pick` after the space that follows `previousWord`,
+    /// or nil when the text before the caret no longer ends in that word and its space (the
+    /// strip is stale). Nothing is deleted; the trailing space follows the rule of a pick
+    /// (`replacement`): only at the end of the text or of a line.
+    static func nextWordInsertion(
+        pick: String,
+        previousWord: String,
+        textBeforeCaret: String?,
+        textAfterCaret: String?,
+    ) -> Replacement? {
+        let fragment = Self.fragment(before: textBeforeCaret ?? "")
+        guard fragment.word == previousWord, takesNextWords(fragment) else { return nil }
+        let endsLine = (textAfterCaret ?? "").first.map(\.isNewline) ?? true
+        return Replacement(deleteCount: 0, insertText: pick, appendsSpace: endsLine)
     }
 
     // MARK: - Auto-correction on Space

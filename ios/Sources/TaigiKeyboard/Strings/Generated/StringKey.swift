@@ -235,6 +235,8 @@ enum StringKey: String {
     case settingsSwipeTypingInfo = "i18n_settings_swipeTypingInfo"
     case settingsEnglishAutocorrect = "i18n_settings_englishAutocorrect"
     case settingsEnglishAutocorrectInfo = "i18n_settings_englishAutocorrectInfo"
+    case settingsEnglishNextWord = "i18n_settings_englishNextWord"
+    case settingsEnglishNextWordInfo = "i18n_settings_englishNextWordInfo"
     case settingsFeedbackSectionTitle = "i18n_settings_feedbackSectionTitle"
     case settingsSoundFeedback = "i18n_settings_soundFeedback"
     case settingsVibrationFeedback = "i18n_settings_vibrationFeedback"
