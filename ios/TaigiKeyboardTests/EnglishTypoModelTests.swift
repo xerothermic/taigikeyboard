@@ -11,6 +11,7 @@ final class EnglishTypoModelTests: XCTestCase {
     private func strip(
         _ typed: String,
         finished: Bool = false,
+        known: Bool = false,
         expansion: String? = nil,
         names: [String] = [],
         completions: [String] = [],
@@ -21,6 +22,7 @@ final class EnglishTypoModelTests: XCTestCase {
         EnglishTypoModel.suggestions(
             typed: typed,
             isWordFinished: finished,
+            isKnownWord: known,
             expansion: expansion,
             names: names,
             completions: completions,
@@ -188,6 +190,31 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertNil(autocorrection("wic", [], ["win"]), "too short for a whole edit")
     }
 
+    /// `best` is right and common: Space keeps it whatever guesses come with it, while `teh`
+    /// still becomes `the`, however common `the` is.
+    func testAutocorrection_aCommonWordIsNeverReplaced() {
+        let rarities = ["the": 0.0, "best": 0.46, "breast": 0.71, "beat": 0.75, "ten": 0.6]
+        let autocorrection: (String, [String], [String]) -> String? = { typed, guesses, listed in
+            EnglishTypoModel.autocorrection(typed: typed, guesses: guesses, listed: listed) {
+                rarities[$0.lowercased()]
+            }
+        }
+
+        XCTAssertNil(autocorrection("best", [], ["breast", "beat"]))
+        XCTAssertNil(autocorrection("best", ["beat", "bust"], ["breast"]))
+        XCTAssertNil(autocorrection("Best", ["beat"], []))
+        XCTAssertEqual(autocorrection("teh", ["tech", "ten", "the"], ["the", "ten"]), "the")
+    }
+
+    func testIsKnownWord_theListsMostCommonWords() {
+        let rarities = ["the": 0.0, "best": 0.46, "breast": 0.71]
+
+        XCTAssertTrue(EnglishTypoModel.isKnownWord("best") { rarities[$0] })
+        XCTAssertTrue(EnglishTypoModel.isKnownWord("Best") { rarities[$0.lowercased()] })
+        XCTAssertFalse(EnglishTypoModel.isKnownWord("breast") { rarities[$0] }, "right, but the checker decides")
+        XCTAssertFalse(EnglishTypoModel.isKnownWord("teh") { rarities[$0] }, "not in the list")
+    }
+
     // MARK: - Correctable words
 
     func testIsCorrectable_plainWords() {
@@ -216,6 +243,18 @@ final class EnglishTypoModelTests: XCTestCase {
             strip("hel", completions: ["hello", "help", "held", "helmet"], guesses: ["he'll", "hell", "help"]),
             ["hello", "help", "held"],
         )
+    }
+
+    /// `This is the best|`: the word typed right leads and its completions follow; nothing
+    /// corrects it, and after Space there is nothing to offer.
+    func testSuggestions_aKnownWordLeadsItsCompletions() {
+        XCTAssertEqual(
+            strip("best", known: true, completions: ["bestow", "bestseller", "bests"]),
+            ["best", "bestow", "bestseller"],
+        )
+        XCTAssertEqual(strip("Best", known: true, completions: ["bestow"]), ["Best", "Bestow"])
+        XCTAssertEqual(strip("best", finished: true, known: true, completions: ["bestow"]), [])
+        XCTAssertEqual(strip("i", known: true, completions: ["in"]), ["I", "in"], "I still leads")
     }
 
     /// A guess that only continues the typed word is a completion, not a correction: `hell` for
