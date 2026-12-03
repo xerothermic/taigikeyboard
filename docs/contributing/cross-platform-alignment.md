@@ -71,6 +71,10 @@ Intentional today:
 - Layout conventions: Android English bottom row carries `,` `.` and the number row has fraction / superscript popups; iOS symbols bottom row has the emoji key where Android has the numeric-pad key. Letter-page bottom rows with a `,` key put it after the emoji key on iOS (`123 😊 ,`, the iOS keyboard's emoji-next-to-123 slot) and before it on Android (`?123 , 😊`, Gboard's order); custom layouts keep the same stored order and each platform renders its own.
 - Feedback and pickers: Settings reset gives a haptic on iOS and nothing on Android (a failure toast only); a dictionary search result opens an action sheet on iOS, expands inline on Android.
 
+Pending today (the feature ships on one mobile platform and the other is to follow; when it does, it becomes an `INVARIANT_*` entry in `behavioral-invariants.md` with a test on both platforms):
+
+- One-handed mode in the in-keyboard settings panel: iOS only, Android to follow. The panel's Keyboard section has a One-handed mode row (Normal / Left hand / Right hand, Normal by default) beside the toolbar keyboard button's long-press callout both platforms have; Android's `SettingsOverlayContent.kt` has no such row. Keep the callout's path for a pick (iOS `KeyboardContext.selectOneHandedMode`, Android `ToolbarManager.selectOneHandedMode`), so a side also becomes the toolbar button's action, and the callout's strings for the row.
+
 ### 3a. Invariants: constants, tests and docs move together
 
 - Behaviour that must match carries an `INVARIANT_*` label in `behavioral-invariants.md`. A rule both platforms compute belongs in the engine (examples: `IsAttachingPunctuation`, `ExternalLookupDigitForm`, `DictionarySearchRow.sources`); a mirrored platform pair is the fallback for what cannot move.
