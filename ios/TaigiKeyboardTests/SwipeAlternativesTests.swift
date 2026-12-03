@@ -79,11 +79,49 @@ final class SwipeAlternativesTests: XCTestCase {
         let swipe = SwipeAlternatives(words: ["best", "breast", "beat", "beast", "vest"], anchor: "best")
         let alternatives = swipe?.alternatives(at: "best") ?? []
 
+        let strip = EnglishAutocompleteService.swipeStrip(word: "best", alternatives: alternatives)
+        XCTAssertEqual(strip.map(\.text), ["best", "breast", "beat", "beast"])
+        XCTAssertEqual(strip.map { $0.additionalInfo[EnglishWordEdit.wordInfoKey] }, Array(repeating: "best", count: 4))
         XCTAssertEqual(
-            EnglishAutocompleteService.swipeStrip(word: "best", alternatives: alternatives),
-            ["best", "breast", "beat", "beast"],
+            EnglishAutocompleteService.swipeStrip(word: "beat", alternatives: ["best", "beat"]).map(\.text),
+            ["beat", "best"],
         )
-        XCTAssertEqual(EnglishAutocompleteService.swipeStrip(word: "beat", alternatives: ["best", "beat"]), ["beat", "best"])
+    }
+
+    /// `the best` swiped with next words on: the best alternative stays to fix a wrong swipe,
+    /// the next words fill the rest. An alternative replaces the swiped word, a next word is
+    /// written after it.
+    func testEnglishSwipeStrip_withNextWords_keepsTheBestAlternativeThenTheNextWords() {
+        let strip = EnglishAutocompleteService.swipeStrip(
+            word: "best",
+            alternatives: ["breast", "beat", "jersey"],
+            nextWords: ["of", "to", "in"],
+        )
+
+        XCTAssertEqual(strip.map(\.text), ["best", "breast", "of", "to"])
+        XCTAssertEqual(strip.count, SwipeAlternatives.maxCount)
+        XCTAssertEqual(strip[1].additionalInfo[EnglishWordEdit.wordInfoKey], "best")
+        XCTAssertNil(strip[1].additionalInfo[EnglishWordEdit.previousWordInfoKey])
+        XCTAssertEqual(strip[2].additionalInfo[EnglishWordEdit.previousWordInfoKey], "best")
+        XCTAssertNil(strip[2].additionalInfo[EnglishWordEdit.wordInfoKey])
+    }
+
+    /// No next words (setting off, or a word the list does not hold): every alternative.
+    func testEnglishSwipeStrip_withoutNextWords_keepsEveryAlternative() {
+        XCTAssertEqual(
+            EnglishAutocompleteService.swipeStrip(word: "best", alternatives: ["breast", "beat", "jersey"], nextWords: [])
+                .map(\.text),
+            ["best", "breast", "beat", "jersey"],
+        )
+    }
+
+    /// A next word already in the strip is not offered twice.
+    func testEnglishSwipeStrip_withNextWords_neverRepeatsAWord() {
+        XCTAssertEqual(
+            EnglishAutocompleteService.swipeStrip(word: "the", alternatives: ["they"], nextWords: ["they", "same", "first"])
+                .map(\.text),
+            ["the", "they", "same", "first"],
+        )
     }
 
     // MARK: - SwipedText
