@@ -11,6 +11,10 @@ name: TestFlight (personal)
 #   - the build number is github.run_number + BUILD_NUMBER_OFFSET, so CI never
 #     pushes a counter commit and needs only a read-only token;
 #   - no watch profile; the "What to Test" text is the commits not on main.
+#
+# CHECK BRANCH (testflight/upstream-tests): compile the app and run the
+# TaigiKeyboardTests unit tests on an iOS Simulator, unsigned. Every signing,
+# archive, upload and What-to-Test step is disabled with `if: false`.
 
 on:
   push:
@@ -47,10 +51,10 @@ env:
 
 jobs:
   testflight:
-    name: Archive & upload
+    name: Build & unit tests (simulator)
     # Standard (not -xlarge) GitHub-hosted runner: free on a public repository.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     env:
       ARCHIVE_PATH: ${{ github.workspace }}/build/App.xcarchive
@@ -64,6 +68,7 @@ jobs:
           persist-credentials: false
 
       - name: Check required secrets
+        if: false
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_DIST_CERT_P12: ${{ secrets.APPLE_DIST_CERT_P12 }}
@@ -89,7 +94,8 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
-          xcodebuild -showsdks | grep -i iphoneos
+          xcodebuild -showsdks | grep -i iphone
+          xcrun simctl list runtimes
 
       - name: Install protoc
         uses: ./.github/actions/setup-protoc
@@ -105,7 +111,110 @@ jobs:
       - name: Build the engine xcframework (release)
         run: make ios-libs
 
+      # The newest available iOS runtime at or above the test target's
+      # deployment target (26.1), an iPhone 17 / 16 if there is one.
+      - name: Pick an iPhone simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          UDID="$(python3 -I - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, re, sys
+          data = json.load(open(sys.argv[1]))["devices"]
+          best = None
+          for runtime, devices in data.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m:
+                  continue
+              version = (int(m.group(1)), int(m.group(2)))
+              if version < (26, 1):
+                  continue
+              for d in devices:
+                  name = d.get("name", "")
+                  if not name.startswith("iPhone") or not d.get("isAvailable", True):
+                      continue
+                  pref = 2 if re.fullmatch(r"iPhone 1[67]( Pro)?", name) else 1
+                  key = (version, pref, name)
+                  if best is None or key > best[0]:
+                      best = (key, d["udid"])
+          if best is None:
+              sys.exit("no available iPhone simulator with iOS >= 26.1")
+          print(f"picked {best[0]}", file=sys.stderr)
+          print(best[1])
+          PY
+          )"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Build for testing (app + extension + TaigiKeyboardTests)
+        run: |
+          set -uo pipefail
+          mkdir -p build
+          xcodebuild build-for-testing \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO > build/build-for-testing.log 2>&1
+          status=$?
+          echo "xcodebuild build-for-testing exit $status"
+          echo "::group::compile errors"
+          grep -nE '(error|fatal error): ' build/build-for-testing.log | sort -u | head -200 || true
+          echo "::endgroup::"
+          tail -200 build/build-for-testing.log
+          exit $status
+
+      - name: Run the unit tests
+        run: |
+          set -uo pipefail
+          xcodebuild test-without-building \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            -only-testing:TaigiKeyboardTests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath build/Tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO > build/test.log 2>&1
+          status=$?
+          echo "xcodebuild test-without-building exit $status"
+          echo "::group::failures"
+          grep -nE "error: |Test Case .* failed|Restarting after unexpected exit|crash" build/test.log | head -300 || true
+          echo "::endgroup::"
+          grep -E "Executed [0-9]+ tests?|Test Suite 'All tests'|\*\* TEST" build/test.log | tail -20 || true
+          tail -200 build/test.log
+          exit $status
+
+      - name: Test summary (xcresult)
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ -d build/Tests.xcresult ]; then
+            xcrun xcresulttool get test-results summary --path build/Tests.xcresult --compact || true
+            xcrun xcresulttool get test-results tests --path build/Tests.xcresult --compact > build/tests.json 2>/dev/null || true
+            python3 -I - build/tests.json <<'PY' || true
+          import json, sys
+          try:
+              data = json.load(open(sys.argv[1]))
+          except Exception as e:
+              sys.exit(f"no test tree: {e}")
+          def walk(node, path):
+              kids = node.get("children", [])
+              if node.get("nodeType") == "Test Case" and node.get("result") == "Failed":
+                  print("FAILED", "/".join(path + [node.get("name", "?")]))
+                  for k in kids:
+                      if k.get("nodeType") == "Failure Message":
+                          print("   ", k.get("name", ""))
+              for k in kids:
+                  walk(k, path + [node.get("name", "?")])
+          for n in data.get("testNodes", []):
+              walk(n, [])
+          PY
+          fi
+
       - name: Import signing certificate
+        if: false
         env:
           APPLE_DIST_CERT_P12: ${{ secrets.APPLE_DIST_CERT_P12 }}
           APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
@@ -141,6 +250,7 @@ jobs:
           echo "DIST_CERT_SHA1=$(printf '%s' "$matches" | awk '{print $2}')" >> "$GITHUB_ENV"
 
       - name: Install provisioning profiles
+        if: false
         env:
           APPLE_PROVISIONING_PROFILES: ${{ secrets.APPLE_PROVISIONING_PROFILES }}
         run: |
@@ -173,6 +283,7 @@ jobs:
       # Each named profile must be an unexpired App Store profile for the right
       # bundle and team, embed the imported certificate, and carry the App Group.
       - name: Verify signing setup
+        if: false
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
@@ -225,6 +336,7 @@ jobs:
           PY
 
       - name: Write App Store Connect API key
+        if: false
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
@@ -235,6 +347,7 @@ jobs:
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
       - name: Resolve version, build number and signing overrides
+        if: false
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -284,6 +397,7 @@ jobs:
           plutil -replace destination -string upload "$RUNNER_TEMP/ExportOptionsUpload.plist"
 
       - name: Archive
+        if: false
         run: |
           set -euo pipefail
           OVERRIDES=()
@@ -299,6 +413,7 @@ jobs:
             "${OVERRIDES[@]}"
 
       - name: Export
+        if: false
         run: |
           set -euo pipefail
           xcodebuild -exportArchive \
@@ -308,7 +423,7 @@ jobs:
           ls -la "$EXPORT_PATH"
 
       - name: Upload to App Store Connect
-        if: ${{ !inputs.dry_run }}
+        if: false
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -324,7 +439,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
       - name: Set TestFlight "What to Test"
-        if: ${{ !inputs.dry_run }}
+        if: false
         continue-on-error: true
         timeout-minutes: 25
         env:
