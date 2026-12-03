@@ -24,6 +24,9 @@ enum EnglishTypoModel {
     /// - `continuations`: longer words whose beginning `typed` is a slip of (`keybp` for
     ///   `keyboard`), likeliest first.
     /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
+    /// - `isKnownWord`: `typed` is a word as it stands (`isKnownWord(_:rarity:)` or the
+    ///   checker's word): it leads the strip, as on the system keyboard, so a word typed right
+    ///   is never seen to be swapped for another; completions follow it.
     ///
     /// A word still being typed is mostly an unfinished word, so completions lead and only a
     /// one-slip correction goes ahead of them; a guess that merely continues the word is a
@@ -35,6 +38,7 @@ enum EnglishTypoModel {
     static func suggestions(
         typed: String,
         isWordFinished: Bool,
+        isKnownWord: Bool = false,
         expansion: String?,
         names: [String],
         completions: [String],
@@ -50,10 +54,15 @@ enum EnglishTypoModel {
             corrections.insert((word: "I", cost: 0), at: 0)
         }
         let cased: (String) -> String = { EnglishWordEdit.matchingCase($0, typed: typed) }
+        // A known word gets no guesses; `i` still leads with `I`.
+        let keepsTyped = isKnownWord && !isWordFinished && corrections.isEmpty
 
         var words: [String] = []
         if let expansion {
             words.append(expansion)
+        }
+        if keepsTyped {
+            words.append(typed)
         }
         if isWordFinished {
             words += corrections.map { cased($0.word) }
@@ -66,7 +75,7 @@ enum EnglishTypoModel {
             words += ranked.map { cased($0.word) }
         }
 
-        var seen: Set<String> = [typed]
+        var seen: Set<String> = keepsTyped ? [] : [typed]
         return Array(words.filter { seen.insert($0).inserted }.prefix(limit))
     }
 
@@ -82,6 +91,18 @@ enum EnglishTypoModel {
             return false
         }
         return letters.dropFirst().allSatisfy(\.isLowercase) || letters.allSatisfy(\.isUppercase)
+    }
+
+    /// How rare a word of the frequency list may be and still be taken as meant whatever the
+    /// checker says: about the 400 most common words (`best`, `ok`). Their misspellings sit far
+    /// down the list.
+    static let knownRarity = 0.55
+
+    /// Whether `word` is one of the frequency list's most common words (`knownRarity`). Such a
+    /// word, like one the checker accepts, is never corrected, on the strip or by Space: no
+    /// guess is ever likely enough to replace a word that common.
+    static func isKnownWord(_ word: String, rarity: (String) -> Double?) -> Bool {
+        (rarity(word) ?? 1) <= knownRarity
     }
 
     // MARK: - Auto-correction
@@ -107,7 +128,8 @@ enum EnglishTypoModel {
     ///   the next guess on `score`, and `typed` has `wholeEditMinimumLength` letters or more
     ///   and no capital: a capitalised word nobody knows is a name more often than a typo.
     ///
-    /// A guess that only continues the typed word is never applied unasked.
+    /// A guess that only continues the typed word is never applied unasked, and nothing replaces
+    /// one of the list's most common words (`isKnownWord`).
     ///
     /// - `guesses`: the checker's guesses in its order, empty for a word spelled right or not
     ///   to be corrected (`isCorrectable`).
@@ -122,6 +144,7 @@ enum EnglishTypoModel {
         if typed == "i" {
             return "I"
         }
+        guard !isKnownWord(typed, rarity: rarity) else { return nil }
         let typedKey = typed.lowercased()
         let ranked = rank(pooled(guesses, with: listed), typed: typed, rarity: rarity)
             .filter { !$0.word.lowercased().hasPrefix(typedKey) }

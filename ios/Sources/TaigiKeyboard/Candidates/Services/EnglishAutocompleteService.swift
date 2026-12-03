@@ -81,7 +81,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         // A swiped word comes with its space, so it is always a finished word here.
         let swiped = fragment.isWordFinished ? swipeAlternatives?.alternatives(at: word) ?? [] : []
         if !swiped.isEmpty {
-            return swiped.map { Self.suggestion($0, for: word) }
+            return Self.swipeStrip(word: word, alternatives: swiped).map { Self.suggestion($0, for: word) }
         }
 
         let lexicon = currentLexicon()
@@ -89,6 +89,8 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let range = NSRange(0 ..< word.utf16.count)
 
         let frequencies = EnglishWordFrequencies.bundled
+        let isKnownWord = EnglishTypoModel.isKnownWord(word, rarity: frequencies.rarity(of:))
+            || !spelledRight([word]).isEmpty
         var names: [String] = []
         var completions: [String] = []
         var continuations: [String] = []
@@ -97,8 +99,11 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             // The common words first: the checker's completions come in no order of likelihood.
             completions = spelledRight(frequencies.completions(of: word, limit: Self.maxListedWords))
                 + (checker.completions(forPartialWordRange: range, in: word, language: language) ?? [])
-            // Few words continue the typed letters: they may be a slip of another beginning.
-            if completions.count < Self.maxSuggestions, EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) {
+            // Few words continue the typed letters: they may be a slip of another beginning,
+            // unless they are a word as they stand.
+            if completions.count < Self.maxSuggestions, !isKnownWord,
+               EnglishTypoModel.isCorrectable(word), !lexicon.contains(word)
+            {
                 continuations = spelledRight(frequencies.continuations(ofMistyped: word, limit: Self.maxListedWords))
             }
         }
@@ -108,6 +113,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         return EnglishTypoModel.suggestions(
             typed: word,
             isWordFinished: isWordFinished,
+            isKnownWord: isKnownWord,
             expansion: lexicon.expansion(for: word),
             names: names,
             completions: completions,
@@ -116,6 +122,14 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             rarity: frequencies.rarity(of:),
             limit: Self.maxSuggestions,
         ).map { Self.suggestion($0, for: word) }
+    }
+
+    /// The strip while a swiped word is still the one before the caret: the word itself first,
+    /// so the strip shows which word was kept (the system keyboard does the same), then the other
+    /// words the swipe could have meant, in the decoder's order, in as many cells as a swipe has
+    /// alternatives. Without the word the strip read as corrections of a word swiped right.
+    static func swipeStrip(word: String, alternatives: [String]) -> [String] {
+        [word] + alternatives.filter { $0 != word }.prefix(SwipeAlternatives.maxCount - 1)
     }
 
     /// A suggestion that names the word it was made for, so that a tap replaces that word and
@@ -132,10 +146,13 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     /// Spelling guesses for `word`, both empty when it is spelled right: the checker's own
     /// (`checked`, in its order) and the common words a slip away (`listed`, likeliest first;
     /// `EnglishWordFrequencies`), which the checker often does not think of. The user's own
-    /// words and spellings (`isCorrectable`) are never corrected; a word the user taught the
-    /// system is not reported misspelled in the first place.
+    /// words and spellings (`isCorrectable`) and the list's most common words
+    /// (`EnglishTypoModel.isKnownWord`, `ok` the checker may not know) are never corrected; a
+    /// word the user taught the system is not reported misspelled in the first place.
     private func guesses(for word: String, lexicon: EnglishUserLexicon) -> (checked: [String], listed: [String]) {
-        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word) else { return ([], []) }
+        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word),
+              !EnglishTypoModel.isKnownWord(word, rarity: EnglishWordFrequencies.bundled.rarity(of:))
+        else { return ([], []) }
         let range = NSRange(0 ..< word.utf16.count)
         let misspelledRange = checker.rangeOfMisspelledWord(
             in: word,

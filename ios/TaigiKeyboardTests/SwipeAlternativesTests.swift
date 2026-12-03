@@ -71,6 +71,21 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertEqual(store.alternatives(at: "tai"), [])
     }
 
+    // MARK: - English strip
+
+    /// `the best` swiped: the strip leads with `best`, not with `breast` as if correcting it,
+    /// and keeps the cell count of a swipe's alternatives.
+    func testEnglishSwipeStrip_theSwipedWordLeadsItsAlternatives() {
+        let swipe = SwipeAlternatives(words: ["best", "breast", "beat", "beast", "vest"], anchor: "best")
+        let alternatives = swipe?.alternatives(at: "best") ?? []
+
+        XCTAssertEqual(
+            EnglishAutocompleteService.swipeStrip(word: "best", alternatives: alternatives),
+            ["best", "breast", "beat", "beast"],
+        )
+        XCTAssertEqual(EnglishAutocompleteService.swipeStrip(word: "beat", alternatives: ["best", "beat"]), ["beat", "best"])
+    }
+
     // MARK: - SwipedText
 
     /// `hello ` + swipe → `hello world ` + Backspace → `hello `: the word and its own space.
