@@ -13,7 +13,8 @@ Output (ios/Sources/TaigiKeyboard/Input/SwipeTyping/), `text<TAB>count`, most fr
 `#` lines are comments:
   swipe_words_taigi_tl.txt    toneless Tai-lo key strings of words and syllables (taigi, tsiah)
   swipe_words_taigi_poj.txt   the same spelled as Peh-oe-ji is typed (taigi, chiah)
-  swipe_words_english.txt     the most frequent English words
+  swipe_words_english.txt     the most frequent English words, and the contractions
+                              (ENGLISH_CONTRACTIONS below: the source list holds none)
 
 A Taigi entry is what the keys type, not what is written: tone marks are stripped and hyphens
 dropped, and readings that share a key string are added up. Every syllable of a longer word also
@@ -48,7 +49,40 @@ ENGLISH_HEADER = (
     + "# Source: android/app/src/main/assets/english_freq.txt, from the SymSpell frequency\n"
     + "# dictionary (frequency_dictionary_en_82_765.txt), Copyright (c) Wolf Garbe, MIT license,\n"
     + "# https://github.com/wolfgarbe/SymSpell\n"
+    + "# Words with an apostrophe: ENGLISH_CONTRACTIONS in the build script (estimated counts).\n"
 )
+
+# The source list was counted on text split at apostrophes, so it holds no contraction at all:
+# `don't` is missing and `its`, `lets`, `ill`, `cant`, `wont` stand alone on their keys. These
+# are written with the apostrophe and swiped without it (`SwipeWord`), and typed without it they
+# are one cheap slip away (`EnglishTypoModel`).
+#
+# Counts are estimates, in millions on the scale of the source list: how often the word is typed
+# in conversational English (about 0.3 million per occurrence in a million words), not measured
+# on the source corpus. Where a contraction shares its keys with a listed word the higher count
+# is what a swipe writes and the other is offered next to it, so each pair is set on the side
+# typed more often: it's > its, I'll > ill, I'd > id, let's > lets, can't > cant, won't > wont,
+# we'd > wed, she'd > shed; were > we're, well > we'll, hell > he'll, shell > she'll.
+# A count also weighs against the neighbours on the keyboard: `it's` is set to pass `is` on a
+# path through i-t-s, `let's` to leave `letters` and `legs` their own paths.
+# No count is below the rarest word of the list, which anchors the rarity scale.
+ENGLISH_CONTRACTIONS_MILLIONS: dict[str, float] = {
+    "it's": 2400, "I'm": 1450, "don't": 1300, "that's": 1100, "you're": 900,
+    "I'll": 540, "he's": 540, "what's": 450, "can't": 420, "didn't": 390,
+    "I've": 390, "we're": 390, "there's": 330, "she's": 270, "let's": 150,
+    "they're": 240, "I'd": 195, "doesn't": 170, "we'll": 150, "isn't": 150,
+    "won't": 150, "wasn't": 145, "here's": 120, "where's": 120, "you've": 120,
+    "haven't": 105, "you'll": 105, "we've": 105, "who's": 100, "wouldn't": 100,
+    "couldn't": 80, "we'd": 70, "aren't": 65, "how's": 45,
+    "you'd": 45, "it'll": 30, "they'll": 30, "they've": 30, "shouldn't": 30,
+    "ain't": 24, "he'd": 24, "hasn't": 24, "weren't": 24, "ma'am": 24, "he'll": 20,
+    "she'll": 18, "hadn't": 18, "o'clock": 18, "she'd": 15, "they'd": 15,
+    "that'll": 15, "should've": 15, "could've": 12, "c'mon": 12, "would've": 9,
+    "must've": 9, "y'all": 9, "who'd": 6, "it'd": 6, "when's": 6,
+    "who'll": 5, "what'd": 5, "how'd": 5, "where'd": 5, "that'd": 4,
+    "mustn't": 3.2, "there'll": 3.2, "there'd": 3.2, "why'd": 3.2, "why's": 3.2,
+    "who've": 3.2, "what'll": 3.2, "might've": 3.2, "needn't": 3.2, "shan't": 3.2,
+}
 
 
 def tl_syllables(tl: str) -> list[str] | None:
@@ -126,6 +160,13 @@ def english_entries() -> list[tuple[str, int]]:
         entries.append((parts[0], int(parts[1])))
         if len(entries) >= ENGLISH_TOP_N:
             break
+    listed = {text for text, _ in entries}
+    for text, millions in ENGLISH_CONTRACTIONS_MILLIONS.items():
+        if text in listed or stops(text.replace("'", "").lower()) < 2:
+            raise ValueError(f"contraction {text!r} is listed already or cannot be swiped")
+        entries.append((text, round(millions * 1_000_000)))
+    # Stable: the source order holds among equal counts, contractions after listed words.
+    entries.sort(key=lambda entry: -entry[1])
     return entries
 
 
