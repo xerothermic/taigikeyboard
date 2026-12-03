@@ -3,6 +3,7 @@
 # dictionary (frequency_dictionary_en_82_765.txt), Copyright (c) Wolf Garbe, MIT license,
 # https://github.com/wolfgarbe/SymSpell
 # Words with an apostrophe: ENGLISH_CONTRACTIONS in the build script (estimated counts).
+# Chat words the source lacks (ok, oh, hi...): ENGLISH_CHAT_WORDS in the build script (estimated counts).
 the	23135851162
 of	13151942776
 and	12997637966
@@ -86,6 +87,7 @@ get	605984508
 pm	604577485
 view	602279334
 online	601317059
+ok	600000000
 first	578161543
 am	576436203
 been	575019382
@@ -117,6 +119,7 @@ over	459222855
 state	453104133
 year	451092583
 what's	450000000
+oh	450000000
 day	446236148
 into	445315294
 email	443949646
@@ -364,6 +367,7 @@ previous	201692678
 form	201395192
 events	201235454
 love	201063526
+hi	200000000
 old	199694226
 john	199642644
 main	199616754
@@ -1337,6 +1341,8 @@ italy	60280461
 perfect	60179071
 hair	60054650
 opportunity	60033252
+ah	60000000
+lol	60000000
 kit	59963349
 classic	59957722
 basis	59901425
@@ -1961,6 +1967,8 @@ claim	40085342
 driving	40033859
 permission	40032805
 surgery	40026119
+um	40000000
+uh	40000000
 patch	39999745
 heat	39971542
 wild	39937252
@@ -2532,6 +2540,8 @@ it'll	30000000
 they'll	30000000
 they've	30000000
 shouldn't	30000000
+yep	30000000
+ya	30000000
 won	29998103
 slightly	29994840
 assist	29963782
@@ -2942,6 +2952,7 @@ annotation	25046812
 sister	25039506
 raw	25014172
 differences	25000614
+nope	25000000
 walking	24986228
 explain	24983915
 smaller	24982548
@@ -3516,6 +3527,7 @@ spy	20024908
 romance	20020088
 instrument	20003254
 he'll	20000000
+omg	20000000
 bruce	19999866
 split	19998411
 themes	19974388
@@ -4340,6 +4352,7 @@ she'd	15000000
 they'd	15000000
 that'll	15000000
 should've	15000000
+btw	15000000
 digest	14996313
 reg	14995986
 lodging	14995901
@@ -5798,6 +5811,8 @@ logistics	10008708
 deer	10007644
 kodak	10005470
 tongue	10002563
+thx	10000000
+pls	10000000
 bowling	9997649
 danish	9987098
 pal	9987022
