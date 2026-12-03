@@ -84,6 +84,8 @@ extension View {
                         onDismiss: { panels.wrappedValue.isSettingsExpanded = false },
                         onOpenApp: onOpenSettingsApp,
                         onCandidateDisplayModeChange: onCandidateDisplayModeChange,
+                        onOneHandedModeChange: onSelectOneHandedMode,
+                        currentOneHandedMode: oneHandedMode,
                     )
                     .offset(y: candidateTheme.height)
                 }

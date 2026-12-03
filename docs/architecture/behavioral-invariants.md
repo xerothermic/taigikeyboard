@@ -1398,6 +1398,14 @@ Known divergences left untouched because unifying them changes an observable pro
 | Settings-key table ×2 (macOS `SettingsStore.swift` ↔ desktop-core `keys.rs`) | needs a generator = new tooling |
 | Engine `WalkerSlot0` ↔ `RawCandidate` mirror, `bounded` fetch trio, `prefix_index.rs` four lookups, `SyllableReach` / `KeyFace` | each source doc explains a deliberate divergence (sign bridge D3, cap ordering, `INVARIANT_LEX_LOOKUP_ROWIDS_ORDER`) |
 
+### Mobile features one platform does not have yet
+
+Pending divergences (`docs/contributing/cross-platform-alignment.md` §3): the feature ships on one mobile platform and the other is to follow. Not an invariant until both have it; the last column is what the second platform takes over unchanged, and the row moves to a numbered section with a test on both platforms when it lands.
+
+| Feature | Has it | Missing on | To keep when the other platform gets it |
+|---|---|---|---|
+| One-handed mode in the in-keyboard settings panel — a One-handed mode row (Normal / Left hand / Right hand, Normal by default) in the panel's Keyboard section, beside the toolbar keyboard button's long-press callout both platforms have | iOS (`Overlays/SettingsSelectionOverlay.swift`) | Android (`SettingsOverlayContent.kt` has no such row; no issue yet) | a pick goes through the callout's path (iOS `KeyboardContext.selectOneHandedMode`, Android `ToolbarManager.selectOneHandedMode`), so a side also becomes the toolbar button's action; the row reuses the callout's strings |
+
 ---
 
 ## Cross-references
