@@ -78,6 +78,13 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertEqual(SwipeTypingText.cased("hello", as: .capsLocked), "HELLO")
     }
 
+    func testSwipeTypingText_cased_writesAContractionUnderEveryCase() {
+        XCTAssertEqual(SwipeTypingText.cased("it's", as: .uppercased), "It's")
+        XCTAssertEqual(SwipeTypingText.cased("I'm", as: .lowercased), "I'm")
+        XCTAssertEqual(SwipeTypingText.cased("I'm", as: .uppercased), "I'm")
+        XCTAssertEqual(SwipeTypingText.cased("don't", as: .capsLocked), "DON'T")
+    }
+
     func testSwipeTypingText_cased_keepsAWordsOwnCapitalsAndMarks() {
         XCTAssertEqual(SwipeTypingText.cased("I", as: .lowercased), "I")
         XCTAssertEqual(SwipeTypingText.cased("don't", as: .uppercased), "Don't")
@@ -141,6 +148,33 @@ final class SwipeAlternativesTests: XCTestCase {
             let lexicon = store.lexicon(for: kind)
             XCTAssertNotNil(lexicon, kind.rawValue)
             XCTAssertGreaterThan(lexicon?.count ?? 0, 5000, kind.rawValue)
+        }
+    }
+
+    /// The English list writes its contractions with the apostrophe and swipes them without
+    /// it; the source frequency list holds none, so a list built without them writes `dont`
+    /// as some other word and `its` for `it's`.
+    func testSwipeLexiconStore_englishListHoldsTheContractions() throws {
+        let lexicon = try XCTUnwrap(SwipeLexiconStore().lexicon(for: .english))
+        let words = Array(lexicon.wordsByFirstKey.joined())
+        let priors = Dictionary(words.map { ($0.text, $0.logPrior) }, uniquingKeysWith: { max($0, $1) })
+
+        for text in ["don't", "it's", "let's", "I'm", "I'll", "I'd", "I've", "you're", "can't", "won't",
+                     "isn't", "doesn't", "didn't", "that's", "what's", "they're", "we've", "we're", "we'll"]
+        {
+            XCTAssertNotNil(priors[text], text)
+        }
+        XCTAssertNil(priors["i'm"], "I is written as a capital")
+        XCTAssertEqual(words.first { $0.text == "don't" }?.keys, SwipeWord(text: "dont", logPrior: 0)?.keys)
+
+        // The word a swipe writes when two share their keys; the other is offered next to it.
+        let likelier = [("it's", "its"), ("let's", "lets"), ("I'll", "ill"), ("I'd", "id"), ("can't", "cant"),
+                        ("won't", "wont"), ("were", "we're"), ("well", "we'll"), ("hell", "he'll"),
+                        ("shell", "she'll")]
+        for (written, offered) in likelier {
+            let first = try XCTUnwrap(priors[written], written)
+            let second = try XCTUnwrap(priors[offered], offered)
+            XCTAssertGreaterThan(first, second, "\(written) over \(offered)")
         }
     }
 
