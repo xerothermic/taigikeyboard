@@ -48,7 +48,12 @@ both the app and the keyboard target, so they are copied into the bundles with n
   then offers Hanji / romanization as always.
 - `swipe_words_english.txt`: the top of `android/app/src/main/assets/english_freq.txt` (SymSpell,
   MIT), the list Android's English mode already uses. iOS English mode has no word list of its own
-  (it asks `UITextChecker`), and the checker cannot enumerate words by path.
+  (it asks `UITextChecker`), and the checker cannot enumerate words by path. The source was
+  counted on text split at apostrophes and holds no contraction, so the build script adds them
+  (`ENGLISH_CONTRACTIONS_MILLIONS`, estimated counts): written with the apostrophe (`don't`,
+  `I'm`), swiped without it. A contraction and a word on the same keys (`it's` / `its`,
+  `well` / `we'll`) are told apart by count alone; the decoder lists the other right after the
+  one it writes.
 
 ## Wiring
 

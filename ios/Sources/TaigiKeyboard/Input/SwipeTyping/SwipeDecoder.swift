@@ -28,6 +28,10 @@ enum SwipeTypingResult: Equatable {
 /// Only key centres are read, and they are the centres of the keys as measured on screen: a key
 /// the path merely grazes costs nothing beyond its distance, a doubled letter is one stop, and
 /// the gap of a split keyboard is just more distance on both path and template.
+///
+/// Words swiped through the same keys (`its` and `it's`, `well` and `we'll`) are one template:
+/// only the prior tells them apart, so whenever one of them is the best word the others follow
+/// it directly and are always among the alternatives.
 enum SwipeDecoder {
     struct Match: Equatable {
         let word: SwipeWord
@@ -58,7 +62,8 @@ enum SwipeDecoder {
     static let endpointWeight: CGFloat = 0.2
 
     /// The best `limit` words of `lexicon` for `path` (the touch's points in the coordinates of
-    /// `frames`, the letter keys by name), best first, each text once. Empty when nothing fits.
+    /// `frames`, the letter keys by name), best first, each text once; the words on the best
+    /// word's own keys come right after it, likeliest first. Empty when nothing fits.
     static func decode(
         path: [CGPoint],
         frames: [String: CGRect],
@@ -118,13 +123,18 @@ enum SwipeDecoder {
         matches.sort { $0.cost != $1.cost ? $0.cost < $1.cost : $0.word.text < $1.word.text }
         var seen: Set<String> = []
         var best: [Match] = []
+        var others: [Match] = []
         for match in matches where seen.insert(match.word.text).inserted {
-            best.append(match)
-            if best.count == limit {
-                break
+            if let top = best.first, match.word.keys != top.word.keys {
+                // Kept only to fill the places the top word's twins leave.
+                if others.count < limit - 1 {
+                    others.append(match)
+                }
+            } else {
+                best.append(match)
             }
         }
-        return best
+        return Array((best + others).prefix(limit))
     }
 
     /// What a swipe writes: the decoded words, the passed keys when there is no word list to

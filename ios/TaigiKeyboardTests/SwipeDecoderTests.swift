@@ -192,6 +192,32 @@ final class SwipeDecoderTests: XCTestCase {
         XCTAssertLessThan(matches[0].cost, matches[1].cost)
     }
 
+    /// `its` and `it's` are one path: the likelier one is written, the other is offered right
+    /// after it, ahead of a word (`is`) whose cost lies between the two.
+    func testSwipeDecoder_wordsOnTheSameKeys_theLikelierLeadsAndTheOtherFollows() {
+        let contractionLeads = Self.lexicon(["it's": 300, "its": 100, "is": 500, "ids": 1, "us": 200])
+        XCTAssertEqual(Array(Self.decodedTexts(Self.path("its"), contractionLeads).prefix(2)), ["it's", "its"])
+        let wordLeads = Self.lexicon(["well": 300, "we'll": 100, "will": 400, "week": 90, "who": 500])
+        XCTAssertEqual(Array(Self.decodedTexts(Self.path("wel"), wordLeads).prefix(2)), ["well", "we'll"])
+    }
+
+    /// A twin too rare to make the list on its own cost still takes the second place, and the
+    /// list stays `limit` long.
+    func testSwipeDecoder_wordsOnTheSameKeys_theTwinIsNeverCutOff() {
+        let lexicon = Self.lexicon(["I'll": 1_000_000, "ill": 0.000_001, "oil": 1000, "ol": 1000, "ok": 1000])
+        let texts = Self.decodedTexts(Self.path("il"), lexicon, limit: 3)
+        XCTAssertEqual(Array(texts.prefix(2)), ["I'll", "ill"])
+        XCTAssertEqual(texts.count, 3)
+        XCTAssertEqual(Self.decodedTexts(Self.path("il"), lexicon, limit: 1), ["I'll"])
+    }
+
+    /// A word that only passes near the best one's keys is no twin: order is by cost.
+    func testSwipeDecoder_wordsOnOtherKeys_keepTheirOrder() {
+        let lexicon = Self.lexicon(["pit": 1, "put": 100, "pot": 10, "pout": 50])
+        let matches = SwipeDecoder.decode(path: Self.path("pt"), frames: Self.qwerty, lexicon: lexicon)
+        XCTAssertEqual(matches.map(\.cost), matches.map(\.cost).sorted())
+    }
+
     func testSwipeDecoder_sameTextTwice_isListedOnce() throws {
         let rare = try XCTUnwrap(SwipeWord(text: "tai", logPrior: -9))
         let common = try XCTUnwrap(SwipeWord(text: "tai", logPrior: -1))
