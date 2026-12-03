@@ -39,7 +39,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// "the output mode would space a word like that" may authorize eating a
     /// space the USER typed. Mirrors the desktop's `armedAutoSpaceCaret`,
     /// minus the caret verification iOS has no client query for.
-    private var isAutoSpaceArmed = false
+    ///
+    /// The arm also keeps WHICH rule wrote the space (`AutoSpaceArm`), so the
+    /// swap never has to work that out from the input mode of a later key:
+    /// the mode may have changed in between (space-bar flick, toolbar).
+    private var autoSpaceArm: AutoSpaceArm?
 
     /// The arm as it stood when the current event began. Every event consumes
     /// the arm before dispatching (`performInputEvent`), so a keystroke that
@@ -47,12 +51,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// punctuation key to swap with — exactly the desktop's rule that the arm
     /// is taken before any early return and only the auto-space paths put it
     /// back.
-    private var wasAutoSpaceArmedAtEventStart = false
+    private var autoSpaceArmAtEventStart: AutoSpaceArm?
 
     /// Uptime of the space the previous event's space press wrote, or nil. Not
     /// set by a space the keyboard adds itself (after a pick, a swiped word),
     /// which is no press: a double space after one replaces it together with
-    /// its own first space (`insertSpaceOrDoubleSpacePeriod`). In English the
+    /// its own first space (`insertSpaceOrDoubleSpacePeriod`). The
     /// first press after such a space writes nothing and is noted all the same
     /// (`spaceTakesOwnAutoSpace`). Event-scoped
     /// like the arm: any other key or candidate tap in between clears it, so
@@ -114,8 +118,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
             body()
             return
         }
-        wasAutoSpaceArmedAtEventStart = isAutoSpaceArmed
-        isAutoSpaceArmed = false
+        autoSpaceArmAtEventStart = autoSpaceArm
+        autoSpaceArm = nil
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
         englishAutocorrectionAtEventStart = englishAutocorrection
@@ -131,39 +135,77 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Emoji and symbol-panel picks: commit any live preedit together with
     /// the picked text (`INVARIANT_composing_external_insert_commits_preedit_atomically`).
+    ///
+    /// A punctuation mark picked from the symbol panel right after an auto
+    /// space swaps with it as the same mark typed on a key does (`have ` +
+    /// `？` → `have？`): the panel opens from the toolbar, which is no event, so
+    /// the arm is still the one the auto space set.
     func insertExternalText(_ text: String) {
-        performInputEvent { composingManager.commitPreeditThenInsertExternal(text) }
+        performInputEvent {
+            if !composingManager.isComposing, insertPunctuationOverOwnSpace(text) {
+                // As the same mark typed on a key in a Taigi mode (`handleCharacterInput`).
+                if settings.inputMode != .english {
+                    nextWordController.clearDisplay()
+                    if NextWordController.isContextCharacterOutsideComposition(text) {
+                        nextWordController.noteCharacterTypedOutsideComposition(text)
+                    }
+                }
+                return
+            }
+            composingManager.commitPreeditThenInsertExternal(text)
+        }
     }
 
-    /// Re-arms after this handler has written a space the next attaching
-    /// punctuation may swap with — the auto space itself, and the swap's own
-    /// re-inserted space so `?!` chains keep swapping.
+    /// Which rule wrote the armed space, fixed when the space is written.
+    enum AutoSpaceArm: Equatable {
+        /// After a Taigi commit, under Auto-Space or Annotate in Brackets
+        /// (`isCandidateSpacingOn`): the swap asks that setting again.
+        case candidateSpacing
+        /// After an English pick or a swiped English word, written whatever
+        /// the settings say (`writeEnglishPick`): so is its swap.
+        case english
+    }
+
+    /// Arms after this handler has written an auto space the next attaching
+    /// punctuation may swap with, under the input mode the space is written in.
     func armAutoSpaceSwap() {
-        isAutoSpaceArmed = true
+        autoSpaceArm = settings.inputMode == .english ? .english : .candidateSpacing
     }
 
-    /// Hands the arm this event consumed on to the next, for a key that writes
-    /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`.
+    /// Hands the arm this event consumed on to the next: for a key that writes
+    /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`; for
+    /// the swap's own re-inserted space, so `?!` chains keep swapping; and for
+    /// a Space press the armed space took up (`spaceTakesOwnAutoSpace`).
     /// CROSS-PLATFORM INVARIANT — mirrors Android `TaigiKeyboard.retainAutoSpaceArm`.
     func retainAutoSpaceArm() {
-        isAutoSpaceArmed = wasAutoSpaceArmedAtEventStart
+        autoSpaceArm = autoSpaceArmAtEventStart
     }
 
     /// True when the space in front of the caret is one this handler wrote and
-    /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`). The
-    /// settings are read live so switching them off stops the swap; the
-    /// provenance is the consumed arm. In English only a pick arms, and its
-    /// space asks no setting (`writeEnglishPick`), so neither does its swap.
-    /// The stored flag is read first: it is false for almost every keystroke,
-    /// which keeps the App-Group defaults read off the common path.
+    /// its rule still holds (`swapsOwnSpace`). The provenance is the consumed
+    /// arm, never the input mode now: a word swiped in English keeps its
+    /// space's arm when the next key is typed in a Taigi mode.
     var isAutoSpaceSwapArmed: Bool {
-        wasAutoSpaceArmedAtEventStart && (isCandidateSpacingOn || settings.inputMode == .english)
+        Self.swapsOwnSpace(armedBy: autoSpaceArmAtEventStart, isCandidateSpacingOn: isCandidateSpacingOn)
+    }
+
+    /// Whether the space an arm stands for may still be swapped or taken up.
+    /// A Taigi commit's space asks the spacing settings live, so switching
+    /// them off stops the swap; an English one asked no setting and asks none
+    /// now. The arm is read first: it is nil for almost every keystroke, which
+    /// keeps the App-Group defaults read off the common path.
+    static func swapsOwnSpace(armedBy arm: AutoSpaceArm?, isCandidateSpacingOn: @autoclosure () -> Bool) -> Bool {
+        switch arm {
+        case nil: false
+        case .english: true
+        case .candidateSpacing: isCandidateSpacingOn()
+        }
     }
 
     /// Forgets any armed space and plain-space mark — a new field's document is not ours to rewrite.
     // CROSS-PLATFORM INVARIANT — mirrors Android TaigiKeyboard.clearSpaceMarks.
     func clearSpaceMarks() {
-        isAutoSpaceArmed = false
+        autoSpaceArm = nil
         plainSpaceUptime = nil
         englishAutocorrection = nil
     }
