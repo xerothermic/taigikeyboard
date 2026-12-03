@@ -129,6 +129,8 @@ extension KeyboardViewController {
     func setupAutocompleteServiceForCurrentMode() {
         if keyboardSettings.inputMode == .english {
             let autocompleteService = EnglishAutocompleteService()
+            let settings = keyboardSettings
+            autocompleteService.isNextWordEnabled = { settings.isEnglishNextWordEnabled }
             services.autocompleteService = autocompleteService
             loadUserLexicon(into: autocompleteService)
             // Settings-change path, as for the Taigi service below.
