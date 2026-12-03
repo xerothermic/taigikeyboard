@@ -1,5 +1,6 @@
-// Swipe typing, phase 2: the other words the last swipe could have meant, and how a swiped
-// English word is written. Pure value logic — Foundation only.
+// Swipe typing, phase 2: the other words the last swipe could have meant, how a swiped
+// English word is written, and what a Backspace right after a swipe takes back. Pure value
+// logic — Foundation only.
 
 import Foundation
 
@@ -72,6 +73,47 @@ final class SwipeAlternativesStore {
     /// The alternatives to offer while the text is `text` (`SwipeAlternatives.alternatives(at:)`).
     func alternatives(at text: String) -> [String] {
         current?.alternatives(at: text) ?? []
+    }
+}
+
+/// What the swipe that just ended wrote, kept for the one Backspace that may come right after
+/// it: that Backspace takes the whole swipe back, as the system keyboard does, where any later
+/// one deletes a character. Both cases are checked against the text as it stands at the
+/// Backspace, so a caret that moved in between takes nothing back.
+enum SwipedText: Equatable {
+    /// English: everything the swipe put in the document, in order: the space before the word
+    /// when it wrote one, the word, the keyboard's own space after it when it wrote one.
+    case document(String)
+    /// Taigi: the pre-edit as the swipe left it and how many of its last characters the swipe
+    /// typed. Letters typed before the swipe stay.
+    case preedit(rawInput: String, letterCount: Int)
+
+    /// The text of an English swipe.
+    static func written(word: String, hasLeadingSpace: Bool, hasTrailingSpace: Bool) -> SwipedText {
+        .document((hasLeadingSpace ? " " : "") + word + (hasTrailingSpace ? " " : ""))
+    }
+
+    /// The pre-edit of a Taigi swipe that turned `before` into `after`; nil when it typed
+    /// nothing, or the pre-edit is not `before` with letters added (the engine rewrote it).
+    static func typed(before: String, after: String) -> SwipedText? {
+        guard after.count > before.count, after.hasPrefix(before) else { return nil }
+        return .preedit(rawInput: after, letterCount: after.count - before.count)
+    }
+
+    /// How many backward deletes take an English swipe out of the document, or nil when the
+    /// text before the caret no longer ends in what the swipe wrote.
+    func documentDeleteCount(textBeforeCaret: String?) -> Int? {
+        guard case let .document(written) = self, !written.isEmpty,
+              let text = textBeforeCaret, text.hasSuffix(written)
+        else { return nil }
+        return written.count
+    }
+
+    /// How many backward deletes take a Taigi swipe out of the pre-edit `rawInput`, or nil when
+    /// the pre-edit is no longer what the swipe left.
+    func preeditDeleteCount(rawInput: String) -> Int? {
+        guard case let .preedit(anchor, letterCount) = self, rawInput == anchor else { return nil }
+        return letterCount
     }
 }
 

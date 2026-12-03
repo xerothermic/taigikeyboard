@@ -78,6 +78,20 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// services offer in the candidate strip (`ActionHandler+SwipeTyping`).
     let swipeAlternatives = SwipeAlternativesStore()
 
+    /// Swipe typing: what the swipe that just ended wrote, with the arm of the space it was
+    /// written after, or nil. Event-scoped like the arm: only a Backspace that comes right
+    /// after the swipe takes the whole word back (`takeBackSwipedText`); any other key, pick
+    /// or swipe in between clears it, and Backspace deletes one character as always.
+    private var swipeTakeBack: SwipeTakeBack?
+    private var swipeTakeBackAtEventStart: SwipeTakeBack?
+
+    private struct SwipeTakeBack {
+        let text: SwipedText
+        /// The arm to put back once the swipe is gone: the space now before the caret is the
+        /// one that was there before the swipe, as much the keyboard's own as it was then.
+        let armBefore: AutoSpaceArm?
+    }
+
     /// Swipe typing: a touch has become a swipe across the letter keys
     /// (`SwipeTypingController`). KeyboardKit still tracks that touch as a press of its start
     /// key, so the character release it sends for the touch is swallowed, and long-press
@@ -121,6 +135,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceUptime = nil
         englishAutocorrectionAtEventStart = englishAutocorrection
         englishAutocorrection = nil
+        swipeTakeBackAtEventStart = swipeTakeBack
+        swipeTakeBack = nil
         hostText.beginEvent()
         defer {
             // The held commit is the IME's own write: keep `textWillChange`
@@ -205,6 +221,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         autoSpaceArm = nil
         plainSpaceUptime = nil
         englishAutocorrection = nil
+        swipeTakeBack = nil
     }
 
     /// Marks the space this event wrote as a space press — the first half of a double space.
@@ -366,6 +383,47 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// A new touch went down: a release that arrives from here on is its own.
     func clearPendingSwipeTypingRelease() {
         swipeTypingReleaseDeadline = nil
+    }
+
+    /// Remembers what the swipe that is ending wrote, for the Backspace that may come next.
+    /// Called inside the swipe's own event (English) or after its last one (Taigi).
+    /// `keepsArmBefore`: the swipe wrote straight after the text that was there, so taking it
+    /// back leaves that text's own space, if it had one, armed as it was.
+    func noteSwipedText(_ text: SwipedText?, keepsArmBefore: Bool) {
+        swipeTakeBack = text.map { text in
+            SwipeTakeBack(text: text, armBefore: keepsArmBefore ? autoSpaceArmAtEventStart : nil)
+        }
+    }
+
+    /// Backspace right after a swipe: the whole swipe goes, as on the system keyboard. English:
+    /// the word with the spaces the swipe wrote around it, back to the text as it stood. Taigi:
+    /// the swiped letters leave the pre-edit; letters typed before them stay. False when the
+    /// previous event was no swipe, text is selected, or the text is no longer what the swipe
+    /// left (the caret moved); Backspace then deletes as always.
+    func takeBackSwipedText() -> Bool {
+        guard let swiped = swipeTakeBackAtEventStart else { return false }
+        // Once per event: a second delete of the same event is a plain one.
+        swipeTakeBackAtEventStart = nil
+        switch swiped.text {
+        case .document:
+            let proxy = controllerContext.textDocumentProxy
+            guard !composingManager.isComposing, (proxy.selectedText ?? "").isEmpty,
+                  let count = swiped.text.documentDeleteCount(textBeforeCaret: proxy.documentContextBeforeInput)
+            else { return false }
+            for _ in 0 ..< count {
+                hostText.deleteBackward()
+            }
+            autoSpaceArm = swiped.armBefore
+        case .preedit:
+            guard composingManager.isComposing,
+                  let count = swiped.text.preeditDeleteCount(rawInput: composingManager.rawInput)
+            else { return false }
+            for _ in 0 ..< count where composingManager.isComposing {
+                composingManager.deleteBackward()
+            }
+        }
+        logger.debug("[SWIPE] backspace took the swiped text back")
+        return true
     }
 
     /// Whether this release is the one KeyboardKit sends for the touch that became a swipe —

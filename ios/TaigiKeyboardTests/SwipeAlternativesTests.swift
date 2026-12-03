@@ -3,7 +3,8 @@ import KeyboardKit
 import XCTest
 
 /// Pins what happens to the words of a decoded swipe (phase 2): which are kept as alternatives and
-/// for how long (`SwipeAlternatives`), how an English word is written (`SwipeTypingText`), which
+/// for how long (`SwipeAlternatives`), what a Backspace right after the swipe takes back
+/// (`SwipedText`), how an English word is written (`SwipeTypingText`), which
 /// word list an input mode swipes from (`SwipeLexiconStore.Kind`), and where the alternatives sit
 /// in the Taigi candidate strip (`TaigiAutocompleteService.inserting`).
 final class SwipeAlternativesTests: XCTestCase {
@@ -68,6 +69,58 @@ final class SwipeAlternativesTests: XCTestCase {
 
         store.current = nil
         XCTAssertEqual(store.alternatives(at: "tai"), [])
+    }
+
+    // MARK: - SwipedText
+
+    /// `hello ` + swipe → `hello world ` + Backspace → `hello `: the word and its own space.
+    func testSwipedText_document_takesBackTheWordAndTheSpacesTheSwipeWrote() {
+        let afterASpace = SwipedText.written(word: "world", hasLeadingSpace: false, hasTrailingSpace: true)
+        XCTAssertEqual(afterASpace, .document("world "))
+        XCTAssertEqual(afterASpace.documentDeleteCount(textBeforeCaret: "hello world "), 6)
+
+        // `hello` + swipe → `hello world `: the space the swipe put before the word goes too.
+        let afterAWord = SwipedText.written(word: "world", hasLeadingSpace: true, hasTrailingSpace: true)
+        XCTAssertEqual(afterAWord.documentDeleteCount(textBeforeCaret: "hello world "), 7)
+
+        // `(` + swipe + `)`: no space was written, none is deleted.
+        let closed = SwipedText.written(word: "it's", hasLeadingSpace: false, hasTrailingSpace: false)
+        XCTAssertEqual(closed.documentDeleteCount(textBeforeCaret: "(it's"), 4)
+    }
+
+    /// A caret that moved, or text that changed, leaves Backspace to delete one character.
+    func testSwipedText_document_takesNothingBackOnceTheTextMovedOn() {
+        let swiped = SwipedText.written(word: "world", hasLeadingSpace: false, hasTrailingSpace: true)
+
+        XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: "hello world"))
+        XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: "hello world. "))
+        XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: "hello "))
+        XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: ""))
+        XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: nil))
+        XCTAssertNil(swiped.preeditDeleteCount(rawInput: "world "))
+    }
+
+    /// Taigi: the swiped letters leave the pre-edit, letters typed before them stay.
+    func testSwipedText_preedit_takesBackTheSwipedLettersOnly() {
+        XCTAssertEqual(SwipedText.typed(before: "", after: "taigi"), .preedit(rawInput: "taigi", letterCount: 5))
+        XCTAssertEqual(SwipedText.typed(before: "", after: "taigi")?.preeditDeleteCount(rawInput: "taigi"), 5)
+        XCTAssertEqual(SwipedText.typed(before: "gua", after: "guatai")?.preeditDeleteCount(rawInput: "guatai"), 3)
+    }
+
+    func testSwipedText_preedit_takesNothingBackOnceThePreeditMovedOn() {
+        let swiped = SwipedText.typed(before: "gua", after: "guatai")
+
+        XCTAssertNil(swiped?.preeditDeleteCount(rawInput: "guatais"))
+        XCTAssertNil(swiped?.preeditDeleteCount(rawInput: "guata"))
+        XCTAssertNil(swiped?.preeditDeleteCount(rawInput: ""))
+        XCTAssertNil(swiped?.documentDeleteCount(textBeforeCaret: "guatai"))
+    }
+
+    /// A swipe that typed nothing, or a pre-edit the engine rewrote, is not taken back.
+    func testSwipedText_preedit_isNilWhenTheSwipeOnlyAddedNothing() {
+        XCTAssertNil(SwipedText.typed(before: "tai", after: "tai"))
+        XCTAssertNil(SwipedText.typed(before: "tai", after: ""))
+        XCTAssertNil(SwipedText.typed(before: "tai", after: "thaigi"))
     }
 
     // MARK: - SwipeTypingText
