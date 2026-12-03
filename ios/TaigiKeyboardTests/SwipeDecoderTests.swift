@@ -125,6 +125,12 @@ final class SwipeDecoderTests: XCTestCase {
         XCTAssertEqual(Self.decodedTexts(Self.path("tai"), lexicon).first, "tai")
     }
 
+    func testSwipeDecoder_shortChatWord_beatsAMoreFrequentNeighbour() {
+        // Counts as in the bundled list: `on` is six times as common as `ok`.
+        let lexicon = Self.lexicon(["ok": 600, "on": 3750, "pm": 605, "oil": 82, "oak": 21])
+        XCTAssertEqual(Self.decodedTexts(Self.path("ok"), lexicon).first, "ok")
+    }
+
     func testSwipeDecoder_keysOnlyPassedOver_doNotCount() {
         // g → u → a crosses y, t, r, f, d and s on the way; phase 1 typed them all.
         let lexicon = Self.lexicon(["gua": 10, "ga": 10, "gia": 10, "kua": 10])
