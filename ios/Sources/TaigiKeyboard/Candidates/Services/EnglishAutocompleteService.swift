@@ -9,7 +9,8 @@ import UIKit
 /// away and how common every word is, `EnglishTypoModel` ranks and lays them out,
 /// `EnglishUserLexicon` keeps the user's own words (contact names, text replacements) from
 /// being corrected. After a word with nothing to correct and its space, `EnglishNextWords`
-/// offers the words likely to come next, when the setting is on.
+/// offers the words likely to come next, when the setting is on; after a swiped word they
+/// share the strip with the swipe's best alternative (`swipeStrip`).
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
@@ -25,7 +26,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private var lexicon = EnglishUserLexicon.empty
 
     /// Swipe typing: the other words the last swipe could have meant, offered in place of
-    /// corrections while the swiped word is still the one before the caret.
+    /// corrections while the swiped word is still the one before the caret (`swipeStrip`).
     var swipeAlternatives: SwipeAlternativesStore?
 
     /// Whether the strip offers the words likely to follow a finished word (`EnglishNextWords`);
@@ -91,7 +92,8 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Private Helpers
 
     /// Suggestions for the word a pick replaces (`EnglishWordEdit`): the one being typed, or the
-    /// one just finished when a space or a mark follows it, which then gets corrections only.
+    /// one just finished when a space or a mark follows it, which then gets corrections only,
+    /// or the next words when it is a word as it stands (or was swiped: `swipeStrip`).
     private func getSuggestions(for text: String) -> [AutocompleteSuggestion] {
         let fragment = EnglishWordEdit.fragment(before: text)
         let word = fragment.word
@@ -100,7 +102,16 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         // A swiped word comes with its space, so it is always a finished word here.
         let swiped = fragment.isWordFinished ? swipeAlternatives?.alternatives(at: word) ?? [] : []
         if !swiped.isEmpty {
-            return Self.swipeStrip(word: word, alternatives: swiped).map { Self.suggestion($0, for: word) }
+            return Self.swipeStrip(
+                word: word,
+                alternatives: swiped,
+                nextWords: Self.nextWordStrip(
+                    after: fragment,
+                    isEnabled: isNextWordEnabled(),
+                    startsCapitalized: currentNextWordStartsCapitalized(),
+                    nextWords: .bundled,
+                ),
+            )
         }
 
         let lexicon = currentLexicon()
@@ -144,7 +155,8 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         guard words.isEmpty else {
             return words.map { Self.suggestion($0, for: word) }
         }
-        // Nothing to correct in a finished word: the strip offers the words likely to come next.
+        // Nothing to correct in a finished word (a known word never has anything:
+        // `EnglishTypoModel.suggestions`): the strip offers the words likely to come next.
         return Self.nextWordStrip(
             after: fragment,
             isEnabled: isNextWordEnabled(),
@@ -183,8 +195,21 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     /// so the strip shows which word was kept (the system keyboard does the same), then the other
     /// words the swipe could have meant, in the decoder's order, in as many cells as a swipe has
     /// alternatives. Without the word the strip read as corrections of a word swiped right.
-    static func swipeStrip(word: String, alternatives: [String]) -> [String] {
-        [word] + alternatives.filter { $0 != word }.prefix(SwipeAlternatives.maxCount - 1)
+    ///
+    /// With `nextWords` (`nextWordStrip`) only the best alternative stays, enough to fix a
+    /// swipe that went wrong, and the next words fill the other cells: a swipe that went right
+    /// is the usual case, and its strip would otherwise never predict. An alternative replaces
+    /// the swiped word (`suggestion(_:for:)`); a next word is written after it
+    /// (`nextWordSuggestion(_:after:)`).
+    static func swipeStrip(
+        word: String,
+        alternatives: [String],
+        nextWords: [String] = [],
+    ) -> [AutocompleteSuggestion] {
+        let others = alternatives.filter { $0 != word }
+        let kept = [word] + others.prefix(nextWords.isEmpty ? SwipeAlternatives.maxCount - 1 : 1)
+        let next = nextWords.filter { !kept.contains($0) }.prefix(SwipeAlternatives.maxCount - kept.count)
+        return kept.map { suggestion($0, for: word) } + next.map { nextWordSuggestion($0, after: word) }
     }
 
     /// A suggestion that names the word it was made for, so that a tap replaces that word and
