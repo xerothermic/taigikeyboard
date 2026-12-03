@@ -230,7 +230,7 @@ extension KeyboardViewController {
             state.keyboardContext.notifyDisplayChange()
         }
 
-        // The space-bar flick switch (off by default), from the host app or the in-keyboard settings panel.
+        // The space-bar flick switch (off by default), set in the host app.
         refreshSpaceFlickIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded

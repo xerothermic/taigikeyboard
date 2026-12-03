@@ -32,7 +32,6 @@ struct SettingsSelectionOverlay: View {
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
-    @State private var isSpaceFlickEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -81,7 +80,6 @@ struct SettingsSelectionOverlay: View {
         _syllableSeparator = State(initialValue: s.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
-        _isSpaceFlickEnabled = State(initialValue: s.isSpaceFlickEnabled)
     }
 
     var body: some View {
@@ -143,12 +141,6 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
-                    // The write posts `UserDefaults.didChangeNotification` in this process too, so
-                    // `syncSettings()` starts or stops the space-bar touch watcher
-                    // (`refreshSpaceFlickIfNeeded()`).
-                    settingsToggle(lang.string(.settingsSpaceFlick), isOn: $isSpaceFlickEnabled) {
-                        SharedSettings.shared.isSpaceFlickEnabled = $0
-                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -207,7 +199,6 @@ struct SettingsSelectionOverlay: View {
             syllableSeparator = s.syllableSeparator
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
-            isSpaceFlickEnabled = s.isSpaceFlickEnabled
             isReady = true
         }
     }
