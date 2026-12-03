@@ -1398,6 +1398,14 @@ Known divergences left untouched because unifying them changes an observable pro
 | Settings-key table ×2 (macOS `SettingsStore.swift` ↔ desktop-core `keys.rs`) | needs a generator = new tooling |
 | Engine `WalkerSlot0` ↔ `RawCandidate` mirror, `bounded` fetch trio, `prefix_index.rs` four lookups, `SyllableReach` / `KeyFace` | each source doc explains a deliberate divergence (sign bridge D3, cap ordering, `INVARIANT_LEX_LOOKUP_ROWIDS_ORDER`) |
 
+### Mobile features one platform does not have yet
+
+Pending divergences (`docs/contributing/cross-platform-alignment.md` §3): the feature ships on one mobile platform and the other is to follow. Not an invariant until both have it; the last column is what the second platform takes over unchanged, and the row moves to a numbered section with a test on both platforms when it lands.
+
+| Feature | Has it | Missing on | To keep when the other platform gets it |
+|---|---|---|---|
+| One-handed mode docks the candidate strip with the keys — with one-handed mode on (it is off by default), the candidate bar with its tool shortcuts, the expanded candidate grid and the one-handed callout take the docked key area; the emoji keyboard and the settings, layout and symbol panels stay full width | iOS (`Overlays/OneHandedModeViews.swift` `OneHandedDockLayout`; tests `OneHandedModeTests.swift`) | Android (the key area docks, the smartbar stays full width; no issue yet) | the docked span is the key area's: `OneHandedMode.keyAreaFraction` / `KEY_AREA_FRACTION` (0.8) on the mode's side |
+
 ---
 
 ## Cross-references
