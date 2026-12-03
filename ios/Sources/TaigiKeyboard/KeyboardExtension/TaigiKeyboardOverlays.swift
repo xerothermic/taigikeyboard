@@ -24,6 +24,9 @@ extension View {
         onSymbolInsert: @escaping (String) -> Void,
         onOpenSettingsApp: @escaping () -> Void,
         oneHandedMode: OneHandedMode,
+        /// The side the candidate bar is docked to (`.off` = full width): the expanded candidates
+        /// and the one-handed callout follow the bar. The panels below it stay full width.
+        candidateDockMode: OneHandedMode,
         oneHandedCalloutStyle: KeyboardCalloutStyle,
         onSelectOneHandedMode: @escaping (OneHandedMode) -> Void,
         onSelectDismissKeyboard: @escaping () -> Void,
@@ -31,18 +34,20 @@ extension View {
         overlay(
             Group {
                 if expandState.isExpanded {
-                    ExpandedCandidateOverlay(
-                        suggestions: suggestions,
-                        selectedCandidateIndex: selectedCandidateIndex,
-                        onSuggestionTap: onSuggestionTap,
-                        isHanjiFirst: isHanjiFirst,
-                        candidateDisplayMode: candidateDisplayMode,
-                        onTranslateToggle: onTranslateToggle,
-                        onCollapse: { expandState.collapse() },
-                        isTPSLayout: isTPSLayout,
-                    )
-                    .candidateViewStyle(candidateStyle)
-                    .offset(y: 2)
+                    OneHandedDockLayout(mode: candidateDockMode) {
+                        ExpandedCandidateOverlay(
+                            suggestions: suggestions,
+                            selectedCandidateIndex: selectedCandidateIndex,
+                            onSuggestionTap: onSuggestionTap,
+                            isHanjiFirst: isHanjiFirst,
+                            candidateDisplayMode: candidateDisplayMode,
+                            onTranslateToggle: onTranslateToggle,
+                            onCollapse: { expandState.collapse() },
+                            isTPSLayout: isTPSLayout,
+                        )
+                        .candidateViewStyle(candidateStyle)
+                        .offset(y: 2)
+                    }
                 }
             },
             alignment: .topLeading,
@@ -97,14 +102,18 @@ extension View {
                 ZStack(alignment: .topTrailing) {
                     Color.black.opacity(0.001)
                         .onTapGesture { panels.wrappedValue.isOneHandedMenuExpanded = false }
-                    OneHandedModeCallout(
-                        currentMode: oneHandedMode,
-                        style: oneHandedCalloutStyle,
-                        onSelectMode: onSelectOneHandedMode,
-                        onSelectDismiss: onSelectDismissKeyboard,
-                    )
-                    .padding(.top, candidateTheme.height)
-                    .padding(.trailing, 8)
+                    // Under the toolbar keyboard button, which sits near the bar's trailing end.
+                    OneHandedDockLayout(mode: candidateDockMode) {
+                        OneHandedModeCallout(
+                            currentMode: oneHandedMode,
+                            style: oneHandedCalloutStyle,
+                            onSelectMode: onSelectOneHandedMode,
+                            onSelectDismiss: onSelectDismissKeyboard,
+                        )
+                        .padding(.top, candidateTheme.height)
+                        .padding(.trailing, 8)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
             }
         }
