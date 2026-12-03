@@ -1405,6 +1405,7 @@ Pending divergences (`docs/contributing/cross-platform-alignment.md` §3): the f
 | Feature | Has it | Missing on | To keep when the other platform gets it |
 |---|---|---|---|
 | Split keyboard — the Split Keyboard setting (Automatic / Always / Never, off by default) breaks the key rows into a left and a right half around a gap, under Automatic only on a wide, near-square screen; the toolbar and the candidate strip stay full width, and one-handed docking is off while the rows are split | iOS (`Settings/SplitKeyboardMode.swift`, `Layout/SplitKeyboardTrigger.swift`, `Layout/SplitKeyboardLayout.swift`; tests `SplitKeyboardTests.swift`) | Android (#1005) | the stored raw values `automatic` / `always` / `never`, default `never` (off until the user turns it on); the gap share `SplitKeyboardLayout.gapFraction` (0.25) |
+| One-handed mode in the in-keyboard settings panel — a One-handed mode row (Normal / Left hand / Right hand, Normal by default) in the panel's Keyboard section, beside the toolbar keyboard button's long-press callout both platforms have | iOS (`Overlays/SettingsSelectionOverlay.swift`) | Android (`SettingsOverlayContent.kt` has no such row; no issue yet) | a pick goes through the callout's path (iOS `KeyboardContext.selectOneHandedMode`, Android `ToolbarManager.selectOneHandedMode`), so a side also becomes the toolbar button's action; the row reuses the callout's strings |
 
 ---
 
