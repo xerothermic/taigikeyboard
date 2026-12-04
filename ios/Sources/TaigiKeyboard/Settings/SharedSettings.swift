@@ -964,9 +964,12 @@ extension SharedSettings: EngineSettings {
     /// Effective punctuation width — same seam, read by the layout + 文/A icon.
     /// TPS types Chinese and is always full-width on every page (character,
     /// numeric, symbolic), whatever is stored; the key is hidden there.
+    /// English types English and is always half-width on every page: `,` `.` `?` `!`,
+    /// never `，` `。` `？` `！`, whatever is stored; the key is hidden there too.
     // CROSS-PLATFORM INVARIANT — mirrors android PrefHelper.isFullWidthPunctuation (isTpsLayout || …).
     var isFullWidthPunctuation: Bool {
-        keyboardLayoutType == .tps
+        guard inputMode != .english else { return false }
+        return keyboardLayoutType == .tps
             || candidateDisplayMode.effectiveFullWidthPunctuation(stored: storedIsHanjiFirst)
     }
 
