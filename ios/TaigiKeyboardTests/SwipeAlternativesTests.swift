@@ -284,6 +284,23 @@ final class SwipeAlternativesTests: XCTestCase {
         }
     }
 
+    /// A swipe writes a proper noun with its capital, mid-sentence too (the keyboard in lower
+    /// case); words that are also ordinary words stay in lower case.
+    func testSwipeLexiconStore_englishListWritesProperNounsWithACapital() throws {
+        let lexicon = try XCTUnwrap(SwipeLexiconStore().lexicon(for: .english))
+        let texts = Set(lexicon.wordsByFirstKey.joined().map(\.text))
+
+        for text in ["English", "Arizona", "Monday", "January", "America", "London", "John"] {
+            XCTAssertTrue(texts.contains(text), text)
+            XCTAssertFalse(texts.contains(text.lowercased()), text)
+            XCTAssertEqual(SwipeTypingText.cased(text, as: .lowercased), text)
+        }
+        for text in ["may", "march", "apple", "the"] {
+            XCTAssertTrue(texts.contains(text), text)
+        }
+        XCTAssertEqual(SwipeWord(text: "Arizona", logPrior: 0)?.keys, SwipeWord(text: "arizona", logPrior: 0)?.keys)
+    }
+
     // MARK: - Taigi candidate strip
 
     private static func cell(_ text: String, info: [String: String] = [:]) -> AutocompleteSuggestion {
