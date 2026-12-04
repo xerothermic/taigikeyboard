@@ -211,6 +211,10 @@ extension ActionHandler {
             // commit, so the host gets one write (`HostTextWriter`, #352).
             composingManager.commitComposition()
             hostText.insert(" ")
+            // A space press that wrote a space: the first half of a double
+            // space, as after a word typed without composing.
+            // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.handleSpace.
+            notePlainSpace()
             nextWordController.clearDisplay()
         } else if let period = insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: settings.isFullWidthPunctuation) {
             // The period ends the sentence for next-word learning, as a typed one would (§40).
@@ -219,24 +223,38 @@ extension ActionHandler {
         return true
     }
 
-    /// Writes a space, or — when the previous event was a plain space, nothing
-    /// is selected and the engine's `doubleSpacePeriod` earns a period —
-    /// replaces that space with it. Always on, no setting. Returns the period
-    /// written, or nil for a plain space.
+    /// The spaces a double-space period replaces: every ASCII space the text
+    /// before the caret ends in, so the period lands right after the word.
+    // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.doubleSpaceTrailingSpaces.
+    static func doubleSpaceTrailingSpaces(in textBeforeCaret: String) -> Int {
+        textBeforeCaret.unicodeScalars.reversed().prefix(while: { $0 == " " }).count
+    }
+
+    /// The end of the text before the caret the double-space rule reads: every
+    /// trailing ASCII space and the Character before them, however many spaces.
+    // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.doubleSpaceTail (UTF-16 units).
+    static func doubleSpaceTail(of textBeforeCaret: String) -> String {
+        String(textBeforeCaret.suffix(doubleSpaceTrailingSpaces(in: textBeforeCaret) + 1))
+    }
+
+    /// Writes a space, or — when the previous event was a space press that
+    /// wrote a space, nothing is selected and the engine's `doubleSpacePeriod`
+    /// earns a period — replaces the spaces before the caret with it, so the
+    /// period sits on the word: `word ` → `word. `, and the same however many
+    /// spaces already stood after the word before the first press (the auto
+    /// space after a pick, or spaces typed
+    /// earlier): `word     ` → `word. `.
+    /// Always on, no setting. Returns the period written, or nil for a plain space.
     // CROSS-PLATFORM INVARIANT — mirrors Android
     // TextInputKeyHandler.commitSpaceOrDoubleSpacePeriod. Drift causes silent divergence.
-    // Characters of context the double-space rule reads: the space and the one before it.
-    // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.DOUBLE_SPACE_LOOKBEHIND (UTF-16 units).
-    private static let doubleSpaceLookbehind = 2
-
     @discardableResult
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
+        let tail = Self.doubleSpaceTail(of: proxy.documentContextBeforeInput ?? "")
         // The selection is read last: most second spaces earn no period.
         let replacement: String? = if let millis = millisSincePlainSpace,
-                                      let context = proxy.documentContextBeforeInput,
                                       let period = RustEngineBridge.doubleSpacePeriod(
-                                          textBeforeCaret: String(context.suffix(Self.doubleSpaceLookbehind)),
+                                          textBeforeCaret: tail,
                                           millisSincePlainSpace: millis,
                                           fullWidth: isFullWidthPunctuation,
                                       ),
@@ -251,7 +269,9 @@ extension ActionHandler {
             notePlainSpace()
             return nil
         }
-        hostText.deleteBackward()
+        for _ in 0 ..< Self.doubleSpaceTrailingSpaces(in: tail) {
+            hostText.deleteBackward()
+        }
         hostText.insert(replacement)
         return replacement.trimmingCharacters(in: .whitespaces)
     }
