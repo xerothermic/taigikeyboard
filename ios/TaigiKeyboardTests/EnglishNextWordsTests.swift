@@ -1,6 +1,7 @@
 // Pins the English next words: how the list is read, what the bundled list offers, when the strip
 // offers them and in which case, and the edit a next-word pick makes.
 
+import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
