@@ -170,6 +170,68 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         XCTAssertTrue(startsCapitalized("HELLO", .allCharacters))
     }
 
+    // MARK: - Case after Backspace
+
+    private func textAfterBackspace(
+        reported: String?,
+        deleting count: Int,
+        from before: String,
+        inserting inserted: String = "",
+    ) -> String? {
+        ActionHandler.englishTextBeforeCaret(
+            reported: reported,
+            after: ActionHandler.EnglishBackspaceEdit(deleting: count, from: before, inserting: inserted),
+        )
+    }
+
+    /// A word swiped at the start of the text and taken back by Backspace: the host reports
+    /// no text (or still the word) right after, and Shift must come back for the next word.
+    func testCaseAfterBackspace_swipedWordTakenBackAtTheStart_capitalises() {
+        let swiped = SwipedText.written(word: "Hello", hasLeadingSpace: false, hasTrailingSpace: true)
+        XCTAssertEqual(swiped.documentDeleteCount(textBeforeCaret: "Hello "), 6)
+
+        for reported in [nil, "Hello "] as [String?] {
+            let text = textAfterBackspace(reported: reported, deleting: 6, from: "Hello ")
+            XCTAssertEqual(text, "")
+            XCTAssertTrue(startsCapitalized(text))
+        }
+    }
+
+    func testCaseAfterBackspace_swipedWordTakenBackAfterASentence_capitalises() {
+        let text = textAfterBackspace(reported: "Done. Hello ", deleting: 6, from: "Done. Hello ")
+        XCTAssertEqual(text, "Done. ")
+        XCTAssertTrue(startsCapitalized(text))
+    }
+
+    func testCaseAfterBackspace_swipedWordTakenBackMidSentence_staysLowerCase() {
+        let text = textAfterBackspace(reported: nil, deleting: 6, from: "I said hello ")
+        XCTAssertEqual(text, "I said ")
+        XCTAssertFalse(startsCapitalized(text))
+    }
+
+    /// A plain Backspace: the last letter of the text goes, so the field is empty again.
+    func testCaseAfterBackspace_lastLetterDeleted_capitalises() {
+        XCTAssertTrue(startsCapitalized(textAfterBackspace(reported: nil, deleting: 1, from: "H")))
+        XCTAssertTrue(startsCapitalized(textAfterBackspace(reported: "Hi. a", deleting: 1, from: "Hi. a")))
+        XCTAssertFalse(startsCapitalized(textAfterBackspace(reported: "Hi. ", deleting: 1, from: "Hi. ")))
+    }
+
+    /// An auto-correction taken back writes the typed word and its space in place of the
+    /// correction.
+    func testCaseAfterBackspace_autocorrectionTakenBack() {
+        let text = textAfterBackspace(reported: nil, deleting: 4, from: "say the ", inserting: "teh ")
+        XCTAssertEqual(text, "say teh ")
+        XCTAssertFalse(startsCapitalized(text))
+    }
+
+    /// A host that has caught up with the Backspace is believed; without a Backspace the
+    /// report is all there is.
+    func testCaseAfterBackspace_freshReportWins() {
+        XCTAssertEqual(textAfterBackspace(reported: "Done. ", deleting: 1, from: "Done. a"), "Done. ")
+        XCTAssertEqual(ActionHandler.englishTextBeforeCaret(reported: "hello ", after: nil), "hello ")
+        XCTAssertNil(ActionHandler.englishTextBeforeCaret(reported: nil, after: nil))
+    }
+
     // MARK: - Auto-correction gate
 
     func testAllowsEnglishAutocorrection_inOrdinaryTextFields() {

@@ -53,6 +53,25 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(contractions.rarity(of: "i'm"), contractions.rarity(of: "I'M"))
     }
 
+    // MARK: - Capitalized spelling
+
+    /// A word the list writes with a capital is that spelling when typed in lower case, and is
+    /// offered with it; a word typed with a capital of its own keeps the user's case.
+    func testCapitalizedSpelling_theListsCapitalForAWordTypedInLowerCase() {
+        let names = EnglishWordFrequencies(countedLines: "Monday\t900\nmay\t800\nI'm\t700\nPC\t600\nmonth\t500\n")
+
+        XCTAssertEqual(names.capitalizedSpelling(of: "monday"), "Monday")
+        XCTAssertEqual(names.capitalizedSpelling(of: "i'm"), "I'm")
+        XCTAssertEqual(names.capitalizedSpelling(of: "pc"), "PC")
+        XCTAssertNil(names.capitalizedSpelling(of: "may"), "written in lower case")
+        XCTAssertNil(names.capitalizedSpelling(of: "Monday"), "already capitalised")
+        XCTAssertNil(names.capitalizedSpelling(of: "MONDAY"), "the user's own capitals")
+        XCTAssertNil(names.capitalizedSpelling(of: "tuesday"), "not in the list")
+        XCTAssertEqual(names.completions(of: "mon", limit: 2), ["Monday", "month"])
+        XCTAssertEqual(names.corrections(for: "mondya", limit: 1), ["Monday"])
+        XCTAssertEqual(names.rarity(of: "monday"), 0)
+    }
+
     // MARK: - Completions
 
     func testCompletions_theWordsThePrefixBeginsMostCommonFirst() {
@@ -107,5 +126,18 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(bundled.corrections(for: "dont", limit: 1), ["don't"])
         XCTAssertEqual(bundled.corrections(for: "im", limit: 1), ["I'm"])
         XCTAssertEqual(bundled.corrections(for: "youre", limit: 1), ["you're"])
+    }
+
+    /// The source list is all lower case: the build script writes the words that always take a
+    /// capital with it, and leaves the ones that are also ordinary words.
+    func testBundledList_writesProperNounsWithACapital() {
+        let bundled = EnglishWordFrequencies.read(from: .main)
+
+        for word in ["English", "Arizona", "Monday", "January", "America", "London", "John", "I'm"] {
+            XCTAssertEqual(bundled.capitalizedSpelling(of: word.lowercased()), word)
+        }
+        for word in ["may", "march", "august", "china", "polish", "apple", "the", "mark"] {
+            XCTAssertNil(bundled.capitalizedSpelling(of: word), word)
+        }
     }
 }

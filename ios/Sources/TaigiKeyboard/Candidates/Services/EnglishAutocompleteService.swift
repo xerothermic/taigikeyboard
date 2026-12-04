@@ -81,11 +81,13 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     /// asynchronously and may still show an earlier prefix.
     func autocorrection(for word: String) -> String? {
         let found = guesses(for: word, lexicon: currentLexicon())
+        let frequencies = EnglishWordFrequencies.bundled
         return EnglishTypoModel.autocorrection(
             typed: word,
             guesses: found.checked,
             listed: found.listed,
-            rarity: EnglishWordFrequencies.bundled.rarity(of:),
+            rarity: frequencies.rarity(of:),
+            spelling: frequencies.capitalizedSpelling(of: word),
         )
     }
 
@@ -150,6 +152,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             guesses: EnglishTypoModel.pooled(spellingGuesses.checked, with: spellingGuesses.listed),
             continuations: continuations,
             rarity: frequencies.rarity(of:),
+            spelling: frequencies.capitalizedSpelling(of: word),
             limit: Self.maxSuggestions,
         )
         guard words.isEmpty else {
