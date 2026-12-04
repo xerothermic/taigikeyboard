@@ -358,7 +358,14 @@ extension ActionHandler {
         // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
             if !revertEnglishAutocorrection() {
+                let proxy = controllerContext.textDocumentProxy
+                let textBeforeCaret = proxy.documentContextBeforeInput
+                // A selection is deleted whole and leaves the text before it as it was.
+                let deleteCount = (proxy.selectedText ?? "").isEmpty ? 1 : 0
                 hostText.deleteBackward()
+                if let textBeforeCaret {
+                    noteEnglishBackspaceEdit(EnglishBackspaceEdit(deleting: deleteCount, from: textBeforeCaret))
+                }
             }
             let caseAfter = String(describing: keyboardContext.keyboardCase)
             logger.debug("[AUTOCAP][BACKSPACE] AFTER delete: \(caseAfter)")

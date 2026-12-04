@@ -98,6 +98,23 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var swipeTakeBack: SwipeTakeBack?
     private var swipeTakeBackAtEventStart: SwipeTakeBack?
 
+    /// English: what the current event's Backspace did to the text before the caret, or nil.
+    /// Cleared when an event begins, read once by `syncEnglishKeyboardCase`.
+    private var englishBackspaceEdit: EnglishBackspaceEdit?
+
+    /// The text before the caret around one English Backspace: as it stood, and as the
+    /// Backspace left it.
+    struct EnglishBackspaceEdit: Equatable {
+        let before: String
+        let after: String
+
+        /// `count` characters deleted from the end of `text`, `inserted` written in their place.
+        init(deleting count: Int, from text: String, inserting inserted: String = "") {
+            before = text
+            after = String(text.dropLast(max(count, 0))) + inserted
+        }
+    }
+
     private struct SwipeTakeBack {
         let text: SwipedText
         /// The arm to put back once the swipe is gone: the space now before the caret is the
@@ -140,6 +157,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         englishAutocorrection = nil
         swipeTakeBackAtEventStart = swipeTakeBack
         swipeTakeBack = nil
+        englishBackspaceEdit = nil
         hostText.beginEvent()
         defer {
             // The held commit is the IME's own write: keep `textWillChange`
@@ -409,13 +427,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch swiped.text {
         case .document:
             let proxy = controllerContext.textDocumentProxy
+            let textBeforeCaret = proxy.documentContextBeforeInput
             guard !composingManager.isComposing, (proxy.selectedText ?? "").isEmpty,
-                  let count = swiped.text.documentDeleteCount(textBeforeCaret: proxy.documentContextBeforeInput)
+                  let textBeforeCaret,
+                  let count = swiped.text.documentDeleteCount(textBeforeCaret: textBeforeCaret)
             else { return false }
             for _ in 0 ..< count {
                 hostText.deleteBackward()
             }
             autoSpaceArm = swiped.armBefore
+            noteEnglishBackspaceEdit(EnglishBackspaceEdit(deleting: count, from: textBeforeCaret))
         case .preedit:
             guard composingManager.isComposing,
                   let count = swiped.text.preeditDeleteCount(rawInput: composingManager.rawInput)
@@ -663,6 +684,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
             hostText.deleteBackward()
         }
         hostText.insert(edit.insertText)
+        if let textBeforeCaret {
+            noteEnglishBackspaceEdit(
+                EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
+            )
+        }
         keptEnglishWords.insert(autocorrection.typed)
         logger.debug("[AUTOCORRECT] reverted")
         return true
@@ -696,6 +722,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// (`EnglishAutocompleteService.setNextWordStartsCapitalized`): it reads
     /// neither the field nor the keyboard case off the main thread.
     func syncEnglishKeyboardCase() {
+        let backspaceEdit = englishBackspaceEdit
+        englishBackspaceEdit = nil
         guard settings.inputMode == .english else { return }
         var startsCapitalized = false
         defer { englishAutocorrector?.setNextWordStartsCapitalized(startsCapitalized) }
@@ -704,8 +732,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         else { return }
         let proxy = controllerContext.textDocumentProxy
         // A host that reports no text (an empty field, or one that never tells) is left to
-        // KeyboardKit: "no text" must not capitalise every letter there.
-        guard let textBeforeCaret = proxy.documentContextBeforeInput else { return }
+        // KeyboardKit: "no text" must not capitalise every letter there. After a Backspace
+        // the text it left is known (`englishTextBeforeCaret`).
+        guard let textBeforeCaret = Self.englishTextBeforeCaret(
+            reported: proxy.documentContextBeforeInput,
+            after: backspaceEdit,
+        ) else { return }
         startsCapitalized = Self.englishStartsCapitalized(
             textBeforeCaret: textBeforeCaret,
             autocapitalizationType: proxy.autocapitalizationType,
@@ -715,6 +747,24 @@ public class ActionHandler: StandardKeyboardActionHandler {
             keyboardContext.keyboardCase = wanted
             logger.debug("[AUTOCAP][SYNC] english keyboardCase=\(String(describing: wanted))")
         }
+    }
+
+    /// English Backspace (one character, a swiped word taken back, an auto-correction taken
+    /// back): the text it left, for the case to follow (`syncEnglishKeyboardCase`).
+    func noteEnglishBackspaceEdit(_ edit: EnglishBackspaceEdit) {
+        guard settings.inputMode == .english else { return }
+        englishBackspaceEdit = edit
+    }
+
+    /// The text before the caret the English case is read from after an event. The host's
+    /// report, unless the event was a Backspace whose edit is known: right after the deletes a
+    /// host may still report the text as it stood before them, or nothing at all once the
+    /// field is empty, so the case would stay as the deleted word left it (lower case at the
+    /// start of the text). Then the text the Backspace left is used.
+    static func englishTextBeforeCaret(reported: String?, after backspace: EnglishBackspaceEdit?) -> String? {
+        guard let backspace else { return reported }
+        guard let reported, reported != backspace.before else { return backspace.after }
+        return reported
     }
 
     /// Whether the next English letter is a capital, as the system keyboard decides it from the
