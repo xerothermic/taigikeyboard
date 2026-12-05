@@ -58,9 +58,25 @@ no Font Awesome font file is bundled.
 | Component | Path | Licence |
 | --- | --- | --- |
 | SymSpell `frequency_dictionary_en_82_765.txt`, filtered | `android/app/src/main/assets/english_freq.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| The same list, its 12 000 most frequent words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_words_english.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| SymSpell `frequency_bigramdictionary_en_243_342.txt`, the likeliest next words of the words above | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 
 Drives English-mode autocomplete on Android. Frequencies derive from Google
 Books Ngram + SCOWL. Regenerate with `android/tools/build_english_freq.py`.
+The iOS lists (English suggestions and swipe typing) are cut from the Android
+one and from the bigram dictionary below by `ios/tools/build_swipe_lexicons.py`
+at build time (`make ios-lexicons`); they are bundled in the app but not
+committed.
+
+## Third-party data in the repository, not shipped as is
+
+| Component | Path | Licence |
+| --- | --- | --- |
+| SymSpell `frequency_bigramdictionary_en_243_342.txt`, unchanged | `dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` | MIT © 2018 Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>); licence text in `dictionary/sources/symspell/LICENSE` |
+
+Build input for the iOS English next-word suggestions
+(`ios/tools/build_swipe_lexicons.py`); provenance in
+`dictionary/docs/SOURCES.md` § English reference data.
 
 ## Submodules and sibling repositories
 
