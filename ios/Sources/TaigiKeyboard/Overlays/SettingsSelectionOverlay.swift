@@ -32,6 +32,7 @@ struct SettingsSelectionOverlay: View {
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -80,6 +81,7 @@ struct SettingsSelectionOverlay: View {
         _syllableSeparator = State(initialValue: s.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
     }
 
     var body: some View {
@@ -141,6 +143,10 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
+                    // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
+                    settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
+                        SharedSettings.shared.isEnglishAutocorrectEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -199,6 +205,7 @@ struct SettingsSelectionOverlay: View {
             syllableSeparator = s.syllableSeparator
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
+            isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
             isReady = true
         }
     }
