@@ -102,6 +102,8 @@ final class SharedSettings {
     private static let splitKeyboardModeKey: SettingsKey<SplitKeyboardMode> = .rawRep("splitKeyboardMode", default: .never)
     /// Off until the user turns it on. iOS only so far.
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
 
@@ -635,6 +637,16 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSpaceFlickEnabledKey) }
     }
 
+    // MARK: - English auto-correction
+
+    /// In English, Space replaces an obvious typo with its correction, and a Backspace right
+    /// after it brings the typed word back (`ActionHandler.applyEnglishAutocorrection`). Off by
+    /// default.
+    var isEnglishAutocorrectEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishAutocorrectEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishAutocorrectEnabledKey) }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
@@ -986,6 +998,7 @@ final class SharedSettings {
         keyboardToolbarAction = .dismiss
         splitKeyboardMode = .never
         isSpaceFlickEnabled = false
+        isEnglishAutocorrectEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

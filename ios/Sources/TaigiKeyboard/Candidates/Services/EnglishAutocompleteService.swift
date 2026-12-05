@@ -1,20 +1,43 @@
-// English-mode autocomplete service — Apple UITextChecker only, no Taigi dictionary or composing.
+// English-mode autocomplete service — Apple UITextChecker, the bundled word frequency list and the system's user lexicon; no Taigi dictionary or composing.
 
 import Foundation
 import KeyboardKit
 import UIKit
 
-/// Provides English completions and spelling suggestions through Apple's `UITextChecker`.
+/// Provides English completions and spelling corrections: `UITextChecker` says which words
+/// exist and guesses at a misspelled one, `EnglishWordFrequencies` adds the common words a slip
+/// away and how common every word is, `EnglishTypoModel` ranks and lays them out,
+/// `EnglishUserLexicon` keeps the user's own words (contact names, text replacements) from
+/// being corrected.
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
+    private static let maxSuggestions = 3
+    /// How many words the frequency list is asked for; the checker then drops its misspellings.
+    private static let maxListedWords = 8
+
     private let checker = UITextChecker()
     private let language: String
+
+    /// Set from the main thread once the system answers, read wherever `autocomplete` runs.
+    private let lexiconLock = NSLock()
+    private var lexicon = EnglishUserLexicon.empty
 
     // MARK: - Initialization
 
     init(language: String = "en_US") {
         self.language = language
+        // Read off the main thread, so neither the first strip nor the first Space waits for it.
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = EnglishWordFrequencies.bundled
+        }
+    }
+
+    /// The user's own words (`UIInputViewController.requestSupplementaryLexicon`).
+    func setUserLexicon(_ lexicon: EnglishUserLexicon) {
+        lexiconLock.lock()
+        defer { lexiconLock.unlock() }
+        self.lexicon = lexicon
     }
 
     // MARK: - KeyboardKit Protocol Methods
@@ -27,61 +50,127 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         )
     }
 
+    // MARK: - Auto-correction
+
+    /// The word Space writes in place of `word`, or nil to leave it (`EnglishTypoModel.autocorrection`).
+    /// Answered at once, from the word as it stands when Space is pressed: the strip is built
+    /// asynchronously and may still show an earlier prefix.
+    func autocorrection(for word: String) -> String? {
+        let found = guesses(for: word, lexicon: currentLexicon())
+        return EnglishTypoModel.autocorrection(
+            typed: word,
+            guesses: found.checked,
+            listed: found.listed,
+            rarity: EnglishWordFrequencies.bundled.rarity(of:),
+        )
+    }
+
     // MARK: - Private Helpers
 
-    // Completions first; spelling guesses only when there are none. Three suggestions max either way.
+    /// Suggestions for the word a pick replaces (`EnglishWordEdit`): the one being typed, or the
+    /// one just finished when a space or a mark follows it, which then gets corrections only.
     private func getSuggestions(for text: String) -> [AutocompleteSuggestion] {
-        let currentWord = Self.extractCurrentWord(from: text)
-        guard !currentWord.isEmpty else { return [] }
+        let fragment = EnglishWordEdit.fragment(before: text)
+        let word = fragment.word
+        guard !word.isEmpty else { return [] }
 
-        var suggestions: [AutocompleteSuggestion] = []
+        let lexicon = currentLexicon()
+        let isWordFinished = fragment.isWordFinished
+        let range = NSRange(0 ..< word.utf16.count)
 
-        let range = NSRange(0 ..< currentWord.utf16.count)
-        if let completions = checker.completions(
-            forPartialWordRange: range,
-            in: currentWord,
-            language: language,
-        ) {
-            suggestions = completions.prefix(3).map { completion in
-                AutocompleteSuggestion(text: completion)
+        let frequencies = EnglishWordFrequencies.bundled
+        let isKnownWord = EnglishTypoModel.isKnownWord(word, rarity: frequencies.rarity(of:))
+            || !spelledRight([word]).isEmpty
+        var names: [String] = []
+        var completions: [String] = []
+        var continuations: [String] = []
+        var contractions: [String] = []
+        if !isWordFinished {
+            names = lexicon.completions(for: word, limit: Self.maxSuggestions)
+            // The common words first: the checker's completions come in no order of likelihood.
+            completions = spelledRight(frequencies.completions(of: word, limit: Self.maxListedWords))
+                + (checker.completions(forPartialWordRange: range, in: word, language: language) ?? [])
+            // `its` is a word, and it's is no completion of it: offered on their own account.
+            contractions = frequencies.contractions(of: word)
+            // Few words continue the typed letters: they may be a slip of another beginning,
+            // unless they are a word as they stand.
+            if completions.count < Self.maxSuggestions, !isKnownWord,
+               EnglishTypoModel.isCorrectable(word), !lexicon.contains(word)
+            {
+                continuations = spelledRight(frequencies.continuations(ofMistyped: word, limit: Self.maxListedWords))
             }
         }
 
-        if suggestions.isEmpty {
-            let misspelledRange = checker.rangeOfMisspelledWord(
-                in: currentWord,
-                range: range,
+        let spellingGuesses = guesses(for: word, lexicon: lexicon)
+
+        return EnglishTypoModel.suggestions(
+            typed: word,
+            isWordFinished: isWordFinished,
+            isKnownWord: isKnownWord,
+            expansion: lexicon.expansion(for: word),
+            names: names,
+            completions: completions,
+            guesses: EnglishTypoModel.pooled(spellingGuesses.checked, with: spellingGuesses.listed),
+            continuations: continuations,
+            contractions: contractions,
+            rarity: frequencies.rarity(of:),
+            limit: Self.maxSuggestions,
+        ).map { Self.suggestion($0, for: word) }
+    }
+
+    /// A suggestion that names the word it was made for, so that a tap replaces that word and
+    /// no other (`ActionHandler.writeEnglishPick`).
+    static func suggestion(_ text: String, for word: String) -> AutocompleteSuggestion {
+        AutocompleteSuggestion(
+            text: text,
+            title: text,
+            subtitle: nil,
+            additionalInfo: [EnglishWordEdit.wordInfoKey: word],
+        )
+    }
+
+    /// Spelling guesses for `word`, both empty when it is spelled right: the checker's own
+    /// (`checked`, in its order) and the common words a slip away (`listed`, likeliest first;
+    /// `EnglishWordFrequencies`), which the checker often does not think of. The user's own
+    /// words and spellings (`isCorrectable`) and the list's most common words
+    /// (`EnglishTypoModel.isKnownWord`, `ok` the checker may not know) are never corrected; a
+    /// word the user taught the system is not reported misspelled in the first place.
+    private func guesses(for word: String, lexicon: EnglishUserLexicon) -> (checked: [String], listed: [String]) {
+        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word),
+              !EnglishTypoModel.isKnownWord(word, rarity: EnglishWordFrequencies.bundled.rarity(of:))
+        else { return ([], []) }
+        let range = NSRange(0 ..< word.utf16.count)
+        let misspelledRange = checker.rangeOfMisspelledWord(
+            in: word,
+            range: range,
+            startingAt: 0,
+            wrap: false,
+            language: language,
+        )
+        guard misspelledRange.location != NSNotFound else { return ([], []) }
+        let checked = checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
+        let listed = spelledRight(
+            EnglishWordFrequencies.bundled.corrections(for: word, limit: Self.maxListedWords),
+        )
+        return (checked, listed)
+    }
+
+    /// The words of `words` the checker accepts: the frequency list holds some misspellings.
+    private func spelledRight(_ words: [String]) -> [String] {
+        words.filter { word in
+            checker.rangeOfMisspelledWord(
+                in: word,
+                range: NSRange(0 ..< word.utf16.count),
                 startingAt: 0,
                 wrap: false,
                 language: language,
-            )
-
-            if misspelledRange.location != NSNotFound {
-                if let guesses = checker.guesses(
-                    forWordRange: misspelledRange,
-                    in: currentWord,
-                    language: language,
-                ) {
-                    suggestions = guesses.prefix(3).map { guess in
-                        AutocompleteSuggestion(text: guess)
-                    }
-                }
-            }
+            ).location == NSNotFound
         }
-
-        return suggestions
     }
 
-    /// The word being typed at the end of `text`: what follows the last whitespace or `.,!?;:`
-    /// once trailing whitespace is dropped. Apostrophe and hyphen do not split, so `don't` stays
-    /// one token.
-    /// CROSS-PLATFORM INVARIANT — mirrors Android `EnglishAutocompleteService.extractCurrentWord`.
-    static func extractCurrentWord(from text: String) -> String {
-        let word = text.reversed()
-            .drop(while: { $0.isWhitespace })
-            .prefix(while: { !$0.isWhitespace && !wordSeparators.contains($0) })
-        return String(word.reversed())
+    private func currentLexicon() -> EnglishUserLexicon {
+        lexiconLock.lock()
+        defer { lexiconLock.unlock() }
+        return lexicon
     }
-
-    private static let wordSeparators: Set<Character> = [".", ",", "!", "?", ";", ":"]
 }

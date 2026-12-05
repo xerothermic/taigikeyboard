@@ -71,6 +71,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var spaceFlickReleaseDeadline: TimeInterval?
     private static let spaceFlickReleaseWindow: TimeInterval = 0.15
 
+    /// English auto-correction: the service that answers what Space writes in place of a typo
+    /// (`applyEnglishAutocorrection`). Set while the English service is the active one.
+    weak var englishAutocorrector: EnglishAutocompleteService?
+    /// The correction the current event's Space made, or nil. Event-scoped like the arm: only a
+    /// Backspace that comes right after it brings the typed word back.
+    private var englishAutocorrection: EnglishWordEdit.Autocorrection?
+    private var englishAutocorrectionAtEventStart: EnglishWordEdit.Autocorrection?
+    /// Words whose correction the user took back: left as typed until the keyboard goes away.
+    private var keptEnglishWords: Set<String> = []
+
     /// Runs one user event — a key, a backspace repeat, a candidate tap, an
     /// emoji or symbol pick — as one host write.
     ///
@@ -88,6 +98,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         isAutoSpaceArmed = false
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
+        englishAutocorrectionAtEventStart = englishAutocorrection
+        englishAutocorrection = nil
         hostText.beginEvent()
         defer {
             // The held commit is the IME's own write: keep `textWillChange`
@@ -120,11 +132,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// True when the space in front of the caret is one this handler wrote and
     /// a setting that spaces candidate commits is still on (`isCandidateSpacingOn`). The
     /// settings are read live so switching them off stops the swap; the
-    /// provenance is the consumed arm.
+    /// provenance is the consumed arm. In English only a pick arms, and its
+    /// space asks no setting (`writeEnglishPick`), so neither does its swap.
     /// The stored flag is read first: it is false for almost every keystroke,
     /// which keeps the App-Group defaults read off the common path.
     var isAutoSpaceSwapArmed: Bool {
-        wasAutoSpaceArmedAtEventStart && isCandidateSpacingOn
+        wasAutoSpaceArmedAtEventStart && (isCandidateSpacingOn || settings.inputMode == .english)
     }
 
     /// Forgets any armed space and plain-space mark — a new field's document is not ours to rewrite.
@@ -132,6 +145,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     func clearSpaceMarks() {
         isAutoSpaceArmed = false
         plainSpaceUptime = nil
+        englishAutocorrection = nil
     }
 
     /// Marks the space this event wrote as a space press — the first half of a double space.
@@ -328,24 +342,36 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Align with Android: skip autocomplete to preserve NextWord suggestions
     /// when not composing and pressing space (or the TPS ↻ key, which then does nothing) during NextWord.
+    /// English has no NextWord: its strip is refreshed after a space, so that it holds the
+    /// corrections of the word just finished and no longer its completions.
     private func shouldSkipAutocomplete(for action: KeyboardAction) -> Bool {
-        !composingManager.isComposing && (action == .space || action == .character(CustomLayout.cycleKey))
+        guard !composingManager.isComposing else { return false }
+        if action == .space {
+            return settings.inputMode != .english
+        }
+        return action == .character(CustomLayout.cycleKey)
     }
 
     // KeyboardKit entry for a candidate tap: English mode replaces the word before the caret, Taigi mode takes our path.
     override public func handle(_ suggestion: AutocompleteSuggestion) {
         // A tap is an event like any key: consume the arm first, so a commit
         // that writes no auto space leaves none for the next punctuation key.
-        // English mode: `writeEnglishPick`; the trailing space is ours, so it
-        // obeys Auto-Space and arms the punctuation swap. KK's own auto-learn has
-        // nothing to do here (`EnglishAutocompleteService` exposes an empty
-        // engine collection); the strip refreshes as after a key release.
-        // CROSS-PLATFORM INVARIANT — mirrors Android
-        // CandidateClickHandler.handleEnglishCandidateClick.
+        // English mode: `writeEnglishPick`; the trailing space is the
+        // keyboard's own, written whatever Auto-Space says (as the system
+        // keyboard does after a pick), and arms the punctuation swap. KK's own
+        // auto-learn has nothing to do here (`EnglishAutocompleteService`
+        // exposes an empty engine collection); the strip refreshes as after a
+        // key release.
+        // Android (`CandidateClickHandler.handleEnglishCandidateClick`) still
+        // replaces only up to the caret and spaces under Auto-Space alone.
         if settings.inputMode == .english {
             performInputEvent {
-                Self.writeEnglishPick(suggestion.text, to: controllerContext.textDocumentProxy)
-                appendAutoSpaceIfEarned(documentText: suggestion.text)
+                let takesSpace = Self.writeEnglishPick(
+                    suggestion.text,
+                    madeFor: suggestion.additionalInfo[EnglishWordEdit.wordInfoKey],
+                    to: controllerContext.textDocumentProxy,
+                )
+                appendAutoSpace(ifEarned: takesSpace)
             }
             keyboardController?.performAutocomplete()
             return
@@ -356,14 +382,92 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// Writes an English pick over the word fragment before the caret, read
-    /// at tap time (issue #826). Not `insertAutocompleteSuggestion`: since
-    /// KeyboardKit 11 it deletes only the suggestion's `deleteBackwardsCount`,
-    /// and a count fixed when the strip was built goes stale once Space
-    /// leaves that strip on screen. After a space the fragment is empty, so
-    /// the pick is inserted and nothing is deleted.
-    static func writeEnglishPick(_ text: String, to proxy: UITextDocumentProxy) {
-        proxy.replaceCurrentWordPreCursorPart(with: text)
+    /// Writes an English pick over the word before the caret, read at tap
+    /// time (issue #826), and answers whether the pick takes a trailing space
+    /// (`EnglishWordEdit.replacement`). The word is the one the strip was
+    /// built for: after Space that is the word before the space, so the pick
+    /// replaces it and keeps the space, where it used to be inserted as a
+    /// second word (`teh ` + `the` → `teh the`). A pick whose word (`word`,
+    /// carried by the suggestion) is no longer the one at the caret writes
+    /// nothing: the strip is stale and the caller refreshes it. Not
+    /// `insertAutocompleteSuggestion`: since KeyboardKit 11 it deletes only
+    /// the suggestion's `deleteBackwardsCount`, fixed when the strip was built.
+    @discardableResult
+    static func writeEnglishPick(_ text: String, madeFor word: String?, to proxy: UITextDocumentProxy) -> Bool {
+        guard let edit = EnglishWordEdit.replacement(
+            pick: text,
+            expectedWord: word,
+            textBeforeCaret: proxy.documentContextBeforeInput,
+            textAfterCaret: proxy.documentContextAfterInput,
+        ) else {
+            return false
+        }
+        for _ in 0 ..< edit.deleteCount {
+            proxy.deleteBackward()
+        }
+        proxy.insertText(edit.insertText)
+        return edit.appendsSpace
+    }
+
+    // MARK: - English Auto-correction
+
+    /// Space in English, before the space is written: an obvious typo before the caret gives
+    /// way to its correction (`teh` → `the`), as the system keyboard corrects on Space. Only
+    /// with the setting on, in a field that has not turned auto-correction off, with nothing
+    /// selected and the caret at the end of a word the user has not taken a correction back
+    /// for. The service is asked now, for the word as it stands: the strip may lag behind.
+    func applyEnglishAutocorrection() {
+        guard settings.isEnglishAutocorrectEnabled, let service = englishAutocorrector else { return }
+        let proxy = controllerContext.textDocumentProxy
+        let isAllowed = Self.allowsEnglishAutocorrection(
+            autocorrectionType: proxy.autocorrectionType,
+            keyboardType: proxy.keyboardType,
+        )
+        guard isAllowed, (proxy.selectedText ?? "").isEmpty else { return }
+        let word = EnglishWordEdit.wordFinishedBySpace(
+            textBeforeCaret: proxy.documentContextBeforeInput,
+            textAfterCaret: proxy.documentContextAfterInput,
+        )
+        guard let typed = word, !keptEnglishWords.contains(typed) else { return }
+        guard let corrected = service.autocorrection(for: typed) else { return }
+        for _ in 0 ..< typed.count {
+            hostText.deleteBackward()
+        }
+        hostText.insert(corrected)
+        englishAutocorrection = EnglishWordEdit.Autocorrection(typed: typed, corrected: corrected)
+        logger.debug("[AUTOCORRECT] applied typedLength=\(typed.count) correctedLength=\(corrected.count)")
+    }
+
+    /// Backspace right after an auto-correction: the typed word comes back, with its space, and
+    /// is left alone from then on. False when the previous event corrected nothing, or the text
+    /// before the caret is no longer that correction; Backspace then deletes as always.
+    func revertEnglishAutocorrection() -> Bool {
+        guard let autocorrection = englishAutocorrectionAtEventStart else { return false }
+        let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput
+        guard let edit = EnglishWordEdit.revert(autocorrection, textBeforeCaret: textBeforeCaret) else { return false }
+        for _ in 0 ..< edit.deleteCount {
+            hostText.deleteBackward()
+        }
+        hostText.insert(edit.insertText)
+        keptEnglishWords.insert(autocorrection.typed)
+        logger.debug("[AUTOCORRECT] reverted")
+        return true
+    }
+
+    /// Whether the field takes auto-correction: not one that turned it off (user names,
+    /// passwords, code), nor one typed for an address or a number.
+    static func allowsEnglishAutocorrection(
+        autocorrectionType: UITextAutocorrectionType?,
+        keyboardType: UIKeyboardType?,
+    ) -> Bool {
+        guard autocorrectionType != .no else { return false }
+        switch keyboardType ?? .default {
+        case .URL, .emailAddress, .namePhonePad, .numberPad, .phonePad, .decimalPad, .asciiCapableNumberPad,
+             .numbersAndPunctuation:
+            return false
+        default:
+            return true
+        }
     }
 
     override public func handle(_ action: KeyboardAction) {
