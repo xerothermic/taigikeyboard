@@ -52,6 +52,18 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertFalse(EnglishTypoModel.areNeighbouringKeys("e", "'"))
     }
 
+    /// The number row sits half a key left of the top row: each digit over two letters.
+    func testNumberRowLetters_theLettersUnderTheDigit() {
+        XCTAssertEqual(EnglishTypoModel.numberRowLetters(of: "1"), ["q"])
+        XCTAssertEqual(EnglishTypoModel.numberRowLetters(of: "3"), ["w", "e"])
+        XCTAssertEqual(EnglishTypoModel.numberRowLetters(of: "4"), ["e", "r"])
+        XCTAssertEqual(EnglishTypoModel.numberRowLetters(of: "0"), ["o", "p"])
+        XCTAssertEqual(EnglishTypoModel.numberRowLetters(of: "e"), [])
+        XCTAssertTrue(EnglishTypoModel.areNeighbouringKeys("3", "e"))
+        XCTAssertFalse(EnglishTypoModel.areNeighbouringKeys("3", "r"))
+        XCTAssertFalse(EnglishTypoModel.areNeighbouringKeys("3", "d"))
+    }
+
     // MARK: - Cost
 
     func testCost_oneSlipOfAFingerIsHalfAnEdit() {
@@ -76,6 +88,26 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(cost("dont", "don\u{2019}t"), 0.1, accuracy: 1e-9)
         XCTAssertEqual(cost("don't", "don\u{2019}t"), 0)
         XCTAssertEqual(cost("alot", "a lot"), 0.6, accuracy: 1e-9)
+    }
+
+    func testCost_aKeyByTheSpaceBarOrANumberRowDigitIsOneSlip() {
+        XCTAssertEqual(cost("thisbis", "this is"), 0.5)
+        XCTAssertEqual(cost("gonmow", "go now"), 1, "n for the space, m for n")
+        XCTAssertEqual(cost("thisgis", "this is"), 1, "g is nowhere near the space bar")
+        XCTAssertEqual(cost("h3llo", "hello"), 0.5)
+        XCTAssertEqual(cost("4ain", "rain"), 0.5)
+        XCTAssertEqual(cost("h5llo", "hello"), 1, "5 is over t and r")
+    }
+
+    func testPhraseRarity_theWordsTogether() {
+        let rarities = ["of": 0.1, "the": 0.0, "lot": 0.6]
+        let rarity: (String) -> Double? = { rarities[$0.lowercased()] }
+
+        XCTAssertEqual(EnglishTypoModel.phraseRarity("of the", rarity: rarity), 0.1)
+        XCTAssertEqual(EnglishTypoModel.phraseRarity("a lot", rarity: rarity), 0.6, "a is among the commonest")
+        XCTAssertEqual(EnglishTypoModel.phraseRarity("I lot", rarity: rarity), 0.6)
+        XCTAssertNil(EnglishTypoModel.phraseRarity("of taigi", rarity: rarity))
+        XCTAssertEqual(EnglishTypoModel.phraseRarity("lot", rarity: rarity), 0.6)
     }
 
     // MARK: - Ranking
@@ -223,6 +255,31 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(autocorrection("teh", ["tech", "ten", "the"], ["the", "ten"]), "the")
     }
 
+    /// `ofthe ` and `thisbis `: one slip to two of the commonest words is applied; two slips
+    /// (`gonmow`) or a rarer word (`alot`) is offered only.
+    func testAutocorrection_twoWordsRunTogether() {
+        let rarities = ["of": 0.1, "the": 0.0, "this": 0.2, "is": 0.2, "go": 0.45, "now": 0.4, "lot": 0.6]
+        let autocorrection: (String, [String]) -> String? = { typed, listed in
+            EnglishTypoModel.autocorrection(typed: typed, guesses: [], listed: listed) {
+                rarities[$0.lowercased()]
+            }
+        }
+
+        XCTAssertEqual(autocorrection("ofthe", ["of the"]), "of the")
+        XCTAssertEqual(autocorrection("Ofthe", ["of the"]), "Of the")
+        XCTAssertEqual(autocorrection("thisbis", ["this is"]), "this is")
+        XCTAssertNil(autocorrection("gonmow", ["go now"]), "two slips")
+        XCTAssertNil(autocorrection("alot", ["a lot"]), "lot is not among the commonest words")
+    }
+
+    /// `h3llo `: the reading is offered on the strip, never written by Space.
+    func testAutocorrection_aWordWithADigitIsLeftAsTyped() {
+        let rarities = ["hello": 0.4]
+        XCTAssertNil(EnglishTypoModel.autocorrection(typed: "h3llo", guesses: [], listed: ["hello"]) { rarities[$0] })
+        XCTAssertNil(EnglishTypoModel.autocorrection(typed: "mp3", guesses: []))
+        XCTAssertNil(EnglishTypoModel.autocorrection(typed: "12345", guesses: []))
+    }
+
     /// `lets ` and `id `: Space leaves a word of the list as typed even when its contraction is
     /// the likeliest guess; `dont `, in no list, still becomes `don't`.
     func testAutocorrection_aListedWordIsNeverReplacedByItsContraction() {
@@ -288,6 +345,14 @@ final class EnglishTypoModelTests: XCTestCase {
         )
         XCTAssertEqual(strip("Its", known: true, contractions: ["it's"]), ["Its", "It's"], "the typed case")
         XCTAssertEqual(strip("its", finished: true, known: true, contractions: ["it's"]), [])
+    }
+
+    /// `thisbis|` and `h3llo|`: a one-slip reading leads the strip while the word is typed.
+    func testSuggestions_aMissedSpaceOrANumberRowSlipLeads() {
+        XCTAssertEqual(strip("thisbis", guesses: ["this is", "thesis"]), ["this is", "thesis"])
+        XCTAssertEqual(strip("H3llo", guesses: ["hello"]), ["Hello"])
+        XCTAssertEqual(strip("4ain", finished: true, guesses: ["rain"]), ["rain"])
+        XCTAssertEqual(strip("gonmow", finished: true, guesses: ["go now", "go low"]), ["go now", "go low"])
     }
 
     /// `dont|`: a word in no list gets its contraction first, once.

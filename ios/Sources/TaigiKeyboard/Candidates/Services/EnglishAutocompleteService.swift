@@ -17,6 +17,8 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private static let maxSuggestions = 3
     /// How many words the frequency list is asked for; the checker then drops its misspellings.
     private static let maxListedWords = 8
+    /// How many two-word readings of a word typed without its space are offered.
+    private static let maxSpaceSplits = 2
 
     private let checker = UITextChecker()
     private let language: String
@@ -121,8 +123,11 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let range = NSRange(0 ..< word.utf16.count)
 
         let frequencies = EnglishWordFrequencies.bundled
-        let isKnownWord = EnglishTypoModel.isKnownWord(word, rarity: frequencies.rarity(of:))
-            || !spelledRight([word]).isEmpty
+        let spellingGuesses = guesses(for: word, lexicon: lexicon)
+        // A word with a digit the checker may let pass: read as letters, it is a word (`h3llo`).
+        let isNumberRowSlip = word.contains(where: \.isNumber) && !spellingGuesses.listed.isEmpty
+        let isKnownWord = !isNumberRowSlip
+            && (EnglishTypoModel.isKnownWord(word, rarity: frequencies.rarity(of:)) || !spelledRight([word]).isEmpty)
         var names: [String] = []
         var completions: [String] = []
         var continuations: [String] = []
@@ -142,8 +147,6 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
                 continuations = spelledRight(frequencies.continuations(ofMistyped: word, limit: Self.maxListedWords))
             }
         }
-
-        let spellingGuesses = guesses(for: word, lexicon: lexicon)
 
         let words = EnglishTypoModel.suggestions(
             typed: word,
@@ -232,11 +235,18 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     /// Spelling guesses for `word`, both empty when it is spelled right: the checker's own
     /// (`checked`, in its order) and the common words a slip away (`listed`, likeliest first;
-    /// `EnglishWordFrequencies`), which the checker often does not think of. The user's own
-    /// words and spellings (`isCorrectable`) and the list's most common words
+    /// `EnglishWordFrequencies`), which the checker often does not think of, then the two words
+    /// it may be run together (`spaceSplits`: `ofthe` → `of the`). The user's own words and
+    /// spellings (`isCorrectable`) and the list's most common words
     /// (`EnglishTypoModel.isKnownWord`, `ok` the checker may not know) are never corrected; a
-    /// word the user taught the system is not reported misspelled in the first place.
+    /// word the user taught the system is not reported misspelled in the first place. A word
+    /// with a digit gets only the words it spells with the digits read as the letters under
+    /// them (`numberRowReadings`: `h3llo` → hello), as `listed`.
     private func guesses(for word: String, lexicon: EnglishUserLexicon) -> (checked: [String], listed: [String]) {
+        if word.contains(where: \.isNumber) {
+            guard !lexicon.contains(word) else { return ([], []) }
+            return ([], spelledRight(EnglishWordFrequencies.bundled.numberRowReadings(of: word)))
+        }
         guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word),
               !EnglishTypoModel.isKnownWord(word, rarity: EnglishWordFrequencies.bundled.rarity(of:))
         else { return ([], []) }
@@ -250,8 +260,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         )
         guard misspelledRange.location != NSNotFound else { return ([], []) }
         let checked = checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
+        let frequencies = EnglishWordFrequencies.bundled
         let listed = spelledRight(
-            EnglishWordFrequencies.bundled.corrections(for: word, limit: Self.maxListedWords),
+            frequencies.corrections(for: word, limit: Self.maxListedWords)
+                + frequencies.spaceSplits(of: word, limit: Self.maxSpaceSplits),
         )
         return (checked, listed)
     }
