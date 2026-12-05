@@ -48,6 +48,16 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         .off
     }
 
+    /// The preview takes no swipes.
+    var isSwipeTypingEnabled: Bool {
+        false
+    }
+
+    /// Nor does it build a strip.
+    var isEnglishNextWordEnabled: Bool {
+        false
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }
