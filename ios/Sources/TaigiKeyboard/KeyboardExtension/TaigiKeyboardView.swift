@@ -21,6 +21,9 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
+    /// Where the letter keys report their frames for swipe typing; nil where no swipe is taken
+    /// (the theme preview). Used only while the Swipe Typing setting is on.
+    var swipeSurface: SwipeTypingSurface?
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -47,6 +50,7 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
+        swipeSurface: SwipeTypingSurface? = nil,
     ) {
         self.settings = settings
         self.services = services
@@ -61,6 +65,7 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
+        self.swipeSurface = swipeSurface
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -293,8 +298,10 @@ struct TaigiKeyboardView: View {
         isTPSLayout: Bool,
         oneHandedMode: OneHandedMode,
     ) -> some View {
+        // Swipe typing (experimental): nil while the setting is off, so the keys measure nothing.
+        let activeSwipeSurface = settings.isSwipeTypingEnabled ? swipeSurface : nil
         // KeyboardKit 10: uses layout: and services: parameters
-        KeyboardView(
+        return KeyboardView(
             layout: layout,
             services: services,
             buttonContent: { params in
@@ -323,6 +330,10 @@ struct TaigiKeyboardView: View {
             },
             buttonView: { params in
                 let borderWidth = p.settings.keyBorderWidth
+                // The key's whole touch area (insets included), so the letter keys tile each row.
+                let swipeFrames = SwipeTypingKeyFrameReporter(
+                    letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
+                )
                 if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
@@ -333,8 +344,10 @@ struct TaigiKeyboardView: View {
                             .strokeBorder(p.keyTextColor, lineWidth: borderWidth)
                             .padding(params.item.edgeInsets),
                     )
+                    .modifier(swipeFrames)
                 } else {
                     params.view
+                        .modifier(swipeFrames)
                 }
             },
             collapsedView: { $0.view },
@@ -452,6 +465,11 @@ struct TaigiKeyboardView: View {
         // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge;
         // the toolbar (candidate bar) stays full width. API: View.keyboardDockEdge(_:).
         .keyboardDockEdge(oneHandedMode.dockEdge)
+        // Around the docked rows, so the frames are where the keys really are.
+        .modifier(SwipeTypingSurfaceHost(
+            surface: activeSwipeSurface,
+            isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
+        ))
         .overlay {
             if oneHandedMode != .off, keyboardContext.keyboardType != .emojis {
                 oneHandedSidePanel(mode: oneHandedMode)
@@ -470,6 +488,12 @@ struct TaigiKeyboardView: View {
             .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: layout.totalHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mode == .left ? .bottomTrailing : .bottomLeading)
         }
+    }
+
+    /// The letter a key contributes to a swipe; nil for every key that is not a basic Latin letter.
+    private static func swipeLetter(for action: KeyboardAction) -> String? {
+        guard case let .character(character) = action else { return nil }
+        return SwipeTypingKeys.letter(forCharacter: character)
     }
 
     /// The colorScheme the emoji-switch key's content should render in, so KeyboardKit's

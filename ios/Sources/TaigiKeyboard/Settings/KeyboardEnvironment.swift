@@ -36,6 +36,8 @@ protocol KeyboardEnvironment: AnyObject {
     var activeCustomLayout: CustomLayout? { get }
     // Live read (not in the snapshot): a toolbar pick re-renders through KeyboardContext.objectWillChange.
     var oneHandedMode: OneHandedMode { get }
+    // Live read: the keys publish their frames only while it is on, the controller watches touches only then.
+    var isSwipeTypingEnabled: Bool { get }
     // Live read: the English service asks it for every strip it builds after a finished word.
     var isEnglishNextWordEnabled: Bool { get }
 

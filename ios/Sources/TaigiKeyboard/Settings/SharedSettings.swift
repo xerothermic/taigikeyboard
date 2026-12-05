@@ -101,6 +101,8 @@ final class SharedSettings {
     private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: false)
     /// Off until the user turns it on. iOS only so far.
     private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: false)
+    /// Experimental, off until the user turns it on. iOS only so far.
+    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -580,6 +582,16 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.keyboardToolbarActionKey) }
     }
 
+    // MARK: - Swipe typing
+
+    /// Experimental swipe typing: a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī
+    /// or English keyboard writes the word its path matches best in the mode's word list
+    /// (`SwipeTypingController`, `SwipeDecoder`). Off by default.
+    var isSwipeTypingEnabled: Bool {
+        get { userDefaults.value(for: Self.isSwipeTypingEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }
+    }
+
     // MARK: - English auto-correction
 
     /// In English, Space replaces an obvious typo with its correction, and a Backspace right
@@ -947,6 +959,7 @@ final class SharedSettings {
         isToolbarAutoCollapse = true
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
+        isSwipeTypingEnabled = false
         isEnglishAutocorrectEnabled = false
         isEnglishNextWordEnabled = false
         // Globe key: remove stored value so device-based default takes effect

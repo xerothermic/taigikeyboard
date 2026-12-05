@@ -54,6 +54,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// `syncSettings()` (the in-keyboard picker already goes through it).
     var lastCandidateDisplayMode: CandidateDisplayMode?
 
+    /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
+    /// the touch watcher, which exists only while the setting is on
+    /// (`KeyboardViewController+SwipeTyping.swift`).
+    let swipeTypingSurface = SwipeTypingSurface()
+    var swipeTyping: SwipeTypingController?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -198,6 +204,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 // rows (§44), so the open list is fetched again, not repainted.
                 performAutocomplete()
             },
+            swipeSurface: swipeTypingSurface,
         )
     }
 

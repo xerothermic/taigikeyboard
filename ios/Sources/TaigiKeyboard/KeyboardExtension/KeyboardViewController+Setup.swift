@@ -178,8 +178,10 @@ extension KeyboardViewController {
     ) {
         let englishService = service as? EnglishAutocompleteService
         handler.englishAutocorrector = englishService
+        englishService?.swipeAlternatives = handler.swipeAlternatives
         guard let taigiService = service as? TaigiAutocompleteService else { return }
         taigiService.setComposingManager(handler.composingManager)
+        taigiService.swipeAlternatives = handler.swipeAlternatives
     }
 
     /// Re-read settings from App Group UserDefaults.
@@ -256,6 +258,9 @@ extension KeyboardViewController {
             lastActiveCustomLayout = currentCustomLayout
             state.keyboardContext.notifyDisplayChange()
         }
+
+        // The experimental Swipe Typing switch, from the host app or the in-keyboard settings panel.
+        refreshSwipeTypingIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
