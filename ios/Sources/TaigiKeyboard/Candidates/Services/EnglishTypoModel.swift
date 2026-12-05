@@ -188,7 +188,9 @@ enum EnglishTypoModel {
         // only: too many codes and names mix the two (`mp3`, `b2b`, `covid19`).
         guard !typed.contains(where: \.isNumber) else { return nil }
         let typedKey = typed.lowercased()
-        func wordsRarity(_ phrase: String) -> Double? { phraseRarity(phrase, rarity: rarity) }
+        func wordsRarity(_ phrase: String) -> Double? {
+            phraseRarity(phrase, rarity: rarity)
+        }
         let ranked = rank(pooled(guesses, with: listed), typed: typed, rarity: rarity)
             .filter { !$0.word.lowercased().hasPrefix(typedKey) }
         guard let best = ranked.first else { return nil }
