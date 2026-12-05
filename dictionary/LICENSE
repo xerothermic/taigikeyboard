@@ -149,6 +149,16 @@ carry ShareAlike obligations. Whether one merged index can satisfy the
 ShareAlike terms of two different licence versions at once has not been
 analysed.
 
+## `symspell` — English reference data
+
+`sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` is the
+SymSpell English bigram dictionary, unchanged from
+<https://github.com/wolfgarbe/SymSpell>: **MIT**, Copyright (c) 2018 Wolf
+Garbe, licence text in `sources/symspell/LICENSE`. It is not part of the
+compiled Taiwanese dictionary (no pipeline stage reads it, so it adds no row
+above); the iOS build cuts its English next-word list from it, and that list
+carries the same notice.
+
 ## What "Unverified" means here
 
 Exactly what it says: **no redistribution licence has been identified for that
