@@ -786,8 +786,7 @@ internal fun lastGrapheme(text: String): String = text.takeLast(lastGraphemeLeng
  * before the caret ends in, so the period lands right after the word.
  * CROSS-PLATFORM INVARIANT — mirrors iOS `ActionHandler.doubleSpaceTrailingSpaces`.
  */
-internal fun doubleSpaceTrailingSpaces(textBeforeCaret: CharSequence): Int =
-    textBeforeCaret.length - textBeforeCaret.trimEnd(' ').length
+internal fun doubleSpaceTrailingSpaces(textBeforeCaret: CharSequence): Int = textBeforeCaret.length - textBeforeCaret.trimEnd(' ').length
 
 /** UTF-16 units the double-space rule reads before the caret at first. */
 private const val DOUBLE_SPACE_FIRST_READ = 64

@@ -23,7 +23,9 @@ struct LayoutConverter {
         // Dropped before a split, so the halves balance the keys actually shown.
         let shownRows = keyDefs.map { row in
             row.filter { keyDef in
-                if case .translate = keyDef { return showsTranslateKey }
+                if case .translate = keyDef {
+                    return showsTranslateKey
+                }
                 return true
             }
         }
