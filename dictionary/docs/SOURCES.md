@@ -214,6 +214,25 @@ current-at-release values when cutting a dictionary refresh.
   used in `build/merge_csv.py` to backfill rows absent from the nine main
   sources. Date TBD.
 
+## English reference data (sources/symspell/)
+
+Not a Taiwanese source and not a pipeline input: no `config.yaml`, nothing
+from it in the shipped dictionary artifacts.
+
+### symspell — SymSpell English bigram dictionary
+- **Publisher**: Wolf Garbe, SymSpell project
+- **Origin URL**: <https://github.com/wolfgarbe/SymSpell> (file
+  `SymSpell/frequency_bigramdictionary_en_243_342.txt`)
+- **Format**: text, `word1 word2 count` per line (243,342 pairs)
+- **Captured**: `data/raw/frequency_bigramdictionary_en_243_342.txt` on
+  2026-12-05 from the `master` branch, unchanged; 5,137,213 bytes; SHA-256
+  `fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd`.
+- **Licence**: **MIT**, Copyright (c) 2018 Wolf Garbe; the licence text is
+  `sources/symspell/LICENSE`, copied from the upstream repository.
+- **Notes**: Source of the iOS English next-word suggestions, cut from it at
+  build time. The unigram list of the same project is Android's
+  `android/app/src/main/assets/english_freq.txt`.
+
 ## Re-capture notes
 
 When refreshing a source:
