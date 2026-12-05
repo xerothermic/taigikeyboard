@@ -23,6 +23,10 @@ enum EnglishTypoModel {
     /// - `guesses`: spelling guesses, empty when `typed` is spelled right or not to be corrected.
     /// - `continuations`: longer words whose beginning `typed` is a slip of (`keybp` for
     ///   `keyboard`), likeliest first.
+    /// - `contractions`: the contractions `typed` spells without its apostrophe
+    ///   (`EnglishWordFrequencies.contractions`: `its` → `it's`). While the word is typed they
+    ///   come right after it, also when it is a word of its own, so `its`, `lets` or `id` offer
+    ///   it's, let's or I'd in the second cell; Space never writes them in its place.
     /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
     /// - `spelling`: how the frequency list writes `typed` when it writes it with a capital
     ///   (`EnglishWordFrequencies.capitalizedSpelling`: `monday` → `Monday`). It leads the strip
@@ -49,6 +53,7 @@ enum EnglishTypoModel {
         completions: [String],
         guesses: [String],
         continuations: [String] = [],
+        contractions: [String] = [],
         rarity: (String) -> Double? = { _ in nil },
         spelling: String? = nil,
         limit: Int = 3,
@@ -78,6 +83,7 @@ enum EnglishTypoModel {
             words += corrections.map { cased($0.word) }
         } else {
             words += corrections.filter { $0.cost <= confidentCost }.prefix(1).map { cased($0.word) }
+            words += contractions.map(cased)
             words += names
             words += completions.map(cased)
             words += continuations.map(cased)
@@ -138,8 +144,9 @@ enum EnglishTypoModel {
     ///   the next guess on `score`, and `typed` has `wholeEditMinimumLength` letters or more
     ///   and no capital: a capitalised word nobody knows is a name more often than a typo.
     ///
-    /// A guess that only continues the typed word is never applied unasked, and nothing replaces
-    /// one of the list's most common words (`isKnownWord`).
+    /// A guess that only continues the typed word is never applied unasked, nothing replaces
+    /// one of the list's most common words (`isKnownWord`), and a word of the list is never
+    /// replaced by its own contraction (`lets` stays `lets`; `dont`, in no list, becomes `don't`).
     ///
     /// - `guesses`: the checker's guesses in its order, empty for a word spelled right or not
     ///   to be corrected (`isCorrectable`).
@@ -166,6 +173,11 @@ enum EnglishTypoModel {
         let ranked = rank(pooled(guesses, with: listed), typed: typed, rarity: rarity)
             .filter { !$0.word.lowercased().hasPrefix(typedKey) }
         guard let best = ranked.first else { return nil }
+        // A word of the list typed without an apostrophe is a word of its own (`lets`, `wont`,
+        // `id`): its contraction is offered on the strip, never written in its place.
+        if rarity(typed) != nil, best.word.lowercased().filter({ !isApostrophe($0) }) == typedKey {
+            return nil
+        }
         let others = ranked.dropFirst()
         let bestScore = score(cost: best.cost, rarity: rarity(best.word))
         let isAheadOnScore = others.first.map { next in
