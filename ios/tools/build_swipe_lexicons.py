@@ -50,6 +50,7 @@ ENGLISH_HEADER = (
     + "# dictionary (frequency_dictionary_en_82_765.txt), Copyright (c) Wolf Garbe, MIT license,\n"
     + "# https://github.com/wolfgarbe/SymSpell\n"
     + "# Words with an apostrophe: ENGLISH_CONTRACTIONS in the build script (estimated counts).\n"
+    + "# Chat words the source lacks (ok, oh, hi...): ENGLISH_CHAT_WORDS in the build script (estimated counts).\n"
 )
 
 # The source list was counted on text split at apostrophes, so it holds no contraction at all:
@@ -84,6 +85,14 @@ ENGLISH_CONTRACTIONS_MILLIONS: dict[str, float] = {
     "who've": 3.2, "what'll": 3.2, "might've": 3.2, "needn't": 3.2, "shan't": 3.2,
 }
 
+
+# The source list was counted on books and web pages, so the short words of a chat are missing:
+# `ok` is not in it, and a swipe from o to k can only land on `on` or `pm`. Counts are estimates
+# on the same scale as the contractions above, set for conversational English.
+ENGLISH_CHAT_WORDS_MILLIONS: dict[str, float] = {
+    "ok": 600, "oh": 450, "hi": 200, "ah": 60, "lol": 60, "um": 40, "uh": 40,
+    "yep": 30, "ya": 30, "nope": 25, "omg": 20, "btw": 15, "thx": 10, "pls": 10,
+}
 
 def tl_syllables(tl: str) -> list[str] | None:
     """The toneless, lower-case Tai-lo syllables of a reading; None when a syllable holds
@@ -165,7 +174,11 @@ def english_entries() -> list[tuple[str, int]]:
         if text in listed or stops(text.replace("'", "").lower()) < 2:
             raise ValueError(f"contraction {text!r} is listed already or cannot be swiped")
         entries.append((text, round(millions * 1_000_000)))
-    # Stable: the source order holds among equal counts, contractions after listed words.
+    for text, millions in ENGLISH_CHAT_WORDS_MILLIONS.items():
+        if text in listed or stops(text) < 2:
+            raise ValueError(f"chat word {text!r} is listed already or cannot be swiped")
+        entries.append((text, round(millions * 1_000_000)))
+    # Stable: the source order holds among equal counts, contractions and chat words after listed words.
     entries.sort(key=lambda entry: -entry[1])
     return entries
 

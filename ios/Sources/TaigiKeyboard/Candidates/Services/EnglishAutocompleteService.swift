@@ -23,6 +23,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private let lexiconLock = NSLock()
     private var lexicon = EnglishUserLexicon.empty
 
+    /// Swipe typing: the other words the last swipe could have meant, offered in place of
+    /// corrections while the swiped word is still the one before the caret.
+    var swipeAlternatives: SwipeAlternativesStore?
+
     // MARK: - Initialization
 
     init(language: String = "en_US") {
@@ -74,6 +78,12 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let word = fragment.word
         guard !word.isEmpty else { return [] }
 
+        // A swiped word comes with its space, so it is always a finished word here.
+        let swiped = fragment.isWordFinished ? swipeAlternatives?.alternatives(at: word) ?? [] : []
+        if !swiped.isEmpty {
+            return Self.swipeStrip(word: word, alternatives: swiped).map { Self.suggestion($0, for: word) }
+        }
+
         let lexicon = currentLexicon()
         let isWordFinished = fragment.isWordFinished
         let range = NSRange(0 ..< word.utf16.count)
@@ -116,6 +126,14 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             rarity: frequencies.rarity(of:),
             limit: Self.maxSuggestions,
         ).map { Self.suggestion($0, for: word) }
+    }
+
+    /// The strip while a swiped word is still the one before the caret: the word itself first,
+    /// so the strip shows which word was kept (the system keyboard does the same), then the other
+    /// words the swipe could have meant, in the decoder's order, in as many cells as a swipe has
+    /// alternatives. Without the word the strip read as corrections of a word swiped right.
+    static func swipeStrip(word: String, alternatives: [String]) -> [String] {
+        [word] + alternatives.filter { $0 != word }.prefix(SwipeAlternatives.maxCount - 1)
     }
 
     /// A suggestion that names the word it was made for, so that a tap replaces that word and

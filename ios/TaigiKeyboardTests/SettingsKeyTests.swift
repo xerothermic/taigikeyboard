@@ -115,6 +115,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled, "English auto-correction is off until the user turns it on")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+        XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -263,6 +264,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.splitKeyboardMode = .always
         settings.isSpaceFlickEnabled = true
         settings.isEnglishAutocorrectEnabled = true
+        settings.isSwipeTypingEnabled = true
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -275,6 +277,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.splitKeyboardMode, .never)
         XCTAssertFalse(settings.isSpaceFlickEnabled)
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled)
+        XCTAssertFalse(settings.isSwipeTypingEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
