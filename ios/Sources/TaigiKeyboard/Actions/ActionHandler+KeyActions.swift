@@ -169,34 +169,8 @@ extension ActionHandler {
     // TextInputKeyHandler.commitNonComposingCharacter. Drift causes silent divergence.
     private func insertNonComposingCharacter(_ char: String) {
         let proxy = controllerContext.textDocumentProxy
-        let isEnglish = settings.inputMode == .english
-        if isEnglish {
-            // D13: attaching punctuation swaps against an English pick's auto-space.
-            if wasEnglishAutoSpaceArmedAtEventStart,
-               settings.isAutoSpaceEnabled,
-               RustEngineBridge.isAttachingPunctuation(char),
-               (proxy.selectedText ?? "").isEmpty,
-               hostText.matchesArmedCaretAnchor(),
-               HostTextWriter.isSpaceOrOwnNbsp(proxy.documentContextBeforeInput?.last)
-            {
-                let docBefore = proxy.documentContextBeforeInput ?? ""
-                let docAfter = proxy.documentContextAfterInput
-                let charAfter = docAfter?.first.map(String.init) ?? ""
-                let isSpaced = RustEngineBridge.isSpacedPunctuation(char)
-                    && !Self.charAfterSuppressesTrailingSpace(charAfter)
-                let written = isSpaced ? char + " " : char
-                hostText.deleteBackward()
-                hostText.insert(written)
-                if isSpaced {
-                    englishAutoSpaceArmed = true
-                    hostText.snapshotArmedCaretAnchor(
-                        preWriteBefore: String(docBefore.dropLast()),
-                        writtenText: written,
-                        after: docAfter,
-                    )
-                } else {
-                    hostText.clearArmedCaretAnchor()
-                }
+        if settings.inputMode == .english {
+            if insertPunctuationOverEnglishSpace(char) {
                 return
             }
             // D13: symmetric Han-Lo look-behind for Latin letters, ASCII digits, or Hanji (`我|` + `h` → `我 h`, `我|` + `1` → `我 1`, `100|` + `箍` → `100 箍`).
@@ -308,12 +282,48 @@ extension ActionHandler {
         }
     }
 
+    /// Attaching punctuation over the space an English pick wrote after its word, for a key and
+    /// for a symbol-panel pick (`insertExternalText`): `have ` + `?` → `have? `, still armed, so
+    /// `?!` chains; a full-width mark leaves no space (`have ` + `？` → `have？`). The pick wrote
+    /// that space whatever Auto-Space says, so the swap asks no setting either. False, and
+    /// nothing written, for any other text, for a space the user typed, and with a selection.
+    func insertPunctuationOverEnglishSpace(_ char: String) -> Bool {
+        // The arm first: it is down for almost every keystroke, which keeps the engine and the
+        // host off the common path.
+        guard wasEnglishAutoSpaceArmedAtEventStart, RustEngineBridge.isAttachingPunctuation(char) else { return false }
+        let proxy = controllerContext.textDocumentProxy
+        guard (proxy.selectedText ?? "").isEmpty,
+              hostText.matchesArmedCaretAnchor(),
+              HostTextWriter.isSpaceOrOwnNbsp(proxy.documentContextBeforeInput?.last)
+        else { return false }
+        let docBefore = proxy.documentContextBeforeInput ?? ""
+        let docAfter = proxy.documentContextAfterInput
+        let charAfter = docAfter?.first.map(String.init) ?? ""
+        let isSpaced = RustEngineBridge.isSpacedPunctuation(char)
+            && !Self.charAfterSuppressesTrailingSpace(charAfter)
+        let written = isSpaced ? char + " " : char
+        hostText.deleteBackward()
+        hostText.insert(written)
+        if isSpaced {
+            englishAutoSpaceArmed = true
+            hostText.snapshotArmedCaretAnchor(
+                preWriteBefore: String(docBefore.dropLast()),
+                writtenText: written,
+                after: docAfter,
+            )
+        } else {
+            hostText.clearArmedCaretAnchor()
+        }
+        return true
+    }
+
     // MARK: - Space
 
     // Do not add drag detection here — ActionHandler.handle intercepts the spacebar drag gesture first.
     func handleSpaceAction() -> Bool {
-        // English mode: insert space directly
+        // English mode: correct an obvious typo, then insert the space directly
         if settings.inputMode == .english {
+            applyEnglishAutocorrection()
             insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: false)
             return true
         }
@@ -386,7 +396,7 @@ extension ActionHandler {
         return String(normalized.suffix(doubleSpaceTrailingSpaces(in: normalized) + 1))
     }
 
-    /// Absorbs the first idle Space when an auto-inserted space is armed before
+    /// Absorbs the first idle Space when a space the keyboard wrote itself is armed before
     /// a collapsed caret (`shouldSwallowIdleSpace`), marking it with `notePlainSpace()`
     /// so a rapid second Space can still trigger double-space-to-period. Otherwise
     /// writes a space, or — when the previous event was a space press that wrote
@@ -403,7 +413,9 @@ extension ActionHandler {
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
         if settings.inputMode == .english {
-            if wasEnglishAutoSpaceArmedAtEventStart, settings.isAutoSpaceEnabled {
+            // The space an English pick wrote is there whatever Auto-Space says, so taking it
+            // up asks no setting.
+            if wasEnglishAutoSpaceArmedAtEventStart {
                 let hasSelection = !(proxy.selectedText ?? "").isEmpty
                 let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
                 let caretMatchesArm = hostText.matchesArmedCaretAnchor()
@@ -477,9 +489,18 @@ extension ActionHandler {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 
-        // English mode: delete directly
+        // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
-            hostText.deleteBackward()
+            if !revertEnglishAutocorrection() {
+                let proxy = controllerContext.textDocumentProxy
+                let textBeforeCaret = proxy.documentContextBeforeInput
+                // A selection is deleted whole and leaves the text before it as it was.
+                let deleteCount = (proxy.selectedText ?? "").isEmpty ? 1 : 0
+                hostText.deleteBackward()
+                if let textBeforeCaret {
+                    noteEnglishBackspaceEdit(EnglishBackspaceEdit(deleting: deleteCount, from: textBeforeCaret))
+                }
+            }
             let caseAfter = String(describing: keyboardContext.keyboardCase)
             logger.debug("[AUTOCAP][BACKSPACE] AFTER delete: \(caseAfter)")
             return true

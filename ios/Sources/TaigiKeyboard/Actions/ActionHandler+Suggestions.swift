@@ -144,28 +144,13 @@ extension ActionHandler {
         )
     }
 
-    /// Whether an English-word pick takes the trailing auto-space: the setting
-    /// is on and the word does not end in a hyphen continuation. The one
-    /// commit that never reaches the engine; every other commit reads the
-    /// engine's `CommitResolution.earns_auto_space`
-    /// (`engine/composing/src/commit_text.rs` `should_append_space`).
-    // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
-    // `shouldAppendAutoSpace`. Drift causes silent divergence (one platform spacing
-    // after a hyphen continuation).
-    static func shouldAppendAutoSpace(
-        isAutoSpaceEnabled: Bool,
-        documentText: String,
-    ) -> Bool {
-        isAutoSpaceEnabled && !documentText.hasSuffix("-")
-    }
-
     /// Whether a candidate or prediction commit may take the engine's earned
     /// space: Auto-Space is on, or Annotate in Brackets is (EFFECTIVE, so never
     /// under Romanization Only) — bracket units are always spaced apart, as one
     /// composition already spaces them (`INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS`,
     /// roadmap D2). Also gates the swap of that space. Not for the Return
-    /// commit (`handleReturnAction`) and the English-word pick
-    /// (`ActionHandler.handle(_:)` English-mode branch), which are not bracket units.
+    /// commit (`handleReturnAction`), which is not a bracket unit, nor for an
+    /// English pick, which is spaced as English is (`EnglishWordEdit.replacement`).
     // CROSS-PLATFORM INVARIANT — mirrors android/.../candidates/CandidateClickHandler.kt
     // `spacesCandidateCommits`. Drift causes silent divergence (one platform gluing
     // bracket units).

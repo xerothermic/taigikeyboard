@@ -40,6 +40,7 @@ struct SettingsSelectionOverlay: View {
     /// Keyboard toggle (the automatic split) would do nothing visible, so it is hidden (Android
     /// `showSplitKeyboard`). The one-handed callout's Split still forces a split there.
     private let showsSplitKeyboard: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -93,6 +94,7 @@ struct SettingsSelectionOverlay: View {
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
         _isSpaceFlickEnabled = State(initialValue: s.isSpaceFlickEnabled)
         _isSplitKeyboardEnabled = State(initialValue: s.isSplitKeyboardEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
     }
 
     var body: some View {
@@ -171,6 +173,10 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsSpaceFlick), isOn: $isSpaceFlickEnabled) {
                         SharedSettings.shared.isSpaceFlickEnabled = $0
                     }
+                    // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
+                    settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
+                        SharedSettings.shared.isEnglishAutocorrectEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -238,6 +244,7 @@ struct SettingsSelectionOverlay: View {
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
             isSpaceFlickEnabled = s.isSpaceFlickEnabled
             isSplitKeyboardEnabled = s.isSplitKeyboardEnabled
+            isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
             isReady = true
         }
     }

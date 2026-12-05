@@ -62,6 +62,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         false
     }
 
+    /// The preview builds no strip.
+    var isEnglishNextWordEnabled: Bool {
+        false
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

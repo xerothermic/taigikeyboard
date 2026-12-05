@@ -43,6 +43,8 @@ protocol KeyboardEnvironment: AnyObject {
     var lastTaigiInputMode: InputMode { get }
     // Live read: the controller re-evaluates it on every size change and settings sync.
     var isSplitKeyboardEnabled: Bool { get }
+    // Live read: the English service asks it for every strip it builds after a finished word.
+    var isEnglishNextWordEnabled: Bool { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification` (this process's writes) and observed by key for

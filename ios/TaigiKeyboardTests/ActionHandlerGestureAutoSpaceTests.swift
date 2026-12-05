@@ -368,6 +368,89 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         tap(.backspace)
         XCTAssertFalse(handler.engineBareHanjiArmed, "Idle Backspace deleting committed text must disarm BareHanji")
     }
+
+    // MARK: - English picks
+
+    private func pickEnglish(_ pick: String, over word: String, before: String = "", after: String = "") {
+        SharedSettings.shared.inputMode = .english
+        handler.clearSpaceMarks()
+        proxy.reset()
+        proxy.insertText(before + word + after)
+        for _ in after {
+            proxy.adjustTextPosition(byCharacterOffset: -1)
+        }
+        handler.handle(AutocompleteSuggestion(text: pick, additionalInfo: [EnglishWordEdit.wordInfoKey: word]))
+    }
+
+    /// A pick comes with its space, as on the system keyboard, whatever the spacing settings say.
+    func testEnglishPick_writesItsOwnSpaceWhateverAutoSpaceSays() {
+        for isAutoSpaceEnabled in [true, false] {
+            SharedSettings.shared.isAutoSpaceEnabled = isAutoSpaceEnabled
+            pickEnglish("have", over: "hav", before: "I ")
+            XCTAssertEqual(proxy.fullDocument, "I have ")
+            XCTAssertTrue(handler.englishAutoSpaceArmed)
+        }
+    }
+
+    func testEnglishPick_midTextAddsNoSpace() {
+        pickEnglish("have", over: "hav", before: "I ", after: " it")
+        XCTAssertEqual(proxy.fullDocument, "I have it")
+        XCTAssertFalse(handler.englishAutoSpaceArmed)
+    }
+
+    /// `have ` + `?` → `have? `, and on: `have?! `. A full-width mark leaves no space.
+    func testEnglishPick_attachingMarkTakesThePlaceOfItsSpace() {
+        SharedSettings.shared.isAutoSpaceEnabled = false
+        pickEnglish("have", over: "hav")
+        tap(.character("?"))
+        XCTAssertEqual(proxy.fullDocument, "have? ")
+        tap(.character("!"))
+        XCTAssertEqual(proxy.fullDocument, "have?! ")
+
+        pickEnglish("have", over: "hav")
+        handler.insertExternalText("？")
+        XCTAssertEqual(proxy.fullDocument, "have？", "a mark picked from the symbol panel")
+    }
+
+    /// Opening marks, letters and digits keep the space before them.
+    func testEnglishPick_otherCharactersKeepItsSpace() {
+        for character in ["(", "\"", "a", "1", "@", "-"] {
+            pickEnglish("have", over: "hav")
+            tap(.character(character))
+            XCTAssertEqual(proxy.fullDocument, "have " + character)
+        }
+    }
+
+    /// The first Space after a pick is the space it already wrote; the second ends the sentence.
+    func testEnglishPick_firstSpaceIsTakenUpAndADoubleSpaceWritesAPeriod() {
+        SharedSettings.shared.isAutoSpaceEnabled = false
+        pickEnglish("have", over: "hav")
+        tap(.space)
+        XCTAssertEqual(proxy.fullDocument, "have ")
+        tap(.space)
+        XCTAssertEqual(proxy.fullDocument, "have. ")
+    }
+
+    /// A space the user typed is never taken: `have` + Space + `?` stays `have ?`.
+    func testEnglishTypedSpace_isLeftAlone() {
+        SharedSettings.shared.inputMode = .english
+        for character in "have" {
+            tap(.character(String(character)))
+        }
+        tap(.space)
+        tap(.character("?"))
+        XCTAssertEqual(proxy.fullDocument, "have ?")
+    }
+
+    /// The strip may be one key behind: a pick for a word that is no longer there writes nothing.
+    func testEnglishPick_staleStripWritesNothing() {
+        pickEnglish("have", over: "hav")
+        proxy.reset()
+        proxy.insertText("other")
+        handler.handle(AutocompleteSuggestion(text: "have", additionalInfo: [EnglishWordEdit.wordInfoKey: "hav"]))
+        XCTAssertEqual(proxy.fullDocument, "other")
+        XCTAssertFalse(handler.englishAutoSpaceArmed)
+    }
 }
 
 private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {

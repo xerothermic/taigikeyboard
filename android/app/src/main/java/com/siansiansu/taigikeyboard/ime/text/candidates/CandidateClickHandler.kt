@@ -157,6 +157,8 @@ class CandidateClickHandler(
                         taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
                     }
 
+                    // iOS (ActionHandler.insertEnglishPick) spaces a pick whatever Auto-Space says and
+                    // replaces the word also once a space follows it.
                     shouldAppend =
                         shouldAppendAutoSpace(taigikeyboard.prefs.isAutoSpaceEnabled, selectedWord.roman) &&
                         !charAfterSuppressesTrailingSpace(charAfter)
