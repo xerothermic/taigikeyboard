@@ -62,6 +62,15 @@ no Font Awesome font file is bundled.
 Drives English-mode autocomplete on Android. Frequencies derive from Google
 Books Ngram + SCOWL. Regenerate with `android/tools/build_english_freq.py`.
 
+## Third-party data in the repository, not shipped as is
+
+| Component | Path | Licence |
+| --- | --- | --- |
+| SymSpell `frequency_bigramdictionary_en_243_342.txt`, unchanged | `dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` | MIT © 2018 Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>); licence text in `dictionary/sources/symspell/LICENSE` |
+
+Build input for the iOS English next-word suggestions; provenance in
+`dictionary/docs/SOURCES.md` § English reference data.
+
 ## Submodules and sibling repositories
 
 | Component | Licence |
