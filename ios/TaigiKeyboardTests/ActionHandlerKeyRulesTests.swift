@@ -74,9 +74,9 @@ final class ActionHandlerKeyRulesTests: XCTestCase {
         }
     }
 
-    func testDoubleSpacePeriodLookbehind_promotesOwnNbspOnlyWhenFlagged() {
-        XCTAssertEqual(ActionHandler.doubleSpacePeriodLookbehind(context: "guá\u{00A0}", wasOwnNbsp: true), "á ")
-        XCTAssertEqual(ActionHandler.doubleSpacePeriodLookbehind(context: "guá\u{00A0}", wasOwnNbsp: false), "á\u{00A0}")
-        XCTAssertEqual(ActionHandler.doubleSpacePeriodLookbehind(context: "guá ", wasOwnNbsp: false), "á ")
+    func testDoubleSpaceTail_promotesOwnNbspOnlyWhenFlagged() {
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "guá\u{00A0}", wasOwnNbsp: true), "á ")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "guá\u{00A0}", wasOwnNbsp: false), "\u{00A0}")
+        XCTAssertEqual(ActionHandler.doubleSpaceTail(of: "guá ", wasOwnNbsp: false), "á ")
     }
 }
