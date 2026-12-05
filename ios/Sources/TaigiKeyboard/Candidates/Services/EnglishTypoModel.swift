@@ -30,15 +30,16 @@ enum EnglishTypoModel {
     /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
     /// - `isKnownWord`: `typed` is a word as it stands (`isKnownWord(_:rarity:)` or the
     ///   checker's word): it leads the strip, as on the system keyboard, so a word typed right
-    ///   is never seen to be swapped for another; completions follow it.
+    ///   is never seen to be swapped for another; completions follow it. Once finished, it
+    ///   gets nothing (`i` still gets `I`), so the strip can offer the next words.
     ///
     /// A word still being typed is mostly an unfinished word, so completions lead and only a
     /// one-slip correction goes ahead of them; a guess that merely continues the word is a
     /// completion, not a correction. When few words continue it, the typed letters are likely
     /// a slip themselves: the words they were meant to begin follow, then every guess, likeliest
-    /// first (`rank`). Once whitespace follows the word (`isWordFinished`) only
-    /// corrections are left to offer. Corrections and completions take the typed word's case;
-    /// the user's own entries are written as stored.
+    /// first (`rank`). Once whitespace follows the word (`isWordFinished`) only corrections
+    /// of a misspelled word are left to offer. Corrections and completions take the typed
+    /// word's case; the user's own entries are written as stored.
     static func suggestions(
         typed: String,
         isWordFinished: Bool,
@@ -54,7 +55,11 @@ enum EnglishTypoModel {
     ) -> [String] {
         let typedKey = typed.lowercased()
         let ranked = rank(guesses, typed: typed, rarity: rarity)
-        var corrections = ranked.filter { !$0.word.lowercased().hasPrefix(typedKey) }
+        // A finished word that is a word as it stands has nothing to correct, whatever the
+        // guesses say (`best ` is not `breast`): the strip is left to the next words.
+        var corrections: [(word: String, cost: Double)] = isKnownWord && isWordFinished
+            ? []
+            : ranked.filter { !$0.word.lowercased().hasPrefix(typedKey) }
         if typed == "i" {
             corrections.insert((word: "I", cost: 0), at: 0)
         }

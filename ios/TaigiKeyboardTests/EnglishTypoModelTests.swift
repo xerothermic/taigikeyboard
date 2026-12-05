@@ -302,6 +302,22 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(strip("i", known: true, completions: ["in"]), ["I", "in"], "I still leads")
     }
 
+    /// `This is the best |`: a known word is not corrected once finished, whatever guesses come
+    /// in, so the strip is left to the next words; `i ` still gets `I`.
+    func testSuggestions_afterAKnownWord_nothingToCorrect() {
+        XCTAssertEqual(strip("best", finished: true, known: true, guesses: ["breast", "beat", "bet"]), [])
+        XCTAssertEqual(strip("Best", finished: true, known: true, guesses: ["breast"]), [])
+        XCTAssertEqual(strip("i", finished: true, known: true), ["I"])
+    }
+
+    /// `bset |`: a misspelled finished word still gets its corrections.
+    func testSuggestions_afterAMisspelledWord_corrections() {
+        XCTAssertEqual(
+            strip("bset", finished: true, guesses: ["best", "beset", "bust"], rarities: ["best": 0.2]),
+            ["best", "beset", "bust"],
+        )
+    }
+
     /// A guess that only continues the typed word is a completion, not a correction: `hell` for
     /// `hel` does not jump the queue however cheap it is.
     func testSuggestions_whileTyping_aOneSlipCorrectionGoesFirst() {

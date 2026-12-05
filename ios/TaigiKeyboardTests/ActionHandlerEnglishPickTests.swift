@@ -61,6 +61,26 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         XCTAssertFalse(takesSpace)
     }
 
+    /// A next word is written after the word and its space, which stay as they are.
+    func testWriteEnglishPick_nextWord_writesAfterTheSpace() {
+        let proxy = proxy(before: "This is the best ")
+
+        let takesSpace = ActionHandler.writeEnglishPick("way", madeFor: nil, after: "best", to: proxy)
+
+        XCTAssertEqual(proxy.calls, [.insert("way")])
+        XCTAssertTrue(takesSpace)
+    }
+
+    /// The user typed on while the next words were still up: the pick writes nothing.
+    func testWriteEnglishPick_nextWordAfterTheUserTypedOn_writesNothing() {
+        let proxy = proxy(before: "This is the best w")
+
+        let takesSpace = ActionHandler.writeEnglishPick("way", madeFor: nil, after: "best", to: proxy)
+
+        XCTAssertEqual(proxy.calls, [])
+        XCTAssertFalse(takesSpace)
+    }
+
     /// A host that reports no context still gets the pick.
     func testWriteEnglishPick_noContext_inserts() {
         let proxy = proxy(before: nil)

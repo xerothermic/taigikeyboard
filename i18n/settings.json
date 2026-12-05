@@ -271,6 +271,16 @@
       "scope": { "platforms": ["ios"], "surfaces": ["host"] },
       "values": { "hanji": "拍英文的時，揤空白就會自動共拍毋著的字改予著。若隨共空白刣掉，就會改轉去原本拍的字。", "tailo": "Phah Ing-bûn ê sî, tshi̍h khang-pe̍h tō ē tsū-tōng kā phah m̄-tio̍h ê jī kái hōo tio̍h. Nā suî kā khang-pe̍h thâi-tiāu, tō ē kái tńg-khì guân-pún phah ê jī.", "poj": "Phah Eng-bûn ê sî, chhi̍h khang-pe̍h tō ē chū-tōng kā phah m̄-tio̍h ê jī kái hō͘ tio̍h. Nā sûi kā khang-pe̍h thâi-tiāu, tō ē kái tńg-khì goân-pún phah ê jī.", "en": "In English, Space replaces an obvious typo with its correction (teh → the). Press Backspace right after it to get back the word as typed; that word is then left alone until the keyboard is closed. Fields that turn auto-correction off, such as user names and web addresses, are never corrected.", "ja": "英語入力で、スペースを押すと明らかな打ち間違いを自動で修正します（teh → the）。直後にバックスペースを押すと入力したとおりの単語に戻り、その単語はキーボードを閉じるまで修正されません。ユーザー名や URL など自動修正がオフの入力欄では修正しません。" }
     },
+    "englishNextWord": {
+      "comment": "Toggle label (default off): in English mode, after a finished word and a space, the candidate strip shows the words likely to come next. iOS only. Reuses words of this file: 英文 as in spaceFlick, 候選 as in hanLoMixed.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "英文後一个詞候選", "tailo": "Ing-bûn āu tsi̍t ê sû hāu-suán", "poj": "Eng-bûn āu chi̍t ê sû hāu-soán", "en": "English Next-Word Suggestions", "ja": "英語の次の単語の候補" }
+    },
+    "englishNextWordInfo": {
+      "comment": "Help text for the English next-word toggle. Reuses words of this file: 拍英文的時 and 揤空白 as in englishAutocorrectInfo, 候選詞列 and 點揤 as in literalRomanCandidateInfo.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "拍英文的時，一个詞拍好揤空白，候選詞列就會顯示後一个詞，點揤就會拍出來。", "tailo": "Phah Ing-bûn ê sî, tsi̍t ê sû phah hó tshi̍h khang-pe̍h, hāu-suán sû lia̍t tō ē hián-sī āu tsi̍t ê sû, tiám-tshi̍h tō ē phah--tshut-lâi.", "poj": "Phah Eng-bûn ê sî, chi̍t ê sû phah hó chhi̍h khang-pe̍h, hāu-soán sû lia̍t tō ē hián-sī āu chi̍t ê sû, tiám-chhi̍h tō ē phah--chhut-lâi.", "en": "In English, after you finish a word with Space, the suggestion bar shows the words most likely to come next (best → of, to, in). Tap one to type it with a space. The words come from a list of common English word pairs; nothing is learned from your typing.", "ja": "英語入力で、単語のあとにスペースを押すと、次に続きそうな単語を候補バーに表示します（best → of, to, in）。タップするとスペース付きで入力します。よく使われる英単語の組み合わせの一覧によるもので、入力内容から学習はしません。" }
+    },
     "feedbackSectionTitle": {
       "comment": "Section header for key-press feedback settings.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

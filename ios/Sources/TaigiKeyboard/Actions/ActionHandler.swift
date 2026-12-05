@@ -546,8 +546,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Align with Android: skip autocomplete to preserve NextWord suggestions
     /// when not composing and pressing space (or the TPS ↻ key, which then does nothing) during NextWord.
-    /// English has no NextWord: its strip is refreshed after a space, so that it holds the
-    /// corrections of the word just finished and no longer its completions.
+    /// English has no engine NextWord: its strip is refreshed after a space, so that it holds the
+    /// corrections of the word just finished and no longer its completions, or else the words
+    /// likely to follow it (`EnglishNextWords`).
     private func shouldSkipAutocomplete(for action: KeyboardAction) -> Bool {
         guard !composingManager.isComposing else { return false }
         if action == .space {
@@ -573,6 +574,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 let takesSpace = Self.writeEnglishPick(
                     suggestion.text,
                     madeFor: suggestion.additionalInfo[EnglishWordEdit.wordInfoKey],
+                    after: suggestion.additionalInfo[EnglishWordEdit.previousWordInfoKey],
                     to: controllerContext.textDocumentProxy,
                 )
                 appendAutoSpace(ifEarned: takesSpace)
@@ -605,14 +607,34 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// nothing: the strip is stale and the caller refreshes it. Not
     /// `insertAutocompleteSuggestion`: since KeyboardKit 11 it deletes only
     /// the suggestion's `deleteBackwardsCount`, fixed when the strip was built.
+    /// A next word (`previousWord`, the word it was offered after;
+    /// `EnglishNextWords`) replaces nothing: it is written after that word
+    /// and its space (`EnglishWordEdit.nextWordInsertion`).
     @discardableResult
-    static func writeEnglishPick(_ text: String, madeFor word: String?, to proxy: UITextDocumentProxy) -> Bool {
-        guard let edit = EnglishWordEdit.replacement(
-            pick: text,
-            expectedWord: word,
-            textBeforeCaret: proxy.documentContextBeforeInput,
-            textAfterCaret: proxy.documentContextAfterInput,
-        ) else {
+    static func writeEnglishPick(
+        _ text: String,
+        madeFor word: String?,
+        after previousWord: String? = nil,
+        to proxy: UITextDocumentProxy,
+    ) -> Bool {
+        let textBeforeCaret = proxy.documentContextBeforeInput
+        let textAfterCaret = proxy.documentContextAfterInput
+        let edit = if let previousWord {
+            EnglishWordEdit.nextWordInsertion(
+                pick: text,
+                previousWord: previousWord,
+                textBeforeCaret: textBeforeCaret,
+                textAfterCaret: textAfterCaret,
+            )
+        } else {
+            EnglishWordEdit.replacement(
+                pick: text,
+                expectedWord: word,
+                textBeforeCaret: textBeforeCaret,
+                textAfterCaret: textAfterCaret,
+            )
+        }
+        guard let edit else {
             return false
         }
         for _ in 0 ..< edit.deleteCount {
@@ -696,11 +718,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// KeyboardKit's `tryChangeKeyboardCase`, and the host's text-change callback, the only
     /// other thing that sets the case, comes after the next key of a fast typist, or not at
     /// all. Auto-capitalisation off and Caps Lock are left alone.
+    /// The English service is told the same, for the next words it offers
+    /// (`EnglishAutocompleteService.setNextWordStartsCapitalized`): it reads
+    /// neither the field nor the keyboard case off the main thread.
     func syncEnglishKeyboardCase() {
         let backspaceEdit = englishBackspaceEdit
         englishBackspaceEdit = nil
-        guard settings.inputMode == .english,
-              keyboardContext.settings.isAutocapitalizationEnabled,
+        guard settings.inputMode == .english else { return }
+        var startsCapitalized = false
+        defer { englishAutocorrector?.setNextWordStartsCapitalized(startsCapitalized) }
+        guard keyboardContext.settings.isAutocapitalizationEnabled,
               keyboardContext.keyboardCase != .capsLocked
         else { return }
         let proxy = controllerContext.textDocumentProxy
@@ -711,7 +738,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             reported: proxy.documentContextBeforeInput,
             after: backspaceEdit,
         ) else { return }
-        let startsCapitalized = Self.englishStartsCapitalized(
+        startsCapitalized = Self.englishStartsCapitalized(
             textBeforeCaret: textBeforeCaret,
             autocapitalizationType: proxy.autocapitalizationType,
         )

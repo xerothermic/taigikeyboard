@@ -20,11 +20,20 @@ A Taigi entry is what the keys type, not what is written: tone marks are strippe
 dropped, and readings that share a key string are added up. Every syllable of a longer word also
 counts, at half weight, as an entry of its own, so a swipe can write one syllable at a time.
 
-Usage: python3 -I ios/tools/build_swipe_lexicons.py
+With the SymSpell English bigram dictionary given (`--bigrams PATH` or the ENGLISH_BIGRAMS
+environment variable; not kept in the repo, download it from BIGRAMS_URL and check it against
+BIGRAMS_SHA256), it also writes:
+  english_next_words.txt      `word<TAB>next next ...`: the likeliest words after each English
+                              word, most frequent first (`EnglishNextWords`)
+Without it that file is left as it is; the other lists come out the same either way.
+
+Usage: python3 -I ios/tools/build_swipe_lexicons.py [--bigrams PATH]
 """
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import sys
 import unicodedata
@@ -93,6 +102,26 @@ ENGLISH_CHAT_WORDS_MILLIONS: dict[str, float] = {
     "ok": 600, "oh": 450, "hi": 200, "ah": 60, "lol": 60, "um": 40, "uh": 40,
     "yep": 30, "ya": 30, "nope": 25, "omg": 20, "btw": 15, "thx": 10, "pls": 10,
 }
+
+BIGRAMS_URL = (
+    "https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/"
+    "frequency_bigramdictionary_en_243_342.txt"
+)
+BIGRAMS_SHA256 = "fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd"
+# How many next words are kept per word; the strip shows the first three.
+NEXT_WORDS_PER_WORD = 5
+# One-letter words the swipe list leaves out (a swipe needs two keys) but a next word may be.
+ENGLISH_ONE_LETTER_WORDS = ("a", "I")
+NEXT_WORDS_HEADER = (
+    HEADER
+    + "# Source: SymSpell English bigram dictionary (frequency_bigramdictionary_en_243_342.txt),\n"
+    + "# Copyright (c) Wolf Garbe, MIT license, https://github.com/wolfgarbe/SymSpell\n"
+    + f"# {BIGRAMS_URL}\n"
+    + f"# sha256 {BIGRAMS_SHA256}\n"
+    + "# Pairs of words of swipe_words_english.txt (and a, I) only; `word<TAB>next next ...`,\n"
+    + f"# at most {NEXT_WORDS_PER_WORD} next words, most frequent first.\n"
+)
+
 
 def tl_syllables(tl: str) -> list[str] | None:
     """The toneless, lower-case Tai-lo syllables of a reading; None when a syllable holds
@@ -183,11 +212,62 @@ def english_entries() -> list[tuple[str, int]]:
     return entries
 
 
+def english_next_words(bigrams: Path, words: list[str]) -> list[tuple[str, list[str]]]:
+    """The likeliest next words of each English word, from `w1 w2 count` lines (lower case,
+    split at apostrophes, so they hold no contraction). Both words must be in `words`, which
+    gives their spelling (`i` -> `I`); ties go by spelling."""
+    data = bigrams.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != BIGRAMS_SHA256:
+        raise ValueError(f"{bigrams}: sha256 {digest}, expected {BIGRAMS_SHA256}")
+    spelling = {word.lower(): word for word in words}
+    following: dict[str, list[tuple[int, str]]] = {}
+    for line in data.decode("utf-8").splitlines():
+        parts = line.split()
+        if len(parts) != 3 or not parts[2].isdigit():
+            continue
+        first, second = spelling.get(parts[0].lower()), spelling.get(parts[1].lower())
+        if first is None or second is None:
+            continue
+        following.setdefault(first, []).append((int(parts[2]), second))
+    entries = []
+    for first in sorted(following):
+        ranked = sorted(following[first], key=lambda entry: (-entry[0], entry[1]))
+        nexts: list[str] = []
+        for _, second in ranked:
+            if second not in nexts:
+                nexts.append(second)
+        entries.append((first, nexts[:NEXT_WORDS_PER_WORD]))
+    return entries
+
+
+def write_next_words(path: Path, entries: list[tuple[str, list[str]]]) -> None:
+    body = "".join(f"{word}\t{' '.join(nexts)}\n" for word, nexts in entries)
+    path.write_text(NEXT_WORDS_HEADER + body, encoding="utf-8")
+    print(f"Wrote {path.relative_to(ROOT)}: {len(entries)} words, {path.stat().st_size} bytes")
+
+
+def bigrams_path(argv: list[str]) -> Path | None:
+    if len(argv) == 2 and argv[0] == "--bigrams":
+        return Path(argv[1])
+    if argv:
+        raise SystemExit("usage: build_swipe_lexicons.py [--bigrams PATH]")
+    value = os.environ.get("ENGLISH_BIGRAMS")
+    return Path(value) if value else None
+
+
 def main() -> int:
+    bigrams = bigrams_path(sys.argv[1:])
     tl_counts, poj_counts = taigi_counts()
     write_list(OUT_DIR / "swipe_words_taigi_tl.txt", TAIGI_HEADER, top(tl_counts, TAIGI_TOP_N))
     write_list(OUT_DIR / "swipe_words_taigi_poj.txt", TAIGI_HEADER, top(poj_counts, TAIGI_TOP_N))
-    write_list(OUT_DIR / "swipe_words_english.txt", ENGLISH_HEADER, english_entries())
+    english = english_entries()
+    write_list(OUT_DIR / "swipe_words_english.txt", ENGLISH_HEADER, english)
+    if bigrams is None:
+        print(f"No bigram dictionary given (--bigrams or ENGLISH_BIGRAMS): english_next_words.txt left as is ({BIGRAMS_URL})")
+        return 0
+    words = [text for text, _ in english] + list(ENGLISH_ONE_LETTER_WORDS)
+    write_next_words(OUT_DIR / "english_next_words.txt", english_next_words(bigrams, words))
     return 0
 
 
