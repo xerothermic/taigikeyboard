@@ -53,6 +53,20 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(contractions.rarity(of: "i'm"), contractions.rarity(of: "I'M"))
     }
 
+    /// `its`, `lets` and `id` are words of their own and spell it's, let's and I'd without the
+    /// apostrophe: the contractions are found for them as the list writes them.
+    func testContractionsOf_theWordSpelledWithoutTheApostrophe() {
+        let list = EnglishWordFrequencies(countedLines: "it's\t2400\nits\t500\nI'd\t190\nid\t110\nlet's\t150\nlets\t15\nshe'd\t15\n")
+
+        XCTAssertEqual(list.contractions(of: "its"), ["it's"])
+        XCTAssertEqual(list.contractions(of: "lets"), ["let's"])
+        XCTAssertEqual(list.contractions(of: "id"), ["I'd"])
+        XCTAssertEqual(list.contractions(of: "Its"), ["it's"], "whatever the case typed")
+        XCTAssertEqual(list.contractions(of: "it's"), [], "typed with its apostrophe already")
+        XCTAssertEqual(list.contractions(of: "it"), [])
+        XCTAssertEqual(list.contractions(of: "shed"), ["she'd"])
+    }
+
     // MARK: - Capitalized spelling
 
     /// A word the list writes with a capital is that spelling when typed in lower case, and is
@@ -126,6 +140,10 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(bundled.corrections(for: "dont", limit: 1), ["don't"])
         XCTAssertEqual(bundled.corrections(for: "im", limit: 1), ["I'm"])
         XCTAssertEqual(bundled.corrections(for: "youre", limit: 1), ["you're"])
+        XCTAssertEqual(bundled.contractions(of: "its"), ["it's"])
+        XCTAssertEqual(bundled.contractions(of: "lets"), ["let's"])
+        XCTAssertEqual(bundled.contractions(of: "id"), ["I'd"])
+        XCTAssertEqual(bundled.contractions(of: "well"), ["we'll"])
     }
 
     /// The source list is all lower case: the build script writes the words that always take a

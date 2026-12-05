@@ -126,11 +126,14 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         var names: [String] = []
         var completions: [String] = []
         var continuations: [String] = []
+        var contractions: [String] = []
         if !isWordFinished {
             names = lexicon.completions(for: word, limit: Self.maxSuggestions)
             // The common words first: the checker's completions come in no order of likelihood.
             completions = spelledRight(frequencies.completions(of: word, limit: Self.maxListedWords))
                 + (checker.completions(forPartialWordRange: range, in: word, language: language) ?? [])
+            // `its` is a word, and it's is no completion of it: offered on their own account.
+            contractions = frequencies.contractions(of: word)
             // Few words continue the typed letters: they may be a slip of another beginning,
             // unless they are a word as they stand.
             if completions.count < Self.maxSuggestions, !isKnownWord,
@@ -151,6 +154,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             completions: completions,
             guesses: EnglishTypoModel.pooled(spellingGuesses.checked, with: spellingGuesses.listed),
             continuations: continuations,
+            contractions: contractions,
             rarity: frequencies.rarity(of:),
             spelling: frequencies.capitalizedSpelling(of: word),
             limit: Self.maxSuggestions,

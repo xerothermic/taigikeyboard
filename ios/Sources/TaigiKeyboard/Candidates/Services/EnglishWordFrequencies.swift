@@ -55,6 +55,9 @@ struct EnglishWordFrequencies {
     private let rarities: [String: Double]
     /// The words written with a capital, keyed by the word lowercased.
     private let capitalized: [String: String]
+    /// The contractions as written, most common first, keyed by their letters lowercased
+    /// without the apostrophe (`its` → `it's`, `id` → `I'd`).
+    private let contractionsByLetters: [String: [String]]
 
     var isEmpty: Bool {
         entries.isEmpty
@@ -78,6 +81,7 @@ struct EnglishWordFrequencies {
         var entries: [Entry] = []
         var rarities: [String: Double] = [:]
         var capitalized: [String: String] = [:]
+        var contractionsByLetters: [String: [String]] = [:]
         for item in counted {
             let rarity = span > 0 ? log(top / item.count) / span : 0
             let key = item.word.lowercased()
@@ -86,10 +90,24 @@ struct EnglishWordFrequencies {
             if key != item.word {
                 capitalized[key] = item.word
             }
+            let letters = key.filter { !Self.isApostrophe($0) }
+            if letters != key {
+                contractionsByLetters[letters, default: []].append(item.word)
+            }
         }
         self.entries = entries
         self.rarities = rarities
         self.capitalized = capitalized
+        self.contractionsByLetters = contractionsByLetters
+    }
+
+    /// The contractions `typed` spells without its apostrophe, as the list writes them, most
+    /// common first: `its` → `it's`, `lets` → `let's`, `id` → `I'd`, `well` → `we'll`. Offered
+    /// also when `typed` is a word of its own, which is never corrected (`EnglishTypoModel`).
+    func contractions(of typed: String) -> [String] {
+        let key = typed.lowercased()
+        guard !key.contains(where: Self.isApostrophe) else { return [] }
+        return contractionsByLetters[key] ?? []
     }
 
     /// How the list writes `typed` when it writes the word with a capital (`monday` → `Monday`,
@@ -155,6 +173,10 @@ struct EnglishWordFrequencies {
     }
 
     // MARK: - Private
+
+    private static func isApostrophe(_ character: Character) -> Bool {
+        character == "'" || character == "\u{2019}"
+    }
 
     /// The `limit` entries `cost` answers for, by `EnglishTypoModel.score`; ties go to the
     /// more common word.

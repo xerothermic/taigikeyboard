@@ -17,6 +17,7 @@ final class EnglishTypoModelTests: XCTestCase {
         completions: [String] = [],
         guesses: [String] = [],
         continuations: [String] = [],
+        contractions: [String] = [],
         rarities: [String: Double] = [:],
         spelling: String? = nil,
     ) -> [String] {
@@ -29,6 +30,7 @@ final class EnglishTypoModelTests: XCTestCase {
             completions: completions,
             guesses: guesses,
             continuations: continuations,
+            contractions: contractions,
             rarity: { rarities[$0] },
             spelling: spelling,
         )
@@ -221,6 +223,21 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(autocorrection("teh", ["tech", "ten", "the"], ["the", "ten"]), "the")
     }
 
+    /// `lets ` and `id `: Space leaves a word of the list as typed even when its contraction is
+    /// the likeliest guess; `dont `, in no list, still becomes `don't`.
+    func testAutocorrection_aListedWordIsNeverReplacedByItsContraction() {
+        let rarities = ["let's": 0.5, "lets": 0.7, "i'd": 0.45, "id": 0.6, "don't": 0.1]
+        let autocorrection: (String, [String]) -> String? = { typed, listed in
+            EnglishTypoModel.autocorrection(typed: typed, guesses: [], listed: listed) {
+                rarities[$0.lowercased()]
+            }
+        }
+
+        XCTAssertNil(autocorrection("lets", ["let's"]))
+        XCTAssertNil(autocorrection("id", ["I'd"]))
+        XCTAssertEqual(autocorrection("dont", ["don't"]), "don't")
+    }
+
     func testIsKnownWord_theListsMostCommonWords() {
         let rarities = ["the": 0.0, "best": 0.46, "breast": 0.71]
 
@@ -252,6 +269,34 @@ final class EnglishTypoModelTests: XCTestCase {
     }
 
     // MARK: - Strip
+
+    /// `its|`, `lets|`, `id|`: a word of its own that is also a contraction without its
+    /// apostrophe keeps the first cell and offers the contraction in the second, ahead of its
+    /// completions, while it is typed. Once finished it is left alone.
+    func testSuggestions_aKnownWordOffersItsContractionSecond() {
+        XCTAssertEqual(
+            strip("its", known: true, completions: ["itself"], contractions: ["it's"]),
+            ["its", "it's", "itself"],
+        )
+        XCTAssertEqual(
+            strip("lets", known: true, completions: ["letting"], contractions: ["let's"]),
+            ["lets", "let's", "letting"],
+        )
+        XCTAssertEqual(
+            strip("id", known: true, completions: ["idea", "ideal"], contractions: ["I'd"]),
+            ["id", "I'd", "idea"],
+        )
+        XCTAssertEqual(strip("Its", known: true, contractions: ["it's"]), ["Its", "It's"], "the typed case")
+        XCTAssertEqual(strip("its", finished: true, known: true, contractions: ["it's"]), [])
+    }
+
+    /// `dont|`: a word in no list gets its contraction first, once.
+    func testSuggestions_anUnknownWordOffersItsContractionFirst() {
+        XCTAssertEqual(
+            strip("dont", guesses: ["don't", "font"], contractions: ["don't"]),
+            ["don't", "font"],
+        )
+    }
 
     func testSuggestions_whileTyping_completionsLead() {
         XCTAssertEqual(
