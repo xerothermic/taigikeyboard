@@ -102,8 +102,14 @@ final class SharedSettings {
     private static let splitKeyboardModeKey: SettingsKey<SplitKeyboardMode> = .rawRep("splitKeyboardMode", default: .never)
     /// Off until the user turns it on. iOS only so far.
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
+    /// Experimental, off until the user turns it on. iOS only so far.
+    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -635,6 +641,35 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSpaceFlickEnabledKey) }
     }
 
+    // MARK: - Swipe typing
+
+    /// Experimental swipe typing: a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī
+    /// or English keyboard writes the word its path matches best in the mode's word list
+    /// (`SwipeTypingController`, `SwipeDecoder`). Off by default.
+    var isSwipeTypingEnabled: Bool {
+        get { userDefaults.value(for: Self.isSwipeTypingEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }
+    }
+
+    // MARK: - English auto-correction
+
+    /// In English, Space replaces an obvious typo with its correction, and a Backspace right
+    /// after it brings the typed word back (`ActionHandler.applyEnglishAutocorrection`). Off by
+    /// default.
+    var isEnglishAutocorrectEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishAutocorrectEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishAutocorrectEnabledKey) }
+    }
+
+    // MARK: - English next words
+
+    /// In English, after a finished word and its space, the strip offers the words likely to
+    /// come next (`EnglishNextWords`). Off by default.
+    var isEnglishNextWordEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishNextWordEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishNextWordEnabledKey) }
+    }
+
     // MARK: - Globe Key
 
     /// Globe key toggle. Default depends on device type for backward compatibility:
@@ -986,6 +1021,9 @@ final class SharedSettings {
         keyboardToolbarAction = .dismiss
         splitKeyboardMode = .never
         isSpaceFlickEnabled = false
+        isSwipeTypingEnabled = false
+        isEnglishAutocorrectEnabled = false
+        isEnglishNextWordEnabled = false
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
@@ -1026,9 +1064,13 @@ extension SharedSettings: EngineSettings {
     /// Effective punctuation width — same seam, read by the layout + 文/A icon.
     /// TPS types Chinese and is always full-width on every page (character,
     /// numeric, symbolic), whatever is stored; the key is hidden there.
+    /// English types English and is always half-width on every page: `,` `.` `?` `!`,
+    /// never `，` `。` `？` `！`, whatever is stored; the key is hidden there too.
     // CROSS-PLATFORM INVARIANT — mirrors android PrefHelper.isFullWidthPunctuation (isTpsLayout || …).
+    // The English guard is iOS only so far (cross-platform-alignment.md §3).
     var isFullWidthPunctuation: Bool {
-        keyboardLayoutType == .tps
+        guard inputMode != .english else { return false }
+        return keyboardLayoutType == .tps
             || candidateDisplayMode.effectiveFullWidthPunctuation(stored: storedIsHanjiFirst)
     }
 
