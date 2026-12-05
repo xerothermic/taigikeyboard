@@ -22,12 +22,14 @@ A Taigi entry is what the keys type, not what is written: tone marks are strippe
 dropped, and readings that share a key string are added up. Every syllable of a longer word also
 counts, at half weight, as an entry of its own, so a swipe can write one syllable at a time.
 
-With the SymSpell English bigram dictionary given (`--bigrams PATH` or the ENGLISH_BIGRAMS
-environment variable; not kept in the repo, download it from BIGRAMS_URL and check it against
-BIGRAMS_SHA256), it also writes:
+From the SymSpell English bigram dictionary (BIGRAMS, kept unchanged in
+dictionary/sources/symspell/data/raw/; `--bigrams PATH` or the ENGLISH_BIGRAMS environment
+variable reads another copy, which must still match BIGRAMS_SHA256) it also writes:
   english_next_words.txt      `word<TAB>next next ...`: the likeliest words after each English
                               word, most frequent first (`EnglishNextWords`)
-Without it that file is left as it is; the other lists come out the same either way.
+
+Every source is in the repository, so the build needs no network. The output is not committed
+(ios/.gitignore): `make ios-lexicons` writes it, and `make ios-libs` runs that first.
 
 Usage: python3 -I ios/tools/build_swipe_lexicons.py [--bigrams PATH]
 """
@@ -48,6 +50,7 @@ ENGLISH_TOP_N = 12000
 ROOT = Path(__file__).resolve().parent.parent.parent
 UNIGRAMS = ROOT / "dictionary/shared/data/word_unigrams.tsv"
 ENGLISH = ROOT / "android/app/src/main/assets/english_freq.txt"
+BIGRAMS = ROOT / "dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt"
 OUT_DIR = ROOT / "ios/Sources/TaigiKeyboard/Input/SwipeTyping"
 
 SYLLABLE_RE = re.compile(r"^[a-z]+$")
@@ -326,25 +329,24 @@ def write_next_words(path: Path, entries: list[tuple[str, list[str]]]) -> None:
     print(f"Wrote {path.relative_to(ROOT)}: {len(entries)} words, {path.stat().st_size} bytes")
 
 
-def bigrams_path(argv: list[str]) -> Path | None:
+def bigrams_path(argv: list[str]) -> Path:
     if len(argv) == 2 and argv[0] == "--bigrams":
         return Path(argv[1])
     if argv:
         raise SystemExit("usage: build_swipe_lexicons.py [--bigrams PATH]")
     value = os.environ.get("ENGLISH_BIGRAMS")
-    return Path(value) if value else None
+    return Path(value) if value else BIGRAMS
 
 
 def main() -> int:
     bigrams = bigrams_path(sys.argv[1:])
+    # A fresh checkout may have no folder yet: it can hold only these generated lists.
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     tl_counts, poj_counts = taigi_counts()
     write_list(OUT_DIR / "swipe_words_taigi_tl.txt", TAIGI_HEADER, top(tl_counts, TAIGI_TOP_N))
     write_list(OUT_DIR / "swipe_words_taigi_poj.txt", TAIGI_HEADER, top(poj_counts, TAIGI_TOP_N))
     english = english_entries()
     write_list(OUT_DIR / "swipe_words_english.txt", ENGLISH_HEADER, english)
-    if bigrams is None:
-        print(f"No bigram dictionary given (--bigrams or ENGLISH_BIGRAMS): english_next_words.txt left as is ({BIGRAMS_URL})")
-        return 0
     words = [text for text, _ in english] + list(ENGLISH_ONE_LETTER_WORDS)
     write_next_words(OUT_DIR / "english_next_words.txt", english_next_words(bigrams, words))
     return 0

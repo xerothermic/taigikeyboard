@@ -63,8 +63,10 @@ no Font Awesome font file is bundled.
 
 Drives English-mode autocomplete on Android. Frequencies derive from Google
 Books Ngram + SCOWL. Regenerate with `android/tools/build_english_freq.py`.
-The iOS list (English suggestions and swipe typing) is cut from the Android one
-by `ios/tools/build_swipe_lexicons.py`.
+The iOS lists (English suggestions and swipe typing) are cut from the Android
+one and from the bigram dictionary below by `ios/tools/build_swipe_lexicons.py`
+at build time (`make ios-lexicons`); they are bundled in the app but not
+committed.
 
 ## Third-party data in the repository, not shipped as is
 
@@ -72,7 +74,8 @@ by `ios/tools/build_swipe_lexicons.py`.
 | --- | --- | --- |
 | SymSpell `frequency_bigramdictionary_en_243_342.txt`, unchanged | `dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` | MIT © 2018 Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>); licence text in `dictionary/sources/symspell/LICENSE` |
 
-Build input for the iOS English next-word suggestions; provenance in
+Build input for the iOS English next-word suggestions
+(`ios/tools/build_swipe_lexicons.py`); provenance in
 `dictionary/docs/SOURCES.md` § English reference data.
 
 ## Submodules and sibling repositories

@@ -10,6 +10,11 @@ DerivedData/
 *.dSYM.zip
 *.dSYM
 
+# === Generated word lists ===
+# Written by ios/tools/build_swipe_lexicons.py (`make ios-lexicons`, run by
+# `make ios-libs`) from sources in the repository; bundled from this folder.
+Sources/TaigiKeyboard/Input/SwipeTyping/*.txt
+
 # === Swift Package Manager ===
 # `Package.resolved` is committed (under `TaigiKeyboard.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`).
 .build/
