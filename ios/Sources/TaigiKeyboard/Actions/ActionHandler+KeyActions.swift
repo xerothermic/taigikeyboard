@@ -212,8 +212,8 @@ extension ActionHandler {
 
     // Do not add drag detection here — ActionHandler.handle intercepts the spacebar drag gesture first.
     func handleSpaceAction() -> Bool {
-        // Every mode: the space the keyboard wrote itself (after an English pick, after a
-        // Taigi candidate or prediction under Auto-Space) is this
+        // Every mode: the space the keyboard wrote itself (after a swiped English word or an
+        // English pick, after a Taigi candidate or prediction under Auto-Space) is this
         // press's space: nothing more is written (`word ` stays `word `, never `word  `).
         // It stays ours for the next punctuation key, and counts as the first half of a
         // double space, so a second press still writes the period. An armed space means the
@@ -274,8 +274,8 @@ extension ActionHandler {
     }
 
     /// Whether a Space press writes nothing because its space is already there: the
-    /// previous event ended in a space the keyboard added itself (after a pick, English or
-    /// Taigi), that space is still right before the caret, and nothing is
+    /// previous event ended in a space the keyboard added itself (after a swiped word or a
+    /// pick, English or Taigi), that space is still right before the caret, and nothing is
     /// selected. A space the user typed is never taken for it: only the keyboard's own write
     /// arms. Only the first press is taken up; the one after it (`followsSpacePress`) is a
     /// double space.
@@ -307,7 +307,7 @@ extension ActionHandler {
     /// earns a period — replaces the spaces before the caret with it, so the
     /// period sits on the word: `word ` → `word. `, and the same however many
     /// spaces already stood after the word before the first press (the auto
-    /// space after a pick or a correction, or spaces typed
+    /// space after a pick, a correction or a swiped word, or spaces typed
     /// earlier): `word     ` → `word. `.
     /// Always on, no setting. Returns the period written, or nil for a plain space.
     // CROSS-PLATFORM INVARIANT — mirrors Android
@@ -346,6 +346,13 @@ extension ActionHandler {
     func handleBackspaceAction() -> Bool {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
+
+        // Right after a swipe: the whole swiped word goes (English: with the keyboard's own
+        // space; Taigi: its letters in the pre-edit). Never after a Space, so it cannot meet
+        // an auto-correction to take back.
+        if takeBackSwipedText() {
+            return true
+        }
 
         // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
