@@ -8,9 +8,11 @@ import Foundation
 /// `UITextChecker` knows which words exist but not which are likely: its guesses come without
 /// a frequency and only for a whole word. This list adds the likely words a slip of a finger
 /// away (`corrections`), the likely words a typed beginning leads to (`completions`), also when
-/// the beginning itself has a slip in it (`continuations`), and the rarity `EnglishTypoModel`
-/// ranks every guess with. The list holds words of plain letters and the contractions as they
-/// are written (`don't`, `I'm`), which a word typed without its apostrophe is a cheap slip of;
+/// the beginning itself has a slip in it (`continuations`), two words run together
+/// (`spaceSplits`), the word a digit of the number row was hit in (`numberRowReadings`), and
+/// the rarity `EnglishTypoModel` ranks every guess with. The list holds words of plain
+/// letters and the contractions as they are written (`don't`, `I'm`), which a word typed
+/// without its apostrophe is a cheap slip of;
 /// lowercase but for the words always written with a capital (`Monday`, `Arizona`, `English`),
 /// which a word typed in lower case is spelled as (`capitalizedSpelling`). A few of the words
 /// are misspellings: the caller keeps the words the checker accepts.
@@ -40,6 +42,10 @@ struct EnglishWordFrequencies {
     static let lengthSlack = 2
     /// Shortest beginning `continuations` reads: fewer letters begin too many words.
     static let continuationMinimumLength = 3
+    /// Shortest typed word `spaceSplits` reads as two.
+    static let splitMinimumLength = 4
+    /// Most digits `numberRowReadings` reads as letters: each has two.
+    static let numberRowMaximumDigits = 2
 
     private struct Entry {
         /// As the list writes it (`I'm`).
@@ -172,7 +178,110 @@ struct EnglishWordFrequencies {
         }
     }
 
+    /// The two words `typed` likely is, run together, likeliest first (`EnglishTypoModel.score`,
+    /// the pair as rare as its words together: `phraseRarity`): split where the space was
+    /// missed (`ofthe` → `of the`), or where a key by the space bar was hit for it (`thisbis` →
+    /// `this is`), each word as typed or one of them a neighbouring key off (`gonmow` → `go
+    /// now`). A word of one letter is `a` or `I`, one of two letters one of the commonest
+    /// (`knownRarity`); a stray letter by the space bar leaves two letters or more on each
+    /// side (`inmy` is `in my`, not `I my`). Plain letters only, `splitMinimumLength` or more.
+    func spaceSplits(of typed: String, limit: Int) -> [String] {
+        let key = Array(typed.lowercased())
+        guard limit > 0, key.count >= Self.splitMinimumLength,
+              key.allSatisfy({ $0.isASCII && $0.isLetter })
+        else {
+            return []
+        }
+        var scores: [String: Double] = [:]
+        func consider(_ left: ArraySlice<Character>, _ right: ArraySlice<Character>) {
+            let lefts = splitReadings(of: Array(left))
+            let rights = splitReadings(of: Array(right))
+            let pairs = lefts.exact.flatMap { word in rights.exact.map { (word, $0) } }
+                + lefts.slipped.flatMap { word in rights.exact.map { (word, $0) } }
+                + lefts.exact.flatMap { word in rights.slipped.map { (word, $0) } }
+            for (first, second) in pairs {
+                let phrase = first + " " + second
+                guard scores[phrase] == nil else { continue }
+                let cost = EnglishTypoModel.editCost(from: key, to: Array(phrase.lowercased()))
+                let pairRarity = EnglishTypoModel.phraseRarity(phrase, rarity: rarity(of:))
+                scores[phrase] = EnglishTypoModel.score(cost: cost, rarity: pairRarity)
+            }
+        }
+        for index in 1 ..< key.count {
+            consider(key[..<index], key[index...])
+            if index >= 2, key.count - index > 2, EnglishTypoModel.spaceSlipKeys.contains(key[index]) {
+                consider(key[..<index], key[(index + 1)...])
+            }
+        }
+        return scores.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(limit).map(\.key)
+    }
+
+    /// The words of the list a word with a digit or two spells when each digit is read as a
+    /// letter under it on the number row (`EnglishTypoModel.numberRowLetters`: `h3llo` →
+    /// `hello`, `4ain` → `rain`), most common first. Nothing for a number, for a word of the
+    /// list as typed, for fewer than two letters (`4g`), and for three characters but one of
+    /// the commonest words (`th3` → `the`; `co2` and `4am` stay). Codes rarely spell a word
+    /// this way (`mp3`, `b2b`, `covid19`, `3rd`).
+    func numberRowReadings(of typed: String) -> [String] {
+        let key = Array(typed.lowercased())
+        let digits = key.filter(\.isNumber).count
+        guard key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
+              (1 ... Self.numberRowMaximumDigits).contains(digits),
+              key.count - digits >= 2, key.count >= 3,
+              rarities[String(key)] == nil
+        else {
+            return []
+        }
+        var readings: [[Character]] = [[]]
+        for character in key {
+            let letters = character.isNumber ? EnglishTypoModel.numberRowLetters(of: character) : [character]
+            readings = readings.flatMap { reading in letters.map { reading + [$0] } }
+        }
+        return readings
+            .compactMap { reading -> (word: String, rarity: Double)? in
+                let word = String(reading)
+                return rarities[word].map { (word: word, rarity: $0) }
+            }
+            .filter { key.count > 3 || $0.rarity <= EnglishTypoModel.knownRarity }
+            .sorted { $0.rarity < $1.rarity }
+            .map { capitalized[$0.word] ?? $0.word }
+    }
+
     // MARK: - Private
+
+    private static let letterKeys = Array("abcdefghijklmnopqrstuvwxyz")
+
+    /// `part` of a run-together pair as a word of the list, as the list writes it: as typed
+    /// (`exact`), or a neighbouring key off at one letter (`slipped`).
+    private func splitReadings(of part: [Character]) -> (exact: [String], slipped: [String]) {
+        let exact = splitWord(part).map { [$0] } ?? []
+        var slipped: [String] = []
+        for index in part.indices {
+            for letter in Self.letterKeys where EnglishTypoModel.areNeighbouringKeys(part[index], letter) {
+                var variant = part
+                variant[index] = letter
+                if let word = splitWord(variant), !slipped.contains(word) {
+                    slipped.append(word)
+                }
+            }
+        }
+        return (exact, slipped)
+    }
+
+    /// `letters` as the list writes them when they may stand as one word of a pair: `a` or `I`,
+    /// a word of two letters among the commonest (`knownRarity`), any longer word of the list.
+    private func splitWord(_ letters: [Character]) -> String? {
+        let word = String(letters)
+        switch letters.count {
+        case 1:
+            return word == "a" ? "a" : word == "i" ? "I" : nil
+        case 2:
+            guard let rarity = rarities[word], rarity <= EnglishTypoModel.knownRarity else { return nil }
+        default:
+            guard rarities[word] != nil else { return nil }
+        }
+        return capitalized[word] ?? word
+    }
 
     private static func isApostrophe(_ character: Character) -> Bool {
         character == "'" || character == "\u{2019}"

@@ -125,6 +125,70 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(list.continuations(ofMistyped: "definately", limit: 8), [])
     }
 
+    // MARK: - Missed space
+
+    private let pairs = EnglishWordFrequencies(countedLines: """
+    the\t1000000
+    of\t500000
+    is\t400000
+    in\t300000
+    he\t300000
+    be\t250000
+    this\t200000
+    my\t100000
+    go\t80000
+    now\t70000
+    want\t60000
+    good\t40000
+    hello\t20000
+    rain\t15000
+    low\t3000
+    ram\t2000
+    """)
+
+    /// `ofthe`: the space missed; `thisbis`: `b`, by the space bar, hit for it; `gonmow`: `n`
+    /// hit for the space and `m` for `n`.
+    func testSpaceSplits_twoWordsRunTogether() {
+        XCTAssertEqual(pairs.spaceSplits(of: "ofthe", limit: 3), ["of the"])
+        XCTAssertEqual(pairs.spaceSplits(of: "thisbis", limit: 3), ["this is"])
+        XCTAssertEqual(pairs.spaceSplits(of: "gonmow", limit: 3), ["go now", "go low"])
+        XCTAssertEqual(pairs.spaceSplits(of: "iwant", limit: 3), ["I want"], "a word of one letter is a or I")
+        XCTAssertEqual(pairs.spaceSplits(of: "inmy", limit: 3), ["in my"], "not I my: a stray letter leaves two on each side")
+        XCTAssertEqual(pairs.spaceSplits(of: "ofthr", limit: 3), ["of the"], "one word a neighbouring key off")
+    }
+
+    func testSpaceSplits_notForAWordOfNoTwoWords() {
+        XCTAssertEqual(pairs.spaceSplits(of: "hello", limit: 3), [])
+        XCTAssertEqual(pairs.spaceSplits(of: "taigi", limit: 3), [])
+        XCTAssertEqual(pairs.spaceSplits(of: "isin", limit: 0), [])
+        XCTAssertEqual(pairs.spaceSplits(of: "ism", limit: 3), [], "too short")
+        XCTAssertEqual(pairs.spaceSplits(of: "of-the", limit: 3), [], "plain letters only")
+        XCTAssertEqual(pairs.spaceSplits(of: "of the", limit: 3), [])
+    }
+
+    // MARK: - Number row
+
+    /// A digit of the number row hit for the letter under it: `3` for e, `4` for r, `0` for o.
+    func testNumberRowReadings_theWordTheDigitsWereMeantAsLetters() {
+        XCTAssertEqual(pairs.numberRowReadings(of: "h3llo"), ["hello"])
+        XCTAssertEqual(pairs.numberRowReadings(of: "H3llo"), ["hello"], "whatever the case")
+        XCTAssertEqual(pairs.numberRowReadings(of: "4ain"), ["rain"])
+        XCTAssertEqual(pairs.numberRowReadings(of: "g00d"), ["good"])
+        XCTAssertEqual(pairs.numberRowReadings(of: "th3"), ["the"], "three characters, one of the commonest words")
+    }
+
+    func testNumberRowReadings_neverANumberAWordOrACode() {
+        XCTAssertEqual(pairs.numberRowReadings(of: "12345"), [], "a number")
+        XCTAssertEqual(pairs.numberRowReadings(of: "hello"), [], "no digit")
+        XCTAssertEqual(pairs.numberRowReadings(of: "4am"), [], "ram is no common word")
+        XCTAssertEqual(pairs.numberRowReadings(of: "4g"), [], "one letter")
+        XCTAssertEqual(pairs.numberRowReadings(of: "mp3"), [])
+        XCTAssertEqual(pairs.numberRowReadings(of: "b2b"), [])
+        XCTAssertEqual(pairs.numberRowReadings(of: "h3ll0w"), [], "no word")
+        XCTAssertEqual(pairs.numberRowReadings(of: "h3l1o"), [], "1 is over q only")
+        XCTAssertEqual(pairs.numberRowReadings(of: "g000d"), [], "more than two digits")
+    }
+
     // MARK: - Bundled list
 
     /// The list is a resource of the app the tests are hosted in, shared with swipe typing.
@@ -144,6 +208,21 @@ final class EnglishWordFrequenciesTests: XCTestCase {
         XCTAssertEqual(bundled.contractions(of: "lets"), ["let's"])
         XCTAssertEqual(bundled.contractions(of: "id"), ["I'd"])
         XCTAssertEqual(bundled.contractions(of: "well"), ["we'll"])
+    }
+
+    func testBundledList_readsAMissedSpaceAndANumberRowSlip() {
+        let bundled = EnglishWordFrequencies.read(from: .main)
+
+        XCTAssertEqual(bundled.spaceSplits(of: "ofthe", limit: 1), ["of the"])
+        XCTAssertEqual(bundled.spaceSplits(of: "thisbis", limit: 1), ["this is"])
+        XCTAssertEqual(bundled.spaceSplits(of: "gonmow", limit: 1), ["go now"])
+        XCTAssertEqual(bundled.spaceSplits(of: "inmy", limit: 1), ["in my"])
+        XCTAssertEqual(bundled.spaceSplits(of: "iwant", limit: 1), ["I want"])
+        XCTAssertEqual(bundled.numberRowReadings(of: "h3llo"), ["hello"])
+        XCTAssertEqual(bundled.numberRowReadings(of: "4ain"), ["rain"])
+        for code in ["12345", "mp3", "4g", "b2b", "covid19", "3rd", "4am", "co2"] {
+            XCTAssertEqual(bundled.numberRowReadings(of: code), [], code)
+        }
     }
 
     /// The source list is all lower case: the build script writes the words that always take a

@@ -8,10 +8,20 @@ import Foundation
 /// `UITextChecker` knows the dictionary but not the keyboard: its guesses come in its own order,
 /// with a neighbouring-key slip (`thr` for `the`) and a swapped pair (`teh`) weighed like any
 /// other edit. The cost here is an edit distance (optimal string alignment) whose steps are
-/// cheaper when a finger explains them.
+/// cheaper when a finger explains them: a neighbouring key, also a digit of the number row for
+/// the letter under it (`h3llo` → `hello`), and a key by the space bar for a space (`thisbis`
+/// → `this is`).
 enum EnglishTypoModel {
     /// A correction this cheap is one slip of a finger: shown ahead of completions.
     static let confidentCost = 0.5
+
+    /// What a missed space costs (`ofthe` → `of the`); also the dearest two-word reading Space
+    /// applies (`autocorrection`).
+    static let missedSpaceCost = 0.6
+
+    /// The letter keys that touch the space bar on an iPhone: one of them hit for the space
+    /// runs two words together with a stray letter (`thisbis`, `gonmow`).
+    static let spaceSlipKeys: Set<Character> = ["x", "c", "v", "b", "n", "m"]
 
     // MARK: - Strip
 
@@ -142,7 +152,12 @@ enum EnglishTypoModel {
     ///   (`commonRarity`) clearly ahead of the next guess on `score`;
     /// - one whole edit away (`wholeEditCost`), a word of the frequency list clearly ahead of
     ///   the next guess on `score`, and `typed` has `wholeEditMinimumLength` letters or more
-    ///   and no capital: a capitalised word nobody knows is a name more often than a typo.
+    ///   and no capital: a capitalised word nobody knows is a name more often than a typo;
+    /// - two words run together with one slip (`missedSpaceCost`: `ofthe`, `thisbis`), both
+    ///   among the list's commonest words (`knownRarity`), clearly ahead of the next guess.
+    ///
+    /// A word with a digit is never corrected by Space; its number-row reading is offered on
+    /// the strip.
     ///
     /// A guess that only continues the typed word is never applied unasked, nothing replaces
     /// one of the list's most common words (`isKnownWord`), and a word of the list is never
@@ -169,7 +184,11 @@ enum EnglishTypoModel {
             return spelling
         }
         guard !isKnownWord(typed, rarity: rarity) else { return nil }
+        // A word with a digit is offered its number-row reading (`h3llo` → hello) on the strip
+        // only: too many codes and names mix the two (`mp3`, `b2b`, `covid19`).
+        guard !typed.contains(where: \.isNumber) else { return nil }
         let typedKey = typed.lowercased()
+        let wordsRarity: (String) -> Double? = { phraseRarity($0, rarity: rarity) }
         let ranked = rank(pooled(guesses, with: listed), typed: typed, rarity: rarity)
             .filter { !$0.word.lowercased().hasPrefix(typedKey) }
         guard let best = ranked.first else { return nil }
@@ -179,12 +198,21 @@ enum EnglishTypoModel {
             return nil
         }
         let others = ranked.dropFirst()
-        let bestScore = score(cost: best.cost, rarity: rarity(best.word))
+        let bestScore = score(cost: best.cost, rarity: wordsRarity(best.word))
         let isAheadOnScore = others.first.map { next in
-            score(cost: next.cost, rarity: rarity(next.word)) >= bestScore + clearLead
+            score(cost: next.cost, rarity: wordsRarity(next.word)) >= bestScore + clearLead
         } ?? true
         let isObvious: Bool
-        if best.cost <= confidentCost {
+        if best.word.contains(" ") {
+            // Two words run together: one slip only (a missed space, or a key by the space bar
+            // hit for it), two of the commonest words, clearly ahead (`ofthe` → `of the`;
+            // `gonmow` → `go now` is two slips, offered only).
+            isObvious = best.cost <= missedSpaceCost
+                && isAheadOnScore
+                && best.word.split(separator: " ").allSatisfy { word in
+                    (wordRarity(String(word), rarity: rarity) ?? 1) <= knownRarity
+                }
+        } else if best.cost <= confidentCost {
             let isCheapest = others.allSatisfy { $0.cost >= best.cost + clearLead }
             let isCommon = (rarity(best.word) ?? 1) <= commonRarity
             isObvious = isCheapest || best.word == guesses.first || (isAheadOnScore && isCommon)
@@ -220,8 +248,28 @@ enum EnglishTypoModel {
         cost + rarityWeight * (rarity ?? 1)
     }
 
+    /// How rare a guess of two words is (`of the`): the rarities of its words added, as their
+    /// frequencies multiplied, so two words are rarer than either; nil when a word is not in
+    /// the list. A guess of one word is `rarity` itself.
+    static func phraseRarity(_ text: String, rarity: (String) -> Double?) -> Double? {
+        guard text.contains(" ") else { return rarity(text) }
+        var total = 0.0
+        for word in text.split(separator: " ") {
+            guard let part = wordRarity(String(word), rarity: rarity) else { return nil }
+            total += part
+        }
+        return total
+    }
+
+    /// `rarity` of a word of a phrase: the list holds no word of one letter, and `a` and `I`
+    /// are among the commonest there are.
+    static func wordRarity(_ word: String, rarity: (String) -> Double?) -> Double? {
+        rarity(word) ?? (["a", "i"].contains(word.lowercased()) ? 0 : nil)
+    }
+
     /// `guesses` ordered by `score`, likeliest first; equal scores keep the given order (the
-    /// checker's). Without `rarity` that is the order of `cost` alone.
+    /// checker's). Without `rarity` that is the order of `cost` alone. A guess of two words is
+    /// as rare as its words together (`phraseRarity`).
     static func rank(
         _ guesses: [String],
         typed: String,
@@ -230,7 +278,8 @@ enum EnglishTypoModel {
         guesses.enumerated()
             .map { guess -> (offset: Int, word: String, cost: Double, score: Double) in
                 let edits = cost(typed: typed, candidate: guess.element)
-                return (guess.offset, guess.element, edits, score(cost: edits, rarity: rarity(guess.element)))
+                let guessRarity = phraseRarity(guess.element, rarity: rarity)
+                return (guess.offset, guess.element, edits, score(cost: edits, rarity: guessRarity))
             }
             .sorted { ($0.score, $0.offset) < ($1.score, $1.offset) }
             .map { (word: $0.word, cost: $0.cost) }
@@ -246,6 +295,8 @@ enum EnglishTypoModel {
     /// | one of a double letter missing (`hapy` → `happy`) | 0.5 |
     /// | a missing apostrophe (`dont` → `don't`) | 0.1 |
     /// | a missing space (`alot` → `a lot`) | 0.6 |
+    /// | a key by the space bar hit for a space (`thisbis` → `this is`) | 0.5 |
+    /// | a digit hit for a letter under it (`h3llo` → `hello`) | 0.5 |
     /// | any other letter wrong, extra or missing | 1 |
     static func cost(typed: String, candidate: String) -> Double {
         editCost(from: Array(typed.lowercased()), to: Array(candidate.lowercased()))
@@ -287,7 +338,15 @@ enum EnglishTypoModel {
         return table[from.count][to.count]
     }
 
-    /// Whether two letter keys touch on the QWERTY layout, side by side or diagonally.
+    /// The letters a digit of the number row sits over, half a key to the left as on a
+    /// keyboard with a number row (`3` → w, e; `1` → q; `0` → o, p); none for anything else.
+    static func numberRowLetters(of digit: Character) -> [Character] {
+        guard let position = keyPositions[digit], position.row < 0 else { return [] }
+        return Array("qwertyuiop").filter { areNeighbouringKeys(digit, $0) }
+    }
+
+    /// Whether two keys touch on the QWERTY layout, side by side or diagonally; a digit of the
+    /// number row touches the two letters under it.
     static func areNeighbouringKeys(_ first: Character, _ second: Character) -> Bool {
         guard let one = keyPositions[first], let other = keyPositions[second] else { return false }
         let across = abs(one.column - other.column)
@@ -300,13 +359,16 @@ enum EnglishTypoModel {
 
     // MARK: - Private
 
-    /// Key centres in key widths: each row is centred under the ten-key top row.
+    /// Key centres in key widths: each letter row is centred under the ten-key top row; the
+    /// number row (row -1) sits half a key to the left of it.
     private static let keyPositions: [Character: (row: Int, column: Double)] = {
-        let rows: [(keys: String, inset: Double)] = [("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)]
+        let rows: [(keys: String, row: Int, inset: Double)] = [
+            ("1234567890", -1, -0.5), ("qwertyuiop", 0, 0), ("asdfghjkl", 1, 0.5), ("zxcvbnm", 2, 1.5),
+        ]
         var positions: [Character: (row: Int, column: Double)] = [:]
-        for (row, line) in rows.enumerated() {
+        for line in rows {
             for (index, key) in line.keys.enumerated() {
-                positions[key] = (row: row, column: Double(index) + line.inset)
+                positions[key] = (row: line.row, column: Double(index) + line.inset)
             }
         }
         return positions
@@ -319,6 +381,9 @@ enum EnglishTypoModel {
     private static func substitutionCost(_ typed: Character, _ wanted: Character) -> Double {
         if typed == wanted || (isApostrophe(typed) && isApostrophe(wanted)) {
             return 0
+        }
+        if wanted == " ", spaceSlipKeys.contains(typed) {
+            return 0.5
         }
         return areNeighbouringKeys(typed, wanted) ? 0.5 : 1
     }
