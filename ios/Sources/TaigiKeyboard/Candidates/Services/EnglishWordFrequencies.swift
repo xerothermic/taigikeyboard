@@ -9,9 +9,11 @@ import Foundation
 /// a frequency and only for a whole word. This list adds the likely words a slip of a finger
 /// away (`corrections`), the likely words a typed beginning leads to (`completions`), also when
 /// the beginning itself has a slip in it (`continuations`), and the rarity `EnglishTypoModel`
-/// ranks every guess with. The list holds lowercase words of plain letters and the contractions
-/// as they are written (`don't`, `I'm`), which a word typed without its apostrophe is a cheap
-/// slip of. A few of the words are misspellings: the caller keeps the words the checker accepts.
+/// ranks every guess with. The list holds words of plain letters and the contractions as they
+/// are written (`don't`, `I'm`), which a word typed without its apostrophe is a cheap slip of;
+/// lowercase but for the words always written with a capital (`Monday`, `Arizona`, `English`),
+/// which a word typed in lower case is spelled as (`capitalizedSpelling`). A few of the words
+/// are misspellings: the caller keeps the words the checker accepts.
 struct EnglishWordFrequencies {
     static let empty = EnglishWordFrequencies(countedLines: "")
 
@@ -51,6 +53,8 @@ struct EnglishWordFrequencies {
     /// Most common first.
     private let entries: [Entry]
     private let rarities: [String: Double]
+    /// The words written with a capital, keyed by the word lowercased.
+    private let capitalized: [String: String]
     /// The contractions as written, most common first, keyed by their letters lowercased
     /// without the apostrophe (`its` → `it's`, `id` → `I'd`).
     private let contractionsByLetters: [String: [String]]
@@ -76,12 +80,16 @@ struct EnglishWordFrequencies {
 
         var entries: [Entry] = []
         var rarities: [String: Double] = [:]
+        var capitalized: [String: String] = [:]
         var contractionsByLetters: [String: [String]] = [:]
         for item in counted {
             let rarity = span > 0 ? log(top / item.count) / span : 0
             let key = item.word.lowercased()
             entries.append(Entry(word: item.word, letters: Array(key), rarity: rarity))
             rarities[key] = rarity
+            if key != item.word {
+                capitalized[key] = item.word
+            }
             let letters = key.filter { !Self.isApostrophe($0) }
             if letters != key {
                 contractionsByLetters[letters, default: []].append(item.word)
@@ -89,6 +97,7 @@ struct EnglishWordFrequencies {
         }
         self.entries = entries
         self.rarities = rarities
+        self.capitalized = capitalized
         self.contractionsByLetters = contractionsByLetters
     }
 
@@ -99,6 +108,15 @@ struct EnglishWordFrequencies {
         let key = typed.lowercased()
         guard !key.contains(where: Self.isApostrophe) else { return [] }
         return contractionsByLetters[key] ?? []
+    }
+
+    /// How the list writes `typed` when it writes the word with a capital (`monday` → `Monday`,
+    /// `arizona` → `Arizona`, `i'm` → `I'm`), for a word typed all in lower case; nil for a
+    /// word the list writes in lower case, or one typed with a capital of its own (the user's
+    /// case, kept as typed).
+    func capitalizedSpelling(of typed: String) -> String? {
+        guard !typed.contains(where: \.isUppercase) else { return nil }
+        return capitalized[typed]
     }
 
     /// How rare `word` is, whatever its case: 0 for the most common word to 1 for the rarest;

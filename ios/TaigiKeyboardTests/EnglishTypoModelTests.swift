@@ -19,6 +19,7 @@ final class EnglishTypoModelTests: XCTestCase {
         continuations: [String] = [],
         contractions: [String] = [],
         rarities: [String: Double] = [:],
+        spelling: String? = nil,
     ) -> [String] {
         EnglishTypoModel.suggestions(
             typed: typed,
@@ -31,6 +32,7 @@ final class EnglishTypoModelTests: XCTestCase {
             continuations: continuations,
             contractions: contractions,
             rarity: { rarities[$0] },
+            spelling: spelling,
         )
     }
 
@@ -124,6 +126,19 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertNil(autocorrection("hel", ["hell", "hello"]), "a guess that continues the word is a completion")
         XCTAssertNil(autocorrection("I", []))
         XCTAssertNil(autocorrection("The", ["the"]), "nothing to change")
+    }
+
+    /// A word always written with a capital (`EnglishWordFrequencies.capitalizedSpelling`) is
+    /// spelled so by Space, mid-sentence too, also when it is a common word as it stands.
+    func testAutocorrection_aWordAlwaysCapitalisedTakesItsCapital() {
+        XCTAssertEqual(EnglishTypoModel.autocorrection(typed: "monday", guesses: [], spelling: "Monday"), "Monday")
+        XCTAssertEqual(
+            EnglishTypoModel.autocorrection(typed: "english", guesses: [], rarity: { _ in 0 }, spelling: "English"),
+            "English",
+            "a known word is still capitalised",
+        )
+        XCTAssertNil(EnglishTypoModel.autocorrection(typed: "Monday", guesses: [], spelling: "Monday"))
+        XCTAssertNil(EnglishTypoModel.autocorrection(typed: "monday", guesses: []), "no capital in the list")
     }
 
     // MARK: - Frequency
@@ -300,6 +315,17 @@ final class EnglishTypoModelTests: XCTestCase {
         XCTAssertEqual(strip("Best", known: true, completions: ["bestow"]), ["Best", "Bestow"])
         XCTAssertEqual(strip("best", finished: true, known: true, completions: ["bestow"]), [])
         XCTAssertEqual(strip("i", known: true, completions: ["in"]), ["I", "in"], "I still leads")
+    }
+
+    /// `monday|`: the list's capitalised spelling leads in place of the typed word, and is the
+    /// pick once the word is finished; completions the list writes with a capital keep it.
+    func testSuggestions_aWordAlwaysCapitalisedLeadsWithItsCapital() {
+        XCTAssertEqual(
+            strip("monday", known: true, completions: ["Mondays"], spelling: "Monday"),
+            ["Monday", "Mondays"],
+        )
+        XCTAssertEqual(strip("monday", finished: true, known: true, spelling: "Monday"), ["Monday"])
+        XCTAssertEqual(strip("ariz", completions: ["Arizona"]), ["Arizona"])
     }
 
     /// `This is the best |`: a known word is not corrected once finished, whatever guesses come

@@ -14,7 +14,9 @@ Output (ios/Sources/TaigiKeyboard/Input/SwipeTyping/), `text<TAB>count`, most fr
   swipe_words_taigi_tl.txt    toneless Tai-lo key strings of words and syllables (taigi, tsiah)
   swipe_words_taigi_poj.txt   the same spelled as Peh-oe-ji is typed (taigi, chiah)
   swipe_words_english.txt     the most frequent English words, and the contractions
-                              (ENGLISH_CONTRACTIONS below: the source list holds none)
+                              (ENGLISH_CONTRACTIONS below: the source list holds none);
+                              names and other words always written with a capital are
+                              spelled so (ENGLISH_CAPITALIZED: the source is all lower case)
 
 A Taigi entry is what the keys type, not what is written: tone marks are stripped and hyphens
 dropped, and readings that share a key string are added up. Every syllable of a longer word also
@@ -60,6 +62,7 @@ ENGLISH_HEADER = (
     + "# https://github.com/wolfgarbe/SymSpell\n"
     + "# Words with an apostrophe: ENGLISH_CONTRACTIONS in the build script (estimated counts).\n"
     + "# Chat words the source lacks (ok, oh, hi...): ENGLISH_CHAT_WORDS in the build script (estimated counts).\n"
+    + "# Capitals (Monday, Arizona, English): ENGLISH_CAPITALIZED in the build script.\n"
 )
 
 # The source list was counted on text split at apostrophes, so it holds no contraction at all:
@@ -102,6 +105,75 @@ ENGLISH_CHAT_WORDS_MILLIONS: dict[str, float] = {
     "ok": 600, "oh": 450, "hi": 200, "ah": 60, "lol": 60, "um": 40, "uh": 40,
     "yep": 30, "ya": 30, "nope": 25, "omg": 20, "btw": 15, "thx": 10, "pls": 10,
 }
+
+# The source list is all lower case (`monday`, `arizona`, `english`), so the words that are
+# always written with a capital are spelled here, and the list writes them so: a swipe or a pick
+# writes `Monday` mid-sentence, and Space turns a typed `monday` into it (`EnglishTypoModel`).
+# Only words that are never an ordinary lower-case word: `may`, `march`, `august`, `china`,
+# `polish`, `apple`, `windows`, `jersey`, `mark`, `jack`, `bill`, `brown`, `rose`, `henry`
+# and the like are left as the source has them. Every word here must be in the list.
+ENGLISH_CAPITALIZED = (
+    # Days and months.
+    "Monday Tuesday Wednesday Thursday Friday Saturday Sunday "
+    "January February April June July September October November December "
+    # Languages, peoples, religions, holidays.
+    "English French Spanish German Japanese Korean Italian Russian Portuguese Dutch Greek "
+    "Arabic Hebrew Latin Hindi Swedish Norwegian Danish Finnish Irish Scottish Welsh Turkish "
+    "Vietnamese Thai Indonesian Persian Chinese American British European African Asian "
+    "Canadian Australian Mexican Indian Brazilian Israeli Egyptian Iranian Iraqi Cuban "
+    "Hispanic Latino Arab Roman Victorian Celtic "
+    "Christian Christianity Christmas Easter Halloween Thanksgiving Jewish Jews Jesus Christ "
+    "Muslim Islam Islamic Catholic Buddhist Buddhism Hindu Bible Allah Satan "
+    # Continents, seas, countries.
+    "America Africa Europe Asia Australia Antarctica Atlantic Pacific Mediterranean Caribbean "
+    "Canada Mexico Brazil Argentina Peru Colombia Venezuela Cuba England Britain France "
+    "Germany Italy Spain Portugal Greece Ireland Scotland Wales Sweden Norway Denmark Finland "
+    "Netherlands Holland Belgium Switzerland Austria Poland Russia Ukraine Japan Korea Taiwan "
+    "India Pakistan Vietnam Thailand Philippines Indonesia Malaysia Singapore Zealand Egypt "
+    "Nigeria Kenya Israel Iraq Iran Afghanistan Syria "
+    # States, cities, places.
+    "Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware Florida Georgia "
+    "Hawaii Idaho Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts "
+    "Michigan Minnesota Mississippi Missouri Montana Nebraska Nevada Hampshire Carolina Dakota "
+    "Ohio Oklahoma Oregon Pennsylvania Rhode Tennessee Texas Utah Vermont Virginia Washington "
+    "Wisconsin Wyoming "
+    "Hong Kong Tokyo Beijing Shanghai Taipei Seoul London Paris Berlin Rome Madrid Moscow "
+    "Sydney Toronto Vancouver Montreal Chicago Boston Seattle Houston Dallas Austin Atlanta "
+    "Denver Detroit Miami Orlando Vegas Angeles Francisco Diego Portland Philadelphia "
+    "Baltimore Pittsburgh Cleveland Manhattan Brooklyn Hollywood Cambridge Harvard Yale "
+    "Stanford Princeton "
+    # Companies and products.
+    "Google Microsoft Amazon Linux Wikipedia Sony Samsung Nokia Toyota Honda Disney Nintendo "
+    # Given names and surnames that are no other word.
+    "John David Michael James Robert William Richard Charles Thomas Paul George Joseph Daniel "
+    "Mary Elizabeth Sarah Jennifer Susan Linda Barbara Jessica Lisa Karen Nancy Anna Maria "
+    "Emily Laura Andrew Steven Kevin Brian Jason Matthew Christopher Anthony Donald Kenneth "
+    "Edward Ronald Timothy Jeffrey Ryan Jacob Gary Eric Stephen Jonathan Larry Justin Scott "
+    "Brandon Benjamin Samuel Gregory Alexander Patrick Dennis Jerry Tyler Aaron Adam Douglas "
+    "Nathan Kyle Walter Harold Jeremy Carl Keith Gerald Sean Arthur Noah Lawrence Jesse Joe "
+    "Bryan Jordan Albert Dylan Bruce Gabriel Alan Juan Logan Wayne Roy Eugene Vincent Russell "
+    "Louis Philip Bradley Simon Norman Francis Oliver Lucas Owen "
+    "Johnson Williams Jones Davis Wilson Anderson Taylor Moore Jackson Thompson Harris Clark "
+    "Lewis Robinson Allen Adams Carter Mitchell Roberts Phillips Campbell Parker Evans Edwards "
+    "Collins Stewart Morris Rogers Morgan Murphy Richardson Howard Peterson Watson Kelly "
+    "Bennett Barnes Henderson Coleman Jenkins Powell Patterson Hughes Simmons Bryant Hayes "
+    "Myers Hamilton Sullivan Wallace Owens Reynolds Ellis Harrison Gibson Cruz Murray Webb "
+    "Simpson Stevens Crawford Boyd Kennedy Dixon Gordon Shaw Holmes Robertson Daniels "
+    "Ferguson Perkins Hudson Stephens Matthews Arnold Wagner Willis Carroll Duncan "
+    "Cunningham Andrews Riley Armstrong Greene Elliott Kelley Schmidt Montgomery Richards "
+    "Williamson Johnston Meyer Morrison Hansen Harvey Burton Stanley Jacobs Reid Hanson "
+    "Hoffman Carlson Pearson Jensen Davidson Hopkins Curtis Neal Barrett Castro Sutton Bates "
+    "Rhodes Dawson Santiago Keller Leonard Walsh Schneider Benson Baldwin Stevenson Cohen "
+    "Blair Walton Hampton Goodman Becker Webster Hammond Quinn Floyd Fitzgerald Doyle "
+    "Schwartz Klein Brady Wong Jefferson Morton Norton Clayton Lloyd Carson Barton Casey "
+    "Clarke Allison Atkins "
+    # People and bands.
+    "Clinton Lincoln Shakespeare Einstein Darwin Hitler Elvis Beatles Reagan Nixon "
+    # Planets.
+    "Jupiter Venus Saturn "
+    # Abbreviations.
+    "PC ATM"
+).split()
 
 BIGRAMS_URL = (
     "https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/"
@@ -199,6 +271,13 @@ def english_entries() -> list[tuple[str, int]]:
         if len(entries) >= ENGLISH_TOP_N:
             break
     listed = {text for text, _ in entries}
+    capitalized = {word.lower(): word for word in ENGLISH_CAPITALIZED}
+    if len(capitalized) != len(ENGLISH_CAPITALIZED):
+        raise ValueError("ENGLISH_CAPITALIZED holds a word twice")
+    missing = sorted(set(capitalized) - listed)
+    if missing:
+        raise ValueError(f"capitalized words not in the list: {' '.join(missing)}")
+    entries = [(capitalized.get(text, text), count) for text, count in entries]
     for text, millions in ENGLISH_CONTRACTIONS_MILLIONS.items():
         if text in listed or stops(text.replace("'", "").lower()) < 2:
             raise ValueError(f"contraction {text!r} is listed already or cannot be swiped")

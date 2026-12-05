@@ -28,10 +28,14 @@ enum EnglishTypoModel {
     ///   come right after it, also when it is a word of its own, so `its`, `lets` or `id` offer
     ///   it's, let's or I'd in the second cell; Space never writes them in its place.
     /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
+    /// - `spelling`: how the frequency list writes `typed` when it writes it with a capital
+    ///   (`EnglishWordFrequencies.capitalizedSpelling`: `monday` → `Monday`). It leads the strip
+    ///   in place of the typed word, as `I` does for `i`.
     /// - `isKnownWord`: `typed` is a word as it stands (`isKnownWord(_:rarity:)` or the
     ///   checker's word): it leads the strip, as on the system keyboard, so a word typed right
     ///   is never seen to be swapped for another; completions follow it. Once finished, it
-    ///   gets nothing (`i` still gets `I`), so the strip can offer the next words.
+    ///   gets nothing (`i` still gets `I`, `monday` `Monday`), so the strip can offer the next
+    ///   words.
     ///
     /// A word still being typed is mostly an unfinished word, so completions lead and only a
     /// one-slip correction goes ahead of them; a guess that merely continues the word is a
@@ -51,6 +55,7 @@ enum EnglishTypoModel {
         continuations: [String] = [],
         contractions: [String] = [],
         rarity: (String) -> Double? = { _ in nil },
+        spelling: String? = nil,
         limit: Int = 3,
     ) -> [String] {
         let typedKey = typed.lowercased()
@@ -60,11 +65,11 @@ enum EnglishTypoModel {
         var corrections: [(word: String, cost: Double)] = isKnownWord && isWordFinished
             ? []
             : ranked.filter { !$0.word.lowercased().hasPrefix(typedKey) }
-        if typed == "i" {
-            corrections.insert((word: "I", cost: 0), at: 0)
+        if let capitalized = typed == "i" ? "I" : spelling {
+            corrections.insert((word: capitalized, cost: 0), at: 0)
         }
         let cased: (String) -> String = { EnglishWordEdit.matchingCase($0, typed: typed) }
-        // A known word gets no guesses; `i` still leads with `I`.
+        // A known word gets no guesses; `i` still leads with `I`, `monday` with `Monday`.
         let keepsTyped = isKnownWord && !isWordFinished && corrections.isEmpty
 
         var words: [String] = []
@@ -147,14 +152,21 @@ enum EnglishTypoModel {
     ///   to be corrected (`isCorrectable`).
     /// - `listed`: the frequency list's words a slip away (`EnglishWordFrequencies.corrections`).
     /// - `rarity`: how rare a word is in the frequency list (`score`); nil for a word not in it.
+    /// - `spelling`: how the frequency list writes `typed` when it writes it with a capital
+    ///   (`EnglishWordFrequencies.capitalizedSpelling`). Space writes it, as `I` for `i`:
+    ///   `monday` → `Monday`, `arizona` → `Arizona`, also mid-sentence.
     static func autocorrection(
         typed: String,
         guesses: [String],
         listed: [String] = [],
         rarity: (String) -> Double? = { _ in nil },
+        spelling: String? = nil,
     ) -> String? {
         if typed == "i" {
             return "I"
+        }
+        if let spelling, spelling != typed {
+            return spelling
         }
         guard !isKnownWord(typed, rarity: rarity) else { return nil }
         let typedKey = typed.lowercased()
