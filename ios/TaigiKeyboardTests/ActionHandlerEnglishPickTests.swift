@@ -70,6 +70,86 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         XCTAssertEqual(proxy.calls, [.insert("Windows")])
     }
 
+    // MARK: - Space after the keyboard's own space
+
+    private func spaceTakesOwnAutoSpace(
+        armed: Bool = true,
+        followsSpacePress: Bool = false,
+        before: String? = "hello ",
+        hasSelection: Bool = false,
+    ) -> Bool {
+        ActionHandler.spaceTakesOwnAutoSpace(
+            isOwnSpaceArmed: armed,
+            followsSpacePress: followsSpacePress,
+            textBeforeCaret: before,
+            hasSelection: hasSelection,
+        )
+    }
+
+    /// A picked word comes with its space: Space right after it adds no second one.
+    func testSpaceTakesOwnAutoSpace_afterAPickedWord() {
+        XCTAssertTrue(spaceTakesOwnAutoSpace())
+        XCTAssertTrue(spaceTakesOwnAutoSpace(before: "hello, "), "the space a punctuation swap put back")
+    }
+
+    func testSpaceTakesOwnAutoSpace_notForASpaceTheUserTyped() {
+        XCTAssertFalse(spaceTakesOwnAutoSpace(armed: false))
+    }
+
+    /// The press after the one taken up is a double space: it writes the period.
+    func testSpaceTakesOwnAutoSpace_onlyTheFirstPress() {
+        XCTAssertFalse(spaceTakesOwnAutoSpace(followsSpacePress: true))
+    }
+
+    func testSpaceTakesOwnAutoSpace_notWhenTheSpaceIsGoneOrTextIsSelected() {
+        XCTAssertFalse(spaceTakesOwnAutoSpace(before: "hello"))
+        XCTAssertFalse(spaceTakesOwnAutoSpace(before: "hello\n"))
+        XCTAssertFalse(spaceTakesOwnAutoSpace(before: nil))
+        XCTAssertFalse(spaceTakesOwnAutoSpace(hasSelection: true))
+    }
+
+    // MARK: - Auto-capitalisation
+
+    private func startsCapitalized(_ before: String?, _ type: UITextAutocapitalizationType? = .sentences) -> Bool {
+        ActionHandler.englishStartsCapitalized(textBeforeCaret: before, autocapitalizationType: type)
+    }
+
+    func testEnglishStartsCapitalized_atTheStartOfTheTextOrALine() {
+        XCTAssertTrue(startsCapitalized(nil))
+        XCTAssertTrue(startsCapitalized(""))
+        XCTAssertTrue(startsCapitalized("   "))
+        XCTAssertTrue(startsCapitalized("hello\n"))
+        XCTAssertTrue(startsCapitalized("hello\n  "))
+        XCTAssertTrue(startsCapitalized(nil, nil), "a field that names no capitalisation takes sentences")
+    }
+
+    /// Also after the period a double space wrote (`word. `), which no key typed.
+    func testEnglishStartsCapitalized_afterTheEndOfASentenceAndASpace() {
+        XCTAssertTrue(startsCapitalized("It leaves as is. "))
+        XCTAssertTrue(startsCapitalized("Really? "))
+        XCTAssertTrue(startsCapitalized("No!  "))
+        XCTAssertTrue(startsCapitalized("He said \u{201C}no.\u{201D} "))
+        XCTAssertTrue(startsCapitalized("(See below.) "))
+    }
+
+    func testEnglishStartsCapitalized_notInsideASentence() {
+        XCTAssertFalse(startsCapitalized("hello "))
+        XCTAssertFalse(startsCapitalized("hello, "))
+        XCTAssertFalse(startsCapitalized("hello."), "no space yet: `e.g.`, a URL")
+        XCTAssertFalse(startsCapitalized("H"), "Shift is spent after one letter")
+        XCTAssertFalse(startsCapitalized("It leaves as is. I"))
+        XCTAssertFalse(startsCapitalized("(hello) "))
+    }
+
+    func testEnglishStartsCapitalized_followsTheFieldsCapitalisation() {
+        XCTAssertFalse(startsCapitalized("", UITextAutocapitalizationType.none))
+        XCTAssertFalse(startsCapitalized("Hello. ", UITextAutocapitalizationType.none))
+        XCTAssertTrue(startsCapitalized("hello ", .words))
+        XCTAssertTrue(startsCapitalized("", .words))
+        XCTAssertFalse(startsCapitalized("hello", .words))
+        XCTAssertTrue(startsCapitalized("HELLO", .allCharacters))
+    }
+
     // MARK: - Auto-correction gate
 
     func testAllowsEnglishAutocorrection_inOrdinaryTextFields() {
