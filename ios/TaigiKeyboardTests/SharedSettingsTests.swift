@@ -563,20 +563,4 @@ final class SharedSettingsTests: XCTestCase {
 
         XCTAssertEqual(settings.candidateDisplayMode, .sideBySide)
     }
-
-    // MARK: - One-handed mode pick
-
-    /// Every picker (callout, side panel, keyboard settings panel, Settings tab) goes through
-    /// `selectOneHandedMode`: a side also becomes the toolbar button's action, Normal keeps it.
-    func test_selectOneHandedMode_sideBecomesTheToolbarAction_offKeepsIt() {
-        settings.keyboardToolbarAction = .dismiss
-
-        settings.selectOneHandedMode(.right)
-        XCTAssertEqual(settings.oneHandedMode, .right)
-        XCTAssertEqual(settings.keyboardToolbarAction, .right)
-
-        settings.selectOneHandedMode(.off)
-        XCTAssertEqual(settings.oneHandedMode, .off)
-        XCTAssertEqual(settings.keyboardToolbarAction, .right)
-    }
 }

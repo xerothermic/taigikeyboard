@@ -95,7 +95,6 @@ extension View {
                         onDismiss: { panels.wrappedValue.isSettingsExpanded = false },
                         onOpenApp: onOpenSettingsApp,
                         onCandidateDisplayModeChange: onCandidateDisplayModeChange,
-                        onOneHandedModeChange: onSelectOneHandedMode,
                         showsSplitKeyboard: isSplitEligible,
                     )
                     .offset(y: candidateTheme.height)

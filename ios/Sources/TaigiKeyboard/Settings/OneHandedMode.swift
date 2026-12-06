@@ -13,15 +13,6 @@ enum OneHandedMode: String, CaseIterable {
     // KEY_AREA_FRACTION; KeyboardKit docks the key rows at this share. Drift causes silent divergence.
     static let keyAreaFraction: CGFloat = 0.8
 
-    /// Name in a settings picker; the sides reuse the long-press callout's labels.
-    var displayNameKey: StringKey {
-        switch self {
-        case .off: .keyboardOneHandedOff
-        case .left: .keyboardOneHandedLeft
-        case .right: .keyboardOneHandedRight
-        }
-    }
-
     /// The opposite side; `.off` stays `.off`.
     var flipped: OneHandedMode {
         switch self {
