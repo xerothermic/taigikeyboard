@@ -25,7 +25,7 @@ struct SettingsTab: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
-    @State private var splitKeyboardMode: SplitKeyboardMode
+    @State private var isSplitKeyboardEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -68,7 +68,7 @@ struct SettingsTab: View {
         _isTpsOrMappedToER = State(initialValue: settings.isTpsOrMappedToER)
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
-        _splitKeyboardMode = State(initialValue: settings.splitKeyboardMode)
+        _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
     }
 
     var body: some View {
@@ -227,6 +227,18 @@ struct SettingsTab: View {
                         }
                     }
 
+                    // Always shown here, whatever this device's screen: Android's host Settings
+                    // shows it too. The in-keyboard panel shows it only where the keys can split.
+                    Toggle(isOn: $isSplitKeyboardEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSplitKeyboard))
+                            SettingInfoButton(description: lang.string(.settingsSplitKeyboardInfo))
+                        }
+                    }
+                    .onChange(of: isSplitKeyboardEnabled) { _, newValue in
+                        settings.isSplitKeyboardEnabled = newValue
+                    }
+
                     Toggle(isOn: $toolbarAutoCollapse) {
                         HStack {
                             Text(lang.string(.settingsToolbarAutoCollapse))
@@ -245,22 +257,6 @@ struct SettingsTab: View {
                     }
                     .onChange(of: isGlobeKeyEnabled) { _, newValue in
                         settings.isGlobeKeyEnabled = newValue
-                    }
-
-                    // Same shape as Syllable Separator: a value on a selection sub-page.
-                    Picker(selection: $splitKeyboardMode) {
-                        ForEach(SplitKeyboardMode.allCases, id: \.self) { mode in
-                            Text(lang.string(mode.displayNameKey)).tag(mode)
-                        }
-                    } label: {
-                        HStack {
-                            Text(lang.string(.settingsSplitKeyboard))
-                            SettingInfoButton(description: lang.string(.settingsSplitKeyboardInfo))
-                        }
-                    }
-                    .pickerStyle(.navigationLink)
-                    .onChange(of: splitKeyboardMode) { _, newValue in
-                        settings.splitKeyboardMode = newValue
                     }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
@@ -422,7 +418,7 @@ struct SettingsTab: View {
         isTpsOrMappedToER = settings.isTpsOrMappedToER
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
-        splitKeyboardMode = settings.splitKeyboardMode
+        isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

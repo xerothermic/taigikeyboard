@@ -21,9 +21,10 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
-    /// The layout's rows are split (`SplitKeyboardLayout`). One-handed docking is off meanwhile:
-    /// the halves already sit at the edges.
-    var isSplit: Bool
+    /// The window could split (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard settings
+    /// panel and the one-handed callout offer the Split toggle only then. Whether the rows are
+    /// split is baked into `layout`.
+    var isSplitEligible: Bool
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -50,7 +51,7 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
-        isSplit: Bool = false,
+        isSplitEligible: Bool = false,
     ) {
         self.settings = settings
         self.services = services
@@ -65,7 +66,7 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
-        self.isSplit = isSplit
+        self.isSplitEligible = isSplitEligible
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -125,8 +126,9 @@ struct TaigiKeyboardView: View {
         // gradient) owns the whole keyboard + candidate-bar surface and paints it itself.
         let useLiquidGlassBg = keyboardContext.isLiquidGlassEnabled && colors.background == nil
         let isTPSLayout = p.settings.keyboardLayoutType == .tps
-        // A split keyboard ignores the stored one-handed side (kept for when it is whole again).
-        let oneHandedMode: OneHandedMode = isSplit ? .off : settings.oneHandedMode
+        // One-handed mode takes precedence over the split keyboard: the layout is whole while a
+        // side is docked (`SplitKeyboardTrigger.resolve`).
+        let oneHandedMode = settings.oneHandedMode
 
         keyboardWithOverlays(
             p: p,
@@ -200,6 +202,12 @@ struct TaigiKeyboardView: View {
         }
     }
 
+    /// The window could split and this page is one that splits: the one-handed callout offers
+    /// Split (Android `canSplitCurrentMode`).
+    private var canSplitCurrentPage: Bool {
+        isSplitEligible && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
     // MARK: - Keyboard with Overlays
 
     /// Core keyboard + overlay panels + state change handlers.
@@ -251,10 +259,17 @@ struct TaigiKeyboardView: View {
                 services.actionHandler.handle(.settings)
             },
             oneHandedMode: oneHandedMode,
+            isSplitEligible: isSplitEligible,
+            canSplitCurrentPage: canSplitCurrentPage,
+            isSplitActive: canSplitCurrentPage && settings.isSplitKeyboardEnabled && oneHandedMode == .off,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
                 keyboardContext.selectOneHandedMode(mode)
+            },
+            onToggleSplitKeyboard: { [keyboardContext] in
+                panels.isOneHandedMenuExpanded = false
+                keyboardContext.toggleSplitKeyboard()
             },
             onSelectDismissKeyboard: { [keyboardContext, unowned services] in
                 panels.closeAll()

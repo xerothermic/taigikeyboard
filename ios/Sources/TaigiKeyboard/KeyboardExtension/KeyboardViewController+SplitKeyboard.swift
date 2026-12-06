@@ -1,8 +1,9 @@
 // Split keyboard on a wide screen: reads what the extension can observe about its size, and
-// re-renders the keys when the split decision flips (fold / unfold, rotation, a settings change).
+// re-renders the keys when the split state changes (fold / unfold, rotation, a settings change,
+// one-handed mode on or off).
 //
-// Whether to split never depends on a fold API: Automatic uses sizes only
-// (`SplitKeyboardTrigger`), Always uses nothing.
+// Whether to split never depends on a fold API (`SplitKeyboardTrigger`): iOS has none for
+// keyboard extensions.
 
 import KeyboardKit
 import UIKit
@@ -19,28 +20,30 @@ extension KeyboardViewController {
         return SplitKeyboardTrigger.Metrics(
             keyboardWidth: viewWidth > 0 ? viewWidth : screenSize.width,
             screenSize: screenSize,
-            isPhone: UIDevice.current.userInterfaceIdiom == .phone,
         )
     }
 
-    /// The gap of the split keyboard now, or nil when the rows stay whole. Read live: the setting
-    /// is in the App Group, the size changes with the fold.
-    var currentSplitGapFraction: CGFloat? {
-        guard keyboardSettings.splitKeyboardMode.isSplit(for: splitKeyboardMetrics) else { return nil }
-        return SplitKeyboardLayout.gapFraction
+    /// The split state now. Read live: the settings are in the App Group, the size changes with
+    /// the fold.
+    var currentSplitKeyboardState: SplitKeyboardTrigger.State {
+        SplitKeyboardTrigger.resolve(
+            metrics: splitKeyboardMetrics,
+            isEnabled: keyboardSettings.isSplitKeyboardEnabled,
+            oneHandedMode: keyboardSettings.oneHandedMode,
+        )
     }
 
-    /// Re-renders the keys when the split decision changed since the last call. Same path as a
-    /// custom-layout switch (`KeyboardContext.notifyDisplayChange()`): the layout is rebuilt in
-    /// place, so the keyboard stays up and the composing text and candidates are kept.
+    /// Re-renders the keys when the split state changed since the layout was last built. Same
+    /// path as a custom-layout switch (`KeyboardContext.notifyDisplayChange()`): the layout is
+    /// rebuilt in place, so the keyboard stays up and the composing text and candidates are kept.
     /// Called on every layout pass (fold / unfold and rotation resize the view) and on a settings
     /// sync; a no-op when nothing changed.
     func refreshSplitKeyboardIfNeeded() {
         guard !isCleanedUp else { return }
-        let gapFraction = currentSplitGapFraction
-        guard lastSplitGapFraction != gapFraction else { return }
-        splitLogger.debug("[SPLIT] gap \(lastSplitGapFraction.map { "\($0)" } ?? "none") -> \(gapFraction.map { "\($0)" } ?? "none") width=\(view.bounds.width)")
-        lastSplitGapFraction = gapFraction
+        let split = currentSplitKeyboardState
+        guard lastSplitKeyboardState != split else { return }
+        splitLogger.debug("[SPLIT] eligible=\(split.isEligible) gap=\(split.geometry.map { "\($0.gapWidth)" } ?? "none") width=\(view.bounds.width)")
+        lastSplitKeyboardState = split
         state.keyboardContext.notifyDisplayChange()
     }
 }

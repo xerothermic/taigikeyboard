@@ -97,9 +97,8 @@ final class SharedSettings {
     // Raw strings shared with Android (`keyboard__one_handed_mode` / `keyboard__toolbar_keyboard_action`).
     private static let oneHandedModeKey: SettingsKey<OneHandedMode> = .rawRep("oneHandedMode", default: .off)
     private static let keyboardToolbarActionKey: SettingsKey<KeyboardToolbarAction> = .rawRep("keyboardToolbarAction", default: .dismiss)
-    // Off until the user turns it on. iOS only so far; Android's split keyboard (#1005) should
-    // store the same raw strings.
-    private static let splitKeyboardModeKey: SettingsKey<SplitKeyboardMode> = .rawRep("splitKeyboardMode", default: .never)
+    // Same key string and default (on) as Android `PreferenceKeys.SPLIT_KEYBOARD_ENABLED`.
+    private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -581,11 +580,12 @@ final class SharedSettings {
 
     // MARK: - Split keyboard
 
-    /// Key rows split into two halves around a gap: Automatic on a wide, near-square screen
-    /// (`SplitKeyboardTrigger`), Always, or Never (the default).
-    var splitKeyboardMode: SplitKeyboardMode {
-        get { userDefaults.value(for: Self.splitKeyboardModeKey) }
-        set { userDefaults.set(newValue, for: Self.splitKeyboardModeKey) }
+    /// Split Keyboard toggle (on by default): the key rows break into two halves around a gap
+    /// where the keyboard is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode,
+    /// while on, keeps the rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`.
+    var isSplitKeyboardEnabled: Bool {
+        get { userDefaults.value(for: Self.isSplitKeyboardEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSplitKeyboardEnabledKey) }
     }
 
     // MARK: - Globe Key
@@ -936,7 +936,7 @@ final class SharedSettings {
         isToolbarAutoCollapse = true
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
-        splitKeyboardMode = .never
+        isSplitKeyboardEnabled = true
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
