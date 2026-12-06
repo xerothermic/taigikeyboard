@@ -1,7 +1,8 @@
 // When the split keyboard turns on. Mirrors Android `SplitKeyboardPolicy.isSplitEligible` /
-// `resolveSplitSpec`, minus the fold: iOS gives a keyboard extension no fold, hinge or posture
-// state, so eligibility rests only on sizes the extension can observe. If Apple adds a fold API
-// that extensions may read, it joins `isEligible(_:)` and nothing else changes.
+// `resolveSplitSpec`. iOS gives a keyboard extension no fold, hinge or posture state, so where
+// Android accepts a vertical fold, iOS accepts a near-square phone screen (what an unfolded
+// foldable looks like from inside the extension). If Apple adds a fold API that extensions may
+// read, it replaces that stand-in in `isEligible(_:)` and nothing else changes.
 
 import CoreGraphics
 
@@ -12,6 +13,8 @@ enum SplitKeyboardTrigger {
         var keyboardWidth: CGFloat
         /// Size of the screen the keyboard is on, in points (orientation-dependent).
         var screenSize: CGSize
+        /// `UIUserInterfaceIdiom.phone`: only a phone gets the near-square stand-in for a fold.
+        var isPhone: Bool
     }
 
     /// What the keyboard shows now. Equatable so the controller re-renders only on a change.
@@ -31,15 +34,22 @@ enum SplitKeyboardTrigger {
     static let minimumKeyboardWidth: CGFloat = 600
     static let minimumScreenSmallestSide: CGFloat = 600
 
-    /// Whether the window could split: a keyboard at least 600 pt wide on a screen whose smaller
-    /// side is at least 600 pt. Android also accepts a smaller screen when a vertical fold is
-    /// present; iOS cannot see one, so the screen-size test alone decides. No near-square check is
-    /// needed for an unfolded foldable phone: its smaller side is well over 600 pt (an 8-inch
-    /// inner screen is about 700 pt across), and a phone in landscape, wide enough to pass the
-    /// width test, fails the smaller-side test. An iPad passes, like an Android tablet.
+    /// Most oblong phone screen (long side / short side) that stands in for a vertical fold.
+    /// Phones are about 2.17 (19.5:9; the iPhone SE 1.78), so a phone in landscape, wide enough
+    /// to pass the width test, stays whole. An unfolded book-style foldable is close to square
+    /// (about 1.2 to 1.45) and its smaller side can be under 600 pt.
+    static let maximumFoldableAspectRatio: CGFloat = 1.6
+
+    /// Whether the window could split: a keyboard at least 600 pt wide, on a large screen
+    /// (smaller side at least 600 pt, like an Android tablet or an iPad) or on a near-square
+    /// phone screen (iOS's stand-in for Android's vertical fold).
     static func isEligible(_ metrics: Metrics) -> Bool {
-        let smallestSide = min(metrics.screenSize.width, metrics.screenSize.height)
-        return metrics.keyboardWidth >= minimumKeyboardWidth && smallestSide >= minimumScreenSmallestSide
+        guard metrics.keyboardWidth >= minimumKeyboardWidth else { return false }
+        let longSide = max(metrics.screenSize.width, metrics.screenSize.height)
+        let shortSide = min(metrics.screenSize.width, metrics.screenSize.height)
+        guard shortSide > 0 else { return false }
+        if shortSide >= minimumScreenSmallestSide { return true }
+        return metrics.isPhone && longSide / shortSide <= maximumFoldableAspectRatio
     }
 
     /// The split state for `metrics` under the Split Keyboard setting and one-handed mode.
