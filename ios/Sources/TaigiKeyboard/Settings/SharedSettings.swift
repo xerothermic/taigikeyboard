@@ -581,7 +581,7 @@ final class SharedSettings {
     // MARK: - Split keyboard
 
     /// Split Keyboard toggle (on by default): the key rows break into two halves around a gap
-    /// where the keyboard is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode,
+    /// where the keyboard is wide on a large or near-square screen (`SplitKeyboardTrigger`). One-handed mode,
     /// while on, keeps the rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`.
     var isSplitKeyboardEnabled: Bool {
         get { userDefaults.value(for: Self.isSplitKeyboardEnabledKey) }

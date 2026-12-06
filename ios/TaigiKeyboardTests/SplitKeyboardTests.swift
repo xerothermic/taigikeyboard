@@ -51,14 +51,16 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(SplitKeyboardLayout.minimumHalfWidth, 180)
         XCTAssertEqual(SplitKeyboardTrigger.minimumKeyboardWidth, 600)
         XCTAssertEqual(SplitKeyboardTrigger.minimumScreenSmallestSide, 600)
+        XCTAssertEqual(SplitKeyboardTrigger.maximumFoldableAspectRatio, 1.6)
     }
 
     // MARK: - Eligibility
 
     func testEligibility_phone_staysWholeInBothOrientations() {
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 393, screen: 393, 852)))
-        // Wide enough, but a 430 pt smaller side is a phone's.
+        // Landscape: wide enough, but a 430 pt smaller side and a 2.17 shape are a phone's.
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 932, screen: 932, 430)))
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 852, screen: 852, 393)))
     }
 
     func testEligibility_unfoldedFoldable_splitsInBothOrientations() {
@@ -66,14 +68,30 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 960, screen: 960, 720)))
     }
 
+    func testEligibility_nearSquarePhoneUnder600pt_splitsAsAFoldStandIn() {
+        // An unfolded foldable whose smaller side is under 600 pt (shape 1.45): the near-square
+        // shape stands in for Android's vertical fold.
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 812, screen: 812, 560)))
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 640, screen: 640, 560)))
+        // The ratio limit is inclusive: 1.6 splits, just over stays whole.
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 800, screen: 800, 500)))
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 801, screen: 801, 500)))
+        // Still needs the 600 pt keyboard: the same screen in portrait stays whole.
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 560, screen: 560, 812)))
+        // Only a phone gets the stand-in.
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 812, screen: 812, 560, isPhone: false)))
+    }
+
     func testEligibility_tablet_splitsLikeAnAndroidTablet() {
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1024, screen: 1024, 1366)))
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1024, screen: 1024, 1366, isPhone: false)))
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1366, screen: 1366, 1024, isPhone: false)))
     }
 
     func testEligibility_thresholdsAreInclusive() {
         XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 600, screen: 600, 800)))
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 599.5, screen: 599.5, 800)))
-        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 800, screen: 800, 599)))
+        // Not a phone: a phone's 800 × 599 screen (1.34) would pass as near-square instead.
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 800, screen: 800, 599, isPhone: false)))
     }
 
     func testEligibility_emptyScreen_staysWhole() {
@@ -326,8 +344,13 @@ final class SplitKeyboardTests: XCTestCase {
         metrics(keyboard: 864, screen: 864, 864)
     }
 
-    private func metrics(keyboard width: CGFloat, screen screenWidth: CGFloat, _ screenHeight: CGFloat) -> Metrics {
-        Metrics(keyboardWidth: width, screenSize: CGSize(width: screenWidth, height: screenHeight))
+    private func metrics(
+        keyboard width: CGFloat,
+        screen screenWidth: CGFloat,
+        _ screenHeight: CGFloat,
+        isPhone: Bool = true,
+    ) -> Metrics {
+        Metrics(keyboardWidth: width, screenSize: CGSize(width: screenWidth, height: screenHeight), isPhone: isPhone)
     }
 
     private func assertGeometry(
