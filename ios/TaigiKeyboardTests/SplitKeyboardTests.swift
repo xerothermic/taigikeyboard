@@ -5,10 +5,12 @@ import XCTest
 
 /// Pins the split keyboard against Android `SplitKeyboardPolicy` (`SplitKeyboardLayoutTest`):
 /// the gap geometry and row rules (`SplitKeyboardLayout`), the key widths of a half, when the
-/// window may split and one-handed precedence (`SplitKeyboardTrigger`), and which pages split
-/// (`CustomLayoutService.isSplittable`). The setting's storage is in `SettingsKeyTests`.
+/// window splits by itself, the split forced from the callout and one-handed precedence
+/// (`SplitKeyboardTrigger`), and which pages split (`CustomLayoutService.isSplittable`). The setting's storage is in `SettingsKeyTests`.
 final class SplitKeyboardTests: XCTestCase {
     private typealias Metrics = SplitKeyboardTrigger.Metrics
+    private typealias ToggleState = SplitKeyboardTrigger.ToggleState
+    private typealias ManualSplit = SplitKeyboardTrigger.ManualSplit
 
     // MARK: - Gap geometry
 
@@ -51,47 +53,66 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(SplitKeyboardLayout.minimumHalfWidth, 180)
         XCTAssertEqual(SplitKeyboardTrigger.minimumKeyboardWidth, 600)
         XCTAssertEqual(SplitKeyboardTrigger.minimumScreenSmallestSide, 600)
-        XCTAssertEqual(SplitKeyboardTrigger.maximumFoldableAspectRatio, 1.6)
+    }
+
+    // MARK: - Manual geometry
+
+    func testManualGeometry_foldableOuterScreen_keepsHalvesOf180pt() {
+        // Portrait 466 pt: max(83.88, 96, 0) = 96, under the 106 pt cap; halves 185.
+        assertManualGeometry(width: 466, gap: 96, half: 185)
+        // Landscape 678 pt: max(122.04, 96, 78) = 122.04; halves 277.98.
+        assertManualGeometry(width: 678, gap: 678 * 0.18, half: (678 - 678 * 0.18) / 2)
+    }
+
+    func testManualGeometry_matchesTheAutomaticGeometryWhereThatKeeps96pt() {
+        for width: CGFloat in [456, 500, 600, 864] {
+            XCTAssertEqual(SplitKeyboardLayout.manualGeometry(keyboardWidth: width), SplitKeyboardLayout.geometry(keyboardWidth: width), "\(width)")
+        }
+    }
+
+    func testManualGeometry_under456pt_staysWhole() {
+        // 456 = 2 × 180 + 96: the narrowest keyboard that keeps both the halves and the gap.
+        assertManualGeometry(width: 456, gap: 96, half: 180)
+        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 455.5))
+        // Every iPhone in portrait: the automatic geometry would leave a gap under 96 pt.
+        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 440))
+        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 393))
+        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 0))
     }
 
     // MARK: - Eligibility
 
     func testEligibility_phone_staysWholeInBothOrientations() {
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 393, screen: 393, 852)))
-        // Landscape: wide enough, but a 430 pt smaller side and a 2.17 shape are a phone's.
+        // Landscape: wide enough, but a 430 pt smaller side is a phone's.
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 932, screen: 932, 430)))
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 852, screen: 852, 393)))
     }
 
-    func testEligibility_unfoldedFoldable_splitsInBothOrientations() {
+    func testEligibility_foldableOuterScreen_staysWholeInBothOrientations() {
+        // 466 × 678 pt: the smaller side is under 600 pt, so even landscape (678 pt wide) stays
+        // whole. Only the callout's Split splits it.
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(outerPortrait))
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(outerLandscape))
+    }
+
+    func testEligibility_foldableInnerScreen_splitsInBothOrientations() {
+        // 626 × 890 pt: the smaller side passes 600 pt.
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(innerLandscape))
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(innerPortrait))
         XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 720, screen: 720, 960)))
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 960, screen: 960, 720)))
     }
 
-    func testEligibility_nearSquarePhoneUnder600pt_splitsAsAFoldStandIn() {
-        // An unfolded foldable whose smaller side is under 600 pt (shape 1.45): the near-square
-        // shape stands in for Android's vertical fold.
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 812, screen: 812, 560)))
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 640, screen: 640, 560)))
-        // The ratio limit is inclusive: 1.6 splits, just over stays whole.
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 800, screen: 800, 500)))
-        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 801, screen: 801, 500)))
-        // Still needs the 600 pt keyboard: the same screen in portrait stays whole.
-        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 560, screen: 560, 812)))
-        // Only a phone gets the stand-in.
-        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 812, screen: 812, 560, isPhone: false)))
-    }
-
-    func testEligibility_tablet_splitsLikeAnAndroidTablet() {
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1024, screen: 1024, 1366, isPhone: false)))
-        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1366, screen: 1366, 1024, isPhone: false)))
+    func testEligibility_iPad_splitsLikeAnAndroidTablet() {
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1024, screen: 1024, 1366)))
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 1366, screen: 1366, 1024)))
+        XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 744, screen: 744, 1133)))
     }
 
     func testEligibility_thresholdsAreInclusive() {
         XCTAssertTrue(SplitKeyboardTrigger.isEligible(metrics(keyboard: 600, screen: 600, 800)))
         XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 599.5, screen: 599.5, 800)))
-        // Not a phone: a phone's 800 × 599 screen (1.34) would pass as near-square instead.
-        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 800, screen: 800, 599, isPhone: false)))
+        XCTAssertFalse(SplitKeyboardTrigger.isEligible(metrics(keyboard: 800, screen: 800, 599)))
     }
 
     func testEligibility_emptyScreen_staysWhole() {
@@ -106,6 +127,13 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(state.geometry, SplitKeyboardLayout.geometry(keyboardWidth: 864))
     }
 
+    func testResolve_foldableInnerScreen_splitsByItself() {
+        for inner in [innerLandscape, innerPortrait] {
+            let state = SplitKeyboardTrigger.resolve(metrics: inner, isEnabled: true, oneHandedMode: .off)
+            XCTAssertEqual(state.geometry, SplitKeyboardLayout.geometry(keyboardWidth: inner.keyboardWidth))
+        }
+    }
+
     func testResolve_settingOff_staysWholeButEligible() {
         let state = SplitKeyboardTrigger.resolve(metrics: foldable, isEnabled: false, oneHandedMode: .off)
         XCTAssertEqual(state, SplitKeyboardTrigger.State(isEligible: true, geometry: nil))
@@ -115,24 +143,104 @@ final class SplitKeyboardTests: XCTestCase {
         for mode in [OneHandedMode.left, .right] {
             let state = SplitKeyboardTrigger.resolve(metrics: foldable, isEnabled: true, oneHandedMode: mode)
             XCTAssertNil(state.geometry, mode.rawValue)
-            // Still eligible: the callout keeps offering Split, which leaves one-handed mode.
             XCTAssertTrue(state.isEligible, mode.rawValue)
+            let manual = SplitKeyboardTrigger.resolve(
+                metrics: outerLandscape,
+                isEnabled: true,
+                manualSplit: ManualSplit(screenSize: outerLandscape.screenSize),
+                oneHandedMode: mode,
+            )
+            XCTAssertEqual(manual, .whole, mode.rawValue)
         }
     }
 
-    func testResolve_ineligibleWindow_isWhole() {
+    func testResolve_ineligibleWindow_isWholeWithoutAManualSplit() {
         let phone = metrics(keyboard: 393, screen: 393, 852)
         XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: phone, isEnabled: true, oneHandedMode: .off), .whole)
+        XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outerLandscape, isEnabled: true, oneHandedMode: .off), .whole)
     }
 
-    func testNextToggleState_matchesAndroid() {
+    func testResolve_manualSplit_splitsTheFoldableOuterScreen() {
+        for outer in [outerPortrait, outerLandscape] {
+            let state = SplitKeyboardTrigger.resolve(
+                metrics: outer,
+                isEnabled: false,
+                manualSplit: ManualSplit(screenSize: outer.screenSize),
+                oneHandedMode: .off,
+            )
+            XCTAssertFalse(state.isEligible)
+            guard let geometry = state.geometry else {
+                XCTFail("\(outer.keyboardWidth) pt should split by hand")
+                continue
+            }
+            XCTAssertEqual(geometry, SplitKeyboardLayout.manualGeometry(keyboardWidth: outer.keyboardWidth))
+            XCTAssertGreaterThanOrEqual(geometry.halfWidth, SplitKeyboardLayout.minimumHalfWidth)
+            XCTAssertGreaterThanOrEqual(geometry.gapWidth, SplitKeyboardLayout.minimumGapWidth)
+        }
+    }
+
+    func testResolve_manualSplit_endsOnANewScreenSize() {
+        // Made in portrait, the outer screen turns to landscape: the automatic rule is back.
+        let portrait = ManualSplit(screenSize: outerPortrait.screenSize)
+        XCTAssertEqual(
+            SplitKeyboardTrigger.resolve(metrics: outerLandscape, isEnabled: true, manualSplit: portrait, oneHandedMode: .off),
+            .whole,
+        )
+        XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(portrait, metrics: outerLandscape, oneHandedMode: .off))
+        // Unfolded: the inner screen splits by itself, under the setting.
+        XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(portrait, metrics: innerPortrait, oneHandedMode: .off))
+        XCTAssertNil(
+            SplitKeyboardTrigger.resolve(metrics: innerPortrait, isEnabled: false, manualSplit: portrait, oneHandedMode: .off).geometry,
+        )
+        // Same screen size: kept.
+        XCTAssertEqual(SplitKeyboardTrigger.keptManualSplit(portrait, metrics: outerPortrait, oneHandedMode: .off), portrait)
+    }
+
+    func testKeptManualSplit_oneHandedModeEndsIt() {
+        let manual = ManualSplit(screenSize: outerLandscape.screenSize)
+        XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(manual, metrics: outerLandscape, oneHandedMode: .left))
+        XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(manual, metrics: outerLandscape, oneHandedMode: .right))
+        XCTAssertNil(SplitKeyboardTrigger.keptManualSplit(nil, metrics: outerLandscape, oneHandedMode: .off))
+    }
+
+    // MARK: - Split toggle
+
+    func testNextToggleState_eligibleWindow_togglesTheSettingLikeAndroid() {
         // Split on → off.
-        assertNextToggle(from: .off, true, to: false)
+        assertNextToggle(from: ToggleState(oneHandedMode: .off, isEnabled: true), on: foldable, to: ToggleState(oneHandedMode: .off, isEnabled: false))
         // Split off → on.
-        assertNextToggle(from: .off, false, to: true)
+        assertNextToggle(from: ToggleState(oneHandedMode: .off, isEnabled: false), on: foldable, to: ToggleState(oneHandedMode: .off, isEnabled: true))
         // One-handed → leave it and split, whether the setting was on or off.
-        assertNextToggle(from: .left, true, to: true)
-        assertNextToggle(from: .right, false, to: true)
+        assertNextToggle(from: ToggleState(oneHandedMode: .left, isEnabled: true), on: foldable, to: ToggleState(oneHandedMode: .off, isEnabled: true))
+        assertNextToggle(from: ToggleState(oneHandedMode: .right, isEnabled: false), on: innerPortrait, to: ToggleState(oneHandedMode: .off, isEnabled: true))
+    }
+
+    func testNextToggleState_ineligibleWindow_togglesAManualSplitAndKeepsTheSetting() {
+        for outer in [outerPortrait, outerLandscape] {
+            let manual = ManualSplit(screenSize: outer.screenSize)
+            for isEnabled in [true, false] {
+                // Whole → split by hand; the stored setting is untouched.
+                let on = SplitKeyboardTrigger.nextToggleState(ToggleState(oneHandedMode: .off, isEnabled: isEnabled), metrics: outer)
+                XCTAssertEqual(on, ToggleState(oneHandedMode: .off, isEnabled: isEnabled, manualSplit: manual))
+                XCTAssertNotNil(SplitKeyboardTrigger.resolve(metrics: outer, isEnabled: isEnabled, manualSplit: on.manualSplit, oneHandedMode: on.oneHandedMode).geometry)
+                // Split → whole.
+                let off = SplitKeyboardTrigger.nextToggleState(on, metrics: outer)
+                XCTAssertEqual(off, ToggleState(oneHandedMode: .off, isEnabled: isEnabled))
+                XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outer, isEnabled: isEnabled, manualSplit: off.manualSplit, oneHandedMode: off.oneHandedMode), .whole)
+            }
+            // One-handed → leave it and split by hand.
+            assertNextToggle(from: ToggleState(oneHandedMode: .left, isEnabled: true), on: outer, to: ToggleState(oneHandedMode: .off, isEnabled: true, manualSplit: manual))
+            // A manual split left from another screen size counts as whole: split here.
+            let stale = ToggleState(oneHandedMode: .off, isEnabled: true, manualSplit: ManualSplit(screenSize: CGSize(width: 1, height: 1)))
+            assertNextToggle(from: stale, on: outer, to: ToggleState(oneHandedMode: .off, isEnabled: true, manualSplit: manual))
+        }
+    }
+
+    func testNextToggleState_tooNarrowForAManualSplit_changesNothing() {
+        let phone = metrics(keyboard: 393, screen: 393, 852)
+        for current in [ToggleState(oneHandedMode: .off, isEnabled: true), ToggleState(oneHandedMode: .left, isEnabled: false)] {
+            assertNextToggle(from: current, on: phone, to: current)
+        }
     }
 
     // MARK: - Which pages split
@@ -344,13 +452,26 @@ final class SplitKeyboardTests: XCTestCase {
         metrics(keyboard: 864, screen: 864, 864)
     }
 
-    private func metrics(
-        keyboard width: CGFloat,
-        screen screenWidth: CGFloat,
-        _ screenHeight: CGFloat,
-        isPhone: Bool = true,
-    ) -> Metrics {
-        Metrics(keyboardWidth: width, screenSize: CGSize(width: screenWidth, height: screenHeight), isPhone: isPhone)
+    /// A book-style foldable's outer screen (1398 × 2034 px at 3×) and inner screen
+    /// (1878 × 2670 px at 3×), the keyboard as wide as the screen.
+    private var outerPortrait: Metrics {
+        metrics(keyboard: 466, screen: 466, 678)
+    }
+
+    private var outerLandscape: Metrics {
+        metrics(keyboard: 678, screen: 678, 466)
+    }
+
+    private var innerPortrait: Metrics {
+        metrics(keyboard: 626, screen: 626, 890)
+    }
+
+    private var innerLandscape: Metrics {
+        metrics(keyboard: 890, screen: 890, 626)
+    }
+
+    private func metrics(keyboard width: CGFloat, screen screenWidth: CGFloat, _ screenHeight: CGFloat) -> Metrics {
+        Metrics(keyboardWidth: width, screenSize: CGSize(width: screenWidth, height: screenHeight))
     }
 
     private func assertGeometry(
@@ -368,16 +489,29 @@ final class SplitKeyboardTests: XCTestCase {
         XCTAssertEqual(geometry.gapFraction, gap / width, accuracy: 1e-9, "fraction", file: file, line: line)
     }
 
-    private func assertNextToggle(
-        from oneHandedMode: OneHandedMode,
-        _ isEnabled: Bool,
-        to expectedEnabled: Bool,
+    private func assertManualGeometry(
+        width: CGFloat,
+        gap: CGFloat,
+        half: CGFloat,
         file: StaticString = #filePath,
         line: UInt = #line,
     ) {
-        let next = SplitKeyboardTrigger.nextToggleState(oneHandedMode: oneHandedMode, isEnabled: isEnabled)
-        XCTAssertEqual(next.oneHandedMode, .off, "one-handed mode", file: file, line: line)
-        XCTAssertEqual(next.isEnabled, expectedEnabled, "split", file: file, line: line)
+        guard let geometry = SplitKeyboardLayout.manualGeometry(keyboardWidth: width) else {
+            return XCTFail("\(width) pt should split by hand", file: file, line: line)
+        }
+        XCTAssertEqual(geometry.gapWidth, gap, accuracy: 1e-9, "gap", file: file, line: line)
+        XCTAssertEqual(geometry.halfWidth, half, accuracy: 1e-9, "half", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(geometry.halfWidth, SplitKeyboardLayout.minimumHalfWidth, file: file, line: line)
+    }
+
+    private func assertNextToggle(
+        from current: ToggleState,
+        on metrics: Metrics,
+        to expected: ToggleState,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+    ) {
+        XCTAssertEqual(SplitKeyboardTrigger.nextToggleState(current, metrics: metrics), expected, file: file, line: line)
     }
 
     private func chars(_ letters: String) -> [KeyDef] {

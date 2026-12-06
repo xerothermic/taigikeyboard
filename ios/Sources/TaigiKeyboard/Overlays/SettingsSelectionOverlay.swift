@@ -33,8 +33,9 @@ struct SettingsSelectionOverlay: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
-    /// The window could split (`SplitKeyboardTrigger.State.isEligible`); elsewhere the Split
-    /// Keyboard toggle would do nothing visible, so it is hidden (Android `showSplitKeyboard`).
+    /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`); elsewhere the Split
+    /// Keyboard toggle (the automatic split) would do nothing visible, so it is hidden (Android
+    /// `showSplitKeyboard`). The one-handed callout's Split still forces a split there.
     private let showsSplitKeyboard: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync

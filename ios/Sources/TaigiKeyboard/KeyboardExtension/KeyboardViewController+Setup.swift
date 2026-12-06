@@ -122,7 +122,7 @@ extension KeyboardViewController {
         lastResolvedKeyHeightScale = keyboardSettings
             .resolvedAppearance(for: state.keyboardContext.colorScheme).keyHeightScale
         lastCandidateDisplayMode = state.keyboardContext.candidateDisplayMode
-        lastSplitKeyboardState = currentSplitKeyboardState
+        lastSplitKeyboardState = resolveSplitKeyboardState()
     }
 
     /// Called at initial setup and from syncSettings() when input mode changes.

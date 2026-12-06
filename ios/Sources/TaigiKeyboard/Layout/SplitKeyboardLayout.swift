@@ -47,6 +47,16 @@ enum SplitKeyboardLayout {
         return Geometry(keyboardWidth: width, gapWidth: min(gap, maximumGap))
     }
 
+    /// The geometry of a split forced on a screen that does not split by itself (iOS only): the
+    /// same gap, narrowed as far as Android's 96 pt minimum where the halves would otherwise fall
+    /// under 180 pt. Nil (whole rows) on a keyboard narrower than 456 pt, the width of two 180 pt
+    /// halves and a 96 pt gap: every iPhone in portrait except the outer screen of a book-style
+    /// foldable (466 pt).
+    static func manualGeometry(keyboardWidth width: CGFloat) -> Geometry? {
+        guard let split = geometry(keyboardWidth: width), split.gapWidth >= minimumGapWidth else { return nil }
+        return split
+    }
+
     // MARK: - Rows
 
     /// The two halves of `row`. Mirrors Android `SplitKeyboardPolicy.splitRow`:

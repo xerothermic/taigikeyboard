@@ -59,6 +59,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// (`KeyboardViewController+SplitKeyboard.swift`).
     var lastSplitKeyboardState: SplitKeyboardTrigger.State = .whole
 
+    /// A split forced from the callout on a screen that does not split by itself. Kept in memory
+    /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).
+    var manualSplitKeyboard: SplitKeyboardTrigger.ManualSplit?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -179,7 +183,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         let layoutService = CustomLayoutService()
         // Read live, not from the last refresh: a one-handed pick re-renders through the context
         // before its settings sync arrives, and must not dock a split layout.
-        let split = currentSplitKeyboardState
+        let split = resolveSplitKeyboardState()
         lastSplitKeyboardState = split
         let layout = layoutService.keyboardLayout(
             for: state.keyboardContext,
@@ -211,6 +215,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             isSplitEligible: split.isEligible,
+            isSplit: split.geometry != nil,
+            onToggleSplitKeyboard: { [unowned self] in
+                toggleSplitKeyboard()
+            },
         )
     }
 

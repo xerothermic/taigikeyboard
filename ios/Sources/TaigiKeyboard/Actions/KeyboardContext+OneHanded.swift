@@ -11,8 +11,9 @@ extension OneHandedMode {
     }
 }
 
-/// `KeyboardContext` extension for one-handed mode and the callout's Split toggle, backed by `SharedSettings`. Writers
-/// re-render through `notifyDisplayChange()`, the same path the 文/A toggle uses.
+/// `KeyboardContext` extension for one-handed mode, backed by `SharedSettings`. Writers re-render through
+/// `notifyDisplayChange()`, the same path the 文/A toggle uses. A side picked here also ends a split forced from
+/// the callout; the callout's Split itself is `KeyboardViewController.toggleSplitKeyboard()`, which holds that state.
 /// Mirrors Android `ToolbarManager` one-handed handlers.
 extension KeyboardContext {
     private var oneHandedMode: OneHandedMode {
@@ -40,24 +41,6 @@ extension KeyboardContext {
     func selectDismissToolbarAction() {
         guard keyboardToolbarAction != .dismiss else { return }
         SharedSettings.shared.keyboardToolbarAction = .dismiss
-        notifyDisplayChange()
-    }
-
-    /// Callout pick of Split (`SplitKeyboardTrigger.nextToggleState`): split keys turn whole;
-    /// otherwise a docked side is left and the Split Keyboard setting turns on.
-    /// Mirrors Android `ToolbarManager.toggleSplitKeyboard`.
-    func toggleSplitKeyboard() {
-        let settings = SharedSettings.shared
-        let next = SplitKeyboardTrigger.nextToggleState(
-            oneHandedMode: settings.oneHandedMode,
-            isEnabled: settings.isSplitKeyboardEnabled,
-        )
-        if settings.oneHandedMode != next.oneHandedMode {
-            settings.oneHandedMode = next.oneHandedMode
-        }
-        if settings.isSplitKeyboardEnabled != next.isEnabled {
-            settings.isSplitKeyboardEnabled = next.isEnabled
-        }
         notifyDisplayChange()
     }
 

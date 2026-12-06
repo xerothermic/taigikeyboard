@@ -4,16 +4,18 @@
 import KeyboardKit
 import SwiftUI
 
-/// Long-press callout of the toolbar keyboard button: Dismiss / Split (where the keys can split)
-/// / Left / Right. The docked side, or Split while the keys are split, is highlighted; Dismiss
-/// never is. No Normal item: a tap on the toolbar button or the side panel's restore button
-/// already returns to full width (or to the split keys, when Split is on).
-/// Mirrors Android `OneHandedMenuContent`.
+/// Long-press callout of the toolbar keyboard button: Dismiss / Split / Left / Right. The docked
+/// side, or Split while the keys are split, is highlighted; Dismiss never is. No Normal item: a
+/// tap on the toolbar button or the side panel's restore button already returns to full width
+/// (or to the split keys, when Split is on). Mirrors Android `OneHandedMenuContent`, except that
+/// Split shows on every screen: where the keys do not split by themselves it forces a split for
+/// this screen size (`SplitKeyboardTrigger.ManualSplit`); on a keyboard too narrow for two
+/// 180 pt halves it does nothing visible.
 struct OneHandedModeCallout: View {
     let currentMode: OneHandedMode
-    /// The window could split and this page is one that splits (Android `isSplitEligible`).
+    /// This page is one that splits (`CustomLayoutService.isSplittable(_:)`), on any screen.
     let showsSplit: Bool
-    /// The keys are split now: Split on and no side docked.
+    /// The keys are split now, by themselves or by hand, with no side docked.
     let isSplitActive: Bool
     /// The key long-press callout style (theme key fill + key text), so both callouts look alike.
     let style: KeyboardCalloutStyle
