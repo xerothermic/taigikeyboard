@@ -25,6 +25,7 @@ struct SettingsTab: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
+    @State private var isSplitKeyboardEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -67,6 +68,7 @@ struct SettingsTab: View {
         _isTpsOrMappedToER = State(initialValue: settings.isTpsOrMappedToER)
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
+        _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
     }
 
     var body: some View {
@@ -223,6 +225,18 @@ struct SettingsTab: View {
                             Text(lang.string(selectedFontType.displayNameKey))
                                 .foregroundColor(.secondary)
                         }
+                    }
+
+                    // Always shown here, whatever this device's screen: Android's host Settings
+                    // shows it too. The in-keyboard panel shows it only where the keys can split.
+                    Toggle(isOn: $isSplitKeyboardEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSplitKeyboard))
+                            SettingInfoButton(description: lang.string(.settingsSplitKeyboardInfo))
+                        }
+                    }
+                    .onChange(of: isSplitKeyboardEnabled) { _, newValue in
+                        settings.isSplitKeyboardEnabled = newValue
                     }
 
                     Toggle(isOn: $toolbarAutoCollapse) {
@@ -404,6 +418,7 @@ struct SettingsTab: View {
         isTpsOrMappedToER = settings.isTpsOrMappedToER
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
+        isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()
