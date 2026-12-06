@@ -21,10 +21,15 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
-    /// The window could split (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard settings
-    /// panel and the one-handed callout offer the Split toggle only then. Whether the rows are
-    /// split is baked into `layout`.
+    /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
+    /// settings panel offers the Split Keyboard toggle only then. The one-handed callout offers
+    /// Split on every screen.
     var isSplitEligible: Bool
+    /// The rows are split now (`SplitKeyboardTrigger.State.geometry`), automatically or by hand;
+    /// the split itself is baked into `layout`.
+    var isSplit: Bool
+    /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
+    let onToggleSplitKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -52,6 +57,8 @@ struct TaigiKeyboardView: View {
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
         isSplitEligible: Bool = false,
+        isSplit: Bool = false,
+        onToggleSplitKeyboard: @escaping () -> Void = {},
     ) {
         self.settings = settings
         self.services = services
@@ -67,6 +74,8 @@ struct TaigiKeyboardView: View {
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
         self.isSplitEligible = isSplitEligible
+        self.isSplit = isSplit
+        self.onToggleSplitKeyboard = onToggleSplitKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -202,10 +211,10 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// The window could split and this page is one that splits: the one-handed callout offers
-    /// Split (Android `canSplitCurrentMode`).
+    /// This page is one that splits: the one-handed callout offers Split, on any screen (Android
+    /// `canSplitCurrentMode` also asks for a window that splits by itself; iOS can force a split).
     private var canSplitCurrentPage: Bool {
-        isSplitEligible && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+        CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
     // MARK: - Keyboard with Overlays
@@ -261,15 +270,15 @@ struct TaigiKeyboardView: View {
             oneHandedMode: oneHandedMode,
             isSplitEligible: isSplitEligible,
             canSplitCurrentPage: canSplitCurrentPage,
-            isSplitActive: canSplitCurrentPage && settings.isSplitKeyboardEnabled && oneHandedMode == .off,
+            isSplitActive: canSplitCurrentPage && isSplit,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
                 keyboardContext.selectOneHandedMode(mode)
             },
-            onToggleSplitKeyboard: { [keyboardContext] in
+            onToggleSplitKeyboard: { [onToggleSplitKeyboard] in
                 panels.isOneHandedMenuExpanded = false
-                keyboardContext.toggleSplitKeyboard()
+                onToggleSplitKeyboard()
             },
             onSelectDismissKeyboard: { [keyboardContext, unowned services] in
                 panels.closeAll()
