@@ -48,8 +48,9 @@ enum SplitKeyboardTrigger {
         let longSide = max(metrics.screenSize.width, metrics.screenSize.height)
         let shortSide = min(metrics.screenSize.width, metrics.screenSize.height)
         guard shortSide > 0 else { return false }
-        if shortSide >= minimumScreenSmallestSide { return true }
-        return metrics.isPhone && longSide / shortSide <= maximumFoldableAspectRatio
+        let isLargeScreen = shortSide >= minimumScreenSmallestSide
+        let isNearSquarePhone = metrics.isPhone && longSide / shortSide <= maximumFoldableAspectRatio
+        return isLargeScreen || isNearSquarePhone
     }
 
     /// The split state for `metrics` under the Split Keyboard setting and one-handed mode.
