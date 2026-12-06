@@ -11,15 +11,17 @@ import UIKit
 private let splitLogger = DebugLogger(category: "KeyboardViewController+SplitKeyboard")
 
 extension KeyboardViewController {
-    /// What `SplitKeyboardTrigger` decides from: the keyboard view's own width and the screen its
-    /// window is on. Before the view is in a window it has neither; a keyboard spans its screen,
-    /// so the main screen stands in until the first layout pass.
+    /// What `SplitKeyboardTrigger` decides from: the keyboard view's own width, the screen its
+    /// window is on and the device idiom. Before the view is in a window it has neither width nor
+    /// screen; a keyboard spans its screen, so the main screen stands in until the first layout
+    /// pass, which re-checks (`viewDidLayoutSubviews`).
     var splitKeyboardMetrics: SplitKeyboardTrigger.Metrics {
         let screenSize = (view.window?.screen ?? UIScreen.main).bounds.size
         let viewWidth = view.bounds.width
         return SplitKeyboardTrigger.Metrics(
             keyboardWidth: viewWidth > 0 ? viewWidth : screenSize.width,
             screenSize: screenSize,
+            isPhone: UIDevice.current.userInterfaceIdiom == .phone,
         )
     }
 
