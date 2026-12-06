@@ -10,8 +10,8 @@ class CustomLayoutService {
     /// theme's appearance (what the keyboard extension uses); the appearance editor's preview passes
     /// a draft `ThemeAppearance` so row height / corner follow it without writing to SharedSettings.
     /// A `splitGapFraction` breaks every row into two halves around a gap that share of the width
-    /// (`SplitKeyboardLayout`); the keyboard extension decides it from `SplitKeyboardMode`,
-    /// previews leave it nil (whole rows).
+    /// (`SplitKeyboardLayout`) on the pages that split (`isSplittable(_:)`); the keyboard extension
+    /// decides it (`SplitKeyboardTrigger`), previews leave it nil (whole rows).
     func keyboardLayout(
         for context: KeyboardContext,
         appearance: ThemeAppearance? = nil,
@@ -24,12 +24,23 @@ class CustomLayoutService {
         let appearance = appearance ?? SharedSettings.shared.resolvedAppearance(for: context.colorScheme)
         config.rowHeight *= (0.87 * appearance.keyHeightScale)
         config.buttonCornerRadius = appearance.keyCornerRadius
-        let converter = LayoutConverter(context: context, config: config, splitGapFraction: splitGapFraction)
+        let gapFraction = Self.isSplittable(context.keyboardType) ? splitGapFraction : nil
+        let converter = LayoutConverter(context: context, config: config, splitGapFraction: gapFraction)
         let keyDefs = selectLayout(for: context)
 
-        layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(splitGapFraction.map { "\($0)" } ?? "none")")
+        layoutLogger.debug("[LAYOUT] keyboardType=\(String(describing: context.keyboardType)) rows=\(keyDefs.count) splitGap=\(gapFraction.map { "\($0)" } ?? "none")")
 
         return converter.convert(keyDefs)
+    }
+
+    /// The pages that split: the letters and the two symbol pages (`123`, `#+=`), Android's
+    /// CHARACTERS / SYMBOLS / SYMBOLS2. Any other page (the emoji keyboard and whatever
+    /// KeyboardKit may add) stays whole; iOS shows its own number and phone pads, not this keyboard.
+    static func isSplittable(_ keyboardType: Keyboard.KeyboardType) -> Bool {
+        switch keyboardType {
+        case .alphabetic, .numeric, .symbolic: true
+        default: false
+        }
     }
 
     // MARK: - Private

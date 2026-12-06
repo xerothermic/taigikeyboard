@@ -29,8 +29,12 @@ extension View {
         onOpenSettingsApp: @escaping () -> Void,
         oneHandedMode: OneHandedMode,
         candidateDockMode: OneHandedMode,
+        isSplitEligible: Bool,
+        canSplitCurrentPage: Bool,
+        isSplitActive: Bool,
         oneHandedCalloutStyle: KeyboardCalloutStyle,
         onSelectOneHandedMode: @escaping (OneHandedMode) -> Void,
+        onToggleSplitKeyboard: @escaping () -> Void,
         onSelectDismissKeyboard: @escaping () -> Void,
     ) -> some View {
         overlay(
@@ -92,6 +96,7 @@ extension View {
                         onOpenApp: onOpenSettingsApp,
                         onCandidateDisplayModeChange: onCandidateDisplayModeChange,
                         onOneHandedModeChange: onSelectOneHandedMode,
+                        showsSplitKeyboard: isSplitEligible,
                     )
                     .offset(y: candidateTheme.height)
                 }
@@ -109,8 +114,11 @@ extension View {
                     OneHandedDockLayout(mode: candidateDockMode) {
                         OneHandedModeCallout(
                             currentMode: oneHandedMode,
+                            showsSplit: canSplitCurrentPage,
+                            isSplitActive: isSplitActive,
                             style: oneHandedCalloutStyle,
                             onSelectMode: onSelectOneHandedMode,
+                            onToggleSplit: onToggleSplitKeyboard,
                             onSelectDismiss: onSelectDismissKeyboard,
                         )
                         .padding(.top, candidateTheme.height)

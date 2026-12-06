@@ -14,12 +14,11 @@ struct LayoutConverter {
     /// dropped where it could flip nothing — Romanization Only (always half-width) and TPS
     /// (always full-width); `.space` is `.available`, so it takes the freed width.
     func convert(_ keyDefs: [[KeyDef]]) -> KeyboardLayout {
-        let layoutType = SharedSettings.shared.keyboardLayoutType
         let showsTranslateKey = context.candidateDisplayMode.allowsSwapToggle
-            && layoutType != .tps
+            && SharedSettings.shared.keyboardLayoutType != .tps
         // Read once per layout, not per key.
         let typesFullWidth = context.isFullWidthPunctuation
-        // Dropped before a split, so the halves balance the keys actually shown.
+        // Dropped before a split, so the halves are made of the keys actually shown.
         let shownRows = keyDefs.map { row in
             row.filter { keyDef in
                 if case .translate = keyDef {
@@ -28,28 +27,74 @@ struct LayoutConverter {
                 return true
             }
         }
-        let itemRows = shownRows.map { row -> [KeyboardLayoutItem] in
-            guard let splitGapFraction else {
-                return row.map { createItem(from: $0, typesFullWidth: typesFullWidth) }
+        guard let splitGapFraction else {
+            let itemRows = shownRows.map { row in
+                row.map { createItem(from: $0, width: widthFor($0), typesFullWidth: typesFullWidth) }
             }
-            let halves = SplitKeyboardLayout.halves(of: row, layoutType: layoutType)
-            return halves.left.map { createItem(from: $0, typesFullWidth: typesFullWidth) }
-                + [splitGapItem(fraction: splitGapFraction)]
-                + halves.right.map { createItem(from: $0, typesFullWidth: typesFullWidth) }
+            return KeyboardLayout(itemRows: itemRows, configuration: config)
         }
-        return KeyboardLayout(itemRows: itemRows, configuration: config)
+        return KeyboardLayout(
+            itemRows: splitItemRows(shownRows, gapFraction: splitGapFraction, typesFullWidth: typesFullWidth),
+            configuration: config,
+        )
+    }
+
+    /// Split rows: left half, the gap, right half. Every key gets an explicit share of the row
+    /// (`SplitKeyboardLayout.widths`), so both halves are the same width and the letter keys the
+    /// same size on every row; KeyboardKit's input-key width (the narrowest row's) plays no part.
+    private func splitItemRows(
+        _ rows: [[KeyDef]],
+        gapFraction: CGFloat,
+        typesFullWidth: Bool,
+    ) -> [[KeyboardLayoutItem]] {
+        let halfWidth = (1 - gapFraction) / 2
+        let halves = rows.map { SplitKeyboardLayout.halves(of: $0) }
+        let sizes = halves.map { (left: $0.left.map(splitKeySize), right: $0.right.map(splitKeySize)) }
+        let letterWidth = SplitKeyboardLayout.letterWidth(
+            halves: sizes.flatMap { [$0.left, $0.right] },
+            halfWidth: halfWidth,
+        )
+        return zip(halves, sizes).map { half, size in
+            let left = SplitKeyboardLayout.widths(of: size.left, letterWidth: letterWidth, halfWidth: halfWidth)
+            let right = SplitKeyboardLayout.widths(of: size.right, letterWidth: letterWidth, halfWidth: halfWidth)
+            let leftItems = zip(half.left, left.widths).map { keyDef, width in
+                createItem(from: keyDef, width: .percentage(width), typesFullWidth: typesFullWidth)
+            }
+            let rightItems = zip(half.right, right.widths).map { keyDef, width in
+                createItem(from: keyDef, width: .percentage(width), typesFullWidth: typesFullWidth)
+            }
+            // A half that is not full leaves its room on the inner side: the gap takes it.
+            let gap = splitGapItem(fraction: gapFraction + left.slack + right.slack)
+            return leftItems + [gap] + rightItems
+        }
+    }
+
+    /// A key's size for `SplitKeyboardLayout`, read from its width on a whole row: an input-width
+    /// key (a character, the 文 key) scales with the letter keys, a percentage is a function key
+    /// of that many letter keys, the space bar stretches.
+    private func splitKeySize(_ keyDef: KeyDef) -> SplitKeyboardLayout.KeySize {
+        switch widthFor(keyDef) {
+        case nil:
+            .letters(1)
+        case let .inputPercentage(scale)?:
+            .letters(scale)
+        case let .percentage(share)?:
+            .fixed(share / SplitKeyboardLayout.unsplitLetterShare)
+        case .available?:
+            .flexible
+        default:
+            .letters(1)
+        }
     }
 
     // MARK: - Private
 
-    private func createItem(from keyDef: KeyDef, typesFullWidth: Bool) -> KeyboardLayoutItem {
+    private func createItem(
+        from keyDef: KeyDef,
+        width: KeyboardLayoutItem.Width?,
+        typesFullWidth: Bool,
+    ) -> KeyboardLayoutItem {
         let action = keyDefToAction(keyDef, typesFullWidth: typesFullWidth)
-        var width = widthFor(keyDef)
-        // A percentage is of the whole row, gap included; split, the keys share only the rest.
-        // Input-width keys need no scaling: KeyboardKit sizes them from what each row leaves.
-        if let splitGapFraction, case let .percentage(share)? = width {
-            width = .percentage(share * (1 - splitGapFraction))
-        }
         return action.standardLayoutItem(for: config, width: width)
     }
 
@@ -132,8 +177,7 @@ struct LayoutConverter {
         }
     }
 
-    /// The 文 key's width in letter keys under `layoutType`. Shared with `SplitKeyboardLayout`,
-    /// which weighs the keys to pick each row's split point.
+    /// The 文 key's width in letter keys under `layoutType`.
     static func translateKeyScale(for layoutType: KeyboardLayoutType) -> CGFloat {
         (layoutType == .phahTaigi || layoutType == .moe1) ? 2.0 : 1.5
     }

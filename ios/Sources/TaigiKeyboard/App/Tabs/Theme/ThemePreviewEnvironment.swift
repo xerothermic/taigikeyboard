@@ -49,8 +49,8 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
     }
 
     /// The preview never splits, whatever the setting.
-    var splitKeyboardMode: SplitKeyboardMode {
-        .never
+    var isSplitKeyboardEnabled: Bool {
+        false
     }
 
     var keyboardLayoutType: KeyboardLayoutType {

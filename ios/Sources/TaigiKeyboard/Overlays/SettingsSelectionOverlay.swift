@@ -36,8 +36,11 @@ struct SettingsSelectionOverlay: View {
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
-    @State private var splitKeyboardMode: SplitKeyboardMode
+    @State private var isSplitKeyboardEnabled: Bool
     @State private var oneHandedMode: OneHandedMode
+    /// The window could split (`SplitKeyboardTrigger.State.isEligible`); elsewhere the Split
+    /// Keyboard toggle would do nothing visible, so it is hidden (Android `showSplitKeyboard`).
+    private let showsSplitKeyboard: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
     @State private var isReady = false
@@ -58,8 +61,10 @@ struct SettingsSelectionOverlay: View {
         onOpenApp: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         onOneHandedModeChange: @escaping (OneHandedMode) -> Void,
+        showsSplitKeyboard: Bool = false,
     ) {
         self.isExpanded = isExpanded
+        self.showsSplitKeyboard = showsSplitKeyboard
         self.onDismiss = onDismiss
         self.onOpenApp = onOpenApp
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
@@ -88,7 +93,7 @@ struct SettingsSelectionOverlay: View {
         _syllableSeparator = State(initialValue: s.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
-        _splitKeyboardMode = State(initialValue: s.splitKeyboardMode)
+        _isSplitKeyboardEnabled = State(initialValue: s.isSplitKeyboardEnabled)
         _oneHandedMode = State(initialValue: s.oneHandedMode)
     }
 
@@ -145,19 +150,19 @@ struct SettingsSelectionOverlay: View {
                     }
 
                     sectionHeader(lang.string(.settingsKeyboardSectionTitle))
+                    if showsSplitKeyboard {
+                        // The write posts `UserDefaults.didChangeNotification` in this process too, so
+                        // `syncSettings()` re-renders split / whole rows (`refreshSplitKeyboardIfNeeded()`).
+                        settingsToggle(lang.string(.settingsSplitKeyboard), isOn: $isSplitKeyboardEnabled) {
+                            SharedSettings.shared.isSplitKeyboardEnabled = $0
+                        }
+                    }
                     settingsToggle(lang.string(.settingsToolbarAutoCollapse), isOn: $toolbarAutoCollapse) {
                         SharedSettings.shared.isToolbarAutoCollapse = $0
                     }
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
-                    // The write posts `UserDefaults.didChangeNotification` in this process too, so
-                    // `syncSettings()` re-renders split / whole rows (`refreshSplitKeyboardIfNeeded()`).
-                    menuPickerRow(
-                        lang.string(.settingsSplitKeyboard),
-                        selection: $splitKeyboardMode,
-                        options: SplitKeyboardMode.allCases.map { ($0, lang.string($0.displayNameKey)) },
-                    ) { SharedSettings.shared.splitKeyboardMode = $0 }
                     menuPickerRow(
                         lang.string(.keyboardOneHandedMode),
                         selection: $oneHandedMode,
@@ -222,7 +227,7 @@ struct SettingsSelectionOverlay: View {
             syllableSeparator = s.syllableSeparator
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
-            splitKeyboardMode = s.splitKeyboardMode
+            isSplitKeyboardEnabled = s.isSplitKeyboardEnabled
             oneHandedMode = s.oneHandedMode
             isReady = true
         }
