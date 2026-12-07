@@ -62,6 +62,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// A split forced from the callout on a screen that does not split by itself. Kept in memory
     /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).
     var manualSplitKeyboard: SplitKeyboardTrigger.ManualSplit?
+    /// Space-bar flick (English ↔ the Taigi mode used last): where the space bar is, written by
+    /// the keyboard view, and the touch watcher, which exists only while the setting is on
+    /// (`KeyboardViewController+SpaceFlick.swift`).
+    let spaceFlickSurface = SpaceFlickSurface()
+    var spaceFlick: SpaceFlickController?
 
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
@@ -219,6 +224,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             onToggleSplitKeyboard: { [unowned self] in
                 toggleSplitKeyboard()
             },
+            spaceFlickSurface: spaceFlickSurface,
         )
     }
 
