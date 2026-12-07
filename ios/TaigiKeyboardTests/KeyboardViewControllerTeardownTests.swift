@@ -40,4 +40,22 @@ final class KeyboardViewControllerTeardownTests: XCTestCase {
         XCTAssertEqual(controller.children.count, 1, "KeyboardKit must install a fresh hosting controller")
         XCTAssertEqual(controller.children.first?.view.isUserInteractionEnabled, true)
     }
+
+    /// Some rotations on a foldable arrive without `viewWillTransition`; a layout pass at a new
+    /// size must re-lay out the keyboard, and one at the same size must not (no layout loop).
+    func testKeyboardViewController_sizeChangeWithoutTransition_relayoutsOnce() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        controller.view.frame = CGRect(x: 0, y: 0, width: 655, height: 330)
+        controller.relayoutKeyboardIfGeometryChanged()
+
+        XCTAssertFalse(controller.relayoutKeyboardIfGeometryChanged(), "same geometry must not lay out again")
+        XCTAssertEqual(controller.lastKeyboardGeometry?.size, CGSize(width: 655, height: 330))
+
+        controller.view.frame = CGRect(x: 0, y: 0, width: 801, height: 294)
+
+        XCTAssertTrue(controller.relayoutKeyboardIfGeometryChanged(), "new size must re-lay out the keyboard")
+        XCTAssertEqual(controller.lastKeyboardGeometry?.size, CGSize(width: 801, height: 294))
+    }
 }

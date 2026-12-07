@@ -60,6 +60,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
 
+    /// Size and orientation the keyboard was last laid out for
+    /// (`KeyboardViewController+Geometry.swift`).
+    var lastKeyboardGeometry: KeyboardGeometry?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -123,6 +127,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
         setupServices()
         setupKeyboardSession()
+        observeKeyboardGeometryTraits()
     }
 
     /// The setup `performCleanup()` undoes: ActionHandler + autocomplete service, the settings
@@ -227,6 +232,15 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         performCleanup()
+    }
+
+    // MARK: - Size Changes
+
+    /// Some rotations on a foldable arrive without `viewWillTransition`; every layout pass
+    /// checks the geometry instead (`KeyboardViewController+Geometry.swift`).
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        relayoutKeyboardIfGeometryChanged()
     }
 
     // MARK: - Autocomplete
