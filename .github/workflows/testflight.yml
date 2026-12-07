@@ -49,7 +49,7 @@ jobs:
   testflight:
     name: Archive & upload
     # Standard (not -xlarge) GitHub-hosted runner: free on a public repository.
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
