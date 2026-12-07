@@ -23,6 +23,8 @@ enum SplitKeyboardLayout {
 
     /// Two equal halves flush with the keyboard's edges and an empty gap between them.
     struct Geometry: Equatable {
+        /// The full width of the keyboard's view, side safe area included: split rows reach
+        /// into it (`SplitKeyboardTrigger.State.sideSafeArea`).
         var keyboardWidth: CGFloat
         var gapWidth: CGFloat
 

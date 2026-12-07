@@ -134,6 +134,43 @@ final class SplitKeyboardTests: XCTestCase {
         }
     }
 
+    func testResolve_innerScreenLandscape_splitsAcrossTheSideSafeArea() {
+        // 890 pt with a side safe area: the rows take all 890 pt, so max(160.2, 96, 290) = 290
+        // and each half is 300 pt, flush with the screen edges.
+        let insets = SplitKeyboardTrigger.SideInsets(left: 69, right: 69)
+        var inner = innerLandscape
+        inner.sideSafeArea = insets
+        let state = SplitKeyboardTrigger.resolve(metrics: inner, isEnabled: true, oneHandedMode: .off)
+        XCTAssertEqual(state.sideSafeArea, insets)
+        XCTAssertEqual(state.geometry, SplitKeyboardLayout.geometry(keyboardWidth: 890))
+        XCTAssertEqual(state.geometry?.gapWidth ?? 0, 290, accuracy: 1e-9)
+        XCTAssertEqual(state.geometry?.halfWidth ?? 0, 300, accuracy: 1e-9)
+    }
+
+    func testResolve_manualSplit_reachesIntoTheSideSafeArea() {
+        var outer = outerLandscape
+        outer.sideSafeArea = SplitKeyboardTrigger.SideInsets(left: 50, right: 50)
+        let state = SplitKeyboardTrigger.resolve(
+            metrics: outer,
+            isEnabled: true,
+            manualSplit: ManualSplit(screenSize: outer.screenSize),
+            oneHandedMode: .off,
+        )
+        XCTAssertEqual(state.sideSafeArea, outer.sideSafeArea)
+        XCTAssertEqual(state.geometry, SplitKeyboardLayout.manualGeometry(keyboardWidth: 678))
+    }
+
+    func testResolve_wholeRows_keepTheSideSafeArea() {
+        var inner = innerLandscape
+        inner.sideSafeArea = SplitKeyboardTrigger.SideInsets(left: 69, right: 69)
+        // Setting off, one-handed mode, and a screen that does not split: no inset given up.
+        XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: inner, isEnabled: false, oneHandedMode: .off).sideSafeArea, .zero)
+        XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: inner, isEnabled: true, oneHandedMode: .left).sideSafeArea, .zero)
+        var outer = outerLandscape
+        outer.sideSafeArea = inner.sideSafeArea
+        XCTAssertEqual(SplitKeyboardTrigger.resolve(metrics: outer, isEnabled: true, oneHandedMode: .off), .whole)
+    }
+
     func testResolve_settingOff_staysWholeButEligible() {
         let state = SplitKeyboardTrigger.resolve(metrics: foldable, isEnabled: false, oneHandedMode: .off)
         XCTAssertEqual(state, SplitKeyboardTrigger.State(isEligible: true, geometry: nil))
