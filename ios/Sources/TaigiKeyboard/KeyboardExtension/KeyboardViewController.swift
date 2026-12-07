@@ -215,6 +215,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             isSplitEligible: split.isEligible,
+            canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,
             onToggleSplitKeyboard: { [unowned self] in
                 toggleSplitKeyboard()
