@@ -7,24 +7,12 @@
 import CoreGraphics
 
 enum SplitKeyboardTrigger {
-    /// The left and right safe-area insets of the keyboard's view, in points.
-    struct SideInsets: Equatable {
-        var left: CGFloat = 0
-        var right: CGFloat = 0
-
-        static let zero = SideInsets()
-    }
-
     /// What the keyboard extension can observe about where it is shown.
     struct Metrics: Equatable {
-        /// Width of the keyboard's own view, in points: the full screen width, safe area included.
-        /// Split rows are laid out across all of it (`State.sideSafeArea`), so the geometry is
-        /// computed from it.
+        /// Width of the keyboard's own view, in points.
         var keyboardWidth: CGFloat
         /// Size of the screen the keyboard is on, in points (orientation-dependent).
         var screenSize: CGSize
-        /// The view's left and right safe-area insets (an iPhone-style screen in landscape).
-        var sideSafeArea: SideInsets = .zero
     }
 
     /// A split forced from the callout's Split on a screen that does not split by itself. Never
@@ -41,9 +29,6 @@ enum SplitKeyboardTrigger {
         var isEligible: Bool
         /// The geometry the rows split with now, or nil when they stay whole.
         var geometry: SplitKeyboardLayout.Geometry?
-        /// The side safe area the split rows extend into and the toolbar keeps, so the outer key
-        /// of each half sits at the usual key margin from the screen edge; zero while whole.
-        var sideSafeArea: SideInsets = .zero
 
         static let whole = State(isEligible: false, geometry: nil)
     }
@@ -101,20 +86,10 @@ enum SplitKeyboardTrigger {
         guard oneHandedMode == .off else { return State(isEligible: splitsByItself, geometry: nil) }
         if splitsByItself {
             let geometry = isEnabled ? SplitKeyboardLayout.geometry(keyboardWidth: metrics.keyboardWidth) : nil
-            return splitState(isEligible: true, geometry: geometry, metrics: metrics)
+            return State(isEligible: true, geometry: geometry)
         }
         guard keptManualSplit(manualSplit, metrics: metrics, oneHandedMode: oneHandedMode) != nil else { return .whole }
-        let geometry = SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth)
-        return splitState(isEligible: false, geometry: geometry, metrics: metrics)
-    }
-
-    /// A state that reaches into the side safe area only when the rows split.
-    private static func splitState(
-        isEligible: Bool,
-        geometry: SplitKeyboardLayout.Geometry?,
-        metrics: Metrics,
-    ) -> State {
-        State(isEligible: isEligible, geometry: geometry, sideSafeArea: geometry == nil ? .zero : metrics.sideSafeArea)
+        return State(isEligible: false, geometry: SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth))
     }
 
     /// The callout's Split tap. Split keys turn whole; anything else (whole keys, or a one-handed

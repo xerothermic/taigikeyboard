@@ -216,7 +216,6 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             },
             isSplitEligible: split.isEligible,
             isSplit: split.geometry != nil,
-            splitSideSafeArea: split.sideSafeArea,
             onToggleSplitKeyboard: { [unowned self] in
                 toggleSplitKeyboard()
             },
@@ -233,13 +232,6 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// Fold / unfold and rotation resize the keyboard; the split keyboard follows the new width.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        refreshSplitKeyboardIfNeeded()
-    }
-
-    /// Split rows reach into the side safe area and the toolbar keeps it, so both follow a
-    /// change of the insets.
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
         refreshSplitKeyboardIfNeeded()
     }
 
