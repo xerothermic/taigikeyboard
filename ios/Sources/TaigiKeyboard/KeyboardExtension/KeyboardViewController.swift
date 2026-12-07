@@ -60,6 +60,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
 
+    /// Size and orientation the keyboard was last laid out for
+    /// (`KeyboardViewController+Geometry.swift`).
+    var lastKeyboardGeometry: KeyboardGeometry?
+
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
     /// SDK's broken `documentIdentifier` UUID bridge.
@@ -122,6 +126,15 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         FontRegistration.registerFontsIfNeeded()
 
         setupServices()
+        setupKeyboardSession()
+        observeKeyboardGeometryTraits()
+    }
+
+    /// The setup `performCleanup()` undoes: ActionHandler + autocomplete service, the settings
+    /// observer and the keyboard-case guard (the emoji service is rebuilt lazily). Runs from
+    /// `viewDidLoad` and again from `viewWillAppear` when a cleaned-up controller is re-shown.
+    func setupKeyboardSession() {
+        setupCoreServices()
 
         // Observe settings changes (live sync from main app)
         setupSettingsObserver()
@@ -131,6 +144,14 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     }
 
     override func viewWillAppear(_ animated: Bool) {
+        // iOS can re-show the SAME controller after `viewWillDisappear` cleaned it up (a
+        // rotation on a foldable's inner screen does). Rebuild the session before super, whose
+        // `viewWillSetupKeyboardView()` would otherwise find no ActionHandler and install an
+        // empty keyboard view until the host app restarts.
+        if isCleanedUp {
+            isCleanedUp = false
+            setupKeyboardSession()
+        }
         // Before KeyboardKit syncs its context, so the first frame already renders in the
         // theme's forced appearance.
         applyForcedInterfaceStyle()
@@ -211,6 +232,15 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         performCleanup()
+    }
+
+    // MARK: - Size Changes
+
+    /// Some rotations on a foldable arrive without `viewWillTransition`; every layout pass
+    /// checks the geometry instead (`KeyboardViewController+Geometry.swift`).
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        relayoutKeyboardIfGeometryChanged()
     }
 
     // MARK: - Autocomplete
