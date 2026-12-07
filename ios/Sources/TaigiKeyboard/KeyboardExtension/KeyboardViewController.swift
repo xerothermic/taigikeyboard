@@ -72,8 +72,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// (`KeyboardViewController+SwipeTyping.swift`).
     let swipeTypingSurface = SwipeTypingSurface()
     var swipeTyping: SwipeTypingController?
-    /// Personal test build: the fold-state debug line (HingeProbe.swift).
+    /// Personal test build: the rotation / fold-state debug lines (HingeProbe.swift).
     var hingeProbe: HingeProbe?
+    /// Personal test build: counts this controller among those created (HingeProbe.swift).
+    private let probeSerial = HingeProbe.controllerCreated()
+    /// Personal test build: the last built layout's `totalHeight`, shown by HingeProbe.
+    var lastLayoutTotalHeight: CGFloat = -1
 
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
@@ -96,6 +100,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     // MARK: - Initialization
 
     deinit {
+        HingeProbe.controllerDied()
         performCleanup()
     }
 
@@ -103,6 +108,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        hingeProbe = HingeProbe(controller: self)
+        hingeProbe?.note("L")
 
         // Install the shared-core logging backend so engine-layer code
         // routes logs through DebugLogger.
@@ -151,11 +158,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
         // Guard keyboardCase against KeyboardKit 10 internal path overriding state
         setupKeyboardCaseProtection()
-
-        hingeProbe = HingeProbe(view: view)
     }
 
     override func viewWillAppear(_ animated: Bool) {
+        hingeProbe?.note("A")
         // iOS can re-show the SAME controller after `viewWillDisappear` cleaned it up (a
         // rotation on a foldable's inner screen does). Rebuild the session before super, whose
         // `viewWillSetupKeyboardView()` would otherwise find no ActionHandler and install an
@@ -184,6 +190,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        hingeProbe?.note("a")
 
         // Update full access status (read by main app's SetupGuide).
         // Guard to avoid unnecessary UserDefaults write → didChangeNotification → double syncSettings().
@@ -219,6 +226,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             for: state.keyboardContext,
             splitGapFraction: split.geometry?.gapFraction,
         )
+        lastLayoutTotalHeight = CGFloat(layout.totalHeight)
 
         return TaigiKeyboardView(
             settings: keyboardSettings,
@@ -257,7 +265,26 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        hingeProbe?.note("D")
         performCleanup()
+        hingeProbe?.refresh()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        hingeProbe?.note("d")
+    }
+
+    /// Personal test build: counts the size transitions (rotation) for HingeProbe.
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        hingeProbe?.noteTransition(to: size)
+    }
+
+    /// Personal test build: counts the trait changes for HingeProbe.
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        hingeProbe?.note("tc")
     }
 
     // MARK: - Size Changes
