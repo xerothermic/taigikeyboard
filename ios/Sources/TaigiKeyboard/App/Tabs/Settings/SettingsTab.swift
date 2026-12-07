@@ -26,6 +26,7 @@ struct SettingsTab: View {
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
+    @State private var isSpaceFlickEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -69,6 +70,7 @@ struct SettingsTab: View {
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
+        _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
     }
 
     var body: some View {
@@ -258,6 +260,16 @@ struct SettingsTab: View {
                     .onChange(of: isGlobeKeyEnabled) { _, newValue in
                         settings.isGlobeKeyEnabled = newValue
                     }
+
+                    Toggle(isOn: $isSpaceFlickEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSpaceFlick))
+                            SettingInfoButton(description: lang.string(.settingsSpaceFlickInfo))
+                        }
+                    }
+                    .onChange(of: isSpaceFlickEnabled) { _, newValue in
+                        settings.isSpaceFlickEnabled = newValue
+                    }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -419,6 +431,7 @@ struct SettingsTab: View {
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
+        isSpaceFlickEnabled = settings.isSpaceFlickEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()
