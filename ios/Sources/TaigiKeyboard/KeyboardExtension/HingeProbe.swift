@@ -23,7 +23,6 @@ final class HingeProbe {
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.5
         label.isUserInteractionEnabled = false
-        view.addSubview(label)
         #if compiler(>=6.4)
             if #available(iOS 27.1, *) {
                 let interaction = UIHingeInteraction { [weak self] _, update in
@@ -83,6 +82,8 @@ final class HingeProbe {
         let line = "\(hingeText) div: \(divisionText(in: view)) kb: \(Int(size.width))x\(Int(size.height))"
         label.text = line
         label.frame = CGRect(x: 4, y: 0, width: max(0, size.width - 8), height: 12)
+        // KeyboardKit clears the view's subviews when it installs its keyboard view, so re-add.
+        if label.superview !== view { view.addSubview(label) }
         view.bringSubviewToFront(label)
         if line != lastLine {
             lastLine = line
