@@ -14,7 +14,8 @@ name: TestFlight (personal)
 
 on:
   push:
-    branches: ['testflight/**']
+    # testflight/ui-sim only iterates on ui-sim.yml; it must not upload builds.
+    branches: ['testflight/**', '!testflight/ui-sim']
   workflow_dispatch:
     inputs:
       dry_run:
