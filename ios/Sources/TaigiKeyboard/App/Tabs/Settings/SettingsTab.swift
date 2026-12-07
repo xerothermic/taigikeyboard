@@ -27,6 +27,8 @@ struct SettingsTab: View {
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
+    @State private var isEnglishAutocorrectEnabled: Bool
+    @State private var isEnglishNextWordEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -71,6 +73,8 @@ struct SettingsTab: View {
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
         _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
+        _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
+        _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
     }
 
     var body: some View {
@@ -270,6 +274,26 @@ struct SettingsTab: View {
                     .onChange(of: isSpaceFlickEnabled) { _, newValue in
                         settings.isSpaceFlickEnabled = newValue
                     }
+
+                    Toggle(isOn: $isEnglishAutocorrectEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsEnglishAutocorrect))
+                            SettingInfoButton(description: lang.string(.settingsEnglishAutocorrectInfo))
+                        }
+                    }
+                    .onChange(of: isEnglishAutocorrectEnabled) { _, newValue in
+                        settings.isEnglishAutocorrectEnabled = newValue
+                    }
+
+                    Toggle(isOn: $isEnglishNextWordEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsEnglishNextWord))
+                            SettingInfoButton(description: lang.string(.settingsEnglishNextWordInfo))
+                        }
+                    }
+                    .onChange(of: isEnglishNextWordEnabled) { _, newValue in
+                        settings.isEnglishNextWordEnabled = newValue
+                    }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -432,6 +456,8 @@ struct SettingsTab: View {
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
+        isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
+        isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

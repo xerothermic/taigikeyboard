@@ -230,7 +230,7 @@ from it in the shipped dictionary artifacts.
 - **Licence**: **MIT**, Copyright (c) 2018 Wolf Garbe; the licence text is
   `sources/symspell/LICENSE`, copied from the upstream repository.
 - **Notes**: Source of the iOS English next-word suggestions, cut from it at
-  build time. The unigram list of the same project is Android's
+  build time by `ios/tools/build_swipe_lexicons.py`. The unigram list of the same project is Android's
   `android/app/src/main/assets/english_freq.txt`.
 
 ## Re-capture notes

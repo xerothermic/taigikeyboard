@@ -9,8 +9,9 @@ goes into `dictionary.bin`, `dictionary.fst`, `association.bin` or
 `data/raw/frequency_bigramdictionary_en_243_342.txt` is the upstream file,
 byte for byte: one `word1 word2 count` line per English word pair (243,342
 pairs, lower case, split at apostrophes). It is the source of the iOS
-keyboard's English next-word suggestions: the iOS build cuts the likeliest
-next words of its English word list out of it, after checking its SHA-256.
+keyboard's English next-word suggestions: `ios/tools/build_swipe_lexicons.py`
+(`make ios-lexicons`) cuts the likeliest next words of its English word list
+out of it at build time, after checking its SHA-256.
 
 - **Upstream**: <https://github.com/wolfgarbe/SymSpell>, file
   `SymSpell/frequency_bigramdictionary_en_243_342.txt` on `master`
@@ -26,4 +27,4 @@ is already in the repository, filtered, as Android's
 (`android/tools/build_english_freq.py`).
 
 To refresh: download the file again and compare its SHA-256; when it changed,
-update the values above together with the checksum the iOS build checks.
+update the values above together with `BIGRAMS_SHA256` in that script.
