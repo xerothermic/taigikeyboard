@@ -37,6 +37,7 @@ struct SettingsSelectionOverlay: View {
     /// Keyboard toggle (the automatic split) would do nothing visible, so it is hidden (Android
     /// `showSplitKeyboard`). The one-handed callout's Split still forces a split there.
     private let showsSplitKeyboard: Bool
+    @State private var isSwipeTypingEnabled: Bool
     @State private var isEnglishAutocorrectEnabled: Bool
 
     /// Prevents auto-dismiss during initial onAppear sync
@@ -89,6 +90,7 @@ struct SettingsSelectionOverlay: View {
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
         _isSplitKeyboardEnabled = State(initialValue: s.isSplitKeyboardEnabled)
+        _isSwipeTypingEnabled = State(initialValue: s.isSwipeTypingEnabled)
         _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
     }
 
@@ -162,6 +164,11 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
                         SharedSettings.shared.isEnglishAutocorrectEnabled = $0
                     }
+                    // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
+                    // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
+                    settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
+                        SharedSettings.shared.isSwipeTypingEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -221,6 +228,7 @@ struct SettingsSelectionOverlay: View {
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
             isSplitKeyboardEnabled = s.isSplitKeyboardEnabled
+            isSwipeTypingEnabled = s.isSwipeTypingEnabled
             isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
             isReady = true
         }

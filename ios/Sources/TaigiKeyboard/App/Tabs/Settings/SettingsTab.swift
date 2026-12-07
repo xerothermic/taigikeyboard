@@ -27,6 +27,7 @@ struct SettingsTab: View {
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
+    @State private var isSwipeTypingEnabled: Bool
     @State private var isEnglishAutocorrectEnabled: Bool
     @State private var isEnglishNextWordEnabled: Bool
     @State private var diagnosticCopied = false
@@ -73,6 +74,7 @@ struct SettingsTab: View {
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
         _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
+        _isSwipeTypingEnabled = State(initialValue: settings.isSwipeTypingEnabled)
         _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
         _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
     }
@@ -294,6 +296,16 @@ struct SettingsTab: View {
                     .onChange(of: isEnglishNextWordEnabled) { _, newValue in
                         settings.isEnglishNextWordEnabled = newValue
                     }
+
+                    Toggle(isOn: $isSwipeTypingEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSwipeTyping))
+                            SettingInfoButton(description: lang.string(.settingsSwipeTypingInfo))
+                        }
+                    }
+                    .onChange(of: isSwipeTypingEnabled) { _, newValue in
+                        settings.isSwipeTypingEnabled = newValue
+                    }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -456,6 +468,7 @@ struct SettingsTab: View {
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
+        isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
