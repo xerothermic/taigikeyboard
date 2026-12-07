@@ -10,7 +10,7 @@ import SwiftUI
 /// (or to the split keys, when Split is on). Mirrors Android `OneHandedMenuContent`, except that
 /// Split shows on every screen: where the keys do not split by themselves it forces a split for
 /// this screen size (`SplitKeyboardTrigger.ManualSplit`); on a keyboard too narrow for two
-/// 180 pt halves it does nothing visible.
+/// 180 pt halves and a 64 pt gap (under 424 pt) it does nothing visible.
 struct OneHandedModeCallout: View {
     let currentMode: OneHandedMode
     /// This page is one that splits (`CustomLayoutService.isSplittable(_:)`), on any screen.

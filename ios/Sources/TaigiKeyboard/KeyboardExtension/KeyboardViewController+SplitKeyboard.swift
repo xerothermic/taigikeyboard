@@ -64,14 +64,18 @@ extension KeyboardViewController {
     /// Mirrors Android `ToolbarManager.toggleSplitKeyboard`.
     func toggleSplitKeyboard() {
         let settings = SharedSettings.shared
+        let metrics = splitKeyboardMetrics
         let next = SplitKeyboardTrigger.nextToggleState(
             SplitKeyboardTrigger.ToggleState(
                 oneHandedMode: settings.oneHandedMode,
                 isEnabled: settings.isSplitKeyboardEnabled,
                 manualSplit: manualSplitKeyboard,
             ),
-            metrics: splitKeyboardMetrics,
+            metrics: metrics,
         )
+        // The measured sizes decide whether a forced split fits: logged so a tap that changes
+        // nothing on a device can be told apart from a split that is dropped later.
+        splitLogger.debug("[SPLIT] toggle keyboardWidth=\(metrics.keyboardWidth) screen=\(metrics.screenSize.width)x\(metrics.screenSize.height) manual=\(next.manualSplit != nil)")
         manualSplitKeyboard = next.manualSplit
         // Writes only changed values: every App Group write also fires `didChangeNotification` →
         // `syncSettings()`.

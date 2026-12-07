@@ -57,25 +57,40 @@ final class SplitKeyboardTests: XCTestCase {
 
     // MARK: - Manual geometry
 
-    func testManualGeometry_foldableOuterScreen_keepsHalvesOf180pt() {
-        // Portrait 466 pt: max(83.88, 96, 0) = 96, under the 106 pt cap; halves 185.
-        assertManualGeometry(width: 466, gap: 96, half: 185)
-        // Landscape 678 pt: max(122.04, 96, 78) = 122.04; halves 277.98.
+    func testManualGeometry_iOSOnlyConstants() {
+        XCTAssertEqual(SplitKeyboardLayout.manualMinimumGapWidth, 64)
+        XCTAssertEqual(SplitKeyboardLayout.manualPreferredHalfWidth, 200)
+    }
+
+    func testManualGeometry_foldableOuterScreen_splitsInBothOrientations() {
+        // Portrait 466 pt: the automatic 96 pt gap narrows to 466 - 2 × 200 = 66; halves 200.
+        assertManualGeometry(width: 466, gap: 66, half: 200)
+        // Landscape 678 pt: the automatic max(122.04, 96, 78) = 122.04; halves 277.98.
         assertManualGeometry(width: 678, gap: 678 * 0.18, half: (678 - 678 * 0.18) / 2)
     }
 
-    func testManualGeometry_matchesTheAutomaticGeometryWhereThatKeeps96pt() {
-        for width: CGFloat in [456, 500, 600, 864] {
+    func testManualGeometry_narrowsTheGapToKeepHalvesOf200pt() {
+        assertManualGeometry(width: 480, gap: 80, half: 200)
+        assertManualGeometry(width: 464, gap: 64, half: 200)
+    }
+
+    func testManualGeometry_keepsA64ptGapBelow464pt() {
+        assertManualGeometry(width: 456, gap: 64, half: 196)
+        assertManualGeometry(width: 440, gap: 64, half: 188)
+        assertManualGeometry(width: 430, gap: 64, half: 183)
+    }
+
+    func testManualGeometry_matchesTheAutomaticGeometryWhereThatKeepsHalvesOf200pt() {
+        for width: CGFloat in [496, 500, 600, 864] {
             XCTAssertEqual(SplitKeyboardLayout.manualGeometry(keyboardWidth: width), SplitKeyboardLayout.geometry(keyboardWidth: width), "\(width)")
         }
     }
 
-    func testManualGeometry_under456pt_staysWhole() {
-        // 456 = 2 × 180 + 96: the narrowest keyboard that keeps both the halves and the gap.
-        assertManualGeometry(width: 456, gap: 96, half: 180)
-        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 455.5))
-        // Every iPhone in portrait: the automatic geometry would leave a gap under 96 pt.
-        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 440))
+    func testManualGeometry_under424pt_staysWhole() {
+        // 424 = 2 × 180 + 64: the narrowest keyboard that keeps both the halves and the gap.
+        assertManualGeometry(width: 424, gap: 64, half: 180)
+        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 423.5))
+        XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 402))
         XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 393))
         XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: 0))
     }
