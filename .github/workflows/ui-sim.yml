@@ -1,0 +1,158 @@
+name: UI simulator screenshots (personal)
+
+# PERSONAL CI, NOT FOR UPSTREAM. Lives only on the fork's testflight/* branches.
+# Builds TaigiKeyboard.app for the simulator (Debug, unsigned) and runs the
+# ci/ui-sim harness on three simulators, one after another:
+#   small = 375-pt phone (iPhone SE 3rd gen, stand-in for an iPhone 12 mini),
+#   large = newest Pro Max,
+#   ipad  = 13-inch iPad (rough stand-in for a foldable's wide inner screen).
+# Tests: keyboard shown, typing "tai" by coordinates (recorded, never fails),
+# and the rotation regression (keyboard height must stay above 120 pt).
+# Screenshots: artifacts ui-sim-screenshots-<device>; results: the job summary.
+
+on:
+  push:
+    branches: ['testflight/ui-sim', 'testflight/daily']
+  workflow_dispatch:
+
+concurrency:
+  group: ui-sim-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ui-sim:
+    name: UI tests on simulators
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    env:
+      UISIM_OUT: ${{ github.workspace }}/build/ui-sim
+      HARNESS_DD: ${{ github.workspace }}/build/dd-harness
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same as testflight.yml: Xcode 27.1 where installed under that name, else the default.
+      - name: Pick Xcode and tools
+        run: |
+          set -euo pipefail
+          for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+          for app in /Applications/Xcode_27.1.app /Applications/Xcode-27.1.app /Applications/Xcode.app; do
+            if [ -d "$app/Contents/Developer" ]; then
+              echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+              echo "Using $app"
+              exit 0
+            fi
+          done
+          echo "::error::No Xcode found in /Applications."
+          exit 1
+
+      - name: Show Xcode and simulators
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i simulator || true
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -E 'iPhone|iPad' || true
+
+      - name: Install protoc
+        uses: ./.github/actions/setup-protoc
+
+      # The iOS targets (incl. aarch64-apple-ios-sim) come from engine/rust-toolchain.toml.
+      - name: Install the toolchain (engine/rust-toolchain.toml)
+        working-directory: engine
+        run: |
+          set -euo pipefail
+          rustup toolchain install --no-self-update
+          rustup target list --installed
+
+      # Builds the device and simulator slices (aarch64-apple-ios-sim + x86_64-apple-ios).
+      - name: Build the engine xcframework
+        run: make ios-libs
+
+      - name: Build TaigiKeyboard.app for the simulator (Debug, unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboard \
+            -sdk iphonesimulator -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/app-build.log" 2>&1 \
+            || { grep -E 'error:|\*\* BUILD' "$RUNNER_TEMP/app-build.log" | tail -60; exit 1; }
+          grep -E '\*\* BUILD' "$RUNNER_TEMP/app-build.log" || true
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/TaigiKeyboard.app"
+          test -d "$APP/PlugIns/TaigiKeyboardExtension.appex"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          ls "$APP/PlugIns"
+          # Diagnostics for the unsigned build: is there a signature / an entitlements section?
+          codesign -dv "$APP/PlugIns/TaigiKeyboardExtension.appex" 2>&1 || true
+          otool -l "$APP/PlugIns/TaigiKeyboardExtension.appex/TaigiKeyboardExtension" | grep -A2 __entitlements || echo "(no __entitlements section in the extension)"
+
+      - name: Generate and build the UI-test harness
+        id: harness
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          (cd ci/ui-sim && xcodegen generate)
+          xcodebuild build-for-testing \
+            -project ci/ui-sim/UISimHarness.xcodeproj -scheme UISimHarness \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$HARNESS_DD" > "$RUNNER_TEMP/harness-build.log" 2>&1 \
+            || { grep -E 'error:|\*\* TEST BUILD' "$RUNNER_TEMP/harness-build.log" | tail -60; exit 1; }
+          grep -E 'warning:.*(KeyboardUITests|HostApp)|\*\* TEST BUILD' "$RUNNER_TEMP/harness-build.log" | tail -30 || true
+
+      - name: UI tests on the small phone (375 pt)
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash ci/ui-sim/run-device.sh small small
+
+      - name: Upload screenshots (small)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-sim-screenshots-small
+          path: build/ui-sim/small/artifact
+          if-no-files-found: ignore
+
+      - name: UI tests on the large phone (Pro Max)
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash ci/ui-sim/run-device.sh large large
+
+      - name: Upload screenshots (large)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-sim-screenshots-large
+          path: build/ui-sim/large/artifact
+          if-no-files-found: ignore
+
+      - name: UI tests on the 13-inch iPad
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash ci/ui-sim/run-device.sh ipad ipad
+
+      - name: Upload screenshots (ipad)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-sim-screenshots-ipad
+          path: build/ui-sim/ipad/artifact
+          if-no-files-found: ignore
+
+      - name: Summary (all devices)
+        if: always()
+        run: |
+          echo "================ UI sim: all devices ================"
+          for label in small large ipad; do
+            f="build/ui-sim/$label/summary.md"
+            if [ -f "$f" ]; then cat "$f"; else echo "### UI sim: $label"; echo "- not run"; echo; fi
+          done
