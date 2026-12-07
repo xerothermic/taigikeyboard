@@ -21,6 +21,15 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
+    /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
+    /// settings panel offers the Split Keyboard toggle only then. The one-handed callout offers
+    /// Split on every screen.
+    var isSplitEligible: Bool
+    /// The rows are split now (`SplitKeyboardTrigger.State.geometry`), automatically or by hand;
+    /// the split itself is baked into `layout`.
+    var isSplit: Bool
+    /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
+    let onToggleSplitKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -47,6 +56,9 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
+        isSplitEligible: Bool = false,
+        isSplit: Bool = false,
+        onToggleSplitKeyboard: @escaping () -> Void = {},
     ) {
         self.settings = settings
         self.services = services
@@ -61,6 +73,9 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
+        self.isSplitEligible = isSplitEligible
+        self.isSplit = isSplit
+        self.onToggleSplitKeyboard = onToggleSplitKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -120,6 +135,8 @@ struct TaigiKeyboardView: View {
         // gradient) owns the whole keyboard + candidate-bar surface and paints it itself.
         let useLiquidGlassBg = keyboardContext.isLiquidGlassEnabled && colors.background == nil
         let isTPSLayout = p.settings.keyboardLayoutType == .tps
+        // One-handed mode takes precedence over the split keyboard: the layout is whole while a
+        // side is docked (`SplitKeyboardTrigger.resolve`).
         let oneHandedMode = settings.oneHandedMode
         // The candidate bar docks with the keys; the emoji keyboard is not docked, so neither is it.
         let candidateDockMode: OneHandedMode = keyboardContext.keyboardType == .emojis ? .off : oneHandedMode
@@ -197,6 +214,12 @@ struct TaigiKeyboardView: View {
         }
     }
 
+    /// This page is one that splits: the one-handed callout offers Split, on any screen (Android
+    /// `canSplitCurrentMode` also asks for a window that splits by itself; iOS can force a split).
+    private var canSplitCurrentPage: Bool {
+        CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
     // MARK: - Keyboard with Overlays
 
     /// Core keyboard + overlay panels + state change handlers.
@@ -251,10 +274,17 @@ struct TaigiKeyboardView: View {
             },
             oneHandedMode: oneHandedMode,
             candidateDockMode: candidateDockMode,
+            isSplitEligible: isSplitEligible,
+            canSplitCurrentPage: canSplitCurrentPage,
+            isSplitActive: canSplitCurrentPage && isSplit,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
                 keyboardContext.selectOneHandedMode(mode)
+            },
+            onToggleSplitKeyboard: { [onToggleSplitKeyboard] in
+                panels.isOneHandedMenuExpanded = false
+                onToggleSplitKeyboard()
             },
             onSelectDismissKeyboard: { [keyboardContext, unowned services] in
                 panels.closeAll()
@@ -412,6 +442,9 @@ struct TaigiKeyboardView: View {
             },
         )
         .keyboardButtonStyle { params in
+            // The split keyboard's gap is a `.none` item: keep KeyboardKit's invisible style, or
+            // the theme's shadow below would draw a key there.
+            guard params.action != .none else { return params.standardStyle() }
             var style = params.standardStyle()
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
