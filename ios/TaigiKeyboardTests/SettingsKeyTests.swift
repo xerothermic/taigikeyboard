@@ -111,9 +111,9 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
+        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -269,8 +269,8 @@ final class SettingsKeyTests: XCTestCase {
         settings.inputMode = .poj
         settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
-        settings.isSplitKeyboardEnabled = false
         settings.isSpaceFlickEnabled = true
+        settings.isSplitKeyboardEnabled = false
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -280,8 +280,8 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertFalse(settings.isSpaceFlickEnabled)
+        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)

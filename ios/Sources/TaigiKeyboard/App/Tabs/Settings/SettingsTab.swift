@@ -25,8 +25,8 @@ struct SettingsTab: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
-    @State private var isSplitKeyboardEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
+    @State private var isSplitKeyboardEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -69,8 +69,8 @@ struct SettingsTab: View {
         _isTpsOrMappedToER = State(initialValue: settings.isTpsOrMappedToER)
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
-        _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
         _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
+        _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
     }
 
     var body: some View {
@@ -430,8 +430,8 @@ struct SettingsTab: View {
         isTpsOrMappedToER = settings.isTpsOrMappedToER
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
-        isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
+        isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

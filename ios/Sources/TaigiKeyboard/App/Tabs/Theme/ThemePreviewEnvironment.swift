@@ -48,11 +48,6 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         .off
     }
 
-    /// The preview never splits, whatever the setting.
-    var isSplitKeyboardEnabled: Bool {
-        false
-    }
-
     /// The preview never takes a flick on its space bar.
     var isSpaceFlickEnabled: Bool {
         false
@@ -60,6 +55,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
 
     var lastTaigiInputMode: InputMode {
         base.lastTaigiInputMode
+    }
+
+    /// The preview never splits, whatever the setting.
+    var isSplitKeyboardEnabled: Bool {
+        false
     }
 
     var keyboardLayoutType: KeyboardLayoutType {

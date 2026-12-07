@@ -54,6 +54,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// `syncSettings()` (the in-keyboard picker already goes through it).
     var lastCandidateDisplayMode: CandidateDisplayMode?
 
+    /// Space-bar flick (English ↔ the Taigi mode used last): where the space bar is, written by
+    /// the keyboard view, and the touch watcher, which exists only while the setting is on
+    /// (`KeyboardViewController+SpaceFlick.swift`).
+    let spaceFlickSurface = SpaceFlickSurface()
+    var spaceFlick: SpaceFlickController?
+
     /// Split state the current layout was built with. The split is baked into the layout;
     /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
     /// (`KeyboardViewController+SplitKeyboard.swift`).
@@ -62,11 +68,6 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// A split forced from the callout on a screen that does not split by itself. Kept in memory
     /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).
     var manualSplitKeyboard: SplitKeyboardTrigger.ManualSplit?
-    /// Space-bar flick (English ↔ the Taigi mode used last): where the space bar is, written by
-    /// the keyboard view, and the touch watcher, which exists only while the setting is on
-    /// (`KeyboardViewController+SpaceFlick.swift`).
-    let spaceFlickSurface = SpaceFlickSurface()
-    var spaceFlick: SpaceFlickController?
 
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
@@ -219,13 +220,13 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 // rows (§44), so the open list is fetched again, not repainted.
                 performAutocomplete()
             },
+            spaceFlickSurface: spaceFlickSurface,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,
             onToggleSplitKeyboard: { [unowned self] in
                 toggleSplitKeyboard()
             },
-            spaceFlickSurface: spaceFlickSurface,
         )
     }
 
