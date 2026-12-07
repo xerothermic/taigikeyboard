@@ -47,9 +47,9 @@ env:
 jobs:
   testflight:
     name: Archive & upload
-    # The owner's own Apple-silicon Mac (self-hosted runner). Personal builds only: never
-    # attach a self-hosted runner to the upstream repository.
-    runs-on: [self-hosted, macOS, ARM64]
+    # GitHub's standard macOS runner (free on a public repository). To build on the owner's
+    # own Mac instead: runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
