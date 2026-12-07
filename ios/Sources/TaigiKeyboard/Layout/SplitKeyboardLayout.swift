@@ -13,6 +13,13 @@ enum SplitKeyboardLayout {
     static let maximumHalfWidth: CGFloat = 300
     static let minimumHalfWidth: CGFloat = 180
 
+    // iOS only, no Android counterpart: Android has no split forced from the callout
+    // (`manualGeometry(keyboardWidth:)`). A forced split narrows the gap to keep halves of 200 pt,
+    // down to a 64 pt gap (still about a key and a half of empty space), and then keeps the
+    // 180 pt halves above.
+    static let manualMinimumGapWidth: CGFloat = 64
+    static let manualPreferredHalfWidth: CGFloat = 200
+
     /// Share of a whole (unsplit) row a letter key takes: the base of the `LayoutConstants`
     /// percentages (Shift 0.13 is 1.3 letter keys).
     static let unsplitLetterShare: CGFloat = 0.1
@@ -48,13 +55,18 @@ enum SplitKeyboardLayout {
     }
 
     /// The geometry of a split forced on a screen that does not split by itself (iOS only): the
-    /// same gap, narrowed as far as Android's 96 pt minimum where the halves would otherwise fall
-    /// under 180 pt. Nil (whole rows) on a keyboard narrower than 456 pt, the width of two 180 pt
-    /// halves and a 96 pt gap: every iPhone in portrait except the outer screen of a book-style
-    /// foldable (466 pt).
+    /// automatic gap, narrowed where it would leave halves under 200 pt, but never under 64 pt.
+    /// The automatic gap from 496 pt up (the outer screen of a book-style foldable in landscape,
+    /// 678 pt, keeps 122 pt); 66 pt and halves of 200 pt on that outer screen in portrait
+    /// (466 pt); 64 pt below 464 pt. Nil (whole rows) on a keyboard narrower than 424 pt, the
+    /// width of two 180 pt halves and a 64 pt gap: the 430 / 440 pt iPhones in portrait still
+    /// split, the narrower ones do not.
     static func manualGeometry(keyboardWidth width: CGFloat) -> Geometry? {
-        guard let split = geometry(keyboardWidth: width), split.gapWidth >= minimumGapWidth else { return nil }
-        return split
+        guard let automatic = geometry(keyboardWidth: width) else { return nil }
+        let narrowed = min(automatic.gapWidth, width - 2 * manualPreferredHalfWidth)
+        let gap = max(narrowed, manualMinimumGapWidth)
+        guard width - gap >= 2 * minimumHalfWidth else { return nil }
+        return Geometry(keyboardWidth: width, gapWidth: gap)
     }
 
     // MARK: - Rows

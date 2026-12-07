@@ -96,7 +96,8 @@ enum SplitKeyboardTrigger {
     /// side docked) leaves one-handed mode and splits. A window that splits by itself toggles the
     /// Split Keyboard setting (Android `SplitKeyboardPolicy.nextSplitToggleState`); any other
     /// toggles a manual split on this screen and leaves the setting alone. Where even the manual
-    /// split's narrowest gap leaves halves under 180 pt the tap changes nothing.
+    /// split's narrowest gap (64 pt) leaves halves under 180 pt, a keyboard under 424 pt, the tap
+    /// changes nothing.
     static func nextToggleState(_ current: ToggleState, metrics: Metrics) -> ToggleState {
         if isEligible(metrics) {
             let isSplit = current.oneHandedMode == .off && current.isEnabled
