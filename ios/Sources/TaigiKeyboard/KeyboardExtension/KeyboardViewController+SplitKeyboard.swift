@@ -11,22 +11,16 @@ import UIKit
 private let splitLogger = DebugLogger(category: "KeyboardViewController+SplitKeyboard")
 
 extension KeyboardViewController {
-    /// What `SplitKeyboardTrigger` decides from: the keyboard view's own width, its side safe
-    /// area and the screen its window is on. Before the view is in a window it has neither width
-    /// nor screen; a keyboard spans its screen, so the main screen stands in until the first
-    /// layout pass, which re-checks (`viewDidLayoutSubviews`, also after a safe-area change).
-    ///
-    /// The view spans the screen, side safe area included; SwiftUI lays the keyboard out inside
-    /// that safe area (an iPhone-style screen in landscape insets it by ~60–80 pt a side). Split
-    /// rows reach into it (`TaigiKeyboardView`), so the geometry uses the full view width.
+    /// What `SplitKeyboardTrigger` decides from: the keyboard view's own width and the screen its
+    /// window is on. Before the view is in a window it has neither width nor screen; a keyboard
+    /// spans its screen, so the main screen stands in until the first layout pass, which
+    /// re-checks (`viewDidLayoutSubviews`).
     var splitKeyboardMetrics: SplitKeyboardTrigger.Metrics {
         let screenSize = (view.window?.screen ?? UIScreen.main).bounds.size
         let viewWidth = view.bounds.width
-        let safeArea = view.safeAreaInsets
         return SplitKeyboardTrigger.Metrics(
             keyboardWidth: viewWidth > 0 ? viewWidth : screenSize.width,
             screenSize: screenSize,
-            sideSafeArea: SplitKeyboardTrigger.SideInsets(left: safeArea.left, right: safeArea.right),
         )
     }
 
@@ -58,7 +52,7 @@ extension KeyboardViewController {
         guard !isCleanedUp else { return }
         let split = resolveSplitKeyboardState()
         guard lastSplitKeyboardState != split else { return }
-        splitLogger.debug("[SPLIT] eligible=\(split.isEligible) manual=\(manualSplitKeyboard != nil) gap=\(split.geometry.map { "\($0.gapWidth)" } ?? "none") width=\(view.bounds.width) sideSafeArea=\(split.sideSafeArea.left)/\(split.sideSafeArea.right)")
+        splitLogger.debug("[SPLIT] eligible=\(split.isEligible) manual=\(manualSplitKeyboard != nil) gap=\(split.geometry.map { "\($0.gapWidth)" } ?? "none") width=\(view.bounds.width)")
         lastSplitKeyboardState = split
         state.keyboardContext.notifyDisplayChange()
     }
