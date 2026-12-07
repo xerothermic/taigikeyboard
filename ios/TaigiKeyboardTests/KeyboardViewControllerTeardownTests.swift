@@ -22,4 +22,22 @@ final class KeyboardViewControllerTeardownTests: XCTestCase {
         )
         XCTAssertEqual(hostingView?.isUserInteractionEnabled, false, "detached keys must not reach the torn-down ActionHandler")
     }
+
+    /// iOS may re-show the same controller after cleanup (rotation on a foldable's inner
+    /// screen); it must rebuild a real keyboard instead of KeyboardKit's empty view.
+    func testKeyboardViewController_reshownAfterDisappear_rebuildsSession() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.viewWillAppear(false)
+        controller.viewWillDisappear(false)
+        XCTAssertTrue(controller.isCleanedUp, "precondition: viewWillDisappear cleans up")
+        XCTAssertNil(controller.actionHandler, "precondition: cleanup drops the ActionHandler")
+
+        controller.viewWillAppear(false)
+
+        XCTAssertFalse(controller.isCleanedUp, "re-shown controller must leave the cleaned-up state")
+        XCTAssertNotNil(controller.actionHandler, "re-shown controller must rebuild its ActionHandler")
+        XCTAssertEqual(controller.children.count, 1, "KeyboardKit must install a fresh hosting controller")
+        XCTAssertEqual(controller.children.first?.view.isUserInteractionEnabled, true)
+    }
 }
