@@ -43,13 +43,13 @@ env:
   # First upload gets build number 1 + offset; raise it if App Store Connect
   # ever reports the number as already used.
   BUILD_NUMBER_OFFSET: '0'
-  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
 
 jobs:
   testflight:
     name: Archive & upload
-    # Standard (not -xlarge) GitHub-hosted runner: free on a public repository.
-    runs-on: macos-26
+    # The owner's own Apple-silicon Mac (self-hosted runner). Personal builds only: never
+    # attach a self-hosted runner to the upstream repository.
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 60
 
     env:
@@ -62,6 +62,24 @@ jobs:
           # Full history: the What to Test step lists the commits not on main.
           fetch-depth: 0
           persist-credentials: false
+
+      # Xcode 27.1 where it is installed under that name, else the default /Applications/Xcode.app.
+      - name: Pick Xcode and tools
+        run: |
+          set -euo pipefail
+          # A runner service may start without the login shell's PATH: add rustup and Homebrew.
+          for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+          for app in /Applications/Xcode_27.1.app /Applications/Xcode-27.1.app /Applications/Xcode.app; do
+            if [ -d "$app/Contents/Developer" ]; then
+              echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+              echo "Using $app"
+              exit 0
+            fi
+          done
+          echo "::error::No Xcode found in /Applications."
+          exit 1
 
       - name: Check required secrets
         env:
