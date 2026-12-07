@@ -21,6 +21,18 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
+    /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
+    /// settings panel offers the Split Keyboard toggle only then. The one-handed callout offers
+    /// Split on every screen.
+    var isSplitEligible: Bool
+    /// The rows are split now (`SplitKeyboardTrigger.State.geometry`), automatically or by hand;
+    /// the split itself is baked into `layout`.
+    var isSplit: Bool
+    /// The side safe area split rows reach into (`SplitKeyboardTrigger.State.sideSafeArea`);
+    /// zero while whole.
+    var splitSideSafeArea: SplitKeyboardTrigger.SideInsets
+    /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
+    let onToggleSplitKeyboard: () -> Void
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -47,6 +59,10 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
+        isSplitEligible: Bool = false,
+        isSplit: Bool = false,
+        splitSideSafeArea: SplitKeyboardTrigger.SideInsets = .zero,
+        onToggleSplitKeyboard: @escaping () -> Void = {},
     ) {
         self.settings = settings
         self.services = services
@@ -61,6 +77,10 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
+        self.isSplitEligible = isSplitEligible
+        self.isSplit = isSplit
+        self.splitSideSafeArea = splitSideSafeArea
+        self.onToggleSplitKeyboard = onToggleSplitKeyboard
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -120,6 +140,8 @@ struct TaigiKeyboardView: View {
         // gradient) owns the whole keyboard + candidate-bar surface and paints it itself.
         let useLiquidGlassBg = keyboardContext.isLiquidGlassEnabled && colors.background == nil
         let isTPSLayout = p.settings.keyboardLayoutType == .tps
+        // One-handed mode takes precedence over the split keyboard: the layout is whole while a
+        // side is docked (`SplitKeyboardTrigger.resolve`).
         let oneHandedMode = settings.oneHandedMode
 
         keyboardWithOverlays(
@@ -194,6 +216,17 @@ struct TaigiKeyboardView: View {
         }
     }
 
+    /// This page is one that splits: the one-handed callout offers Split, on any screen (Android
+    /// `canSplitCurrentMode` also asks for a window that splits by itself; iOS can force a split).
+    private var canSplitCurrentPage: Bool {
+        CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
+    /// The side safe area the key rows reach into: the split's, on a page that splits.
+    private var rowSideSafeArea: SplitKeyboardTrigger.SideInsets {
+        isSplit && canSplitCurrentPage ? splitSideSafeArea : .zero
+    }
+
     // MARK: - Keyboard with Overlays
 
     /// Core keyboard + overlay panels + state change handlers.
@@ -245,10 +278,17 @@ struct TaigiKeyboardView: View {
                 services.actionHandler.handle(.settings)
             },
             oneHandedMode: oneHandedMode,
+            isSplitEligible: isSplitEligible,
+            canSplitCurrentPage: canSplitCurrentPage,
+            isSplitActive: canSplitCurrentPage && isSplit,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
                 keyboardContext.selectOneHandedMode(mode)
+            },
+            onToggleSplitKeyboard: { [onToggleSplitKeyboard] in
+                panels.isOneHandedMenuExpanded = false
+                onToggleSplitKeyboard()
             },
             onSelectDismissKeyboard: { [keyboardContext, unowned services] in
                 panels.closeAll()
@@ -399,9 +439,16 @@ struct TaigiKeyboardView: View {
                 )
                 .environmentObject(expandState)
                 .candidateViewStyle(candidateStyle)
+                // The keyboard view reaches into the side safe area while split (below); the
+                // candidate bar stays inside it.
+                .padding(.leading, rowSideSafeArea.left)
+                .padding(.trailing, rowSideSafeArea.right)
             },
         )
         .keyboardButtonStyle { params in
+            // The split keyboard's gap is a `.none` item: keep KeyboardKit's invisible style, or
+            // the theme's shadow below would draw a key there.
+            guard params.action != .none else { return params.standardStyle() }
             var style = params.standardStyle()
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
@@ -452,6 +499,16 @@ struct TaigiKeyboardView: View {
         // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge;
         // the toolbar (candidate bar) stays full width. API: View.keyboardDockEdge(_:).
         .keyboardDockEdge(oneHandedMode.dockEdge)
+        // Split rows reach the screen edges: the outer key of each half sits at the usual key
+        // margin, as on a portrait keyboard, and the halves are laid out across the full view
+        // width the geometry is computed from (`splitKeyboardMetrics`). The side inset given
+        // up is the safe area an iPhone-style screen sets in landscape, the same on both sides
+        // and for the full screen height, there to clear a sensor housing on one side and
+        // the rounded corners. Known risk: the bottom row's outer keys may run slightly under a
+        // rounded bottom corner, and a screen with its sensor housing low on a side would put
+        // keys under it. The bottom inset (home indicator) stays, and so does the candidate
+        // bar's side inset (the toolbar padding above); a whole keyboard keeps every inset.
+        .ignoresSafeArea(.container, edges: rowSideSafeArea == .zero ? [] : .horizontal)
         .overlay {
             if oneHandedMode != .off, keyboardContext.keyboardType != .emojis {
                 oneHandedSidePanel(mode: oneHandedMode)
