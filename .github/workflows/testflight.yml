@@ -354,3 +354,26 @@ jobs:
           if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
             security delete-keychain "$SIGNING_KEYCHAIN" || true
           fi
+
+      # Personal builds only: upstream CI does not run the iOS XCTests. Runs after the upload,
+      # so a test failure still leaves the TestFlight build but marks this run as failed.
+      - name: Run the iOS unit tests (simulator)
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          DEVICE="$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')"
+          echo "Simulator: $DEVICE"
+          set +e
+          xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboardTests \
+            -destination "platform=iOS Simulator,name=$DEVICE" test > "$RUNNER_TEMP/xctest.log" 2>&1
+          status=$?
+          set -e
+          grep -E '^(Test Case .*failed|Executed|\*\* TEST)|error:' "$RUNNER_TEMP/xctest.log" | tail -60 || true
+          {
+            echo "### iOS unit tests ($DEVICE)"
+            echo
+            echo '```'
+            grep -E '^(Executed|\*\* TEST)' "$RUNNER_TEMP/xctest.log" | tail -3 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
