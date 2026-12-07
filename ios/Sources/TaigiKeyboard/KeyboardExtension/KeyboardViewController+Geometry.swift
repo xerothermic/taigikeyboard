@@ -1,4 +1,4 @@
-// Keyboard geometry: re-syncs KeyboardKit's context and re-lays out the keyboard whenever its
+// Keyboard geometry: re-lays out the keyboard and its hosting view whenever its
 // size or the scene's interface orientation changes, not only in `viewWillTransition`.
 //
 // Some rotations on a foldable's inner screen arrive without `viewWillTransition(to:with:)`;
@@ -26,7 +26,6 @@ extension KeyboardViewController {
         let geometry = currentKeyboardGeometry
         guard lastKeyboardGeometry != geometry else { return false }
         lastKeyboardGeometry = geometry
-        state.keyboardContext.sync(with: self)
         let hostingView = children.first?.view
         hostingView?.invalidateIntrinsicContentSize()
         hostingView?.setNeedsLayout()
