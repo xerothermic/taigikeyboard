@@ -67,6 +67,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// (`KeyboardViewController+SpaceFlick.swift`).
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
+    /// Personal test build: the fold-state debug line (HingeProbe.swift).
+    var hingeProbe: HingeProbe?
 
     /// Identity of the most recent `UITextInput` seen by `textWillChange`.
     /// Pointer-equality detects field switches without touching the iOS 26
@@ -136,6 +138,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
         // Guard keyboardCase against KeyboardKit 10 internal path overriding state
         setupKeyboardCaseProtection()
+
+        hingeProbe = HingeProbe(view: view)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -240,6 +244,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         refreshSplitKeyboardIfNeeded()
+        hingeProbe?.refresh()
     }
 
     // MARK: - Autocomplete
