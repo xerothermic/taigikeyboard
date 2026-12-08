@@ -87,16 +87,24 @@ enum SplitKeyboardLayout {
     /// - Any other row (even rows, and TPS's bottom row with its space bar after the midpoint)
     ///   breaks at the midpoint with nothing repeated.
     static func halves(of row: [KeyDef]) -> (left: [KeyDef], right: [KeyDef]) {
-        guard !row.isEmpty else { return ([], []) }
-        let midSplit = (row.count + 1) / 2
-        let spaceIndex = row.firstIndex(of: .space)
+        let ranges = halfRanges(count: row.count, spaceIndex: row.firstIndex(of: .space))
+        return (Array(row[ranges.left]), Array(row[ranges.right]))
+    }
+
+    /// The index ranges of `halves(of:)` for a row of `count` keys whose (first) space bar is at
+    /// `spaceIndex`, so a row of any key type splits by the same rule (the ergonomic layout
+    /// experiment's fan split, `ErgonomicLayout`). The ranges overlap by one key where a key
+    /// repeats in both halves.
+    static func halfRanges(count: Int, spaceIndex: Int?) -> (left: Range<Int>, right: Range<Int>) {
+        guard count > 0 else { return (0 ..< 0, 0 ..< 0) }
+        let midSplit = (count + 1) / 2
         if let spaceIndex, spaceIndex <= max(midSplit, minimumSpaceRepeatIndex) {
-            return (Array(row[...spaceIndex]), Array(row[spaceIndex...]))
+            return (0 ..< (spaceIndex + 1), spaceIndex ..< count)
         }
-        if spaceIndex == nil, row.count >= 3, row.count % 2 == 1 {
-            return (Array(row[..<midSplit]), Array(row[(midSplit - 1)...]))
+        if spaceIndex == nil, count >= 3, count % 2 == 1 {
+            return (0 ..< midSplit, (midSplit - 1) ..< count)
         }
-        return (Array(row[..<midSplit]), Array(row[midSplit...]))
+        return (0 ..< midSplit, midSplit ..< count)
     }
 
     // MARK: - Key widths

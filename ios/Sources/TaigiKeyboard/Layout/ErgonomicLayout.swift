@@ -1,0 +1,522 @@
+// Ergonomic layout EXPERIMENT (iOS only, not for upstream): where each key of the letter page
+// sits when the rows are bent for the thumbs, aimed at a book-style foldable iPhone (outer
+// screen ~466 × 678 pt, inner screen ~626 × 890 pt). Pure geometry, no UI: given the
+// rows (key ids and widths), the key area's size, the shape and the docked side, it returns each
+// key's centre, size and rotation. `ErgonomicKeyboardView` draws and animates the keys there.
+//
+// - Smile: whole rows bowed down in the middle (edges raised along a parabola), each key turned to
+//   the curve's tangent.
+// - Fan split: the rows split like the split keyboard (`SplitKeyboardLayout.halfRanges`), each half
+//   turned about its bottom outer corner toward its thumb and pushed into its bottom corner.
+// - One-hand arc: every row on a circle around one thumb pivot below the docked side's bottom
+//   corner, top row outermost, keys at equal angle steps and turned to face the pivot.
+
+import CoreGraphics
+
+/// The stored experiment setting. Raw values are the stored strings.
+enum ErgonomicLayoutMode: String, CaseIterable {
+    case off
+    case smile
+    case fanSplit
+    case oneHandArc
+    case auto
+
+    /// The mode after this one, for the cycling button in the keyboard.
+    var next: ErgonomicLayoutMode {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self) ?? 0
+        return all[(index + 1) % all.count]
+    }
+
+    /// English names: the experiment has no translations.
+    var displayName: String {
+        switch self {
+        case .off: "Off"
+        case .smile: "Smile"
+        case .fanSplit: "Fan split"
+        case .oneHandArc: "One-hand arc"
+        case .auto: "Auto"
+        }
+    }
+
+    /// Short name for the keyboard's callout cell.
+    var shortName: String {
+        switch self {
+        case .off: "Ergo off"
+        case .smile: "Smile"
+        case .fanSplit: "Fan"
+        case .oneHandArc: "Arc"
+        case .auto: "Auto"
+        }
+    }
+}
+
+enum ErgonomicLayout {
+    // MARK: - Types
+
+    /// The geometry the keys are laid out with. `flat` is the ordinary keyboard: the keys start
+    /// from it when the experiment turns on, so they visibly bend into place.
+    enum Shape: Equatable {
+        case flat
+        case smile
+        case fanSplit
+        case oneHandArc
+    }
+
+    /// The side the one-hand arc's thumb is on.
+    enum DockSide: Equatable {
+        case left
+        case right
+    }
+
+    /// How wide a key is, in the terms `LayoutConverter` builds the rows with.
+    enum KeyWidth: Equatable {
+        /// In letter keys (KeyboardKit `.input` / `.inputPercentage`).
+        case letters(CGFloat)
+        /// A share of the whole row (KeyboardKit `.percentage`).
+        case fraction(CGFloat)
+        /// Takes what the row leaves (KeyboardKit `.available`, the space bar).
+        case flexible
+    }
+
+    struct Key: Equatable {
+        var id: String
+        var width: KeyWidth
+    }
+
+    /// Where one key is drawn: `center` and `size` in the key area's coordinates (origin top left,
+    /// y down), `angle` in radians, clockwise positive (SwiftUI `rotationEffect`), about the centre.
+    struct Placement: Equatable {
+        /// Unique per drawn key: the key's id, plus `repeatSuffix` for the copy of a key repeated
+        /// in both halves of a fan row.
+        var id: String
+        /// The id of the key this draws (`Key.id`).
+        var keyID: String
+        var row: Int
+        var center: CGPoint
+        var size: CGSize
+        var angle: CGFloat
+    }
+
+    struct Result: Equatable {
+        var placements: [Placement]
+        /// The one-hand arc's thumb pivot; nil for the other shapes.
+        var pivot: CGPoint?
+        /// The one-hand arc's radius of each row (index = row); empty for the other shapes.
+        var rowRadii: [CGFloat]
+    }
+
+    // MARK: - Tuning
+
+    /// Suffix of the id of a fan row's key repeated in the right half.
+    static let repeatSuffix = "#r"
+    /// Room kept between neighbouring key slots and to the key area's edges.
+    static let keyGap: CGFloat = 1
+    static let edgeMargin: CGFloat = 1
+    /// Least room a space bar keeps, in letter keys.
+    static let minimumFlexibleLetters: CGFloat = 1.5
+
+    /// Smile: how far the top row's edges rise (clamped to 6–10 pt, 2% of the width in between),
+    /// and how much more each lower row's edges rise.
+    static let smileMinimumLift: CGFloat = 6
+    static let smileMaximumLift: CGFloat = 10
+    static let smileLiftWidthFraction: CGFloat = 0.02
+    static let smileLiftStep: CGFloat = 1.5
+    /// Room kept at the sides for the turned edge keys' corners.
+    static let smileSideMargin: CGFloat = 3
+
+    /// Fan split: each half's turn, and the gap where `SplitKeyboardLayout` has none for the width.
+    static let fanAngle: CGFloat = 10 * .pi / 180
+    static let fanFallbackGapFraction: CGFloat = 0.08
+
+    /// One-hand arc: the share of the width the keys may take (the one-handed dock's 80%), the
+    /// angle the rows sweep, the design height of the rows as a share of the key area's height and
+    /// the widest design row as a multiple of that height. A pivot exactly at the corner would
+    /// leave the inner rows ~100 pt of arc on a ~200 pt tall key area, so the pivot sits below the
+    /// docked corner, at the distance these give; the whole arc is then scaled into the area.
+    static let arcAreaFraction: CGFloat = 0.8
+    static let arcSweep: CGFloat = 22 * .pi / 180
+    static let arcRowHeightRatio: CGFloat = 0.7
+    static let arcMaximumWidthToHeight: CGFloat = 2.4
+
+    // MARK: - Resolving the setting
+
+    /// The shape for `mode` on a key area `keyboardWidth` wide on a screen of `screenSize`; nil
+    /// when the experiment is off. Auto: the one-hand arc on a large screen in portrait (smaller
+    /// side at least 600 pt, the inner screen) while the keyboard is under 700 pt wide; the fan
+    /// split on any other keyboard at least 600 pt wide; the smile on narrower ones (phones in
+    /// portrait, the outer screen in portrait).
+    static func shape(
+        for mode: ErgonomicLayoutMode,
+        keyboardWidth: CGFloat,
+        screenSize: CGSize,
+    ) -> Shape? {
+        switch mode {
+        case .off: return nil
+        case .smile: return .smile
+        case .fanSplit: return .fanSplit
+        case .oneHandArc: return .oneHandArc
+        case .auto:
+            let shortSide = min(screenSize.width, screenSize.height)
+            let isPortrait = screenSize.height >= screenSize.width
+            if isPortrait, shortSide >= 600, keyboardWidth < 700 {
+                return .oneHandArc
+            }
+            if keyboardWidth >= 600 {
+                return .fanSplit
+            }
+            return .smile
+        }
+    }
+
+    // MARK: - Layout
+
+    /// Every key's placement for `shape` in a key area of `size`. Empty rows are skipped.
+    static func layout(
+        rows: [[Key]],
+        size: CGSize,
+        shape: Shape,
+        dockSide: DockSide = .right,
+    ) -> Result {
+        let rows = rows.filter { !$0.isEmpty }
+        guard !rows.isEmpty, size.width > 0, size.height > 0 else {
+            return Result(placements: [], pivot: nil, rowRadii: [])
+        }
+        switch shape {
+        case .flat:
+            return Result(placements: bowed(rows: rows, size: size, isCurved: false), pivot: nil, rowRadii: [])
+        case .smile:
+            return Result(placements: bowed(rows: rows, size: size, isCurved: true), pivot: nil, rowRadii: [])
+        case .fanSplit:
+            return Result(placements: fan(rows: rows, size: size), pivot: nil, rowRadii: [])
+        case .oneHandArc:
+            return arc(rows: rows, size: size, dockSide: dockSide)
+        }
+    }
+
+    // MARK: - Widths
+
+    /// Letter keys a fraction key's share is counted against: the most letter keys on any row.
+    static func baseLetters(of rows: [[Key]]) -> CGFloat {
+        let letters = rows.map { row in
+            row.reduce(CGFloat(0)) { sum, key in
+                if case let .letters(count) = key.width { return sum + count }
+                return sum
+            }
+        }
+        return max(1, letters.max() ?? 1)
+    }
+
+    /// The width of every key of `row` in letter keys. Flexible keys share what the row leaves
+    /// up to `targetLetters`, at least `minimumFlexibleLetters` each.
+    static func letterWidths(of row: [Key], baseLetters: CGFloat, targetLetters: CGFloat) -> [CGFloat] {
+        var fixed: CGFloat = 0
+        var flexibleCount = 0
+        for key in row {
+            switch key.width {
+            case let .letters(count): fixed += count
+            case let .fraction(share): fixed += share * baseLetters
+            case .flexible: flexibleCount += 1
+            }
+        }
+        let flexible = flexibleCount > 0
+            ? max(minimumFlexibleLetters, (targetLetters - fixed) / CGFloat(flexibleCount))
+            : 0
+        return row.map { key -> CGFloat in
+            switch key.width {
+            case let .letters(count): max(0, count)
+            case let .fraction(share): max(0, share * baseLetters)
+            case .flexible: flexible
+            }
+        }
+    }
+
+    /// Every row's key widths in letter keys, sized together: a row with a space bar fills up to
+    /// the widest row without one (and never less than `minimumRowLetters`). Fraction keys count
+    /// against `fractionBase` when given (a fan half's Shift is still 13% of a whole row), else
+    /// against these rows' own most letter keys.
+    static func rowLetterWidths(
+        _ rows: [[Key]],
+        minimumRowLetters: CGFloat = 0,
+        fractionBase: CGFloat? = nil,
+    ) -> [[CGFloat]] {
+        let ownBase = baseLetters(of: rows)
+        let base = fractionBase ?? ownBase
+        let fixedTotals = rows.map { row in
+            letterWidths(of: row, baseLetters: base, targetLetters: 0).reduce(0, +)
+        }
+        let target = max(minimumRowLetters, ownBase, fixedTotals.max() ?? 0)
+        return rows.map { letterWidths(of: $0, baseLetters: base, targetLetters: target) }
+    }
+
+    // MARK: - Smile (and the flat keyboard)
+
+    private static func bowed(rows: [[Key]], size: CGSize, isCurved: Bool) -> [Placement] {
+        let width = size.width
+        let height = size.height
+        let topLift = isCurved
+            ? min(smileMaximumLift, max(smileMinimumLift, width * smileLiftWidthFraction))
+            : 0
+        let liftStep = isCurved ? smileLiftStep : 0
+        let sideMargin = isCurved ? smileSideMargin : 0
+        let usableWidth = max(1, width - 2 * sideMargin)
+        let rowPitch = (height - topLift) / CGFloat(rows.count)
+        let widths = rowLetterWidths(rows)
+        let widestRow = max(1, widths.map { $0.reduce(0, +) }.max() ?? 1)
+        let letterWidth = usableWidth / widestRow
+        let keyHeight = max(1, rowPitch - liftStep - keyGap)
+        let halfWidth = width / 2
+
+        var placements: [Placement] = []
+        for (rowIndex, row) in rows.enumerated() {
+            let lift = topLift + CGFloat(rowIndex) * liftStep
+            let rowCenterY = topLift + (CGFloat(rowIndex) + 0.5) * rowPitch
+            let rowWidth = widths[rowIndex].reduce(0, +) * letterWidth
+            var x = (width - rowWidth) / 2
+            for (keyIndex, key) in row.enumerated() {
+                let keyWidth = widths[rowIndex][keyIndex] * letterWidth
+                let centerX = x + keyWidth / 2
+                x += keyWidth
+                // u runs -1 … 1 across the key area; y = rowCenterY - lift · u², edges highest.
+                let u = (centerX - halfWidth) / halfWidth
+                let centerY = rowCenterY - lift * u * u
+                let slope = -2 * lift * u / halfWidth
+                placements.append(Placement(
+                    id: key.id,
+                    keyID: key.id,
+                    row: rowIndex,
+                    center: CGPoint(x: centerX, y: centerY),
+                    size: CGSize(width: max(1, keyWidth - keyGap), height: keyHeight),
+                    angle: atan(slope),
+                ))
+            }
+        }
+        guard isCurved else { return placements }
+        return fitted(placements, into: CGRect(origin: .zero, size: size).insetBy(dx: edgeMargin, dy: edgeMargin))
+    }
+
+    // MARK: - Fan split
+
+    private static func fan(rows: [[Key]], size: CGSize) -> [Placement] {
+        let width = size.width
+        let height = size.height
+        let gap = SplitKeyboardLayout.geometry(keyboardWidth: width)?.gapWidth
+            ?? SplitKeyboardLayout.manualGeometry(keyboardWidth: width)?.gapWidth
+            ?? width * fanFallbackGapFraction
+        let availableWidth = max(1, (width - gap) / 2 - edgeMargin)
+        let availableHeight = max(1, height - 2 * edgeMargin)
+
+        // The flat half (halfWidth × halfHeight) whose turned bounding box is exactly the room
+        // available: w·cos + h·sin = W, h·cos + w·sin = H.
+        let cosine = cos(fanAngle)
+        let sine = sin(fanAngle)
+        let determinant = cosine * cosine - sine * sine
+        var halfWidth = (availableWidth * cosine - availableHeight * sine) / determinant
+        var halfHeight = (availableHeight * cosine - availableWidth * sine) / determinant
+        if halfWidth <= 1 || halfHeight <= 1 {
+            // Too little room for the exact solution: lay out smaller and let the fit scale.
+            halfWidth = availableWidth * 0.8
+            halfHeight = availableHeight * 0.8
+        }
+
+        // Both halves of every row; the right half outer key first, so it lays out like the left.
+        var leftRows: [[Key]] = []
+        var rightRows: [[Key]] = []
+        for row in rows {
+            let spaceIndex = row.firstIndex { $0.width == .flexible }
+            let ranges = SplitKeyboardLayout.halfRanges(count: row.count, spaceIndex: spaceIndex)
+            leftRows.append(Array(row[ranges.left]))
+            var right = Array(row[ranges.right])
+            if let first = right.first, ranges.left.contains(ranges.right.lowerBound) {
+                right[0] = Key(id: first.id + repeatSuffix, width: first.width)
+            }
+            rightRows.append(Array(right.reversed()))
+        }
+        let halves = rowLetterWidths(
+            leftRows + rightRows,
+            minimumRowLetters: SplitKeyboardLayout.minimumLettersPerHalf,
+            fractionBase: baseLetters(of: rows),
+        )
+        let leftWidths = Array(halves[..<rows.count])
+        let rightWidths = Array(halves[rows.count...])
+        let widestRow = max(1, halves.map { $0.reduce(0, +) }.max() ?? 1)
+        let letterWidth = halfWidth / widestRow
+        let rowPitch = halfHeight / CGFloat(rows.count)
+
+        // Turned about the bottom outer corner (0, halfHeight), clockwise for the left half.
+        func turned(_ point: CGPoint) -> CGPoint {
+            let dx = point.x
+            let dy = point.y - halfHeight
+            return CGPoint(x: dx * cosine - dy * sine, y: halfHeight + dx * sine + dy * cosine)
+        }
+        let halfCorners = [
+            CGPoint(x: 0, y: 0), CGPoint(x: halfWidth, y: 0),
+            CGPoint(x: 0, y: halfHeight), CGPoint(x: halfWidth, y: halfHeight),
+        ].map(turned)
+        let minX = halfCorners.map(\.x).min() ?? 0
+        let maxY = halfCorners.map(\.y).max() ?? halfHeight
+        let shiftX = edgeMargin - minX
+        let shiftY = height - edgeMargin - maxY
+
+        func half(_ halfRows: [[Key]], widths: [[CGFloat]], mirrored: Bool) -> [Placement] {
+            var placements: [Placement] = []
+            for (rowIndex, row) in halfRows.enumerated() {
+                var x: CGFloat = 0
+                let centerY = (CGFloat(rowIndex) + 0.5) * rowPitch
+                for (keyIndex, key) in row.enumerated() {
+                    let keyWidth = widths[rowIndex][keyIndex] * letterWidth
+                    let flat = CGPoint(x: x + keyWidth / 2, y: centerY)
+                    x += keyWidth
+                    let point = turned(flat)
+                    let centerX = point.x + shiftX
+                    placements.append(Placement(
+                        id: key.id,
+                        keyID: key.id.hasSuffix(repeatSuffix) ? String(key.id.dropLast(repeatSuffix.count)) : key.id,
+                        row: rowIndex,
+                        center: CGPoint(x: mirrored ? width - centerX : centerX, y: point.y + shiftY),
+                        size: CGSize(width: max(1, keyWidth - keyGap), height: max(1, rowPitch - keyGap)),
+                        angle: mirrored ? -fanAngle : fanAngle,
+                    ))
+                }
+            }
+            return placements
+        }
+
+        let placements = half(leftRows, widths: leftWidths, mirrored: false)
+            + half(rightRows, widths: rightWidths, mirrored: true)
+        return fitted(placements, into: CGRect(origin: .zero, size: size).insetBy(dx: edgeMargin, dy: edgeMargin))
+    }
+
+    // MARK: - One-hand arc
+
+    private static func arc(rows: [[Key]], size: CGSize, dockSide: DockSide) -> Result {
+        let width = size.width
+        let height = size.height
+        let rowCount = CGFloat(rows.count)
+        let areaWidth = width * arcAreaFraction
+        let designHeight = height * arcRowHeightRatio
+        let designWidth = max(1, min(areaWidth, height * arcMaximumWidthToHeight))
+        let rowStep = designHeight / rowCount
+        let widths = rowLetterWidths(rows)
+        let widestRow = max(1, widths.map { $0.reduce(0, +) }.max() ?? 1)
+        let unitAngle = arcSweep / widestRow
+        let referenceRadius = designWidth / arcSweep
+        let innerRadius = referenceRadius - designHeight / 2
+
+        // Laid out for a right thumb around a pivot at the origin; φ = 0 points straight up and
+        // grows to the left. Each row starts at φ = 0 with its last key (the docked edge).
+        var placements: [Placement] = []
+        var radii: [CGFloat] = []
+        for (rowIndex, row) in rows.enumerated() {
+            let radius = innerRadius + (rowCount - 1 - CGFloat(rowIndex) + 0.5) * rowStep
+            radii.append(radius)
+            var phi: CGFloat = 0
+            for keyIndex in row.indices.reversed() {
+                let key = row[keyIndex]
+                let angle = widths[rowIndex][keyIndex] * unitAngle
+                let center = phi + angle / 2
+                phi += angle
+                // The key fits its wedge (half-width from the row band's inner radius) and its
+                // outer corners stay inside the band, so no two keys overlap.
+                let halfWidth = max(0.5, (radius - rowStep / 2) * angle / 2 - keyGap / 2)
+                let outer = radius + rowStep / 2 - keyGap / 2
+                let cornerRoom = max(0, outer * outer - halfWidth * halfWidth).squareRoot() - radius
+                let halfHeight = max(0.5, min((rowStep - keyGap) / 2, cornerRoom))
+                placements.append(Placement(
+                    id: key.id,
+                    keyID: key.id,
+                    row: rowIndex,
+                    center: CGPoint(x: -radius * sin(center), y: -radius * cos(center)),
+                    size: CGSize(width: 2 * halfWidth, height: 2 * halfHeight),
+                    angle: -center,
+                ))
+            }
+        }
+
+        // Scale the whole arc (pivot included) into the docked area, flush with its bottom corner.
+        let bounds = boundingBox(of: placements)
+        let scale = min(
+            (areaWidth - 2 * edgeMargin) / max(1, bounds.width),
+            (height - 2 * edgeMargin) / max(1, bounds.height),
+        )
+        let anchor = CGPoint(x: width - edgeMargin, y: height - edgeMargin)
+        func moved(_ point: CGPoint) -> CGPoint {
+            CGPoint(
+                x: anchor.x + (point.x - bounds.maxX) * scale,
+                y: anchor.y + (point.y - bounds.maxY) * scale,
+            )
+        }
+        var pivot = moved(.zero)
+        placements = placements.map { placement in
+            var placement = placement
+            placement.center = moved(placement.center)
+            placement.size = CGSize(width: placement.size.width * scale, height: placement.size.height * scale)
+            return placement
+        }
+        if dockSide == .left {
+            pivot.x = width - pivot.x
+            placements = placements.map { placement in
+                var placement = placement
+                placement.center.x = width - placement.center.x
+                placement.angle = -placement.angle
+                return placement
+            }
+        }
+        return Result(placements: placements, pivot: pivot, rowRadii: radii.map { $0 * scale })
+    }
+
+    // MARK: - Geometry helpers
+
+    /// The four corners of a placed key.
+    static func corners(of placement: Placement) -> [CGPoint] {
+        let cosine = cos(placement.angle)
+        let sine = sin(placement.angle)
+        let halfWidth = placement.size.width / 2
+        let halfHeight = placement.size.height / 2
+        let signs: [(x: CGFloat, y: CGFloat)] = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+        return signs.map { sign in
+            let x = sign.x * halfWidth
+            let y = sign.y * halfHeight
+            return CGPoint(
+                x: placement.center.x + x * cosine - y * sine,
+                y: placement.center.y + x * sine + y * cosine,
+            )
+        }
+    }
+
+    /// The smallest upright rectangle around every corner of every key.
+    static func boundingBox(of placements: [Placement]) -> CGRect {
+        let points = placements.flatMap(corners(of:))
+        guard let first = points.first else { return .zero }
+        var minX = first.x
+        var maxX = first.x
+        var minY = first.y
+        var maxY = first.y
+        for point in points {
+            minX = min(minX, point.x)
+            maxX = max(maxX, point.x)
+            minY = min(minY, point.y)
+            maxY = max(maxY, point.y)
+        }
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
+    /// `placements` unchanged when they already lie in `rect`; otherwise scaled down about their
+    /// bounding box and centred in `rect`.
+    static func fitted(_ placements: [Placement], into rect: CGRect) -> [Placement] {
+        let bounds = boundingBox(of: placements)
+        guard bounds.minX < rect.minX || bounds.maxX > rect.maxX
+            || bounds.minY < rect.minY || bounds.maxY > rect.maxY
+        else { return placements }
+        let scale = min(1, rect.width / max(1, bounds.width), rect.height / max(1, bounds.height))
+        return placements.map { placement in
+            var placement = placement
+            placement.center = CGPoint(
+                x: rect.midX + (placement.center.x - bounds.midX) * scale,
+                y: rect.midY + (placement.center.y - bounds.midY) * scale,
+            )
+            placement.size = CGSize(width: placement.size.width * scale, height: placement.size.height * scale)
+            return placement
+        }
+    }
+}

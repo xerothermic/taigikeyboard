@@ -1,0 +1,355 @@
+import CoreGraphics
+import Foundation
+@testable import TaigiKeyboard
+import XCTest
+
+/// Ergonomic layout experiment (iOS only, not for upstream): the geometry of `ErgonomicLayout` on
+/// a Tâi-lô-like letter page at the widths of a small iPhone (375 pt), the outer (466 pt) and
+/// inner (626 pt) screens of a book-style foldable in portrait and the inner screen in landscape
+/// (890 pt): every key inside the key area, no two keys overlapping, the arc's rows on their
+/// circles, the smile's edges above its centre, the fan's halves mirrored. Plus the Auto rule and
+/// the setting's storage.
+final class ErgonomicLayoutTests: XCTestCase {
+    private typealias Layout = ErgonomicLayout
+    private typealias Key = ErgonomicLayout.Key
+
+    private static let sizes = [
+        CGSize(width: 375, height: 216),
+        CGSize(width: 466, height: 260),
+        CGSize(width: 626, height: 300),
+        CGSize(width: 890, height: 320),
+    ]
+    private static let shapes: [Layout.Shape] = [.flat, .smile, .fanSplit, .oneHandArc]
+
+    /// Digits, three letter rows (Shift and Backspace 13% of a row) and a bottom row with a space bar.
+    private static let page: [[Key]] = {
+        func letters(_ keys: String) -> [Key] {
+            keys.map { Key(id: String($0), width: .letters(1)) }
+        }
+        return [
+            letters("1234567890"),
+            letters("qwertyuiop"),
+            letters("asdfghjkl"),
+            [Key(id: "shift", width: .fraction(0.13))] + letters("zxcvbnm")
+                + [Key(id: "backspace", width: .fraction(0.13))],
+            [
+                Key(id: "123", width: .fraction(0.13)),
+                Key(id: "globe", width: .fraction(0.13)),
+                Key(id: "space", width: .flexible),
+                Key(id: "return", width: .fraction(0.15)),
+            ],
+        ]
+    }()
+
+    // MARK: - Every shape
+
+    func testEveryShape_keepsEveryKeyInsideTheKeyArea() {
+        for size in Self.sizes {
+            for shape in Self.shapes {
+                for dockSide in [Layout.DockSide.left, .right] {
+                    let result = Layout.layout(rows: Self.page, size: size, shape: shape, dockSide: dockSide)
+                    let bounds = Layout.boundingBox(of: result.placements)
+                    let area = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
+                    XCTAssertTrue(area.contains(bounds), "\(shape) \(dockSide) at \(size): \(bounds)")
+                }
+            }
+        }
+    }
+
+    func testEveryShape_placesEveryKeyOnceAndTheFanRepeatsOnlyItsCentreKeys() {
+        let ids = Self.page.flatMap { $0.map(\.id) }
+        for size in Self.sizes {
+            for shape in Self.shapes {
+                let result = Layout.layout(rows: Self.page, size: size, shape: shape)
+                let placementIDs = result.placements.map(\.id)
+                XCTAssertEqual(Set(placementIDs).count, placementIDs.count, "\(shape): ids are unique")
+                XCTAssertEqual(Set(result.placements.map(\.keyID)), Set(ids), "\(shape): every key is drawn")
+                let repeated = result.placements.filter { $0.id != $0.keyID }.map(\.keyID)
+                if shape == .fanSplit {
+                    // The 9-key rows repeat their centre key, the bottom row its space bar.
+                    XCTAssertEqual(Set(repeated), ["g", "v", "space"])
+                } else {
+                    XCTAssertTrue(repeated.isEmpty)
+                }
+            }
+        }
+    }
+
+    func testEveryShape_keysDoNotOverlap() {
+        for size in Self.sizes {
+            for shape in Self.shapes {
+                let placements = Layout.layout(rows: Self.page, size: size, shape: shape).placements
+                for (index, first) in placements.enumerated() {
+                    for second in placements[(index + 1)...] {
+                        XCTAssertFalse(
+                            Self.overlaps(first, second),
+                            "\(shape) at \(size): \(first.id) overlaps \(second.id)",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    func testEveryShape_keepsUsableKeys() {
+        for size in Self.sizes {
+            for shape in Self.shapes {
+                for placement in Layout.layout(rows: Self.page, size: size, shape: shape).placements {
+                    XCTAssertGreaterThan(placement.size.width, 12, "\(shape) at \(size): \(placement.id)")
+                    XCTAssertGreaterThan(placement.size.height, 12, "\(shape) at \(size): \(placement.id)")
+                }
+            }
+        }
+    }
+
+    // MARK: - Smile
+
+    func testSmile_raisesEachRowsEdgesAboveItsCentre() {
+        for size in Self.sizes {
+            let placements = Layout.layout(rows: Self.page, size: size, shape: .smile).placements
+            for row in 0 ..< Self.page.count {
+                let keys = placements.filter { $0.row == row }.sorted { $0.center.x < $1.center.x }
+                guard let first = keys.first, let last = keys.last else {
+                    return XCTFail("row \(row) is empty")
+                }
+                let middle = keys.min { abs($0.center.x - size.width / 2) < abs($1.center.x - size.width / 2) }!
+                // y grows downward: raised edges have a smaller y.
+                XCTAssertLessThan(first.center.y, middle.center.y - 3, "row \(row) at \(size)")
+                XCTAssertLessThan(last.center.y, middle.center.y - 3, "row \(row) at \(size)")
+                // Turned to the curve: the left edge down to the right, the right edge up.
+                XCTAssertGreaterThan(first.angle, 0)
+                XCTAssertLessThan(last.angle, 0)
+                XCTAssertLessThan(abs(first.angle), 8 * .pi / 180)
+            }
+        }
+    }
+
+    func testSmile_liftsTheTopRowsEdgesSixToTenPoints() {
+        for size in Self.sizes {
+            let lift = min(10, max(6, size.width * 0.02))
+            XCTAssertGreaterThanOrEqual(lift, Layout.smileMinimumLift)
+            XCTAssertLessThanOrEqual(lift, Layout.smileMaximumLift)
+            let top = Layout.layout(rows: Self.page, size: size, shape: .smile).placements.filter { $0.row == 0 }
+            let ys = top.map(\.center.y)
+            let rise = ys.max()! - ys.min()!
+            // The edge keys' centres sit a little inside the edges, so a little under the lift.
+            XCTAssertGreaterThan(rise, lift * 0.6, "at \(size)")
+            XCTAssertLessThanOrEqual(rise, lift + 0.01, "at \(size)")
+        }
+    }
+
+    func testFlat_isUnturnedAndRowsAreLevel() {
+        let placements = Layout.layout(rows: Self.page, size: Self.sizes[1], shape: .flat).placements
+        for placement in placements {
+            XCTAssertEqual(placement.angle, 0)
+        }
+        for row in 0 ..< Self.page.count {
+            let ys = Set(placements.filter { $0.row == row }.map(\.center.y))
+            XCTAssertEqual(ys.count, 1, "row \(row)")
+        }
+    }
+
+    // MARK: - Fan split
+
+    func testFanSplit_halvesAreMirrorImages() {
+        // A symmetric page: every key of the right half mirrors one of the left half.
+        let rows: [[Key]] = [
+            "qwertyuiop", "asdfhjklzx", "cvbnm,.;:'",
+        ].map { $0.map { Key(id: String($0), width: .letters(1)) } }
+        for size in Self.sizes {
+            let placements = Layout.layout(rows: rows, size: size, shape: .fanSplit).placements
+            let byID = Dictionary(uniqueKeysWithValues: placements.map { ($0.id, $0) })
+            for row in rows {
+                for index in 0 ..< row.count / 2 {
+                    let left = byID[row[index].id]!
+                    let right = byID[row[row.count - 1 - index].id]!
+                    XCTAssertEqual(left.center.x, size.width - right.center.x, accuracy: 0.001, "\(left.id) at \(size)")
+                    XCTAssertEqual(left.center.y, right.center.y, accuracy: 0.001, "\(left.id) at \(size)")
+                    XCTAssertEqual(left.angle, -right.angle, accuracy: 0.0001)
+                    XCTAssertEqual(left.size.width, right.size.width, accuracy: 0.001)
+                }
+            }
+        }
+    }
+
+    func testFanSplit_turnsEachHalfTowardItsThumbAndLeavesTheMiddleEmpty() {
+        for size in Self.sizes {
+            let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
+            let left = placements.filter { $0.angle > 0 }
+            let right = placements.filter { $0.angle < 0 }
+            XCTAssertEqual(left.count + right.count, placements.count)
+            XCTAssertEqual(left.first?.angle ?? 0, Layout.fanAngle, accuracy: 0.0001)
+            XCTAssertGreaterThanOrEqual(Layout.fanAngle, 8 * .pi / 180)
+            XCTAssertLessThanOrEqual(Layout.fanAngle, 12 * .pi / 180)
+            // The halves sit in the bottom corners with room between them.
+            let leftBounds = Layout.boundingBox(of: left)
+            let rightBounds = Layout.boundingBox(of: right)
+            XCTAssertLessThan(leftBounds.minX, 3)
+            XCTAssertGreaterThan(rightBounds.maxX, size.width - 3)
+            XCTAssertGreaterThan(rightBounds.minX - leftBounds.maxX, 10, "at \(size)")
+            XCTAssertGreaterThan(leftBounds.maxY, size.height - 3)
+        }
+    }
+
+    func testFanSplit_splitsRowsByTheSplitKeyboardRule() {
+        let placements = Layout.layout(rows: Self.page, size: Self.sizes[2], shape: .fanSplit).placements
+        let leftIDs = Set(placements.filter { $0.angle > 0 }.map(\.keyID))
+        let rightIDs = Set(placements.filter { $0.angle < 0 }.map(\.keyID))
+        XCTAssertTrue(leftIDs.isSuperset(of: ["q", "t", "a", "g", "shift", "v", "123", "space"]))
+        XCTAssertTrue(rightIDs.isSuperset(of: ["y", "p", "g", "l", "v", "backspace", "space", "return"]))
+        XCTAssertFalse(leftIDs.contains("y"))
+        XCTAssertFalse(rightIDs.contains("t"))
+    }
+
+    // MARK: - One-hand arc
+
+    func testOneHandArc_putsEveryKeyOnItsRowsCircle() {
+        for size in Self.sizes {
+            for dockSide in [Layout.DockSide.left, .right] {
+                let result = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: dockSide)
+                guard let pivot = result.pivot else { return XCTFail("no pivot") }
+                XCTAssertEqual(result.rowRadii.count, Self.page.count)
+                for placement in result.placements {
+                    let distance = hypot(placement.center.x - pivot.x, placement.center.y - pivot.y)
+                    XCTAssertEqual(distance, result.rowRadii[placement.row], accuracy: 0.01, "\(placement.id)")
+                    // Turned to face the pivot: the key's up direction points away from it.
+                    let up = CGPoint(x: sin(placement.angle), y: -cos(placement.angle))
+                    let outward = CGPoint(
+                        x: (placement.center.x - pivot.x) / distance,
+                        y: (placement.center.y - pivot.y) / distance,
+                    )
+                    XCTAssertEqual(up.x * outward.x + up.y * outward.y, 1, accuracy: 0.0001, "\(placement.id)")
+                }
+            }
+        }
+    }
+
+    func testOneHandArc_topRowIsOutermostAndRowsAreEvenlySpaced() {
+        for size in Self.sizes {
+            let radii = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc).rowRadii
+            let steps = zip(radii, radii.dropFirst()).map { $0 - $1 }
+            for step in steps {
+                XCTAssertGreaterThan(step, 0)
+                XCTAssertEqual(step, steps[0], accuracy: 0.001)
+            }
+        }
+    }
+
+    func testOneHandArc_spacesLetterKeysByEqualAngles() {
+        let result = Layout.layout(rows: Self.page, size: Self.sizes[2], shape: .oneHandArc)
+        let pivot = result.pivot!
+        let row = result.placements.filter { $0.row == 1 }
+        let angles = row.map { atan2($0.center.x - pivot.x, pivot.y - $0.center.y) }.sorted()
+        let steps = zip(angles, angles.dropFirst()).map { $1 - $0 }
+        for step in steps {
+            XCTAssertEqual(step, steps[0], accuracy: 0.0001)
+        }
+    }
+
+    func testOneHandArc_staysOnTheDockedSide() {
+        for size in Self.sizes {
+            let right = Layout.boundingBox(of: Layout.layout(rows: Self.page, size: size, shape: .oneHandArc).placements)
+            XCTAssertGreaterThan(right.maxX, size.width - 3)
+            XCTAssertGreaterThanOrEqual(right.minX, size.width * (1 - Layout.arcAreaFraction) - 0.01)
+            let left = Layout.boundingBox(
+                of: Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left).placements,
+            )
+            XCTAssertLessThan(left.minX, 3)
+            XCTAssertLessThanOrEqual(left.maxX, size.width * Layout.arcAreaFraction + 0.01)
+            // The pivot is below the docked bottom corner.
+            let pivot = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc).pivot!
+            XCTAssertGreaterThan(pivot.y, size.height)
+            XCTAssertGreaterThan(pivot.x, size.width - 3)
+        }
+    }
+
+    // MARK: - Setting
+
+    func testShape_autoPicksByScreenAndKeyboardWidth() {
+        let inner = CGSize(width: 626, height: 890)
+        let outer = CGSize(width: 466, height: 678)
+        let phone = CGSize(width: 393, height: 852)
+        // Inner screen in portrait: the one-hand arc.
+        XCTAssertEqual(Layout.shape(for: .auto, keyboardWidth: 626, screenSize: inner), .oneHandArc)
+        // Inner screen in landscape: the fan split.
+        XCTAssertEqual(
+            Layout.shape(for: .auto, keyboardWidth: 890, screenSize: CGSize(width: 890, height: 626)),
+            .fanSplit,
+        )
+        // Outer screen and phones: the smile in portrait; the outer screen's landscape is wide.
+        XCTAssertEqual(Layout.shape(for: .auto, keyboardWidth: 466, screenSize: outer), .smile)
+        XCTAssertEqual(Layout.shape(for: .auto, keyboardWidth: 393, screenSize: phone), .smile)
+        XCTAssertEqual(
+            Layout.shape(for: .auto, keyboardWidth: 678, screenSize: CGSize(width: 678, height: 466)),
+            .fanSplit,
+        )
+        // A large portrait screen with a keyboard 700 pt and up: the fan split.
+        XCTAssertEqual(
+            Layout.shape(for: .auto, keyboardWidth: 768, screenSize: CGSize(width: 768, height: 1024)),
+            .fanSplit,
+        )
+    }
+
+    func testShape_explicitModesIgnoreTheSize() {
+        let size = CGSize(width: 393, height: 852)
+        XCTAssertNil(Layout.shape(for: .off, keyboardWidth: 393, screenSize: size))
+        XCTAssertEqual(Layout.shape(for: .smile, keyboardWidth: 393, screenSize: size), .smile)
+        XCTAssertEqual(Layout.shape(for: .fanSplit, keyboardWidth: 393, screenSize: size), .fanSplit)
+        XCTAssertEqual(Layout.shape(for: .oneHandArc, keyboardWidth: 393, screenSize: size), .oneHandArc)
+    }
+
+    func testMode_cyclesThroughEveryMode() {
+        var mode = ErgonomicLayoutMode.off
+        var seen: [ErgonomicLayoutMode] = []
+        for _ in ErgonomicLayoutMode.allCases {
+            seen.append(mode)
+            mode = mode.next
+        }
+        XCTAssertEqual(mode, .off)
+        XCTAssertEqual(seen, [.off, .smile, .fanSplit, .oneHandArc, .auto])
+    }
+
+    func testSetting_defaultsToOffAndRoundTrips() {
+        let suiteName = "ErgonomicLayoutTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = SharedSettings(userDefaults: defaults)
+
+        XCTAssertEqual(settings.ergonomicLayoutMode, .off)
+        settings.ergonomicLayoutMode = .oneHandArc
+        XCTAssertEqual(settings.ergonomicLayoutMode, .oneHandArc)
+        XCTAssertEqual(defaults.string(forKey: "ergonomicLayoutMode"), "oneHandArc")
+        settings.resetToDefaults()
+        XCTAssertEqual(settings.ergonomicLayoutMode, .off)
+    }
+
+    // MARK: - Helpers
+
+    /// Whether two turned keys overlap by more than a hair (each shrunk by 0.5 pt a side):
+    /// separating-axis test over both rectangles' edges.
+    private static func overlaps(_ first: Layout.Placement, _ second: Layout.Placement) -> Bool {
+        func shrunk(_ placement: Layout.Placement) -> [CGPoint] {
+            var placement = placement
+            placement.size = CGSize(
+                width: max(0, placement.size.width - 1),
+                height: max(0, placement.size.height - 1),
+            )
+            return Layout.corners(of: placement)
+        }
+        let a = shrunk(first)
+        let b = shrunk(second)
+        for polygon in [a, b] {
+            for index in 0 ..< polygon.count {
+                let start = polygon[index]
+                let end = polygon[(index + 1) % polygon.count]
+                let normal = CGPoint(x: end.y - start.y, y: start.x - end.x)
+                let projectA = a.map { $0.x * normal.x + $0.y * normal.y }
+                let projectB = b.map { $0.x * normal.x + $0.y * normal.y }
+                if projectA.max()! <= projectB.min()! || projectB.max()! <= projectA.min()! {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+}

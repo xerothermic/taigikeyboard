@@ -110,6 +110,8 @@ final class SharedSettings {
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
     // key string and default (on). Drift causes silent divergence.
     private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
+    /// Ergonomic layout experiment (iOS only, not for upstream): off until the user picks a shape.
+    private static let ergonomicLayoutModeKey: SettingsKey<ErgonomicLayoutMode> = .rawRep("ergonomicLayoutMode", default: .off)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -629,6 +631,16 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSplitKeyboardEnabledKey) }
     }
 
+    // MARK: - Ergonomic layout (experiment)
+
+    /// Ergonomic layout experiment (iOS only, not for upstream): the letter page's keys bent into a
+    /// smile, a fan split or a one-hand arc (`ErgonomicLayout`). While on it takes precedence over
+    /// the split keyboard and one-handed mode on the letter page, without clearing either.
+    var ergonomicLayoutMode: ErgonomicLayoutMode {
+        get { userDefaults.value(for: Self.ergonomicLayoutModeKey) }
+        set { userDefaults.set(newValue, for: Self.ergonomicLayoutModeKey) }
+    }
+
     // MARK: - Swipe typing
 
     /// Experimental swipe typing: a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī
@@ -1012,6 +1024,7 @@ final class SharedSettings {
         isEnglishAutocorrectEnabled = false
         isEnglishNextWordEnabled = false
         isSplitKeyboardEnabled = true
+        ergonomicLayoutMode = .off
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
