@@ -47,10 +47,10 @@ env:
 jobs:
   testflight:
     name: Archive & upload
-    # GitHub's standard Intel macOS runner (free on a public repository), while the Apple-silicon
-    # pool is short of capacity; the iOS app is still built for arm64. Others: macos-26, or the
-    # owner's own Mac: [self-hosted, macOS, ARM64] (never on the upstream repository).
-    runs-on: macos-15-intel
+    # GitHub's standard macOS runner (free on a public repository). macos-15-intel does not work:
+    # its newest Xcode (26.3) is below the project's floor (26.6). Or the owner's own Mac:
+    # runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
