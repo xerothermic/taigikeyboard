@@ -47,9 +47,10 @@ env:
 jobs:
   testflight:
     name: Archive & upload
-    # GitHub's standard macOS runner (free on a public repository). To build on the owner's
-    # own Mac instead: runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
-    runs-on: macos-26
+    # GitHub's standard Intel macOS runner (free on a public repository), while the Apple-silicon
+    # pool is short of capacity; the iOS app is still built for arm64. Others: macos-26, or the
+    # owner's own Mac: [self-hosted, macOS, ARM64] (never on the upstream repository).
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     env:
@@ -71,7 +72,9 @@ jobs:
           for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
             if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
           done
-          for app in /Applications/Xcode_27.1.app /Applications/Xcode-27.1.app /Applications/Xcode.app; do
+          # Xcode 27.1 if present, else the newest versioned Xcode_*.app on the image, else Xcode.app.
+          newest="$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)"
+          for app in /Applications/Xcode_27.1.app /Applications/Xcode-27.1.app $newest /Applications/Xcode.app; do
             if [ -d "$app/Contents/Developer" ]; then
               echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
               echo "Using $app"
