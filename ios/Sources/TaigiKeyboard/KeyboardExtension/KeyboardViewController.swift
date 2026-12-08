@@ -69,6 +69,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).
     var manualSplitKeyboard: SplitKeyboardTrigger.ManualSplit?
 
+    /// Ergonomic layout experiment (iOS only, not for upstream): the shape the current view was
+    /// built with; nil while the setting is off. `refreshSplitKeyboardIfNeeded()` re-renders
+    /// when it changes.
+    var lastErgonomicShape: ErgonomicLayout.Shape?
+
     /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
     /// the touch watcher, which exists only while the setting is on
     /// (`KeyboardViewController+SwipeTyping.swift`).
@@ -218,9 +223,14 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         // before its settings sync arrives, and must not dock a split layout.
         let split = resolveSplitKeyboardState()
         lastSplitKeyboardState = split
+        // Ergonomic layout experiment: its keys take precedence over a split on the letter page,
+        // so that page's rows stay whole (the fan split splits them itself).
+        let ergonomicShape = resolveErgonomicShape()
+        lastErgonomicShape = ergonomicShape
+        let showsErgonomicKeys = ergonomicShape != nil && state.keyboardContext.keyboardType == .alphabetic
         let layout = layoutService.keyboardLayout(
             for: state.keyboardContext,
-            splitGapFraction: split.geometry?.gapFraction,
+            splitGapFraction: showsErgonomicKeys ? nil : split.geometry?.gapFraction,
         )
 
         return TaigiKeyboardView(
@@ -250,11 +260,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             spaceFlickSurface: spaceFlickSurface,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
-            isSplit: split.geometry != nil,
+            isSplit: !showsErgonomicKeys && split.geometry != nil,
             onToggleSplitKeyboard: { [unowned self] in
                 toggleSplitKeyboard()
             },
             swipeSurface: swipeTypingSurface,
+            ergonomicShape: ergonomicShape,
         )
     }
 

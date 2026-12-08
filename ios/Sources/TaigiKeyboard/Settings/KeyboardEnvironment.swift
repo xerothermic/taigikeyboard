@@ -46,6 +46,9 @@ protocol KeyboardEnvironment: AnyObject {
     var isEnglishNextWordEnabled: Bool { get }
     // Live read: the controller re-evaluates it on every size change and settings sync.
     var isSplitKeyboardEnabled: Bool { get }
+    // Live read: the ergonomic layout experiment; the controller and the view re-evaluate it on
+    // every settings sync.
+    var ergonomicLayoutMode: ErgonomicLayoutMode { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification`. The controller observes changes

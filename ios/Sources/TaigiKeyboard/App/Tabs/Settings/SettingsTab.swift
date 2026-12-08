@@ -30,6 +30,7 @@ struct SettingsTab: View {
     @State private var isEnglishAutocorrectEnabled: Bool
     @State private var isEnglishNextWordEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
+    @State private var ergonomicLayoutMode: ErgonomicLayoutMode
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -77,6 +78,7 @@ struct SettingsTab: View {
         _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
         _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
+        _ergonomicLayoutMode = State(initialValue: settings.ergonomicLayoutMode)
     }
 
     var body: some View {
@@ -245,6 +247,19 @@ struct SettingsTab: View {
                     }
                     .onChange(of: isSplitKeyboardEnabled) { _, newValue in
                         settings.isSplitKeyboardEnabled = newValue
+                    }
+
+                    // Experiment (iOS only, not for upstream): English labels, no translations.
+                    Picker(selection: $ergonomicLayoutMode) {
+                        ForEach(ErgonomicLayoutMode.allCases, id: \.self) { mode in
+                            Text(verbatim: mode.displayName).tag(mode)
+                        }
+                    } label: {
+                        Text(verbatim: "Ergonomic layout (experiment)")
+                    }
+                    .pickerStyle(.navigationLink)
+                    .onChange(of: ergonomicLayoutMode) { _, newValue in
+                        settings.ergonomicLayoutMode = newValue
                     }
 
                     Toggle(isOn: $toolbarAutoCollapse) {
@@ -471,6 +486,7 @@ struct SettingsTab: View {
         isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
+        ergonomicLayoutMode = settings.ergonomicLayoutMode
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

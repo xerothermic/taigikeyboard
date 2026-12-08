@@ -38,6 +38,10 @@ struct TaigiKeyboardView: View {
     /// Where the letter keys report their frames for swipe typing; nil where no swipe is taken
     /// (the theme preview). Used only while the Swipe Typing setting is on.
     var swipeSurface: SwipeTypingSurface?
+    /// Ergonomic layout experiment (iOS only, not for upstream): the shape the controller resolved
+    /// for this keyboard's size (`ErgonomicLayout.shape(for:keyboardWidth:screenSize:)`); nil while
+    /// the setting is off, which leaves this view exactly as without the experiment.
+    var ergonomicShape: ErgonomicLayout.Shape?
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -70,6 +74,7 @@ struct TaigiKeyboardView: View {
         isSplit: Bool = false,
         onToggleSplitKeyboard: @escaping () -> Void = {},
         swipeSurface: SwipeTypingSurface? = nil,
+        ergonomicShape: ErgonomicLayout.Shape? = nil,
     ) {
         self.settings = settings
         self.services = services
@@ -90,6 +95,7 @@ struct TaigiKeyboardView: View {
         self.isSplit = isSplit
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
         self.swipeSurface = swipeSurface
+        self.ergonomicShape = ergonomicShape
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -120,7 +126,11 @@ struct TaigiKeyboardView: View {
     /// width under the emoji keyboard and the settings / layout / symbol panels, which are never
     /// docked, so no bar sits beside an empty corner above a full-width surface.
     private var effectiveOneHandedMode: OneHandedMode {
-        settings.oneHandedMode.effective(
+        // The ergonomic keys take the whole key area instead of a docked one.
+        if showsErgonomicKeys {
+            return .off
+        }
+        return settings.oneHandedMode.effective(
             isFullWidthSurfaceUp: keyboardContext.keyboardType == .emojis || panels.isFullWidthPanelOpen,
         )
     }
@@ -236,6 +246,15 @@ struct TaigiKeyboardView: View {
             // .onAppear. Idempotent: an unchanged language leaves the store's didSet inert.
             displayLanguageStore.syncFromSettings()
         }
+    }
+
+    /// The ergonomic layout experiment draws the letter page's keys (`ErgonomicKeyboardView`) in
+    /// place of the KeyboardKit rows, which stay laid out but hidden. The setting is read live as
+    /// well, so turning it off hides the keys before the controller's re-render arrives.
+    private var showsErgonomicKeys: Bool {
+        ergonomicShape != nil
+            && settings.ergonomicLayoutMode != .off
+            && keyboardContext.keyboardType == .alphabetic
     }
 
     /// This page is one that splits and a Split tap can split this keyboard: the one-handed
@@ -391,6 +410,8 @@ struct TaigiKeyboardView: View {
                 let swipeFrames = SwipeTypingKeyFrameReporter(
                     letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
                 )
+                // Under the ergonomic keys: laid out but neither drawn nor touched.
+                let hidesKey = showsErgonomicKeys
                 if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
@@ -403,10 +424,14 @@ struct TaigiKeyboardView: View {
                     )
                     .modifier(spaceBarFrame)
                     .modifier(swipeFrames)
+                    .opacity(hidesKey ? 0 : 1)
+                    .allowsHitTesting(!hidesKey)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
                         .modifier(swipeFrames)
+                        .opacity(hidesKey ? 0 : 1)
+                        .allowsHitTesting(!hidesKey)
                 }
             },
             collapsedView: { $0.view },
@@ -509,17 +534,7 @@ struct TaigiKeyboardView: View {
             // ensure the custom color shows regardless of which layer the
             // standard style populates. A pressed key takes the derived pressed fill
             // (KK API: Keyboard.ButtonStyleBuilderParams.isPressed).
-            let customFill: CodableColor? = switch params.action {
-            case .backspace, .shift, .nextKeyboard, .keyboardType, .dismissKeyboard, .settings,
-                 .primary, .custom:
-                colors.specialKeyFillColor
-            case .character, .space:
-                colors.normalKeyFillColor
-            default:
-                nil
-            }
-            if let customFill {
-                let fill = ((params.isPressed ? customFill.pressedKeyFill : nil) ?? customFill).color
+            if let fill = Self.themedKeyFill(for: params.action, colors: colors, isPressed: params.isPressed) {
                 style.backgroundColor = fill
                 style.background = .color(fill)
             }
@@ -530,21 +545,106 @@ struct TaigiKeyboardView: View {
         // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge; the
         // toolbar slot stays full width, so `OneHandedDockLayout` docks the candidate bar inside it.
         // API: View.keyboardDockEdge(_:).
-        .keyboardDockEdge(settings.oneHandedMode.dockEdge)
+        // The ergonomic keys take the whole key area: no docking under them.
+        .keyboardDockEdge(showsErgonomicKeys ? nil : settings.oneHandedMode.dockEdge)
         // Around the docked rows, so the frame is where the space bar really is.
+        // No flick and no swipe over the ergonomic keys: the hidden rows' frames are not where
+        // their keys are drawn.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,
-            isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
+            isPanelOpen: panels.isAnyOpen || expandState.isExpanded || showsErgonomicKeys,
         ))
         // Around the docked rows, so the frames are where the keys really are.
         .modifier(SwipeTypingSurfaceHost(
             surface: activeSwipeSurface,
-            isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
+            isPanelOpen: panels.isAnyOpen || expandState.isExpanded || showsErgonomicKeys,
         ))
         .overlay {
-            if effectiveOneHandedMode != .off {
+            if showsErgonomicKeys, let ergonomicShape {
+                ergonomicKeys(p: p, shape: ergonomicShape)
+            } else if effectiveOneHandedMode != .off {
                 oneHandedSidePanel(mode: effectiveOneHandedMode)
             }
+        }
+    }
+
+    /// The theme's fill for a key: the special-key fill for the function keys, the normal-key
+    /// fill for letters and the space bar, the derived pressed fill while pressed; nil where the
+    /// theme sets none (KeyboardKit's own fill stays). Shared by the KeyboardKit keys and the
+    /// ergonomic layout experiment's keys.
+    private static func themedKeyFill(
+        for action: KeyboardAction,
+        colors: KeyboardColorSettings,
+        isPressed: Bool,
+    ) -> Color? {
+        let customFill: CodableColor? = switch action {
+        case .backspace, .shift, .nextKeyboard, .keyboardType, .dismissKeyboard, .settings,
+             .primary, .custom:
+            colors.specialKeyFillColor
+        case .character, .space:
+            colors.normalKeyFillColor
+        default:
+            nil
+        }
+        guard let customFill else { return nil }
+        return ((isPressed ? customFill.pressedKeyFill : nil) ?? customFill).color
+    }
+
+    /// Ergonomic layout experiment: the letter keys drawn bent and turned over the key area
+    /// (`layout.totalHeight` high at the bottom, like the one-handed side panel), touches sent to
+    /// the action handler with the gestures a KeyboardKit key sends.
+    private func ergonomicKeys(p: RenderProviders, shape: ErgonomicLayout.Shape) -> some View {
+        let colors = p.settings.colorSettings
+        let insets = layout.itemRows.first?.first?.edgeInsets ?? EdgeInsets()
+        let style = ErgonomicKeyboardView.KeyStyle(
+            cornerRadius: p.settings.keyCornerRadius,
+            borderWidth: p.settings.keyBorderWidth,
+            borderColor: p.keyTextColor,
+            shadowSize: p.settings.keyShadowIntensity,
+            insets: insets,
+        )
+        return GeometryReader { geo in
+            ErgonomicKeyboardView(
+                rows: ErgonomicKeyboardView.entries(from: layout.itemRows),
+                shape: shape,
+                dockSide: settings.oneHandedMode == .left ? .left : .right,
+                style: style,
+                themedFill: { action, isPressed in
+                    Self.themedKeyFill(for: action, colors: colors, isPressed: isPressed)
+                },
+                label: { action in
+                    AnyView(
+                        TaigiButtonContent(
+                            action: action,
+                            keyboardContext: keyboardContext,
+                            standardContent: ErgonomicKeyboardView.fallbackContent(
+                                for: action,
+                                keyboardCase: keyboardContext.keyboardCase,
+                            ),
+                            textProvider: p.text,
+                            imageProvider: p.image,
+                            fontProvider: p.font,
+                            keyTextColor: p.keyTextColor,
+                            inputMode: p.settings.inputMode,
+                        )
+                        .font(p.font.buttonKeyboardFont(for: action).font)
+                        .foregroundColor(p.keyTextColor)
+                        .environment(
+                            \.colorScheme,
+                            Self.emojiAssetColorScheme(for: action, colors: colors) ?? keyboardContext.colorScheme,
+                        ),
+                    )
+                },
+                onGesture: { [unowned services] gesture, action in
+                    if let handler = services.actionHandler as? ActionHandler {
+                        handler.handle(gesture, on: action)
+                    } else if gesture == .release {
+                        services.actionHandler.handle(action)
+                    }
+                },
+            )
+            .frame(width: geo.size.width, height: layout.totalHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
     }
 

@@ -30,6 +30,14 @@ struct OneHandedModeCallout: View {
 
     @Environment(DisplayLanguageStore.self) private var lang
 
+    /// Ergonomic layout experiment (iOS only, not for upstream): the mode the cycling cell shows.
+    /// Read once when the callout opens; each tap writes the next mode to the shared settings,
+    /// which re-renders the keyboard (`TaigiKeyboardView` watches `UserDefaults`).
+    @State private var ergonomicMode = SharedSettings.shared.ergonomicLayoutMode
+
+    /// SF Symbol of the ergonomic layout cell.
+    static let ergonomicSystemImageName = "scribble.variable"
+
     var body: some View {
         HStack(spacing: 4) {
             cell(
@@ -48,6 +56,17 @@ struct OneHandedModeCallout: View {
             }
             modeCell(.left, systemName: KeyboardToolbarAction.left.systemImageName, labelKey: .keyboardOneHandedLeft)
             modeCell(.right, systemName: KeyboardToolbarAction.right.systemImageName, labelKey: .keyboardOneHandedRight)
+            // Experiment: English label, no translation. Cycles Off, Smile, Fan, Arc, Auto.
+            cell(
+                systemName: Self.ergonomicSystemImageName,
+                label: ergonomicMode.shortName,
+                isSelected: ergonomicMode != .off,
+                action: {
+                    let next = ergonomicMode.next
+                    ergonomicMode = next
+                    SharedSettings.shared.ergonomicLayoutMode = next
+                },
+            )
         }
         .padding(6)
         .background(style.backgroundColor, in: RoundedRectangle(cornerRadius: 12))

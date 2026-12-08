@@ -51,10 +51,29 @@ extension KeyboardViewController {
     func refreshSplitKeyboardIfNeeded() {
         guard !isCleanedUp else { return }
         let split = resolveSplitKeyboardState()
-        guard lastSplitKeyboardState != split else { return }
-        splitLogger.debug("[SPLIT] eligible=\(split.isEligible) manual=\(manualSplitKeyboard != nil) gap=\(split.geometry.map { "\($0.gapWidth)" } ?? "none") width=\(view.bounds.width)")
+        // The ergonomic layout experiment's shape follows the size and the setting the same way.
+        let ergonomicShape = resolveErgonomicShape()
+        if ergonomicShape == nil {
+            // Turned off: the next time it is on, the keys bend from the flat keyboard again.
+            ErgonomicKeyboardView.forgetShown()
+        }
+        guard lastSplitKeyboardState != split || lastErgonomicShape != ergonomicShape else { return }
+        splitLogger.debug("[SPLIT] eligible=\(split.isEligible) manual=\(manualSplitKeyboard != nil) gap=\(split.geometry.map { "\($0.gapWidth)" } ?? "none") width=\(view.bounds.width) ergonomic=\(String(describing: ergonomicShape))")
         lastSplitKeyboardState = split
+        lastErgonomicShape = ergonomicShape
         state.keyboardContext.notifyDisplayChange()
+    }
+
+    /// Ergonomic layout experiment (iOS only, not for upstream): the shape the letter page's keys
+    /// take at this size (`ErgonomicLayout.shape(for:keyboardWidth:screenSize:)`); nil while the
+    /// setting is off. Read live, like the split state.
+    func resolveErgonomicShape() -> ErgonomicLayout.Shape? {
+        let metrics = splitKeyboardMetrics
+        return ErgonomicLayout.shape(
+            for: keyboardSettings.ergonomicLayoutMode,
+            keyboardWidth: metrics.keyboardWidth,
+            screenSize: metrics.screenSize,
+        )
     }
 
     /// The callout's Split tap (`SplitKeyboardTrigger.nextToggleState`). On a screen that splits
