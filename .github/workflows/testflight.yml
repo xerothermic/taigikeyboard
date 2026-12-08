@@ -389,6 +389,12 @@ jobs:
           status=$?
           set -e
           grep -E '^(Test Case .*failed|Executed|\*\* TEST)|error:' "$RUNNER_TEMP/xctest.log" | tail -60 || true
+          if [ "$status" -ne 0 ]; then
+            echo "--- why the tests failed (filtered) ---"
+            grep -E 'Testing failed|crashed|Restarting after|timed out|failed|error' "$RUNNER_TEMP/xctest.log" | tail -40 || true
+            echo "--- last 60 lines of the test log ---"
+            tail -60 "$RUNNER_TEMP/xctest.log" || true
+          fi
           {
             echo "### iOS unit tests ($DEVICE)"
             echo
