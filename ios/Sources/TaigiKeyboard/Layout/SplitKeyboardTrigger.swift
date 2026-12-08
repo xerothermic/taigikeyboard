@@ -1,9 +1,13 @@
 // When the split keyboard turns on. Mirrors Android `SplitKeyboardPolicy.isSplitEligible` /
-// `resolveSplitSpec`: the keys split by themselves on a wide keyboard on a large screen. iOS gives
-// a keyboard extension no fold, hinge or posture state, so Android's vertical-fold case has no
-// iOS counterpart. Unlike Android, the callout's Split also forces a split on a screen that does
-// not split by itself (`ManualSplit`), for as long as the screen keeps its size; where even that
-// does not fit, the callout hides Split (`canOfferSplit(metrics:)`).
+// `resolveSplitSpec`: the keys split by themselves on a wide keyboard on a large screen. Android's
+// vertical-fold case is left out on purpose: Android reads the fold because it runs on many
+// foldable shapes; the one foldable iPhone so far (book-style, 466 × 678 pt outer screen, inner
+// screen 626 pt and up) is covered by the size rule below, and its crease sits in the middle of
+// the centred gap. iOS 27.1's `UIView.ReservedRegion` (`.division`) / `UIHingeInteraction` would
+// be the counterpart; revisit when there is more than one foldable iPhone. Unlike Android,
+// the callout's Split also forces a split on a screen that does not split by itself
+// (`ManualSplit`), for as long as the screen keeps its size; where even that does not fit, the
+// callout hides Split (`canOfferSplit(metrics:)`).
 
 import CoreGraphics
 
@@ -50,7 +54,11 @@ enum SplitKeyboardTrigger {
     /// Android's `MIN_SPLIT_CONTAINER_WIDTH_DP` and `LARGE_SCREEN_SW_DP` (600), points standing in
     /// for dp. Every iPhone so far is narrower than 600 pt in portrait and shorter in landscape,
     /// and so is the outer screen of a book-style foldable; its unfolded inner screen is not.
+    // CROSS-PLATFORM INVARIANT — mirrors Android SplitKeyboardLayout.kt
+    // SplitKeyboardPolicy.MIN_SPLIT_CONTAINER_WIDTH_DP (#1272). Drift causes silent divergence.
     static let minimumKeyboardWidth: CGFloat = 600
+    // CROSS-PLATFORM INVARIANT — mirrors Android SplitKeyboardLayout.kt
+    // SplitKeyboardPolicy.LARGE_SCREEN_SW_DP (#1272). Drift causes silent divergence.
     static let minimumScreenSmallestSide: CGFloat = 600
 
     /// Whether the window splits by itself: a keyboard at least 600 pt wide on a large screen
@@ -68,7 +76,8 @@ enum SplitKeyboardTrigger {
     }
 
     /// The manual split still in force for `metrics`, or nil: one-handed mode ends it, and so does
-    /// a new screen size (or a screen that now splits by itself).
+    /// a new screen size (or a screen that now splits by itself), and a keyboard that has turned
+    /// too narrow for the manual gap on the same screen (an iPad window resized under 424 pt).
     static func keptManualSplit(
         _ manualSplit: ManualSplit?,
         metrics: Metrics,
@@ -77,7 +86,8 @@ enum SplitKeyboardTrigger {
         guard let manualSplit,
               oneHandedMode == .off,
               manualSplit.screenSize == metrics.screenSize,
-              !isEligible(metrics)
+              !isEligible(metrics),
+              SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth) != nil
         else { return nil }
         return manualSplit
     }
@@ -102,8 +112,10 @@ enum SplitKeyboardTrigger {
             let geometry = isEnabled ? SplitKeyboardLayout.geometry(keyboardWidth: metrics.keyboardWidth) : nil
             return State(isEligible: true, canOfferSplit: true, geometry: geometry)
         }
-        guard keptManualSplit(manualSplit, metrics: metrics, oneHandedMode: oneHandedMode) != nil else { return unsplit }
-        return State(isEligible: false, canOfferSplit: true, geometry: SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth))
+        guard keptManualSplit(manualSplit, metrics: metrics, oneHandedMode: oneHandedMode) != nil,
+              let geometry = SplitKeyboardLayout.manualGeometry(keyboardWidth: metrics.keyboardWidth)
+        else { return unsplit }
+        return State(isEligible: false, canOfferSplit: offersSplit, geometry: geometry)
     }
 
     /// The callout's Split tap. Split keys turn whole; anything else (whole keys, or a one-handed

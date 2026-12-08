@@ -21,6 +21,9 @@ struct TaigiKeyboardView: View {
     let onTranslateToggle: () -> Void
     let onCandidateDisplayModeChange: (CandidateDisplayMode) -> Void
     var initialInputMode: InputMode?
+    /// Where the space bar reports its frame for the space-bar flick; nil where no flick is taken
+    /// (the theme preview). Used only while the setting is on.
+    var spaceFlickSurface: SpaceFlickSurface?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
     /// settings panel offers the Split Keyboard toggle only then.
     var isSplitEligible: Bool
@@ -32,9 +35,6 @@ struct TaigiKeyboardView: View {
     var isSplit: Bool
     /// The callout's Split tap (`KeyboardViewController.toggleSplitKeyboard()`).
     let onToggleSplitKeyboard: () -> Void
-    /// Where the space bar reports its frame for the space-bar flick; nil where no flick is taken
-    /// (the theme preview). Used only while the setting is on.
-    var spaceFlickSurface: SpaceFlickSurface?
     /// Where the letter keys report their frames for swipe typing; nil where no swipe is taken
     /// (the theme preview). Used only while the Swipe Typing setting is on.
     var swipeSurface: SwipeTypingSurface?
@@ -64,11 +64,11 @@ struct TaigiKeyboardView: View {
         onTranslateToggle: @escaping () -> Void,
         onCandidateDisplayModeChange: @escaping (CandidateDisplayMode) -> Void,
         initialInputMode: InputMode? = nil,
+        spaceFlickSurface: SpaceFlickSurface? = nil,
         isSplitEligible: Bool = false,
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
         onToggleSplitKeyboard: @escaping () -> Void = {},
-        spaceFlickSurface: SpaceFlickSurface? = nil,
         swipeSurface: SwipeTypingSurface? = nil,
     ) {
         self.settings = settings
@@ -84,11 +84,11 @@ struct TaigiKeyboardView: View {
         self.onTranslateToggle = onTranslateToggle
         self.onCandidateDisplayModeChange = onCandidateDisplayModeChange
         self.initialInputMode = initialInputMode
+        self.spaceFlickSurface = spaceFlickSurface
         self.isSplitEligible = isSplitEligible
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
-        self.spaceFlickSurface = spaceFlickSurface
         self.swipeSurface = swipeSurface
         _currentInputMode = State(initialValue: settings.inputMode)
     }
@@ -113,6 +113,16 @@ struct TaigiKeyboardView: View {
             text = ButtonTextProvider(keyboardContext: keyboardContext, settings: settings)
             image = ButtonImageProvider(keyboardContext: keyboardContext, controllerContext: controllerContext)
         }
+    }
+
+    /// The side the candidate bar, the expanded candidates, the one-handed callout and the side
+    /// panel dock to right now (`settings.oneHandedMode` is the side the key rows dock to): full
+    /// width under the emoji keyboard and the settings / layout / symbol panels, which are never
+    /// docked, so no bar sits beside an empty corner above a full-width surface.
+    private var effectiveOneHandedMode: OneHandedMode {
+        settings.oneHandedMode.effective(
+            isFullWidthSurfaceUp: keyboardContext.keyboardType == .emojis || panels.isFullWidthPanelOpen,
+        )
     }
 
     var body: some View {
@@ -149,11 +159,6 @@ struct TaigiKeyboardView: View {
         // gradient) owns the whole keyboard + candidate-bar surface and paints it itself.
         let useLiquidGlassBg = keyboardContext.isLiquidGlassEnabled && colors.background == nil
         let isTPSLayout = p.settings.keyboardLayoutType == .tps
-        // One-handed mode takes precedence over the split keyboard: the layout is whole while a
-        // side is docked (`SplitKeyboardTrigger.resolve`).
-        let oneHandedMode = settings.oneHandedMode
-        // The candidate bar docks with the keys; the emoji keyboard is not docked, so neither is it.
-        let candidateDockMode: OneHandedMode = keyboardContext.keyboardType == .emojis ? .off : oneHandedMode
 
         keyboardWithOverlays(
             p: p,
@@ -164,8 +169,6 @@ struct TaigiKeyboardView: View {
             candidateStyle: candidateStyle,
             candidateTheme: theme,
             isTPSLayout: isTPSLayout,
-            oneHandedMode: oneHandedMode,
-            candidateDockMode: candidateDockMode,
         )
         .candidateTheme(theme)
         .keyboardToolbarStyle(
@@ -255,8 +258,6 @@ struct TaigiKeyboardView: View {
         candidateStyle: CandidateView.Style,
         candidateTheme: CandidateTheme,
         isTPSLayout: Bool,
-        oneHandedMode: OneHandedMode,
-        candidateDockMode: OneHandedMode,
     ) -> some View {
         coreKeyboard(
             p: p,
@@ -266,8 +267,6 @@ struct TaigiKeyboardView: View {
             candidateDisplayMode: candidateDisplayMode,
             candidateStyle: candidateStyle,
             isTPSLayout: isTPSLayout,
-            oneHandedMode: oneHandedMode,
-            candidateDockMode: candidateDockMode,
         )
         .withKeyboardOverlays(
             panels: $panels,
@@ -294,11 +293,11 @@ struct TaigiKeyboardView: View {
             onOpenSettingsApp: { [unowned services] in
                 services.actionHandler.handle(.settings)
             },
-            oneHandedMode: oneHandedMode,
-            candidateDockMode: candidateDockMode,
+            oneHandedMode: settings.oneHandedMode,
             isSplitEligible: isSplitEligible,
             canSplitCurrentPage: canSplitCurrentPage,
             isSplitActive: canSplitCurrentPage && isSplit,
+            effectiveOneHandedMode: effectiveOneHandedMode,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
@@ -349,8 +348,6 @@ struct TaigiKeyboardView: View {
         candidateDisplayMode: CandidateDisplayMode,
         candidateStyle: CandidateView.Style,
         isTPSLayout: Bool,
-        oneHandedMode: OneHandedMode,
-        candidateDockMode: OneHandedMode,
     ) -> some View {
         // The space bar measures itself only while the flick is on: nil with the setting off.
         let activeFlickSurface = settings.isSpaceFlickEnabled ? spaceFlickSurface : nil
@@ -394,7 +391,8 @@ struct TaigiKeyboardView: View {
                 let swipeFrames = SwipeTypingKeyFrameReporter(
                     letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
                 )
-                if borderWidth > 0, params.item.action != .none {
+                if borderWidth > 0, params.item.action != .none,
+                   LayoutConverter.innerHitZoneCharacter(of: params.item.action) == nil {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
                     // The Outlined family's outline stays visible on both light and adaptive-dark
@@ -421,7 +419,7 @@ struct TaigiKeyboardView: View {
             toolbar: { params in
                 // Unified CandidateView; English mode passes in KeyboardKit's default view.
                 // One-handed: the bar (candidates and tool shortcuts alike) docks with the keys.
-                OneHandedDockLayout(mode: candidateDockMode) {
+                OneHandedDockLayout(mode: effectiveOneHandedMode) {
                     CandidateView(
                         suggestions: suggestions,
                         selectedCandidateIndex: selectedCandidateIndex,
@@ -484,6 +482,14 @@ struct TaigiKeyboardView: View {
             // the theme's shadow below would draw a key there.
             guard params.action != .none else { return params.standardStyle() }
             var style = params.standardStyle()
+            // A split row's inner hit zone types a key but shows nothing, pressed or not.
+            if LayoutConverter.innerHitZoneCharacter(of: params.action) != nil {
+                style.backgroundColor = .clear
+                style.background = .color(.clear)
+                style.foregroundColor = .clear
+                style.shadow = .noShadow
+                return style
+            }
             style.keyboardFont = p.font.buttonKeyboardFont(for: params.action)
             style.cornerRadius = p.settings.keyCornerRadius
 
@@ -533,7 +539,7 @@ struct TaigiKeyboardView: View {
         // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge; the
         // toolbar slot stays full width, so `OneHandedDockLayout` docks the candidate bar inside it.
         // API: View.keyboardDockEdge(_:).
-        .keyboardDockEdge(oneHandedMode.dockEdge)
+        .keyboardDockEdge(settings.oneHandedMode.dockEdge)
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,
@@ -545,8 +551,8 @@ struct TaigiKeyboardView: View {
             isPanelOpen: panels.isAnyOpen || expandState.isExpanded,
         ))
         .overlay {
-            if candidateDockMode != .off {
-                oneHandedSidePanel(mode: candidateDockMode)
+            if effectiveOneHandedMode != .off {
+                oneHandedSidePanel(mode: effectiveOneHandedMode)
             }
         }
     }

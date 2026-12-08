@@ -111,12 +111,12 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled, "English auto-correction is off until the user turns it on")
         XCTAssertFalse(settings.isEnglishNextWordEnabled, "English next words are off until the user turns them on")
         XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
+        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         // Hanji-first out of the box (USER 2026-09-18), on every platform.
@@ -272,11 +272,11 @@ final class SettingsKeyTests: XCTestCase {
         settings.inputMode = .poj
         settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
-        settings.isSplitKeyboardEnabled = false
         settings.isSpaceFlickEnabled = true
         settings.isEnglishAutocorrectEnabled = true
         settings.isSwipeTypingEnabled = true
         settings.isEnglishNextWordEnabled = true
+        settings.isSplitKeyboardEnabled = false
 
         // App UI display language (String descriptor).
         settings.displayLanguage = DisplayLanguage.tailo.tag
@@ -286,11 +286,11 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.inputMode, .tl)
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
-        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertFalse(settings.isSpaceFlickEnabled)
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled)
         XCTAssertFalse(settings.isSwipeTypingEnabled)
         XCTAssertFalse(settings.isEnglishNextWordEnabled)
+        XCTAssertTrue(settings.isSplitKeyboardEnabled)
         XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
