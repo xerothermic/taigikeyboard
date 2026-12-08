@@ -50,7 +50,7 @@ jobs:
     # GitHub's standard macOS runner (free on a public repository). macos-15-intel does not work:
     # its newest Xcode (26.3) is below the project's floor (26.6). Or the owner's own Mac:
     # runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
-    runs-on: macos-26
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 60
 
     env:
@@ -72,17 +72,16 @@ jobs:
           for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
             if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
           done
-          # Xcode 27.1 if present, else the newest versioned Xcode_*.app on the image, else Xcode.app.
-          newest="$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)"
-          for app in /Applications/Xcode_27.1.app /Applications/Xcode-27.1.app $newest /Applications/Xcode.app; do
-            if [ -d "$app/Contents/Developer" ]; then
-              echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
-              echo "Using $app"
-              exit 0
-            fi
+          # The newest Xcode in /Applications, whatever its file name (Xcode.app, Xcode_27.1.app, Xcode-26.6.app ...).
+          best=""; bestv=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
+            if [ -z "$bestv" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
           done
-          echo "::error::No Xcode found in /Applications."
-          exit 1
+          if [ -z "$best" ]; then echo "::error::No Xcode found in /Applications."; exit 1; fi
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $best ($bestv)"
 
       - name: Check required secrets
         env:
