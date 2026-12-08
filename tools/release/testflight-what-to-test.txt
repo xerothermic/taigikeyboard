@@ -1,0 +1,7 @@
+PR #1282: the candidate bar docks with the keys in one-handed mode (rebased on main with the split keyboard).
+- Long-press the toolbar keyboard button, pick Left, then Right: the candidate bar, its + tool shortcuts, the expanded candidates (tap the arrow) and the callout all sit over the docked keys, never over the side-panel column. Type a few words in each.
+- On a big phone (430-440 pt, e.g. Pro Max / Plus) in portrait: the long-press menu has 4 cells (Dismiss / Split / Left / Right). In Left-hand mode, open it with the app language set to Tai-lo, POJ and Hanji (and the GenYoMin font): no cell or label may be cut off at the left screen edge. Please screenshot this.
+- Tap Split from that menu: the keys split; pick Left again: one-handed wins.
+- Tap + on the tool shortcuts in Left and Right mode on a 375-402 pt phone (and on the bigger screens too): the + turns into x with a smooth rotation and the buttons slide in; tap x to collapse. All 9 buttons and the gear must be visible.
+- Open the emoji keyboard and the settings / layout / symbol panels in one-handed mode: the bar goes back to full width there.
+- Side panel: swap side and restore full width still work.
