@@ -1,0 +1,6 @@
+PR #1289: the keyboard keeps its height after a rotation on a foldable.
+- Inner screen of the Duo: open the keyboard in Notes and Messages, rotate portrait -> landscape -> portrait several times. The keyboard must stay full height (never a thin ~10 pt strip) without restarting the app.
+- Especially landscape -> portrait while the keyboard is up, and rotating while typing a word with candidates showing.
+- Fold and unfold with the keyboard up (outer <-> inner screen), then rotate again.
+- Switch to another keyboard and back, and leave/return to the app (keyboard re-shown): keys and candidate bar must appear, never an empty keyboard.
+- Check the same on a regular iPhone/iPad rotation for regressions.
