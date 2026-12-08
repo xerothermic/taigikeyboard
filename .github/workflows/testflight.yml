@@ -50,7 +50,7 @@ jobs:
     # GitHub's standard macOS runner (free on a public repository). macos-15-intel does not work:
     # its newest Xcode (26.3) is below the project's floor (26.6). Or the owner's own Mac:
     # runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
