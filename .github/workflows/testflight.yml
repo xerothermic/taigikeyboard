@@ -43,13 +43,14 @@ env:
   # First upload gets build number 1 + offset; raise it if App Store Connect
   # ever reports the number as already used.
   BUILD_NUMBER_OFFSET: '0'
-  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
 
 jobs:
   testflight:
     name: Archive & upload
-    # Standard (not -xlarge) GitHub-hosted runner: free on a public repository.
-    runs-on: xcode-27
+    # GitHub's standard macOS runner (free on a public repository). macos-15-intel does not work:
+    # its newest Xcode (26.3) is below the project's floor (26.6). Or the owner's own Mac:
+    # runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
@@ -62,6 +63,25 @@ jobs:
           # Full history: the What to Test step lists the commits not on main.
           fetch-depth: 0
           persist-credentials: false
+
+      # Xcode 27.1 where it is installed under that name, else the default /Applications/Xcode.app.
+      - name: Pick Xcode and tools
+        run: |
+          set -euo pipefail
+          # A runner service may start without the login shell's PATH: add rustup and Homebrew.
+          for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+          # The newest Xcode in /Applications, whatever its file name (Xcode.app, Xcode_27.1.app, Xcode-26.6.app ...).
+          best=""; bestv=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
+            if [ -z "$bestv" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
+          done
+          if [ -z "$best" ]; then echo "::error::No Xcode found in /Applications."; exit 1; fi
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $best ($bestv)"
 
       - name: Check required secrets
         env:
@@ -369,6 +389,12 @@ jobs:
           status=$?
           set -e
           grep -E '^(Test Case .*failed|Executed|\*\* TEST)|error:' "$RUNNER_TEMP/xctest.log" | tail -60 || true
+          if [ "$status" -ne 0 ]; then
+            echo "--- why the tests failed (filtered) ---"
+            grep -E 'Testing failed|crashed|Restarting after|timed out|failed|error' "$RUNNER_TEMP/xctest.log" | tail -40 || true
+            echo "--- last 60 lines of the test log ---"
+            tail -60 "$RUNNER_TEMP/xctest.log" || true
+          fi
           {
             echo "### iOS unit tests ($DEVICE)"
             echo
