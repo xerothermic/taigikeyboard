@@ -119,8 +119,11 @@ enum ErgonomicSwipe {
     /// moment keep stroke order), a key entered again right after itself counted once — the
     /// passed-key sequence the tracker gives for one finger (`SwipeTypingTracker.end()`).
     static func mergedEntries(_ strokes: [Stroke]) -> [KeyEntry] {
-        let all = strokes.enumerated().flatMap { strokeIndex, stroke in
-            stroke.entries.enumerated().map { (entry: $1, stroke: strokeIndex, index: $0) }
+        var all: [(entry: KeyEntry, stroke: Int, index: Int)] = []
+        for (strokeIndex, stroke) in strokes.enumerated() {
+            for (index, entry) in stroke.entries.enumerated() {
+                all.append((entry: entry, stroke: strokeIndex, index: index))
+            }
         }
         let sorted = all.sorted { lhs, rhs in
             if lhs.entry.time != rhs.entry.time { return lhs.entry.time < rhs.entry.time }
