@@ -128,6 +128,11 @@ enum ErgonomicLayout {
     /// Fan split: each half's turn, and the gap where `SplitKeyboardLayout` has none for the width.
     static let fanAngle: CGFloat = 10 * .pi / 180
     static let fanFallbackGapFraction: CGFloat = 0.08
+    /// Fan split: each half's room is this much wider than a split keyboard's half (its keys
+    /// that much wider), taken from the gap, which keeps at least `fanMinimumGap`. The height
+    /// cannot grow with it: at a fixed turn a wider half leaves a little less height (a few %).
+    static let fanGrowth: CGFloat = 1.12
+    static let fanMinimumGap: CGFloat = SplitKeyboardLayout.manualMinimumGapWidth
 
     /// One-hand arc: the share of the width the keys may take (the one-handed dock's 80%), the
     /// angle the rows sweep, the design height of the rows as a share of the key area's height and
@@ -297,12 +302,26 @@ enum ErgonomicLayout {
 
     // MARK: - Fan split
 
+    /// The split keyboard's gap for a key area `width` wide (or `fanFallbackGapFraction` of it
+    /// where the keyboard does not split).
+    static func fanSplitKeyboardGap(width: CGFloat) -> CGFloat {
+        SplitKeyboardLayout.geometry(keyboardWidth: width)?.gapWidth
+            ?? SplitKeyboardLayout.manualGeometry(keyboardWidth: width)?.gapWidth
+            ?? width * fanFallbackGapFraction
+    }
+
+    /// The fan's gap: the split keyboard's, narrowed so each half's room grows by `fanGrowth`,
+    /// but not under `fanMinimumGap` (never wider than the split keyboard's).
+    static func fanGap(width: CGFloat) -> CGFloat {
+        let splitGap = fanSplitKeyboardGap(width: width)
+        let grownHalf = ((width - splitGap) / 2 - edgeMargin) * fanGrowth + edgeMargin
+        return min(splitGap, max(width - 2 * grownHalf, fanMinimumGap))
+    }
+
     private static func fan(rows: [[Key]], size: CGSize) -> [Placement] {
         let width = size.width
         let height = size.height
-        let gap = SplitKeyboardLayout.geometry(keyboardWidth: width)?.gapWidth
-            ?? SplitKeyboardLayout.manualGeometry(keyboardWidth: width)?.gapWidth
-            ?? width * fanFallbackGapFraction
+        let gap = fanGap(width: width)
         let availableWidth = max(1, (width - gap) / 2 - edgeMargin)
         let availableHeight = max(1, height - 2 * edgeMargin)
 

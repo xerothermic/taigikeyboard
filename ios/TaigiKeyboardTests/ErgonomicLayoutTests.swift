@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
@@ -199,6 +200,107 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertTrue(rightIDs.isSuperset(of: ["y", "p", "g", "l", "v", "backspace", "space", "return"]))
         XCTAssertFalse(leftIDs.contains("y"))
         XCTAssertFalse(rightIDs.contains("t"))
+    }
+
+    func testFanSplit_growsEachHalfByFanGrowthFromTheGapAndKeepsTheHalvesApart() {
+        XCTAssertGreaterThanOrEqual(Layout.fanGrowth, 1.1)
+        XCTAssertLessThanOrEqual(Layout.fanGrowth, 1.15)
+        for size in Self.sizes {
+            let splitGap = Layout.fanSplitKeyboardGap(width: size.width)
+            let gap = Layout.fanGap(width: size.width)
+            XCTAssertLessThanOrEqual(gap, splitGap, "at \(size)")
+            XCTAssertGreaterThanOrEqual(gap, min(splitGap, Layout.fanMinimumGap), "at \(size)")
+            let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
+            let left = Layout.boundingBox(of: placements.filter { $0.angle > 0 })
+            let right = Layout.boundingBox(of: placements.filter { $0.angle < 0 })
+            // Each half's room: the split keyboard's half grown by fanGrowth, or up to the least gap.
+            let splitRoom = (size.width - splitGap) / 2 - Layout.edgeMargin
+            let room = (size.width - gap) / 2 - Layout.edgeMargin
+            let leastGapRoom = (size.width - min(splitGap, Layout.fanMinimumGap)) / 2 - Layout.edgeMargin
+            XCTAssertEqual(room, min(splitRoom * Layout.fanGrowth, leastGapRoom), accuracy: 0.001, "at \(size)")
+            // The halves stay in their rooms: apart by the gap and inside the key area.
+            XCTAssertLessThanOrEqual(left.maxX, Layout.edgeMargin + room + 0.5, "at \(size)")
+            XCTAssertGreaterThanOrEqual(right.minX, size.width - Layout.edgeMargin - room - 0.5, "at \(size)")
+            XCTAssertGreaterThanOrEqual(right.minX - left.maxX, gap - 1, "at \(size)")
+            XCTAssertGreaterThan(left.width, room * 0.85, "at \(size): the half fills its room")
+            XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(left.union(right)))
+        }
+        // The inner screen in landscape: the split keyboard's 290 pt gap left rooms of 299 pt.
+        XCTAssertEqual(Layout.fanSplitKeyboardGap(width: 890), 290, accuracy: 0.001)
+        XCTAssertEqual((890 - Layout.fanGap(width: 890)) / 2 - Layout.edgeMargin, 299 * Layout.fanGrowth, accuracy: 0.001)
+        // The inner screen in portrait: down to the least gap.
+        XCTAssertEqual(Layout.fanGap(width: 626), Layout.fanMinimumGap, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testFanSplit_drawsTheNumberAndSymbolPagesInTwoHalvesWithEveryKey() {
+        let context = KeyboardContext(settings: KeyboardSettings())
+        let service = CustomLayoutService()
+        for keyboardType in [Keyboard.KeyboardType.numeric, .symbolic] {
+            XCTAssertTrue(CustomLayoutService.isSplittable(keyboardType))
+            context.keyboardType = keyboardType
+            let entries = ErgonomicKeyboardView.entries(from: service.keyboardLayout(for: context).itemRows)
+            let rows = entries.map { row in row.map { Key(id: $0.id, width: $0.width) } }
+            XCTAssertFalse(rows.isEmpty, "\(keyboardType)")
+            for size in Self.sizes[2...] {
+                let placements = Layout.layout(rows: rows, size: size, shape: .fanSplit).placements
+                XCTAssertEqual(Set(placements.map(\.keyID)), Set(rows.flatMap { $0.map(\.id) }), "\(keyboardType) at \(size)")
+                for row in 0 ..< rows.count {
+                    let keys = placements.filter { $0.row == row }
+                    XCTAssertTrue(keys.contains { $0.angle > 0 }, "\(keyboardType) row \(row): left half")
+                    XCTAssertTrue(keys.contains { $0.angle < 0 }, "\(keyboardType) row \(row): right half")
+                }
+                let bounds = Layout.boundingBox(of: placements)
+                XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(bounds))
+                for (index, first) in placements.enumerated() {
+                    for second in placements[(index + 1)...] {
+                        XCTAssertFalse(Self.overlaps(first, second), "\(keyboardType): \(first.id) overlaps \(second.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - One-handed callout
+
+    func testOneHandedCallout_fanSplitHidesSplitAndHighlightsNoSide() {
+        for mode in [OneHandedMode.off, .left, .right] {
+            let cells = OneHandedModeCallout.cells(
+                showsSplit: true,
+                isSplitActive: false,
+                currentMode: mode,
+                ergonomicShape: .fanSplit,
+            )
+            XCTAssertFalse(cells.showsSplit)
+            XCTAssertNil(cells.selectedSide)
+        }
+    }
+
+    func testOneHandedCallout_withoutTheFanSplitShowsSplitOnAWideKeyboardAndTheSide() {
+        // 424 pt: the narrowest keyboard a split is offered on.
+        let metrics = SplitKeyboardTrigger.Metrics(keyboardWidth: 424, screenSize: CGSize(width: 424, height: 900))
+        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: metrics))
+        let cells = OneHandedModeCallout.cells(
+            showsSplit: SplitKeyboardTrigger.canOfferSplit(metrics: metrics),
+            isSplitActive: true,
+            currentMode: .off,
+            ergonomicShape: nil,
+        )
+        XCTAssertEqual(cells, OneHandedModeCallout.Cells(showsSplit: true, isSplitSelected: true, selectedSide: nil))
+        let docked = OneHandedModeCallout.cells(
+            showsSplit: true,
+            isSplitActive: false,
+            currentMode: .left,
+            ergonomicShape: nil,
+        )
+        XCTAssertEqual(docked.selectedSide, .left)
+        XCTAssertTrue(docked.showsSplit)
+        // The one-hand arc and the smile keep the cells as before.
+        for shape in [Layout.Shape.oneHandArc, .smile] {
+            let cells = OneHandedModeCallout.cells(showsSplit: true, isSplitActive: false, currentMode: .right, ergonomicShape: shape)
+            XCTAssertTrue(cells.showsSplit)
+            XCTAssertEqual(cells.selectedSide, .right)
+        }
     }
 
     // MARK: - One-hand arc

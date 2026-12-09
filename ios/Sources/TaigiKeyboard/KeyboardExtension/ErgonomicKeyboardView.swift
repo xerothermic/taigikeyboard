@@ -1,4 +1,4 @@
-// Ergonomic layout EXPERIMENT (iOS only, not for upstream): draws the letter page's keys where
+// Ergonomic layout EXPERIMENT (iOS only, not for upstream): draws the letter, number and symbol pages' keys where
 // `ErgonomicLayout` places them (smile, fan split, one-hand arc), turned and animated, over the
 // KeyboardKit rows that `TaigiKeyboardView` hides meanwhile. Same keys, actions and labels as the
 // KeyboardKit rows; every touch goes to the keyboard's action handler through

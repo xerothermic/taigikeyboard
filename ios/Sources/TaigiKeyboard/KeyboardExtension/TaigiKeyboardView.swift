@@ -250,13 +250,19 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// The ergonomic layout experiment draws the letter page's keys (`ErgonomicKeyboardView`) in
-    /// place of the KeyboardKit rows, which stay laid out but hidden. The setting is read live as
-    /// well, so turning it off hides the keys before the controller's re-render arrives.
+    /// The ergonomic layout experiment draws the letter, number and symbol pages' keys
+    /// (`ErgonomicKeyboardView`) in place of the KeyboardKit rows, which stay laid out but hidden.
+    /// The setting is read live as well, so turning it off hides the keys before the controller's
+    /// re-render arrives.
     private var showsErgonomicKeys: Bool {
         ergonomicShape != nil
             && settings.ergonomicLayoutMode != .off
-            && keyboardContext.keyboardType == .alphabetic
+            && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
+    /// The ergonomic shape the keys are drawn in now; nil while the KeyboardKit rows are shown.
+    private var shownErgonomicShape: ErgonomicLayout.Shape? {
+        showsErgonomicKeys ? ergonomicShape : nil
     }
 
     /// Ergonomic layout experiment: the side the one-hand arc is docked to while it is shown — the
@@ -327,10 +333,16 @@ struct TaigiKeyboardView: View {
             isSplitEligible: isSplitEligible,
             canSplitCurrentPage: canSplitCurrentPage,
             isSplitActive: canSplitCurrentPage && isSplit,
+            ergonomicShape: shownErgonomicShape,
             effectiveOneHandedMode: effectiveOneHandedMode,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
-            onSelectOneHandedMode: { [keyboardContext] mode in
+            onSelectOneHandedMode: { [keyboardContext, shownErgonomicShape] mode in
                 panels.isOneHandedMenuExpanded = false
+                // The fan split ignores the one-handed side: a side picked over it turns the
+                // experiment off, so the keys dock to that side like ordinary one-handed mode.
+                if shownErgonomicShape == .fanSplit, mode != .off {
+                    SharedSettings.shared.ergonomicLayoutMode = .off
+                }
                 keyboardContext.selectOneHandedMode(mode)
             },
             onToggleSplitKeyboard: { [onToggleSplitKeyboard] in

@@ -223,11 +223,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         // before its settings sync arrives, and must not dock a split layout.
         let split = resolveSplitKeyboardState()
         lastSplitKeyboardState = split
-        // Ergonomic layout experiment: its keys take precedence over a split on the letter page,
-        // so that page's rows stay whole (the fan split splits them itself).
+        // Ergonomic layout experiment: its keys take precedence over a split on the letter,
+        // number and symbol pages, so their rows stay whole (the fan split splits them itself).
         let ergonomicShape = resolveErgonomicShape()
         lastErgonomicShape = ergonomicShape
-        let showsErgonomicKeys = ergonomicShape != nil && state.keyboardContext.keyboardType == .alphabetic
+        let showsErgonomicKeys = ergonomicShape != nil
+            && CustomLayoutService.isSplittable(state.keyboardContext.keyboardType)
         let layout = layoutService.keyboardLayout(
             for: state.keyboardContext,
             splitGapFraction: showsErgonomicKeys ? nil : split.geometry?.gapFraction,

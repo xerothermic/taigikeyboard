@@ -19,6 +19,8 @@ struct OneHandedModeCallout: View {
     let showsSplit: Bool
     /// The keys are split now, by themselves or by hand, with no side docked.
     let isSplitActive: Bool
+    /// Ergonomic layout experiment: the shape the keys are drawn in now; nil while it is off.
+    var ergonomicShape: ErgonomicLayout.Shape?
     /// The key long-press callout style (theme key fill + key text), so both callouts look alike.
     let style: KeyboardCalloutStyle
     let onSelectMode: (OneHandedMode) -> Void
@@ -38,6 +40,43 @@ struct OneHandedModeCallout: View {
     /// SF Symbol of the ergonomic layout cell.
     static let ergonomicSystemImageName = "scribble.variable"
 
+    /// The Split and Left / Right cells' state, by `cells(showsSplit:isSplitActive:currentMode:ergonomicShape:)`.
+    struct Cells: Equatable {
+        /// Whether the Split cell is shown, and whether it is highlighted.
+        var showsSplit: Bool
+        var isSplitSelected: Bool
+        /// The Left / Right cell highlighted; nil: neither.
+        var selectedSide: OneHandedMode?
+    }
+
+    /// Ergonomic layout experiment: the fan split is already split and takes the whole width, so
+    /// there it hides Split and highlights neither side (the stored one-handed side does not apply
+    /// to it). Otherwise Split as the caller offers it and the current side highlighted.
+    static func cells(
+        showsSplit: Bool,
+        isSplitActive: Bool,
+        currentMode: OneHandedMode,
+        ergonomicShape: ErgonomicLayout.Shape?,
+    ) -> Cells {
+        if ergonomicShape == .fanSplit {
+            return Cells(showsSplit: false, isSplitSelected: false, selectedSide: nil)
+        }
+        return Cells(
+            showsSplit: showsSplit,
+            isSplitSelected: showsSplit && isSplitActive,
+            selectedSide: currentMode == .off ? nil : currentMode,
+        )
+    }
+
+    private var cells: Cells {
+        Self.cells(
+            showsSplit: showsSplit,
+            isSplitActive: isSplitActive,
+            currentMode: currentMode,
+            ergonomicShape: ergonomicShape,
+        )
+    }
+
     var body: some View {
         HStack(spacing: 4) {
             cell(
@@ -46,11 +85,11 @@ struct OneHandedModeCallout: View {
                 isSelected: false,
                 action: onSelectDismiss,
             )
-            if showsSplit {
+            if cells.showsSplit {
                 cell(
                     systemName: Self.splitSystemImageName,
                     label: lang.string(.keyboardSplitKeyboard),
-                    isSelected: isSplitActive,
+                    isSelected: cells.isSplitSelected,
                     action: onToggleSplit,
                 )
             }
@@ -79,7 +118,7 @@ struct OneHandedModeCallout: View {
         cell(
             systemName: systemName,
             label: lang.string(labelKey),
-            isSelected: currentMode == mode,
+            isSelected: cells.selectedSide == mode,
             action: { onSelectMode(mode) },
         )
     }
