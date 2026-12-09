@@ -1,4 +1,4 @@
-Ergonomic layouts (experiment): swipe typing and the docked one-hand arc.
+Ergonomic layouts (experiment): shaping by F + H, bigger Fan split keys on every page, swipe typing and the docked one-hand arc.
 Turn on Settings > Swipe Typing, pick a layout with the keyboard button's long-press callout (Smile / Fan / Arc cell), and use Tâi-lô, POJ or English.
 - Swipe in Smile: swipe words across the curved rows, incl. the raised edge keys. A trail follows the finger; the word and its alternatives appear as with the normal keyboard. Taps still type and pop; Backspace still repeats; Shift twice is Caps Lock.
 - Swipe in Fan split: swipe a word with one thumb inside one half, and with one thumb across the gap to the other half.
@@ -6,3 +6,5 @@ Turn on Settings > Swipe Typing, pick a layout with the keyboard button's long-p
 - Swipe in One-hand arc: swipe words along the arcs.
 - One-hand arc docks like one-handed mode: keys and candidate bar on one side, the swap / restore buttons in the free side. Left hand / Right hand in the callout (or the chevron) flip the arc to the other thumb, with the spring animation; right hand by default. Restore turns the ergonomic layout off.
 - Quick taps right after a swipe must come after the swiped word, never be lost.
+- Shape by F + H (Smile or Fan split, letter page): hold F and H together for a moment - neither types, a badge shows the shape. Spread the two fingers apart: the smile bows deeper live, then the keys morph into the Fan split (light haptic tick). Pinch back: Fan to Smile, less curve, down to "Normal". Lift keeps the shape shown (Normal turns the experiment off); a still hold changes nothing. Taps and swipes with one finger, or F/H with another key, work as before.
+- Fan split: keys are a little bigger (smaller centre gap); 123 and #+= pages are fanned too. In the keyboard button's callout, Split is hidden and neither hand is highlighted; Left / Right hand there turns the experiment off and docks that side.
