@@ -190,12 +190,12 @@ final class ErgonomicLayoutTests: XCTestCase {
             for placement in uncurved {
                 XCTAssertEqual(abs(placement.angle), Layout.fanAngle, accuracy: 0.0001, "\(placement.id) at \(size)")
             }
-            // The halves sit in the bottom corners with room between them.
+            // The halves sit in the bottom corners with a narrow gap between them.
             let leftBounds = Layout.boundingBox(of: left)
             let rightBounds = Layout.boundingBox(of: right)
             XCTAssertLessThan(leftBounds.minX, 3)
             XCTAssertGreaterThan(rightBounds.maxX, size.width - 3)
-            XCTAssertGreaterThan(rightBounds.minX - leftBounds.maxX, 10, "at \(size)")
+            XCTAssertGreaterThanOrEqual(rightBounds.minX - leftBounds.maxX, Layout.fanInnerGap - 0.5, "at \(size)")
             XCTAssertGreaterThan(leftBounds.maxY, size.height - 6)
         }
     }
@@ -241,22 +241,21 @@ final class ErgonomicLayoutTests: XCTestCase {
         }
     }
 
-    func testFanSplit_keysStayNearlyAsTallAsNormalAndGrowWhereTheGapAllows() {
-        for size in Self.sizes {
+    func testFanSplit_keysAreMuchWiderThanBeforeAndKeepMostOfTheirHeight() {
+        // Q's width at each of `sizes` (default curvature) when each half was turned whole and
+        // kept the split keyboard's gap (at least 64 pt): the halves now reach in to the middle.
+        let oldWidths: [CGFloat] = [25.8, 28.4, 42.8, 60.7]
+        for (size, oldWidth) in zip(Self.sizes, oldWidths) {
             let fan = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
             let flat = Layout.layout(rows: Self.page, size: size, shape: .flat).placements
             let fanQ = fan.first { $0.id == "q" }!
             let flatQ = flat.first { $0.id == "q" }!
-            // A turned half loses some height to its turn; at least 80% of the normal keys'.
-            XCTAssertGreaterThan(fanQ.size.height, flatQ.size.height * 0.8, "at \(size)")
+            XCTAssertGreaterThanOrEqual(fanQ.size.width, oldWidth * 1.15, "at \(size)")
+            // Never wider than the normal keys (a half holds ~5 of a row's 10).
+            XCTAssertLessThanOrEqual(fanQ.size.width, flatQ.size.width, "at \(size)")
+            // The turned rows cost some height: at least 70% of the normal keys'.
+            XCTAssertGreaterThan(fanQ.size.height, flatQ.size.height * 0.7, "at \(size)")
         }
-        // The inner screen in landscape, where the gap has room to give: the letter keys are a
-        // quarter wider than the split keyboard's half would make them (5 letter keys and the
-        // 13% Shift to a half row).
-        let size = CGSize(width: 890, height: 320)
-        let q = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements.first { $0.id == "q" }!
-        let splitRoom = (size.width - Layout.fanSplitKeyboardGap(width: size.width)) / 2
-        XCTAssertGreaterThan(q.size.width, splitRoom / 6.3 * 1.15)
     }
 
     func testFanSplit_splitsRowsByTheSplitKeyboardRule() {
@@ -269,34 +268,34 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertFalse(rightIDs.contains("t"))
     }
 
-    func testFanSplit_growsEachHalfByFanGrowthFromTheGapAndKeepsTheHalvesApart() {
-        XCTAssertGreaterThanOrEqual(Layout.fanGrowth, 1.2)
-        XCTAssertLessThanOrEqual(Layout.fanGrowth, 1.3)
+    func testFanSplit_everyRowReachesInToTheNarrowMiddleGap() {
+        XCTAssertGreaterThanOrEqual(Layout.fanInnerGap, 6)
+        XCTAssertLessThanOrEqual(Layout.fanInnerGap, 12)
         for size in Self.sizes {
-            let splitGap = Layout.fanSplitKeyboardGap(width: size.width)
-            let gap = Layout.fanGap(width: size.width)
-            XCTAssertLessThanOrEqual(gap, splitGap, "at \(size)")
-            XCTAssertGreaterThanOrEqual(gap, min(splitGap, Layout.fanMinimumGap), "at \(size)")
-            let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
-            let left = Layout.boundingBox(of: placements.filter { $0.angle > 0 })
-            let right = Layout.boundingBox(of: placements.filter { $0.angle < 0 })
-            // Each half's room: the split keyboard's half grown by fanGrowth, or up to the least gap.
-            let splitRoom = (size.width - splitGap) / 2 - Layout.edgeMargin
-            let room = (size.width - gap) / 2 - Layout.edgeMargin
-            let leastGapRoom = (size.width - min(splitGap, Layout.fanMinimumGap)) / 2 - Layout.edgeMargin
-            XCTAssertEqual(room, min(splitRoom * Layout.fanGrowth, leastGapRoom), accuracy: 0.001, "at \(size)")
-            // The halves stay in their rooms: apart by the gap and inside the key area.
-            XCTAssertLessThanOrEqual(left.maxX, Layout.edgeMargin + room + 0.5, "at \(size)")
-            XCTAssertGreaterThanOrEqual(right.minX, size.width - Layout.edgeMargin - room - 0.5, "at \(size)")
-            XCTAssertGreaterThanOrEqual(right.minX - left.maxX, gap - 1, "at \(size)")
-            XCTAssertGreaterThan(left.width, room * 0.85, "at \(size): the half fills its room")
-            XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(left.union(right)))
+            for curvature: CGFloat in [0, 1, 2, 3] {
+                let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit, smileCurvature: curvature).placements
+                let leftKeys = placements.filter { $0.angle > 0 }
+                let rightKeys = placements.filter { $0.angle < 0 }
+                let left = Layout.boundingBox(of: leftKeys)
+                let right = Layout.boundingBox(of: rightKeys)
+                // Apart by the inner gap and no more; each half out to its edge, on screen.
+                let gap: CGFloat = right.minX - left.maxX
+                XCTAssertGreaterThanOrEqual(gap, Layout.fanInnerGap - 0.5, "\(curvature) at \(size)")
+                XCTAssertLessThanOrEqual(gap, Layout.fanInnerGap + 1, "\(curvature) at \(size)")
+                XCTAssertLessThan(left.minX, 3, "\(curvature) at \(size)")
+                XCTAssertGreaterThan(right.maxX, size.width - 3, "\(curvature) at \(size)")
+                XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(left.union(right)))
+                // The rows stack straight down: every row's inner key ends within half a letter
+                // key of the gap, the bottom one as well as the top one.
+                let letterWidth: CGFloat = placements.first { $0.id == "q" }!.size.width
+                for row in 0 ..< Self.page.count {
+                    let rowLeft = Layout.boundingBox(of: leftKeys.filter { $0.row == row })
+                    let rowRight = Layout.boundingBox(of: rightKeys.filter { $0.row == row })
+                    XCTAssertGreaterThan(rowLeft.maxX, left.maxX - letterWidth / 2, "row \(row), \(curvature) at \(size)")
+                    XCTAssertLessThan(rowRight.minX, right.minX + letterWidth / 2, "row \(row), \(curvature) at \(size)")
+                }
+            }
         }
-        // The inner screen in landscape: the split keyboard's 290 pt gap left rooms of 299 pt.
-        XCTAssertEqual(Layout.fanSplitKeyboardGap(width: 890), 290, accuracy: 0.001)
-        XCTAssertEqual((890 - Layout.fanGap(width: 890)) / 2 - Layout.edgeMargin, 299 * Layout.fanGrowth, accuracy: 0.001)
-        // The inner screen in portrait: down to the least gap.
-        XCTAssertEqual(Layout.fanGap(width: 626), Layout.fanMinimumGap, accuracy: 0.001)
     }
 
     @MainActor

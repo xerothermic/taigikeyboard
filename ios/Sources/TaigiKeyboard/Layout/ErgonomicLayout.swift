@@ -7,8 +7,8 @@
 // - Smile: whole rows bowed down in the middle (edges raised along a parabola), each key turned to
 //   the curve's tangent.
 // - Fan split: the rows split like the split keyboard (`SplitKeyboardLayout.halfRanges`), each half
-//   gently bowed like a small smile, turned about its bottom outer corner toward its thumb and
-//   pushed into its bottom corner.
+//   gently bowed like a small smile, its rows turned toward its thumb and stacked straight down
+//   from its bottom corner to a narrow gap in the middle.
 // - One-hand arc: every row on a circle around one thumb pivot below the docked side's bottom
 //   corner, top row outermost, keys at equal angle steps and turned to face the pivot.
 
@@ -187,14 +187,12 @@ enum ErgonomicLayout {
     /// Room kept at the sides for the turned edge keys' corners.
     static let smileSideMargin: CGFloat = 3
 
-    /// Fan split: each half's turn, and the gap where `SplitKeyboardLayout` has none for the width.
+    /// Fan split: each half's rows run at this angle toward its thumb.
     static let fanAngle: CGFloat = 10 * .pi / 180
-    static let fanFallbackGapFraction: CGFloat = 0.08
-    /// Fan split: each half's room is this much wider than a split keyboard's half (its keys
-    /// that much wider), taken from the gap, which keeps at least `fanMinimumGap`. The height
-    /// cannot grow with it: at a fixed turn a wider half leaves a little less height.
-    static let fanGrowth: CGFloat = 1.25
-    static let fanMinimumGap: CGFloat = SplitKeyboardLayout.manualMinimumGapWidth
+    /// Fan split: the room left between the two halves' inner keys. The halves reach in to it on
+    /// every row (their rows stack straight down, so the inner edges stand upright), and the keys
+    /// take the width that gives them.
+    static let fanInnerGap: CGFloat = 8
     /// Fan split: each half's rows bow like a gentle smile across the half, by this share of the
     /// smile's lift at the same curvature (the stored smile curvature, so the D + J vertical drag
     /// bows the fan too, up to `fanMaximumCurvature`, past which the wide keys of the bottom row
@@ -379,41 +377,14 @@ enum ErgonomicLayout {
 
     // MARK: - Fan split
 
-    /// The split keyboard's gap for a key area `width` wide (or `fanFallbackGapFraction` of it
-    /// where the keyboard does not split).
-    static func fanSplitKeyboardGap(width: CGFloat) -> CGFloat {
-        SplitKeyboardLayout.geometry(keyboardWidth: width)?.gapWidth
-            ?? SplitKeyboardLayout.manualGeometry(keyboardWidth: width)?.gapWidth
-            ?? width * fanFallbackGapFraction
-    }
-
-    /// The fan's gap: the split keyboard's, narrowed so each half's room grows by `fanGrowth`,
-    /// but not under `fanMinimumGap` (never wider than the split keyboard's).
-    static func fanGap(width: CGFloat) -> CGFloat {
-        let splitGap = fanSplitKeyboardGap(width: width)
-        let grownHalf = ((width - splitGap) / 2 - edgeMargin) * fanGrowth + edgeMargin
-        return min(splitGap, max(width - 2 * grownHalf, fanMinimumGap))
-    }
-
     private static func fan(rows: [[Key]], size: CGSize, curvature: CGFloat) -> [Placement] {
         let width = size.width
         let height = size.height
-        let gap = fanGap(width: width)
-        let availableWidth = max(1, (width - gap) / 2 - edgeMargin)
-        let availableHeight = max(1, height - 2 * edgeMargin)
-
-        // The flat half (halfWidth × halfHeight) whose turned bounding box is exactly the room
-        // available: w·cos + h·sin = W, h·cos + w·sin = H.
-        let cosine = cos(fanAngle)
-        let sine = sin(fanAngle)
-        let determinant = cosine * cosine - sine * sine
-        var halfWidth = (availableWidth * cosine - availableHeight * sine) / determinant
-        var halfHeight = (availableHeight * cosine - availableWidth * sine) / determinant
-        if halfWidth <= 1 || halfHeight <= 1 {
-            // Too little room for the exact solution: lay out smaller and let the fit scale.
-            halfWidth = availableWidth * 0.8
-            halfHeight = availableHeight * 0.8
-        }
+        // Each half's room: from its outer edge in to the middle gap, and the full height.
+        let availableWidth: CGFloat = max(1, (width - fanInnerGap) / 2 - edgeMargin)
+        let availableHeight: CGFloat = max(1, height - 2 * edgeMargin)
+        let cosine: CGFloat = cos(fanAngle)
+        let sine: CGFloat = sin(fanAngle)
 
         // Both halves of every row; the right half outer key first, so it lays out like the left.
         var leftRows: [[Key]] = []
@@ -435,62 +406,77 @@ enum ErgonomicLayout {
         )
         let leftWidths = Array(halves[..<rows.count])
         let rightWidths = Array(halves[rows.count...])
-        // Each half's gentle smile (`fanCurveFraction`), like `bowed` within the flat half: every
-        // row's edges rise by `lift` (the smile's rule on the half's width), and the sides keep
-        // room for the turned edge keys' corners.
-        let depth = min(fanMaximumCurvature, max(0, curvature)) * fanCurveFraction
-        let lift = min(smileMaximumLift, max(smileMinimumLift, halfWidth * smileLiftWidthFraction)) * depth
-        let sideMargin = smileSideMargin * min(1, 3 * depth)
-        let widestRow = max(1, halves.map { $0.reduce(0, +) }.max() ?? 1)
-        let letterWidth = max(1, halfWidth - 2 * sideMargin) / widestRow
-        let rowPitch = (halfHeight - lift) / CGFloat(rows.count)
-        let keyHeight = max(1, rowPitch - keyGap)
-        let halfCentre = halfWidth / 2
+        // Each half's gentle smile (`fanCurveFraction`), like `bowed` within the half: every row's
+        // edges rise by `lift` (the smile's rule on the half's width), and the sides keep room for
+        // the turned edge keys' corners.
+        let depth: CGFloat = min(fanMaximumCurvature, max(0, curvature)) * fanCurveFraction
+        let sideMargin: CGFloat = smileSideMargin * min(1, 3 * depth)
+        let widestRow: CGFloat = max(1, halves.map { $0.reduce(0, +) }.max() ?? 1)
+        let rowCount = CGFloat(rows.count)
 
-        // Turned about the bottom outer corner (0, halfHeight), clockwise for the left half.
-        func turned(_ point: CGPoint) -> CGPoint {
-            let dx = point.x
-            let dy = point.y - halfHeight
-            return CGPoint(x: dx * cosine - dy * sine, y: halfHeight + dx * sine + dy * cosine)
-        }
-        let halfCorners = [
-            CGPoint(x: 0, y: 0), CGPoint(x: halfWidth, y: 0),
-            CGPoint(x: 0, y: halfHeight), CGPoint(x: halfWidth, y: halfHeight),
-        ].map(turned)
-        let minX = halfCorners.map(\.x).min() ?? 0
-        let maxY = halfCorners.map(\.y).max() ?? halfHeight
-        let shiftX = edgeMargin - minX
-        let shiftY = height - edgeMargin - maxY
-
-        func half(_ halfRows: [[Key]], widths: [[CGFloat]], mirrored: Bool) -> [Placement] {
+        // One half laid out as the left one, its rows `halfWidth` long over `halfHeight`: each row
+        // turned by `fanAngle` about its outer end and bowed, the rows stacked straight down, so
+        // the half's inner edge stands upright and every row reaches in to the middle gap.
+        func half(_ halfRows: [[Key]], widths: [[CGFloat]], halfWidth: CGFloat, halfHeight: CGFloat) -> [Placement] {
+            let lift: CGFloat = min(smileMaximumLift, max(smileMinimumLift, halfWidth * smileLiftWidthFraction)) * depth
+            let letterWidth: CGFloat = max(1, halfWidth - 2 * sideMargin) / widestRow
+            let rowPitch: CGFloat = (halfHeight - lift) / rowCount
+            let halfCentre: CGFloat = max(1, halfWidth / 2)
+            // Rows stacked straight down lie rowPitch · cos apart across their turn (a little less
+            // where the curve turns them further).
+            let steepest: CGFloat = fanAngle + atan(2 * lift / halfCentre)
+            let keyHeight: CGFloat = max(1, rowPitch * cos(steepest) - keyGap)
             var placements: [Placement] = []
             for (rowIndex, row) in halfRows.enumerated() {
-                var x = sideMargin
-                let rowCenterY = lift + (CGFloat(rowIndex) + 0.5) * rowPitch
+                var x: CGFloat = sideMargin
+                let rowY: CGFloat = lift + (CGFloat(rowIndex) + 0.5) * rowPitch
                 for (keyIndex, key) in row.enumerated() {
-                    let keyWidth = widths[rowIndex][keyIndex] * letterWidth
-                    let flatX = x + keyWidth / 2
+                    let keyWidth: CGFloat = widths[rowIndex][keyIndex] * letterWidth
+                    let flatX: CGFloat = x + keyWidth / 2
                     x += keyWidth
                     // u runs -1 … 1 across the half; the half's edges highest, as in the smile.
-                    let u = (flatX - halfCentre) / max(1, halfCentre)
-                    let tilt = atan(-2 * lift * u / max(1, halfCentre))
-                    let point = turned(CGPoint(x: flatX, y: rowCenterY - lift * u * u))
-                    let centerX = point.x + shiftX
+                    let u: CGFloat = (flatX - halfCentre) / halfCentre
+                    let flatY: CGFloat = -lift * u * u
+                    let tilt: CGFloat = atan(-2 * lift * u / halfCentre)
                     placements.append(Placement(
                         id: key.id,
                         keyID: key.id.hasSuffix(repeatSuffix) ? String(key.id.dropLast(repeatSuffix.count)) : key.id,
                         row: rowIndex,
-                        center: CGPoint(x: mirrored ? width - centerX : centerX, y: point.y + shiftY),
+                        center: CGPoint(x: flatX * cosine - flatY * sine, y: rowY + flatX * sine + flatY * cosine),
                         size: CGSize(width: max(1, keyWidth - keyGap), height: keyHeight),
-                        angle: mirrored ? -(fanAngle + tilt) : fanAngle + tilt,
+                        angle: fanAngle + tilt,
                     ))
                 }
             }
             return placements
         }
 
-        let placements = half(leftRows, widths: leftWidths, mirrored: false)
-            + half(rightRows, widths: rightWidths, mirrored: true)
+        // Size the halves so their keys fill the room: start from the rows' run alone, then correct
+        // by what the turned keys measure (a few rounds settle well under a point).
+        var halfWidth: CGFloat = availableWidth / cosine
+        var halfHeight: CGFloat = max(1, availableHeight - halfWidth * sine)
+        for _ in 0 ..< 3 {
+            let trial = half(leftRows, widths: leftWidths, halfWidth: halfWidth, halfHeight: halfHeight)
+                + half(rightRows, widths: rightWidths, halfWidth: halfWidth, halfHeight: halfHeight)
+            let measured = boundingBox(of: trial)
+            let nextWidth: CGFloat = max(1, halfWidth + (availableWidth - measured.width) / cosine)
+            halfHeight = max(1, halfHeight + (availableHeight - measured.height) - (nextWidth - halfWidth) * sine)
+            halfWidth = nextWidth
+        }
+        let left = half(leftRows, widths: leftWidths, halfWidth: halfWidth, halfHeight: halfHeight)
+        let right = half(rightRows, widths: rightWidths, halfWidth: halfWidth, halfHeight: halfHeight)
+        // Into the bottom corners: the left half as laid out, the right one mirrored.
+        let bounds = boundingBox(of: left + right)
+        let shiftX: CGFloat = edgeMargin - bounds.minX
+        let shiftY: CGFloat = height - edgeMargin - bounds.maxY
+        func cornered(_ placement: Placement, mirrored: Bool) -> Placement {
+            var placement = placement
+            let x: CGFloat = placement.center.x + shiftX
+            placement.center = CGPoint(x: mirrored ? width - x : x, y: placement.center.y + shiftY)
+            placement.angle = mirrored ? -placement.angle : placement.angle
+            return placement
+        }
+        let placements = left.map { cornered($0, mirrored: false) } + right.map { cornered($0, mirrored: true) }
         return fitted(placements, into: CGRect(origin: .zero, size: size).insetBy(dx: edgeMargin, dy: edgeMargin))
     }
 
