@@ -286,7 +286,7 @@ final class ErgonomicTouchView: UIView {
         }
         let isInside = !cancelled
             && ErgonomicSwipe.distance(from: point, to: entry.placement) <= ErgonomicKeyboardView.releaseTolerance
-        let release = { [weak self] in
+        let release: () -> Void = { [weak self] in
             self?.handlers?.release(entry.placementID, entry.action, isInside)
         }
         if isSwipeOpen {
