@@ -30,7 +30,7 @@ struct SettingsTab: View {
     @State private var isEnglishAutocorrectEnabled: Bool
     @State private var isEnglishNextWordEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
-    @State private var ergonomicLayoutMode: ErgonomicLayoutMode
+    @State private var ergonomicShapeChoice: ErgonomicShapeChoice
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
     @Environment(\.openURL) private var openURL
@@ -78,7 +78,10 @@ struct SettingsTab: View {
         _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
         _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
-        _ergonomicLayoutMode = State(initialValue: settings.ergonomicLayoutMode)
+        _ergonomicShapeChoice = State(initialValue: ErgonomicShapeChoice.current(
+            mode: settings.ergonomicLayoutMode,
+            oneHandedMode: settings.oneHandedMode,
+        ))
     }
 
     var body: some View {
@@ -250,16 +253,22 @@ struct SettingsTab: View {
                     }
 
                     // Experiment (iOS only, not for upstream): English labels, no translations.
-                    Picker(selection: $ergonomicLayoutMode) {
-                        ForEach(ErgonomicLayoutMode.allCases, id: \.self) { mode in
-                            Text(verbatim: mode.displayName).tag(mode)
+                    // The same shapes and names as the keyboard button's callout, plus Auto.
+                    Picker(selection: $ergonomicShapeChoice) {
+                        ForEach(ErgonomicShapeChoice.allCases, id: \.self) { choice in
+                            Text(verbatim: choice.name).tag(choice)
                         }
                     } label: {
                         Text(verbatim: "Ergonomic layout (experiment)")
                     }
                     .pickerStyle(.navigationLink)
-                    .onChange(of: ergonomicLayoutMode) { _, newValue in
-                        settings.ergonomicLayoutMode = newValue
+                    .onChange(of: ergonomicShapeChoice) { _, newValue in
+                        guard newValue != ErgonomicShapeChoice.current(
+                            mode: settings.ergonomicLayoutMode,
+                            oneHandedMode: settings.oneHandedMode,
+                        ) else { return }
+                        settings.oneHandedMode = newValue.side
+                        settings.ergonomicLayoutMode = newValue.mode
                     }
 
                     Toggle(isOn: $toolbarAutoCollapse) {
@@ -486,7 +495,10 @@ struct SettingsTab: View {
         isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
-        ergonomicLayoutMode = settings.ergonomicLayoutMode
+        ergonomicShapeChoice = ErgonomicShapeChoice.current(
+            mode: settings.ergonomicLayoutMode,
+            oneHandedMode: settings.oneHandedMode,
+        )
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

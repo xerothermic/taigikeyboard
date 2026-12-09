@@ -31,22 +31,82 @@ enum ErgonomicLayoutMode: String, CaseIterable {
     /// English names: the experiment has no translations.
     var displayName: String {
         switch self {
-        case .off: "Off"
+        case .off: "Normal"
         case .smile: "Smile"
         case .fanSplit: "Fan split"
         case .oneHandArc: "One-hand arc"
         case .auto: "Auto"
         }
     }
+}
 
-    /// Short name for the keyboard's callout cell.
-    var shortName: String {
+/// The shapes offered by name, the same in the Settings picker, the keyboard button's callout
+/// (without Auto) and the F + H badge: a stored mode plus, for the one-hand arc, its hand (the
+/// one-handed side setting, which the arc follows).
+enum ErgonomicShapeChoice: CaseIterable, Hashable {
+    case normal
+    case smile
+    case fanSplit
+    case leftArc
+    case rightArc
+    case auto
+
+    /// The choices in the keyboard's callout: Auto resolves by size, so the keyboard offers
+    /// the shapes themselves.
+    static let keyboardChoices: [ErgonomicShapeChoice] = [.normal, .smile, .fanSplit, .leftArc, .rightArc]
+
+    var mode: ErgonomicLayoutMode {
         switch self {
-        case .off: "Ergo off"
-        case .smile: "Smile"
-        case .fanSplit: "Fan"
-        case .oneHandArc: "Arc"
-        case .auto: "Auto"
+        case .normal: .off
+        case .smile: .smile
+        case .fanSplit: .fanSplit
+        case .leftArc, .rightArc: .oneHandArc
+        case .auto: .auto
+        }
+    }
+
+    /// The one-handed side the choice stores: the arc's hand; `.off` for the others, so the
+    /// normal keyboard is not left docked to a side the arc set.
+    var side: OneHandedMode {
+        switch self {
+        case .leftArc: .left
+        case .rightArc: .right
+        case .normal, .smile, .fanSplit, .auto: .off
+        }
+    }
+
+    /// English names, like the rest of the experiment.
+    var name: String {
+        switch self {
+        case .normal: ErgonomicLayoutMode.off.displayName
+        case .smile: ErgonomicLayoutMode.smile.displayName
+        case .fanSplit: ErgonomicLayoutMode.fanSplit.displayName
+        case .leftArc: "Left arc"
+        case .rightArc: "Right arc"
+        case .auto: ErgonomicLayoutMode.auto.displayName
+        }
+    }
+
+    var systemImageName: String {
+        switch self {
+        case .normal: "keyboard"
+        case .smile: "face.smiling"
+        case .fanSplit: "hand.raised.fingers.spread"
+        case .leftArc: "arrow.turn.up.left"
+        case .rightArc: "arrow.turn.up.right"
+        case .auto: "wand.and.stars"
+        }
+    }
+
+    /// The choice the stored settings make (the arc's hand from the one-handed side, the
+    /// right hand while that is off).
+    static func current(mode: ErgonomicLayoutMode, oneHandedMode: OneHandedMode) -> ErgonomicShapeChoice {
+        switch mode {
+        case .off: .normal
+        case .smile: .smile
+        case .fanSplit: .fanSplit
+        case .oneHandArc: oneHandedMode == .left ? .leftArc : .rightArc
+        case .auto: .auto
         }
     }
 }
@@ -668,8 +728,7 @@ enum ErgonomicShaping {
     /// The badge shown while shaping: the shape a lift now would keep (English, like the
     /// experiment's other names).
     static func badge(forProgress progress: CGFloat) -> String {
-        let mode = mode(forProgress: progress)
-        return mode == .off ? "Normal" : mode.displayName
+        mode(forProgress: progress).displayName
     }
 
     /// Where the keys settle when the fingers lift: the fan, or the smile at its curvature.

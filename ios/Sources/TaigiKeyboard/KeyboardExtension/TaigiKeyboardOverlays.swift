@@ -38,6 +38,7 @@ extension View {
         onSelectOneHandedMode: @escaping (OneHandedMode) -> Void,
         onToggleSplitKeyboard: @escaping () -> Void,
         onSelectDismissKeyboard: @escaping () -> Void,
+        onSelectErgonomicShape: @escaping (ErgonomicShapeChoice) -> Void,
     ) -> some View {
         overlay(
             Group {
@@ -123,9 +124,10 @@ extension View {
                             onSelectMode: onSelectOneHandedMode,
                             onToggleSplit: onToggleSplitKeyboard,
                             onSelectDismiss: onSelectDismissKeyboard,
+                            onSelectShape: onSelectErgonomicShape,
                         )
                         .padding(.top, candidateTheme.height)
-                        .padding(.trailing, 8)
+                        .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }

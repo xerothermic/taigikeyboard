@@ -367,44 +367,78 @@ final class ErgonomicLayoutTests: XCTestCase {
 
     // MARK: - One-handed callout
 
-    func testOneHandedCallout_fanSplitHidesSplitAndHighlightsNoSide() {
-        for mode in [OneHandedMode.off, .left, .right] {
-            let cells = OneHandedModeCallout.cells(
-                showsSplit: true,
-                isSplitActive: false,
-                currentMode: mode,
-                ergonomicShape: .fanSplit,
-            )
-            XCTAssertFalse(cells.showsSplit)
-            XCTAssertNil(cells.selectedSide)
-        }
+    private typealias Callout = OneHandedModeCallout
+
+    private static func cells(_ rows: [[Callout.CellState]]) -> [Callout.Cell] {
+        rows.flatMap { $0.map(\.cell) }
     }
 
-    func testOneHandedCallout_withoutTheFanSplitShowsSplitOnAWideKeyboardAndTheSide() {
+    private static func selected(_ rows: [[Callout.CellState]]) -> [Callout.Cell] {
+        rows.flatMap { $0.filter(\.isSelected).map(\.cell) }
+    }
+
+    private static let shapeCells = ErgonomicShapeChoice.keyboardChoices.map { Callout.Cell.shape($0) }
+
+    func testOneHandedCallout_normalKeyboardOnAWideKeyboardOffersSplitHandsAndShapes() {
         // 424 pt: the narrowest keyboard a split is offered on.
         let metrics = SplitKeyboardTrigger.Metrics(keyboardWidth: 424, screenSize: CGSize(width: 424, height: 900))
-        XCTAssertTrue(SplitKeyboardTrigger.canOfferSplit(metrics: metrics))
-        let cells = OneHandedModeCallout.cells(
+        let rows = Callout.cellRows(
             showsSplit: SplitKeyboardTrigger.canOfferSplit(metrics: metrics),
-            isSplitActive: true,
+            isSplitActive: false,
             currentMode: .off,
             ergonomicShape: nil,
         )
-        XCTAssertEqual(cells, OneHandedModeCallout.Cells(showsSplit: true, isSplitSelected: true, selectedSide: nil))
-        let docked = OneHandedModeCallout.cells(
-            showsSplit: true,
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].map(\.cell), [.dismiss, .split, .hand(.left), .hand(.right)])
+        XCTAssertEqual(rows[1].map(\.cell), Self.shapeCells)
+        XCTAssertEqual(Self.selected(rows), [.shape(.normal)])
+    }
+
+    func testOneHandedCallout_narrowKeyboardHidesSplit() {
+        let metrics = SplitKeyboardTrigger.Metrics(keyboardWidth: 375, screenSize: CGSize(width: 375, height: 812))
+        let rows = Callout.cellRows(
+            showsSplit: SplitKeyboardTrigger.canOfferSplit(metrics: metrics),
             isSplitActive: false,
-            currentMode: .left,
+            currentMode: .off,
             ergonomicShape: nil,
         )
-        XCTAssertEqual(docked.selectedSide, .left)
-        XCTAssertTrue(docked.showsSplit)
-        // The one-hand arc and the smile keep the cells as before.
-        for shape in [Layout.Shape.oneHandArc, .smile] {
-            let cells = OneHandedModeCallout.cells(showsSplit: true, isSplitActive: false, currentMode: .right, ergonomicShape: shape)
-            XCTAssertTrue(cells.showsSplit)
-            XCTAssertEqual(cells.selectedSide, .right)
+        XCTAssertFalse(Self.cells(rows).contains(.split))
+        XCTAssertTrue(Self.cells(rows).contains(.hand(.left)))
+    }
+
+    func testOneHandedCallout_highlightsOnlyTheDockedHandOrTheSplit() {
+        let docked = Callout.cellRows(showsSplit: true, isSplitActive: false, currentMode: .left, ergonomicShape: nil)
+        XCTAssertEqual(Self.selected(docked), [.hand(.left)])
+        let split = Callout.cellRows(showsSplit: true, isSplitActive: true, currentMode: .off, ergonomicShape: nil)
+        XCTAssertEqual(Self.selected(split), [.split])
+    }
+
+    func testOneHandedCallout_ergonomicShapesHideSplitAndHandsAndHighlightTheirShape() {
+        let cases: [(Layout.Shape, OneHandedMode, ErgonomicShapeChoice)] = [
+            (.smile, .off, .smile),
+            (.fanSplit, .left, .fanSplit),
+            (.oneHandArc, .left, .leftArc),
+            (.oneHandArc, .right, .rightArc),
+            (.oneHandArc, .off, .rightArc),
+        ]
+        for (shape, side, choice) in cases {
+            let rows = Callout.cellRows(showsSplit: true, isSplitActive: true, currentMode: side, ergonomicShape: shape)
+            XCTAssertEqual(Self.cells(rows), [.dismiss] + Self.shapeCells, "\(shape) \(side)")
+            XCTAssertEqual(Self.selected(rows), [.shape(choice)], "\(shape) \(side)")
         }
+    }
+
+    func testShapeChoice_namesMatchTheModesAndTheBadge() {
+        XCTAssertEqual(ErgonomicShapeChoice.allCases.map(\.name), ["Normal", "Smile", "Fan split", "Left arc", "Right arc", "Auto"])
+        XCTAssertEqual(ErgonomicShapeChoice.keyboardChoices, [.normal, .smile, .fanSplit, .leftArc, .rightArc])
+        for choice in ErgonomicShapeChoice.allCases {
+            XCTAssertEqual(ErgonomicShapeChoice.current(mode: choice.mode, oneHandedMode: choice.side), choice)
+        }
+        XCTAssertEqual(ErgonomicShapeChoice.normal.name, ErgonomicShaping.badge(forProgress: 0))
+        XCTAssertEqual(ErgonomicShapeChoice.smile.name, ErgonomicShaping.badge(forProgress: 0.5))
+        XCTAssertEqual(ErgonomicShapeChoice.fanSplit.name, ErgonomicShaping.badge(forProgress: 2))
+        XCTAssertEqual(ErgonomicShapeChoice.leftArc.side, .left)
+        XCTAssertEqual(ErgonomicShapeChoice.fanSplit.side, .off)
     }
 
     // MARK: - One-hand arc

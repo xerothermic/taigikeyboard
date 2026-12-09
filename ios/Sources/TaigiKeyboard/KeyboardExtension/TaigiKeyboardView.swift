@@ -354,6 +354,11 @@ struct TaigiKeyboardView: View {
                 keyboardContext.selectDismissToolbarAction()
                 services.actionHandler.handle(.dismissKeyboard)
             },
+            onSelectErgonomicShape: { [keyboardContext] choice in
+                panels.isOneHandedMenuExpanded = false
+                Self.selectErgonomicShape(choice)
+                keyboardContext.notifyDisplayChange()
+            },
         )
         .onChange(of: expandState.isExpanded) { _, isExpanded in
             if isExpanded {
@@ -688,13 +693,26 @@ struct TaigiKeyboardView: View {
         }
     }
 
+    /// Ergonomic layout experiment: a shape picked in the callout (or the Settings picker): its
+    /// mode, and the arc's hand as the one-handed side (`.off` for the others, so the normal
+    /// keyboard is not left docked). Writes only changed values.
+    static func selectErgonomicShape(_ choice: ErgonomicShapeChoice) {
+        let settings = SharedSettings.shared
+        if settings.oneHandedMode != choice.side {
+            settings.oneHandedMode = choice.side
+        }
+        if settings.ergonomicLayoutMode != choice.mode {
+            settings.ergonomicLayoutMode = choice.mode
+        }
+    }
+
     /// Ergonomic layout experiment: stores where the F + H gesture settled (`ErgonomicShaping`):
     /// the flat keyboard turns the experiment off, the smile keeps its curvature, the fan its
     /// mode. The mode is written only when the shape changes, so Auto stays Auto otherwise.
     private static func storeShape(progress: CGFloat, shownShape: ErgonomicLayout.Shape) {
         let settings = SharedSettings.shared
         if ErgonomicShaping.isFlat(progress: progress) {
-            settings.ergonomicLayoutMode = .off
+            selectErgonomicShape(.normal)
         } else if ErgonomicShaping.isFan(progress: progress) {
             if shownShape != .fanSplit {
                 settings.ergonomicLayoutMode = .fanSplit

@@ -5,7 +5,8 @@ import KeyboardKit
 import SwiftUI
 
 /// Long-press callout of the toolbar keyboard button: Dismiss / Split / Left / Right (Dismiss /
-/// Left / Right where Split is hidden). The docked side, or Split while the keys are split, is
+/// Left / Right where Split is hidden), and in the ergonomic layout experiment a second row of
+/// shapes (`cellRows(showsSplit:isSplitActive:currentMode:ergonomicShape:)`). The docked side, or Split while the keys are split, is
 /// highlighted; Dismiss never is. No Normal item: a tap on the toolbar button or the side panel's
 /// restore button already returns to full width (or to the split keys, when Split is on). Mirrors Android `OneHandedMenuContent`, except that
 /// Split also shows where the keys do not split by themselves: there it forces a split for this
@@ -26,86 +27,79 @@ struct OneHandedModeCallout: View {
     let onSelectMode: (OneHandedMode) -> Void
     let onToggleSplit: () -> Void
     let onSelectDismiss: () -> Void
+    /// Ergonomic layout experiment: a shape cell was tapped.
+    var onSelectShape: (ErgonomicShapeChoice) -> Void = { _ in }
 
     /// SF Symbol of the Split cell: a rectangle in two halves.
     static let splitSystemImageName = "rectangle.split.2x1"
 
     @Environment(DisplayLanguageStore.self) private var lang
 
-    /// Ergonomic layout experiment (iOS only, not for upstream): the mode the cycling cell shows.
-    /// Read once when the callout opens; each tap writes the next mode to the shared settings,
-    /// which re-renders the keyboard (`TaigiKeyboardView` watches `UserDefaults`).
-    @State private var ergonomicMode = SharedSettings.shared.ergonomicLayoutMode
-
-    /// SF Symbol of the ergonomic layout cell.
-    static let ergonomicSystemImageName = "scribble.variable"
-
-    /// The Split and Left / Right cells' state, by `cells(showsSplit:isSplitActive:currentMode:ergonomicShape:)`.
-    struct Cells: Equatable {
-        /// Whether the Split cell is shown, and whether it is highlighted.
-        var showsSplit: Bool
-        var isSplitSelected: Bool
-        /// The Left / Right cell highlighted; nil: neither.
-        var selectedSide: OneHandedMode?
+    /// One cell of the callout.
+    enum Cell: Hashable {
+        case dismiss
+        case split
+        case hand(OneHandedMode)
+        /// Ergonomic layout experiment: one of `ErgonomicShapeChoice.keyboardChoices`.
+        case shape(ErgonomicShapeChoice)
     }
 
-    /// Ergonomic layout experiment: the fan split is already split and takes the whole width, so
-    /// there it hides Split and highlights neither side (the stored one-handed side does not apply
-    /// to it). Otherwise Split as the caller offers it and the current side highlighted.
-    static func cells(
+    struct CellState: Hashable {
+        var cell: Cell
+        var isSelected: Bool
+    }
+
+    /// The callout's rows: Dismiss, Split and the hands, then (experiment) the shapes. Only the
+    /// active choice is highlighted. Cells that could change nothing are hidden: Split where the
+    /// caller does not offer it (too narrow, a page that does not split) and, like the hands,
+    /// while an ergonomic shape is drawn (it takes the whole key area and ignores both; the arc's
+    /// hands are the Left arc / Right arc cells). The shapes always show, the active one
+    /// highlighted. Normal is the full-width keyboard: active with the experiment off, no hand
+    /// docked and no split.
+    static func cellRows(
         showsSplit: Bool,
         isSplitActive: Bool,
         currentMode: OneHandedMode,
         ergonomicShape: ErgonomicLayout.Shape?,
-    ) -> Cells {
-        if ergonomicShape == .fanSplit {
-            return Cells(showsSplit: false, isSplitSelected: false, selectedSide: nil)
+    ) -> [[CellState]] {
+        var top = [CellState(cell: .dismiss, isSelected: false)]
+        let activeShape: ErgonomicShapeChoice?
+        switch ergonomicShape {
+        case nil, .flat:
+            if showsSplit {
+                top.append(CellState(cell: .split, isSelected: isSplitActive))
+            }
+            top.append(CellState(cell: .hand(.left), isSelected: currentMode == .left))
+            top.append(CellState(cell: .hand(.right), isSelected: currentMode == .right))
+            activeShape = currentMode == .off && !(showsSplit && isSplitActive) ? .normal : nil
+        case .smile:
+            activeShape = .smile
+        case .fanSplit:
+            activeShape = .fanSplit
+        case .oneHandArc:
+            activeShape = currentMode == .left ? .leftArc : .rightArc
         }
-        return Cells(
-            showsSplit: showsSplit,
-            isSplitSelected: showsSplit && isSplitActive,
-            selectedSide: currentMode == .off ? nil : currentMode,
-        )
+        let shapes = ErgonomicShapeChoice.keyboardChoices.map {
+            CellState(cell: .shape($0), isSelected: $0 == activeShape)
+        }
+        return [top, shapes]
     }
 
-    private var cells: Cells {
-        Self.cells(
+    var body: some View {
+        let rows = Self.cellRows(
             showsSplit: showsSplit,
             isSplitActive: isSplitActive,
             currentMode: currentMode,
             ergonomicShape: ergonomicShape,
         )
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            cell(
-                systemName: KeyboardToolbarAction.dismiss.systemImageName,
-                label: lang.string(.keyboardDismissKeyboard),
-                isSelected: false,
-                action: onSelectDismiss,
-            )
-            if cells.showsSplit {
-                cell(
-                    systemName: Self.splitSystemImageName,
-                    label: lang.string(.keyboardSplitKeyboard),
-                    isSelected: cells.isSplitSelected,
-                    action: onToggleSplit,
-                )
+        VStack(alignment: .trailing, spacing: 4) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 4) {
+                    ForEach(row, id: \.cell) { state in
+                        view(for: state)
+                    }
+                }
             }
-            modeCell(.left, systemName: KeyboardToolbarAction.left.systemImageName, labelKey: .keyboardOneHandedLeft)
-            modeCell(.right, systemName: KeyboardToolbarAction.right.systemImageName, labelKey: .keyboardOneHandedRight)
-            // Experiment: English label, no translation. Cycles Off, Smile, Fan, Arc, Auto.
-            cell(
-                systemName: Self.ergonomicSystemImageName,
-                label: ergonomicMode.shortName,
-                isSelected: ergonomicMode != .off,
-                action: {
-                    let next = ergonomicMode.next
-                    ergonomicMode = next
-                    SharedSettings.shared.ergonomicLayoutMode = next
-                },
-            )
         }
         .padding(6)
         .background(style.backgroundColor, in: RoundedRectangle(cornerRadius: 12))
@@ -114,13 +108,41 @@ struct OneHandedModeCallout: View {
         .accessibilityLabel(lang.string(.keyboardOneHandedMode))
     }
 
-    private func modeCell(_ mode: OneHandedMode, systemName: String, labelKey: StringKey) -> some View {
-        cell(
-            systemName: systemName,
-            label: lang.string(labelKey),
-            isSelected: cells.selectedSide == mode,
-            action: { onSelectMode(mode) },
-        )
+    @ViewBuilder
+    private func view(for state: CellState) -> some View {
+        switch state.cell {
+        case .dismiss:
+            cell(
+                systemName: KeyboardToolbarAction.dismiss.systemImageName,
+                label: lang.string(.keyboardDismissKeyboard),
+                isSelected: false,
+                action: onSelectDismiss,
+            )
+        case .split:
+            cell(
+                systemName: Self.splitSystemImageName,
+                label: lang.string(.keyboardSplitKeyboard),
+                isSelected: state.isSelected,
+                action: onToggleSplit,
+            )
+        case let .hand(mode):
+            cell(
+                systemName: mode == .left
+                    ? KeyboardToolbarAction.left.systemImageName
+                    : KeyboardToolbarAction.right.systemImageName,
+                label: lang.string(mode == .left ? .keyboardOneHandedLeft : .keyboardOneHandedRight),
+                isSelected: state.isSelected,
+                action: { onSelectMode(mode) },
+            )
+        case let .shape(choice):
+            // Experiment: English labels, no translation.
+            cell(
+                systemName: choice.systemImageName,
+                label: choice.name,
+                isSelected: state.isSelected,
+                action: { onSelectShape(choice) },
+            )
+        }
     }
 
     private func cell(systemName: String, label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -132,10 +154,11 @@ struct OneHandedModeCallout: View {
                 Text(label)
                     .font(KeyboardFonts.globalFont(size: 12))
                     .lineLimit(1)
-                    .fixedSize()
+                    .minimumScaleFactor(0.6)
             }
             .foregroundColor(isSelected ? .white : style.foregroundColor)
-            .frame(minWidth: 56, minHeight: 56)
+            // Up to 60 pt wide, narrower (label shrinking) where five cells would not fit.
+            .frame(minWidth: 40, maxWidth: 60, minHeight: 52)
             .padding(.horizontal, 4)
             .background(
                 RoundedRectangle(cornerRadius: 8)
