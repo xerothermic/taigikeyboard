@@ -11,8 +11,10 @@ then creates or updates its en-US betaBuildLocalization. Never fails the job:
 any problem is logged as a warning and the script exits 0 (the workflow step
 is also continue-on-error).
 
-The text is the commit subjects on the branch that are not on the base branch
-(origin/main), newest first, without the "ci: retry" commits.
+The text starts with the branch's own test instructions when the branch has a
+tools/release/testflight-what-to-test.txt, followed by the commit subjects on
+the branch that are not on the base branch (origin/main), newest first, without
+the "ci: retry" commits.
 
 Env in:  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, MARKETING_VERSION,
          BUILD_NUMBER, BUNDLE_ID, GITHUB_REF_NAME, GITHUB_SHA,
@@ -26,6 +28,7 @@ import base64, json, os, subprocess, sys, time, urllib.error, urllib.parse, urll
 API = os.environ.get("ASC_API_BASE", "https://api.appstoreconnect.apple.com")
 LIMIT = 4000
 SKIPPED_PREFIXES = ("ci: retry",)
+WHAT_TO_TEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testflight-what-to-test.txt")
 
 
 def b64u(b):
@@ -88,8 +91,20 @@ def commit_subjects(base_ref):
     return [s for s in subjects if s and not s.startswith(SKIPPED_PREFIXES)]
 
 
-def build_notes(branch, sha, build, version, subjects):
-    lines = [f"Branch: {branch}", f"Commit: {sha[:7]}", f"Build: {version} ({build})", "", "Changes:"]
+def what_to_test():
+    """The branch's own test instructions, or "" when the branch has none."""
+    try:
+        with open(WHAT_TO_TEST, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def build_notes(branch, sha, build, version, subjects, instructions=""):
+    lines = [f"Branch: {branch}", f"Commit: {sha[:7]}", f"Build: {version} ({build})", ""]
+    if instructions:
+        lines += ["What to test:", instructions, ""]
+    lines += ["Changes:"]
     lines += [f"- {s}" for s in subjects] or ["- (no commits found)"]
     text = "\n".join(lines)
     return text if len(text) <= LIMIT else text[:LIMIT - 1].rstrip() + "…"
@@ -103,7 +118,7 @@ def main():
     poll, timeout = int(env.get("POLL_SECONDS", "30")), int(env.get("POLL_TIMEOUT", "1200"))
 
     notes = build_notes(env.get("GITHUB_REF_NAME", "?"), env.get("GITHUB_SHA", "?" * 7), build, version,
-                        commit_subjects(env.get("NOTES_BASE_REF", "origin/main")))
+                        commit_subjects(env.get("NOTES_BASE_REF", "origin/main")), what_to_test())
     print("Notes to set:\n" + notes + "\n")
 
     token = make_jwt(key_id, issuer, key_path)

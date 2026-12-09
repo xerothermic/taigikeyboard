@@ -1,0 +1,8 @@
+Ergonomic layouts (experiment): swipe typing and the docked one-hand arc.
+Turn on Settings > Swipe Typing, pick a layout with the keyboard button's long-press callout (Smile / Fan / Arc cell), and use Tâi-lô, POJ or English.
+- Swipe in Smile: swipe words across the curved rows, incl. the raised edge keys. A trail follows the finger; the word and its alternatives appear as with the normal keyboard. Taps still type and pop; Backspace still repeats; Shift twice is Caps Lock.
+- Swipe in Fan split: swipe a word with one thumb inside one half, and with one thumb across the gap to the other half.
+- Two-thumb swipe on Fan split: swipe one word with both thumbs at the same time (left thumb on its letters, right thumb on its letters) - it should come out as one word. Also left thumb swipes, lifts, right thumb starts within a moment - still one word. Two separate words need a short pause.
+- Swipe in One-hand arc: swipe words along the arcs.
+- One-hand arc docks like one-handed mode: keys and candidate bar on one side, the swap / restore buttons in the free side. Left hand / Right hand in the callout (or the chevron) flip the arc to the other thumb, with the spring animation; right hand by default. Restore turns the ergonomic layout off.
+- Quick taps right after a swipe must come after the swiped word, never be lost.
