@@ -263,6 +263,32 @@ final class ErgonomicLayoutTests: XCTestCase {
         }
     }
 
+    func testOneHandArc_leftAndRightHandsAreMirrorImages() {
+        for size in Self.sizes {
+            let right = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .right)
+            let left = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left)
+            XCTAssertEqual(right.placements.count, left.placements.count)
+            let leftByID = Dictionary(uniqueKeysWithValues: left.placements.map { ($0.id, $0) })
+            for placement in right.placements {
+                guard let mirror = leftByID[placement.id] else { return XCTFail("\(placement.id) missing on the left") }
+                XCTAssertEqual(mirror.center.x, size.width - placement.center.x, accuracy: 0.001, "\(placement.id)")
+                XCTAssertEqual(mirror.center.y, placement.center.y, accuracy: 0.001, "\(placement.id)")
+                XCTAssertEqual(mirror.size.width, placement.size.width, accuracy: 0.001)
+                XCTAssertEqual(mirror.size.height, placement.size.height, accuracy: 0.001)
+                XCTAssertEqual(mirror.angle, -placement.angle, accuracy: 0.0001, "\(placement.id)")
+                XCTAssertEqual(mirror.row, placement.row)
+            }
+            // The thumb's pivot is below the bottom corner on the hand's own side.
+            let rightPivot = right.pivot!
+            let leftPivot = left.pivot!
+            XCTAssertEqual(leftPivot.x, size.width - rightPivot.x, accuracy: 0.001)
+            XCTAssertEqual(leftPivot.y, rightPivot.y, accuracy: 0.001)
+            XCTAssertLessThan(leftPivot.x, 3)
+            XCTAssertGreaterThan(rightPivot.x, size.width - 3)
+            XCTAssertEqual(left.rowRadii, right.rowRadii)
+        }
+    }
+
     // MARK: - Setting
 
     func testShape_autoPicksByScreenAndKeyboardWidth() {
