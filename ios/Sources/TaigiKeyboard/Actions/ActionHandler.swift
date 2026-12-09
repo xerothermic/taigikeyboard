@@ -128,6 +128,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// key, so the character release it sends for the touch is swallowed, and long-press
     /// callouts stay away (`TaigiCallouts.isSwipeTypingActive`).
     private var isSwipeTypingActive = false
+    /// Ergonomic layout experiment: the latest character releases (what each typed and when, in
+    /// system uptime), so the D + J gesture can take back a key typed while its finger was held.
+    private var recentCharacterReleases: [(character: String, time: TimeInterval)] = []
     /// The swipe's touch has had its character release swallowed already.
     private var hasSwallowedSwipeTypingRelease = false
     /// Uptime until which one character release is still swallowed after the swipe's finger
@@ -380,6 +383,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
     func performRelease(of action: KeyboardAction) {
         var handled = false
+        if case let .character(character) = action {
+            recentCharacterReleases.append((character: character, time: ProcessInfo.processInfo.systemUptime))
+            if recentCharacterReleases.count > 4 {
+                recentCharacterReleases.removeFirst()
+            }
+        }
         // A key that writes moves the text on from the last swipe; the swipe paths set their
         // alternatives after their own releases.
         if !Self.keepsAutoSpaceArm(action) {
@@ -488,6 +497,29 @@ public class ActionHandler: StandardKeyboardActionHandler {
         case let .words(words):
             writeSwipedWords(words)
         }
+    }
+
+    /// Ergonomic layout experiment: the D + J gesture took over two held keys. What either typed
+    /// since `time` (a release that came before the hold was recognised) is taken back, the
+    /// newest first and only while the newest typed is one of `characters`: one Backspace each,
+    /// the Backspace key's own path, so the Taigi pre-edit loses the letter and English the
+    /// character. Returns how many were taken back.
+    @discardableResult
+    func takeBackCharacters(typedSince time: TimeInterval, in characters: Set<String>) -> Int {
+        var count = 0
+        while let last = recentCharacterReleases.last, last.time >= time, characters.contains(last.character) {
+            recentCharacterReleases.removeLast()
+            TraceContext.with(TraceId.next()) {
+                logger.debug("[INPUT] fn=takeBackCharacters count=\(count + 1)")
+                performInputEvent { _ = handleBackspaceAction() }
+                syncEnglishKeyboardCase()
+            }
+            count += 1
+        }
+        if count > 0 {
+            keyboardController?.performAutocomplete()
+        }
+        return count
     }
 
     /// A new touch went down: a release that arrives from here on is its own.

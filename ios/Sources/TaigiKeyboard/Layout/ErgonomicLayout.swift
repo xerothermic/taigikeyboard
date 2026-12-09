@@ -657,10 +657,28 @@ enum ErgonomicLayout {
 enum ErgonomicShaping {
     /// How long both keys are held before the gesture takes over (no key types then).
     static let holdDelay: TimeInterval = 0.25
-    /// The two keys held, by swipe letter: the left hand's and the right hand's.
+    /// The two keys held, by their role: the left hand's (D's place) and the right hand's (J's).
     static let triggerKeys: (left: String, right: String) = (left: "d", right: "j")
     /// `triggerKeys` as a set.
     static let keys: Set<String> = [triggerKeys.left, triggerKeys.right]
+    /// D's and J's places on a letter page: the 3rd and 7th typing key of the home row.
+    static let triggerKeyIndices: (left: Int, right: Int) = (left: 2, right: 6)
+
+    /// The keys in D's and J's places, by key id, to their role (`triggerKeys.left` / `.right`),
+    /// whatever they type: Tâi-lô, POJ and English QWERTY, the MOE and TPS layouts and custom
+    /// layouts alike. `typingRows` holds every row of the page (none dropped), each as its typing
+    /// keys' ids in order, without Shift, Backspace, the space bar or page keys. The home row is
+    /// the third from the bottom, above the Z row and the space bar's row. Empty when the page
+    /// has no such row with a 7th typing key.
+    static func triggerRoles(typingRows: [[String]]) -> [String: String] {
+        guard typingRows.count >= 3 else { return [:] }
+        let home = typingRows[typingRows.count - 3]
+        guard home.count > triggerKeyIndices.right else { return [:] }
+        let left = home[triggerKeyIndices.left]
+        let right = home[triggerKeyIndices.right]
+        guard left != right else { return [:] }
+        return [left: triggerKeys.left, right: triggerKeys.right]
+    }
     /// The smile's curvature range (multiples of its designed lift, 1 the default, 0 flat).
     static let minimumCurvature: CGFloat = 0
     static let maximumCurvature: CGFloat = 3

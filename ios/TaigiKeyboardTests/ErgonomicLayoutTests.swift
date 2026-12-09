@@ -1050,3 +1050,37 @@ final class ErgonomicLayoutTests: XCTestCase {
         return true
     }
 }
+
+// MARK: - D + J by position
+
+final class ErgonomicShapeTriggerRoleTests: XCTestCase {
+    private func roles(_ table: [[KeyDef]]) -> [String: String] {
+        let rows: [[String]] = table.map { row in row.compactMap(\.characterLabel) }
+        return ErgonomicShaping.triggerRoles(typingRows: rows)
+    }
+
+    private func expect(_ table: [[KeyDef]], left: String, right: String, _ name: String) {
+        let found: [String: String] = roles(table)
+        XCTAssertEqual(found, [left: ErgonomicShaping.triggerKeys.left, right: ErgonomicShaping.triggerKeys.right], name)
+    }
+
+    func testTriggerRoles_findTheKeysInDAndJPlacesOnEveryLetterLayout() {
+        expect(TaigiLayouts.Alphabetic.phahTaigi_iPhone, left: "d", right: "j", "PhahTaigi")
+        expect(TaigiLayouts.Alphabetic.phahTaigi_withGlobe, left: "d", right: "j", "PhahTaigi with globe")
+        expect(TaigiLayouts.Alphabetic.qwerty_TL_iPhone, left: "d", right: "j", "QWERTY TL")
+        expect(TaigiLayouts.Alphabetic.qwerty_POJ_iPhone, left: "d", right: "j", "QWERTY POJ")
+        expect(TaigiLayouts.Alphabetic.qwerty_English_iPhone, left: "d", right: "j", "QWERTY English")
+        expect(TaigiLayouts.Alphabetic.moe1_TL_iPhone, left: "d", right: "j", "MOE1 TL")
+        // Layouts with no D or J there still have the two keys under those fingers.
+        expect(TaigiLayouts.Alphabetic.moe2_TL_iPhone, left: "n", right: "u", "MOE2 TL")
+        expect(TaigiLayouts.Alphabetic.moe2_POJ_iPhone, left: "n", right: "u", "MOE2 POJ")
+        expect(TaigiLayouts.Alphabetic.tps_iPhone, left: "ㄎ", right: "ㄠ", "TPS")
+    }
+
+    func testTriggerRoles_needAHomeRowWithBothPlaces() {
+        XCTAssertEqual(ErgonomicShaping.triggerRoles(typingRows: []), [:])
+        XCTAssertEqual(ErgonomicShaping.triggerRoles(typingRows: [["a", "s", "d", "f", "g", "h", "j"], []]), [:])
+        XCTAssertEqual(ErgonomicShaping.triggerRoles(typingRows: [["a", "s", "d", "f", "g", "h"], [], []]), [:])
+        XCTAssertEqual(ErgonomicShaping.triggerRoles(typingRows: [["a", "s", "x", "f", "g", "h", "x"], [], []]), [:])
+    }
+}

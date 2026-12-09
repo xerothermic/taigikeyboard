@@ -421,6 +421,8 @@ struct TaigiKeyboardView: View {
         let activeFlickSurface = settings.isSpaceFlickEnabled ? spaceFlickSurface : nil
         // Swipe typing (experimental): nil while the setting is off, so the keys measure nothing.
         let activeSwipeSurface = settings.isSwipeTypingEnabled ? swipeSurface : nil
+        // The keys in D's and J's places for the D + J gesture, by what they type (any layout).
+        let shapeRoles = Self.shapeTriggerRoles(layout.itemRows)
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
             layout: layout,
@@ -464,7 +466,7 @@ struct TaigiKeyboardView: View {
                 let hidesKey = showsErgonomicKeys
                 let isUndrawn = hidesKey || showsShapingFromNormal
                 let shapeFrames = ErgonomicShapeKeyFrameReporter(
-                    letter: Self.swipeLetter(for: params.item.action).flatMap { ErgonomicShaping.keys.contains($0) ? $0 : nil },
+                    letter: Self.shapeTriggerRole(for: params.item.action, in: shapeRoles),
                 )
                 if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
@@ -620,6 +622,7 @@ struct TaigiKeyboardView: View {
         .modifier(ErgonomicShapeSessionHost(
             session: ergonomicShapeSession,
             isEligible: canShapeFromNormal && !(panels.isAnyOpen || expandState.isExpanded),
+            triggerCharacters: Set(Self.shapeTriggerRoles(layout.itemRows).keys),
         ))
         .overlay {
             if showsErgonomicKeys, let ergonomicShape {
@@ -808,6 +811,24 @@ struct TaigiKeyboardView: View {
             .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: layout.totalHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mode == .left ? .bottomTrailing : .bottomLeading)
         }
+    }
+
+    /// Ergonomic layout experiment: the D + J gesture's keys by position, not by letter (the
+    /// Taigi layouts type other letters there, or none: `ErgonomicShaping.triggerRoles`), keyed
+    /// by the character they type.
+    static func shapeTriggerRoles(_ itemRows: [[KeyboardLayoutItem]]) -> [String: String] {
+        ErgonomicShaping.triggerRoles(typingRows: itemRows.map { row in
+            row.compactMap { item -> String? in
+                if case let .character(character) = item.action { return character }
+                return nil
+            }
+        })
+    }
+
+    /// The D + J role (`ErgonomicShaping.triggerKeys`) of the key typing `action`, if any.
+    private static func shapeTriggerRole(for action: KeyboardAction, in roles: [String: String]) -> String? {
+        guard case let .character(character) = action else { return nil }
+        return roles[character]
     }
 
     /// The letter a key contributes to a swipe; nil for every key that is not a basic Latin letter.

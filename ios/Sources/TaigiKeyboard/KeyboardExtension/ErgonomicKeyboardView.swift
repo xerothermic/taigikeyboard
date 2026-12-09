@@ -114,6 +114,7 @@ struct ErgonomicKeyboardView: View {
                 ErgonomicTouchArea(
                     placements: result.placements,
                     actions: actions,
+                    shapeRoles: Self.shapeTriggerRoles(rows),
                     swipeSurface: swipeSurface,
                     isSwipeEnabled: isSwipeEnabled,
                     shapeSource: allowsShaping && hasSettled && external == nil
@@ -336,6 +337,17 @@ struct ErgonomicKeyboardView: View {
             }
         }
         return actions
+    }
+
+    /// The D + J gesture's keys, by entry id, to their role: the keys in D's and J's places
+    /// (`ErgonomicShaping.triggerRoles`), whatever the layout types there.
+    static func shapeTriggerRoles(_ rows: [[Entry]]) -> [String: String] {
+        ErgonomicShaping.triggerRoles(typingRows: rows.map { row in
+            row.compactMap { entry -> String? in
+                if case .character = entry.action { return entry.id }
+                return nil
+            }
+        })
     }
 
     /// The KeyboardKit rows as entries: every key but the empty `.none` items, ids by position

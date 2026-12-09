@@ -46,6 +46,8 @@ struct ErgonomicTouchHandlers {
 struct ErgonomicTouchArea: UIViewRepresentable {
     let placements: [ErgonomicLayout.Placement]
     let actions: [String: KeyboardAction]
+    /// The D + J gesture's keys, by key id, to their role (`ErgonomicShaping.triggerKeys`).
+    let shapeRoles: [String: String]
     /// The swipe surface while the Swipe Typing setting is on; nil: no swipe starts.
     let swipeSurface: SwipeTypingSurface?
     /// No panel covers the keys.
@@ -62,6 +64,7 @@ struct ErgonomicTouchArea: UIViewRepresentable {
         view.update(
             placements: placements,
             actions: actions,
+            shapeRoles: shapeRoles,
             swipeSurface: swipeSurface,
             isSwipeEnabled: isSwipeEnabled,
             shapeSource: shapeSource,
@@ -79,6 +82,8 @@ final class ErgonomicTouchView: UIView {
     private var actions: [String: KeyboardAction] = [:]
     /// Swipe letter of every letter key, by key id.
     private var letters: [String: String] = [:]
+    /// The D + J gesture's keys (by position, not letter), by key id, to their role.
+    private var shapeRoles: [String: String] = [:]
     private weak var swipeSurface: SwipeTypingSurface?
     private var isSwipeEnabled = false
     private var shapeSource: ErgonomicShapeGesture.Source?
@@ -149,6 +154,7 @@ final class ErgonomicTouchView: UIView {
     func update(
         placements: [ErgonomicLayout.Placement],
         actions: [String: KeyboardAction],
+        shapeRoles: [String: String],
         swipeSurface: SwipeTypingSurface?,
         isSwipeEnabled: Bool,
         shapeSource: ErgonomicShapeGesture.Source?,
@@ -157,6 +163,7 @@ final class ErgonomicTouchView: UIView {
         self.shapeSource = shapeSource
         self.placements = placements
         self.actions = actions
+        self.shapeRoles = shapeRoles
         self.swipeSurface = swipeSurface
         self.isSwipeEnabled = isSwipeEnabled
         self.handlers = handlers
@@ -346,7 +353,7 @@ final class ErgonomicTouchView: UIView {
     private func shapeHoldPair() -> [TrackedTouch]? {
         guard shapeSource != nil, shaping == nil, !isSwipeOpen, tracked.count == 2 else { return nil }
         let entries = Array(tracked.values)
-        let held = Set(entries.compactMap { letters[$0.placement.keyID] })
+        let held = Set(entries.compactMap { shapeRoles[$0.placement.keyID] })
         guard held == ErgonomicShaping.keys, entries.allSatisfy({ !$0.isSwiping && $0.tracker.phase != .swiping })
         else { return nil }
         return entries
@@ -391,8 +398,8 @@ final class ErgonomicTouchView: UIView {
     private func shapeFingers() -> (d: TrackedTouch, j: TrackedTouch)? {
         let fingers = tracked.values.filter(\.isShaping)
         let keys = ErgonomicShaping.triggerKeys
-        guard let d = fingers.first(where: { letters[$0.placement.keyID] == keys.left }),
-              let j = fingers.first(where: { letters[$0.placement.keyID] == keys.right })
+        guard let d = fingers.first(where: { shapeRoles[$0.placement.keyID] == keys.left }),
+              let j = fingers.first(where: { shapeRoles[$0.placement.keyID] == keys.right })
         else { return nil }
         return (d, j)
     }

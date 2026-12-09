@@ -2,10 +2,13 @@
 // normal keyboard (the experiment off). The normal keyboard stays KeyboardKit's own — long-press
 // accents, the space bar's cursor drag and flick, swipe typing — which the ergonomic view has
 // not all of, so it is not replaced. Instead a gesture recogniser that only watches (like
-// `SwipeTypingRecognizer`) sees D and J (`ErgonomicShaping.triggerKeys`) held together for `ErgonomicShaping.holdDelay`, both
-// still, on the whole (not split, not docked) letter page with no panel open. Then:
+// `SwipeTypingRecognizer`) sees the keys in D's and J's places (`ErgonomicShaping.triggerRoles`:
+// by position, so every input mode and letter layout has them, whatever they type) held together
+// for `ErgonomicShaping.holdDelay`, both still, on the whole (not split, not docked) letter page
+// with no panel open. Then:
 // - `ActionHandler.beginSwipeTyping()` keeps both keys from typing (KeyboardKit still sends their
-//   releases) and their long-press callouts away, until both fingers have lifted;
+//   releases) and their long-press callouts away, until both fingers have lifted; a key already
+//   typed while its finger was held is taken back (`ActionHandler.takeBackCharacters`);
 // - the keyboard view draws the ergonomic keys flat over the hidden KeyboardKit keys
 //   (`ErgonomicShapeSession.isActive`) and the two fingers shape them exactly as on the
 //   ergonomic keys (`ErgonomicShapeTracker`): up / down for the smile's curve, spread for the fan,
@@ -28,8 +31,11 @@ final class ErgonomicShapeSession: ObservableObject {
     /// Coordinate space `keyFrames` are in: the bounds of `anchorView`.
     static let coordinateSpaceName = "ergonomicShapeTrigger"
 
-    /// The touch areas of the D and J keys, by letter ("d", "j"); empty off the letter page.
+    /// The touch areas of the keys in D's and J's places, by role (`ErgonomicShaping.triggerKeys`);
+    /// empty off the letter page.
     var keyFrames: [String: CGRect] = [:]
+    /// What those two keys type in the layout shown.
+    var triggerCharacters: Set<String> = []
     /// The normal keyboard's whole letter page is shown with no panel over it: a gesture may start.
     var isEligible = false
     /// A view that fills the area `keyFrames` are measured in.
@@ -196,8 +202,13 @@ final class ErgonomicShapeTrigger {
         guard let handler = controller?.actionHandler, let dFinger = fingers[d], let jFinger = fingers[j],
               let anchor = session.anchorView
         else { return }
-        // Neither key types when its finger lifts, and no callout opens meanwhile.
+        // Neither key types when its finger lifts, and no callout opens meanwhile; one already
+        // typed while both were held comes back out of the text or the pre-edit.
         handler.beginSwipeTyping()
+        handler.takeBackCharacters(
+            typedSince: min(dFinger.downTime, jFinger.downTime),
+            in: session.triggerCharacters,
+        )
         isSuppressing = true
         shapingFingers = [d, j]
         let source = ErgonomicShapeGesture.Source.shaped(curve: 0, fan: 0)
@@ -315,7 +326,7 @@ private final class ErgonomicShapeTriggerRecognizer: UIGestureRecognizer {
 
 // MARK: - The D and J keys' frames
 
-/// The D and J keys' frames in `ErgonomicShapeSession.coordinateSpaceName`.
+/// The frames of the keys in D's and J's places in `ErgonomicShapeSession.coordinateSpaceName`.
 struct ErgonomicShapeKeyFrames: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
 
@@ -324,7 +335,7 @@ struct ErgonomicShapeKeyFrames: PreferenceKey {
     }
 }
 
-/// Publishes one key's frame; `letter` nil (not D or J) adds nothing.
+/// Publishes one key's frame under its role; `letter` nil (not in D's or J's place) adds nothing.
 struct ErgonomicShapeKeyFrameReporter: ViewModifier {
     let letter: String?
 
@@ -343,10 +354,11 @@ struct ErgonomicShapeKeyFrameReporter: ViewModifier {
 }
 
 /// Applied to the key area: defines the coordinate space, mounts the anchor view and copies the
-/// D and J frames and the eligibility into the session.
+/// D and J frames, what those keys type and the eligibility into the session.
 struct ErgonomicShapeSessionHost: ViewModifier {
     let session: ErgonomicShapeSession
     let isEligible: Bool
+    let triggerCharacters: Set<String>
 
     func body(content: Content) -> some View {
         content
@@ -357,6 +369,9 @@ struct ErgonomicShapeSessionHost: ViewModifier {
             }
             .onChange(of: isEligible, initial: true) { _, eligible in
                 session.isEligible = eligible
+            }
+            .onChange(of: triggerCharacters, initial: true) { _, characters in
+                session.triggerCharacters = characters
             }
     }
 }
