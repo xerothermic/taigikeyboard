@@ -764,6 +764,9 @@ enum ErgonomicShapeGesture {
 
     /// A finger that moved less than this stays put for the arc drags.
     static let stillFinger: CGFloat = ErgonomicShaping.deadZone
+    /// A spread locks before either finger moved `lockDistance` only when each finger made at
+    /// least this share of it (both moving, not one dragging while the other jitters).
+    static let spreadShare: CGFloat = 1.0 / 3
     /// How far the one moving finger goes outward before the keys start toward an arc.
     static let arcThreshold: CGFloat = ErgonomicShaping.lockDistance
     /// The drag beyond `arcThreshold`, as a share of the key area's width, that reaches the arc.
@@ -795,18 +798,23 @@ enum ErgonomicShapeGesture {
     }
 
     /// The gesture's kind from D's and J's moves since it took over (y grows downward): still
-    /// until a finger, or the fingers' horizontal distance, moved `lockDistance`; an arc when one
-    /// finger moved mostly outward along the row with the other within `stillFinger`; else
-    /// symmetric.
+    /// until a finger moved `lockDistance`, or both fingers moved apart or together by that much
+    /// between them (each its share, `spreadShare`); an arc when one finger itself moved
+    /// `lockDistance`, mostly outward along the row, with the other within `stillFinger`; else
+    /// symmetric. A spread of two short moves is never an arc, and one finger's drag with the
+    /// other's small jitter waits for that finger rather than locking as a spread.
     static func classify(dMove: CGVector, jMove: CGVector) -> Kind {
-        let dDistance = hypot(dMove.dx, dMove.dy)
-        let jDistance = hypot(jMove.dx, jMove.dy)
-        let spread = abs(jMove.dx - dMove.dx)
-        guard max(dDistance, jDistance, spread) >= ErgonomicShaping.lockDistance else { return .still }
-        if jDistance < stillFinger, dMove.dx < 0, -dMove.dx > abs(dMove.dy) {
+        let dDistance: CGFloat = hypot(dMove.dx, dMove.dy)
+        let jDistance: CGFloat = hypot(jMove.dx, jMove.dy)
+        let spread: CGFloat = abs(jMove.dx - dMove.dx)
+        let fingerMoved = max(dDistance, jDistance) >= ErgonomicShaping.lockDistance
+        let bothSpread = spread >= ErgonomicShaping.lockDistance
+            && min(abs(dMove.dx), abs(jMove.dx)) >= spread * spreadShare
+        guard fingerMoved || bothSpread else { return .still }
+        if fingerMoved, jDistance < stillFinger, dMove.dx < 0, -dMove.dx > abs(dMove.dy) {
             return .leftArc
         }
-        if dDistance < stillFinger, jMove.dx > 0, jMove.dx > abs(jMove.dy) {
+        if fingerMoved, dDistance < stillFinger, jMove.dx > 0, jMove.dx > abs(jMove.dy) {
             return .rightArc
         }
         return .symmetric

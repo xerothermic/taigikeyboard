@@ -552,7 +552,15 @@ final class ErgonomicLayoutTests: XCTestCase {
         // Before a finger moved lockDistance: undecided.
         XCTAssertEqual(Gesture.classify(dMove: still, jMove: still), .still)
         XCTAssertEqual(Gesture.classify(dMove: Self.move(-19, 0), jMove: still), .still)
-        XCTAssertEqual(Gesture.classify(dMove: Self.move(-10, -10), jMove: Self.move(10, -10)), .still)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-8, -8), jMove: Self.move(8, -8)), .still)
+        // One finger's drag with the other's small jitter waits for that finger to reach lockDistance.
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-19, 0), jMove: Self.move(1, 0)), .still)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-20, 0), jMove: Self.move(1, 0)), .leftArc)
+        // Both fingers apart or together by lockDistance between them: symmetric before either
+        // finger went that far, and never an arc though each finger alone stayed under stillFinger.
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-10, 0), jMove: Self.move(10, 0)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-10, -10), jMove: Self.move(10, -10)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(16, 0), jMove: Self.move(-16, 0)), .symmetric)
         // Both fingers up or down together: symmetric (the curve).
         XCTAssertEqual(Gesture.classify(dMove: Self.move(0, -30), jMove: Self.move(0, -30)), .symmetric)
         XCTAssertEqual(Gesture.classify(dMove: Self.move(2, 30), jMove: Self.move(-3, 30)), .symmetric)
