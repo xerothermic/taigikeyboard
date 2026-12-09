@@ -21,6 +21,11 @@ final class SwipeTypingSurface {
     /// A view that fills the area `keyFrames` are measured in, so a touch converts into the same
     /// coordinates (`UITouch.location(in:)`) whatever SwiftUI's hosting view does with safe areas.
     weak var anchorView: UIView?
+
+    /// Ergonomic layout experiment (iOS only, not for upstream): the swipe controller while it is
+    /// installed, so `ErgonomicKeyboardView`'s touch view can hand it its swipes. Weak: the
+    /// controller holds this surface.
+    weak var controller: SwipeTypingController?
 }
 
 /// Each letter key's frame in `SwipeTypingSurface.coordinateSpaceName` (pattern: `LayoutKeyGrid.KeyFrames`).

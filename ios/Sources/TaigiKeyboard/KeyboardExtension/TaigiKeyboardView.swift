@@ -126,9 +126,11 @@ struct TaigiKeyboardView: View {
     /// width under the emoji keyboard and the settings / layout / symbol panels, which are never
     /// docked, so no bar sits beside an empty corner above a full-width surface.
     private var effectiveOneHandedMode: OneHandedMode {
-        // The ergonomic keys take the whole key area instead of a docked one.
+        // The ergonomic keys take the whole key area instead of a docked one, except the
+        // one-hand arc, which docks like one-handed mode (and its candidate bar with it).
         if showsErgonomicKeys {
-            return .off
+            guard let arcSide = ergonomicArcSide else { return .off }
+            return arcSide.effective(isFullWidthSurfaceUp: panels.isFullWidthPanelOpen)
         }
         return settings.oneHandedMode.effective(
             isFullWidthSurfaceUp: keyboardContext.keyboardType == .emojis || panels.isFullWidthPanelOpen,
@@ -257,6 +259,14 @@ struct TaigiKeyboardView: View {
             && keyboardContext.keyboardType == .alphabetic
     }
 
+    /// Ergonomic layout experiment: the side the one-hand arc is docked to while it is shown — the
+    /// one-handed setting's side, the right hand while that is off; nil for every other shape.
+    /// The one-hand menu's Left / Right cells and the side panel's swap button flip it.
+    private var ergonomicArcSide: OneHandedMode? {
+        guard showsErgonomicKeys, ergonomicShape == .oneHandArc else { return nil }
+        return settings.oneHandedMode == .left ? .left : .right
+    }
+
     /// This page is one that splits and a Split tap can split this keyboard: the one-handed
     /// callout offers Split only then (Android `canSplitCurrentMode` asks for a window that splits
     /// by itself; iOS can also force a split on a keyboard of 424 pt and up).
@@ -312,7 +322,8 @@ struct TaigiKeyboardView: View {
             onOpenSettingsApp: { [unowned services] in
                 services.actionHandler.handle(.settings)
             },
-            oneHandedMode: settings.oneHandedMode,
+            // The one-hand arc shows its side as the docked one.
+            oneHandedMode: ergonomicArcSide ?? settings.oneHandedMode,
             isSplitEligible: isSplitEligible,
             canSplitCurrentPage: canSplitCurrentPage,
             isSplitActive: canSplitCurrentPage && isSplit,
@@ -561,7 +572,15 @@ struct TaigiKeyboardView: View {
         ))
         .overlay {
             if showsErgonomicKeys, let ergonomicShape {
-                ergonomicKeys(p: p, shape: ergonomicShape)
+                ZStack {
+                    ergonomicKeys(p: p, shape: ergonomicShape, isSwipeEnabled: activeSwipeSurface != nil
+                        && !(panels.isAnyOpen || expandState.isExpanded))
+                    // The one-hand arc leaves the other side free, like one-handed mode: the same
+                    // side panel sits there. On top, so its buttons take their touches.
+                    if let arcSide = ergonomicArcSide {
+                        ergonomicArcSidePanel(side: arcSide)
+                    }
+                }
             } else if effectiveOneHandedMode != .off {
                 oneHandedSidePanel(mode: effectiveOneHandedMode)
             }
@@ -593,7 +612,7 @@ struct TaigiKeyboardView: View {
     /// Ergonomic layout experiment: the letter keys drawn bent and turned over the key area
     /// (`layout.totalHeight` high at the bottom, like the one-handed side panel), touches sent to
     /// the action handler with the gestures a KeyboardKit key sends.
-    private func ergonomicKeys(p: RenderProviders, shape: ErgonomicLayout.Shape) -> some View {
+    private func ergonomicKeys(p: RenderProviders, shape: ErgonomicLayout.Shape, isSwipeEnabled: Bool) -> some View {
         let colors = p.settings.colorSettings
         let insets = layout.itemRows.first?.first?.edgeInsets ?? EdgeInsets()
         let style = ErgonomicKeyboardView.KeyStyle(
@@ -607,7 +626,7 @@ struct TaigiKeyboardView: View {
             ErgonomicKeyboardView(
                 rows: ErgonomicKeyboardView.entries(from: layout.itemRows),
                 shape: shape,
-                dockSide: settings.oneHandedMode == .left ? .left : .right,
+                dockSide: ergonomicArcSide == .left ? .left : .right,
                 style: style,
                 themedFill: { action, isPressed in
                     Self.themedKeyFill(for: action, colors: colors, isPressed: isPressed)
@@ -642,9 +661,30 @@ struct TaigiKeyboardView: View {
                         services.actionHandler.handle(action)
                     }
                 },
+                swipeSurface: settings.isSwipeTypingEnabled ? swipeSurface : nil,
+                isSwipeEnabled: isSwipeEnabled,
             )
             .frame(width: geo.size.width, height: layout.totalHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+
+    /// Ergonomic layout experiment: the one-handed side panel in the 20% the one-hand arc leaves
+    /// free. Its chevron flips the arc to the other hand (the one-handed setting's side, which
+    /// the arc follows; its keys swing over with the layout's spring); its restore button turns
+    /// the experiment off, back to the full-width keyboard.
+    private func ergonomicArcSidePanel(side: OneHandedMode) -> some View {
+        GeometryReader { geo in
+            OneHandedSidePanel(
+                mode: side,
+                onSwapSide: { keyboardContext.selectOneHandedMode(side.flipped) },
+                onRestore: {
+                    SharedSettings.shared.ergonomicLayoutMode = .off
+                    keyboardContext.notifyDisplayChange()
+                },
+            )
+            .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: layout.totalHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == .left ? .bottomTrailing : .bottomLeading)
         }
     }
 

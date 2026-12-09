@@ -39,6 +39,9 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     private var keyFramesAtTouchDown: [String: CGRect] = [:]
     /// `ActionHandler.beginSwipeTyping()` was called and its end is still owed.
     private var isSwipeOpen = false
+    /// The same for a swipe over the ergonomic layout experiment's keys, which the recogniser
+    /// (it sees those touches too, but tracks none of them) must leave alone.
+    private var isErgonomicSwipeOpen = false
 
     init(surface: SwipeTypingSurface, dependencies: Dependencies) {
         self.surface = surface
@@ -50,15 +53,23 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     func install(in view: UIView) {
         hostView = view
         view.addGestureRecognizer(recognizer)
+        surface.controller = self
         warmUpLexicon()
     }
 
     /// Stops watching and removes the trail; an open swipe ends without typing.
     func uninstall() {
         recognizer.view?.removeGestureRecognizer(recognizer)
+        if surface.controller === self {
+            surface.controller = nil
+        }
         trailView.removeFromSuperview()
         tracker.cancel()
         closeSwipe(.nothing)
+        if isErgonomicSwipeOpen {
+            isErgonomicSwipeOpen = false
+            dependencies.actionHandler()?.endSwipeTyping(.nothing)
+        }
         // Also when the action handler is already gone: the flag outlives every controller.
         TaigiCallouts.isSwipeTypingActive = false
     }
@@ -103,7 +114,9 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         // The swipe is over, but its finger is still down: the start key's release stays swallowed
         // until that finger lifts (`swipeTouchFinished`).
         tracker.cancel()
-        trailView.fadeOut()
+        if !isErgonomicSwipeOpen {
+            trailView.fadeOut()
+        }
     }
 
     func swipeTouchFinished(_ touch: UITouch, cancelled: Bool) {
@@ -113,7 +126,9 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
             track(touch.location(in: anchor), time: touch.timestamp, anchor: anchor)
         }
         let keys = tracker.end() ?? []
-        trailView.fadeOut()
+        if !isErgonomicSwipeOpen {
+            trailView.fadeOut()
+        }
         if !keys.isEmpty {
             record(keys)
         }
@@ -163,7 +178,15 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         // input callout could not be confirmed for the binary-only KeyboardKit 11.3.2; a guessed
         // name would break the build. Confirm it in Xcode, then hide the callout at this point.
 
-        guard let hostView else { return }
+        guard showTrail() else { return }
+        for sample in samples where sample.count >= 2 {
+            trailView.add(anchor.convert(CGPoint(x: sample[0], y: sample[1]), to: trailView))
+        }
+    }
+
+    /// Puts the trail on top of the keyboard and starts it empty; false without a host view.
+    private func showTrail() -> Bool {
+        guard let hostView else { return false }
         // KeyboardKit rebuilds the root view's subviews when it sets the keyboard view up again,
         // so the trail is put back, on top, at the start of every swipe.
         if trailView.superview !== hostView {
@@ -172,9 +195,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         }
         hostView.bringSubviewToFront(trailView)
         trailView.begin(color: dependencies.trailColor())
-        for sample in samples where sample.count >= 2 {
-            trailView.add(anchor.convert(CGPoint(x: sample[0], y: sample[1]), to: trailView))
-        }
+        return true
     }
 
     private func closeSwipe(_ result: SwipeTypingResult) {
@@ -220,5 +241,65 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
             SwipeTypingRecording(keys: recordedKeys, points: samples, result: keys.joined()),
             in: dependencies.recordingDirectory(),
         )
+    }
+}
+
+// MARK: - Ergonomic layout experiment
+
+/// Ergonomic layout EXPERIMENT (iOS only, not for upstream): `ErgonomicKeyboardView` draws its own
+/// keys and follows its own touches (`ErgonomicTouchView`), so the recogniser sees no key frames
+/// there (the surface reports a panel). It hands its swipes in here instead, and they are written
+/// through the same action handler, word list and decoder as a swipe over the KeyboardKit keys.
+extension SwipeTypingController {
+    /// Whether a swipe may start over the ergonomic keys now: an input mode with a word list
+    /// (Tâi-lô, Pe̍h-ōe-jī, English). The ergonomic keys are only ever the letter page, and the
+    /// view itself knows whether a panel is open.
+    var isErgonomicSwipeAllowed: Bool {
+        dependencies.lexiconKind() != nil
+    }
+
+    /// A finger went down on an ergonomic letter key: read the word list now if it is not yet,
+    /// and let no release owed to an earlier swipe swallow this touch's own.
+    func ergonomicTouchBegan() {
+        dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
+        warmUpLexicon()
+    }
+
+    /// The first finger of an ergonomic swipe became a swipe. Returns false when there is no
+    /// action handler to write to (the swipe is then dropped).
+    @discardableResult
+    func beginErgonomicSwipe() -> Bool {
+        guard !isErgonomicSwipeOpen else { return true }
+        guard let handler = dependencies.actionHandler() else { return false }
+        handler.beginSwipeTyping()
+        isErgonomicSwipeOpen = true
+        _ = showTrail()
+        return true
+    }
+
+    /// Extends the trail of finger `stroke` to `point`, given in `view`'s coordinates.
+    func addErgonomicTrailPoint(_ point: CGPoint, stroke: Int, in view: UIView) {
+        guard isErgonomicSwipeOpen, trailView.superview != nil else { return }
+        trailView.add(view.convert(point, to: trailView), stroke: stroke)
+    }
+
+    /// Every finger of an ergonomic swipe has lifted: decode the merged keys and path against
+    /// `frames` (the letter keys' turned centres) and write the result. With `cancelled` (the
+    /// system took the touches) nothing is written.
+    func endErgonomicSwipe(passedKeys: [String], path: [CGPoint], frames: [String: CGRect], cancelled: Bool) {
+        trailView.fadeOut()
+        guard isErgonomicSwipeOpen else { return }
+        isErgonomicSwipeOpen = false
+        let result: SwipeTypingResult = cancelled || passedKeys.count < 2
+            ? .nothing
+            : SwipeDecoder.result(
+                passedKeys: passedKeys,
+                path: path,
+                frames: frames,
+                lexicon: dependencies.lexiconKind().flatMap { lexicons.lexicon(for: $0) },
+            )
+        dependencies.actionHandler()?.endSwipeTyping(result)
+        // The ergonomic keys never send the swipe's start key a release, so none is owed.
+        dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
     }
 }

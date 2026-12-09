@@ -1,8 +1,9 @@
 // Ergonomic layout EXPERIMENT (iOS only, not for upstream): draws the letter page's keys where
 // `ErgonomicLayout` places them (smile, fan split, one-hand arc), turned and animated, over the
 // KeyboardKit rows that `TaigiKeyboardView` hides meanwhile. Same keys, actions and labels as the
-// KeyboardKit rows; every touch goes to the keyboard's action handler. No long-press callouts,
-// no swipe typing, no space-bar cursor drag or flick here.
+// KeyboardKit rows; every touch goes to the keyboard's action handler through
+// `ErgonomicTouchView`, which also turns drags across the letter keys into swipe typing (both
+// thumbs at once on the fan split). No long-press callouts, no space-bar cursor drag or flick here.
 
 import Foundation
 import KeyboardKit
@@ -36,6 +37,10 @@ struct ErgonomicKeyboardView: View {
     let themedFill: (KeyboardAction, Bool) -> Color?
     let label: (KeyboardAction) -> AnyView
     let onGesture: (Keyboard.Gesture, KeyboardAction) -> Void
+    /// The swipe surface while the Swipe Typing setting is on; nil: taps only.
+    var swipeSurface: SwipeTypingSurface?
+    /// No panel covers the keys, so a swipe may start.
+    var isSwipeEnabled = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressedID: String?
@@ -43,10 +48,16 @@ struct ErgonomicKeyboardView: View {
     @State private var lastRelease: (id: String, date: Date)?
     /// False until the keys have bent from the flat keyboard into `shape` once.
     @State private var hasSettled = ErgonomicKeyboardView.hasShownBefore
+    /// The side the keys are drawn on: the side they were last shown on until `dockSide` takes
+    /// over with the spring, so a switch of hands swings the one-hand arc over even when the
+    /// switch rebuilds this view.
+    @State private var drawnDockSide = ErgonomicKeyboardView.lastDockSide
 
     /// Kept across re-renders that rebuild this view (`notifyDisplayChange`), so only turning the
     /// experiment on (or the extension's first appearance) bends the keys from the flat keyboard.
     private static var hasShownBefore = false
+    /// The side the keys were last drawn on (kept across rebuilds, like `hasShownBefore`).
+    private static var lastDockSide: ErgonomicLayout.DockSide = .right
 
     static let pressedScale: CGFloat = 1.1
     static let springResponse: Double = 0.35
@@ -54,7 +65,7 @@ struct ErgonomicKeyboardView: View {
     static let repeatDelay: Duration = .milliseconds(500)
     static let repeatInterval: Duration = .milliseconds(100)
     static let doubleTapInterval: TimeInterval = 0.3
-    /// How far outside its key a lifted finger still counts as a tap.
+    /// How far outside its (turned) key a lifted finger still counts as a tap.
     static let releaseTolerance: CGFloat = 12
 
     private var spring: Animation? {
@@ -69,20 +80,39 @@ struct ErgonomicKeyboardView: View {
                 rows: rows.map { row in row.map { ErgonomicLayout.Key(id: $0.id, width: $0.width) } },
                 size: size,
                 shape: drawnShape,
-                dockSide: dockSide,
+                dockSide: drawnDockSide,
             )
             let actions = Self.actionsByID(rows)
             ZStack(alignment: .topLeading) {
-                // Takes every touch in the key area, so none reaches the hidden KeyboardKit rows.
-                Color.white.opacity(0.001)
                 ForEach(result.placements, id: \.id) { placement in
                     if let action = actions[placement.keyID] {
                         key(placement, action: action)
                     }
                 }
+                // On top of the keys: takes every touch in the key area, so none reaches the
+                // hidden KeyboardKit rows, and follows each finger on its own.
+                ErgonomicTouchArea(
+                    placements: result.placements,
+                    actions: actions,
+                    swipeSurface: swipeSurface,
+                    isSwipeEnabled: isSwipeEnabled,
+                    handlers: touchHandlers,
+                )
+                .frame(width: size.width, height: size.height)
+                // Above a pressed key too (`zIndex` 1).
+                .zIndex(2)
             }
             .frame(width: size.width, height: size.height)
-            .animation(spring, value: AnimationKey(shape: drawnShape, size: size, dockSide: dockSide))
+            .animation(spring, value: AnimationKey(shape: drawnShape, size: size, dockSide: drawnDockSide))
+        }
+        .onChange(of: dockSide, initial: true) { _, side in
+            Self.lastDockSide = side
+            guard drawnDockSide != side else { return }
+            if let spring {
+                withAnimation(spring) { drawnDockSide = side }
+            } else {
+                drawnDockSide = side
+            }
         }
         .onAppear {
             Self.hasShownBefore = true
@@ -130,26 +160,35 @@ struct ErgonomicKeyboardView: View {
         }
         .frame(width: width, height: height)
         .frame(width: placement.size.width, height: placement.size.height)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in press(placement.id, action: action) }
-                .onEnded { value in
-                    let area = CGRect(origin: .zero, size: placement.size)
-                        .insetBy(dx: -Self.releaseTolerance, dy: -Self.releaseTolerance)
-                    release(placement.id, action: action, isInside: area.contains(value.location))
-                },
-        )
         .scaleEffect(isPressed && !reduceMotion ? Self.pressedScale : 1)
         .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.6), value: isPressed)
         .rotationEffect(.radians(Double(placement.angle)))
         .position(placement.center)
         .zIndex(isPressed ? 1 : 0)
+        // Touches are `ErgonomicTouchView`'s.
+        .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isKeyboardKey)
+        .accessibilityAction {
+            onGesture(.release, action)
+            onGesture(.end, action)
+        }
     }
 
     // MARK: - Touches
+
+    /// `ErgonomicTouchView` follows the fingers; the keys' pressed look and gestures stay here.
+    private var touchHandlers: ErgonomicTouchHandlers {
+        ErgonomicTouchHandlers(
+            press: { id, action in press(id, action: action) },
+            release: { id, action, isInside in release(id, action: action, isInside: isInside) },
+            swipeStarted: { id in
+                if pressedID == id {
+                    pressedID = nil
+                }
+            },
+        )
+    }
 
     private func press(_ id: String, action: KeyboardAction) {
         guard pressedID != id else { return }
