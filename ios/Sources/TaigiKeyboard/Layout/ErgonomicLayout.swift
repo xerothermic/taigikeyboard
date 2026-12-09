@@ -12,6 +12,7 @@
 //   corner, top row outermost, keys at equal angle steps and turned to face the pivot.
 
 import CoreGraphics
+import Foundation
 
 /// The stored experiment setting. Raw values are the stored strings.
 enum ErgonomicLayoutMode: String, CaseIterable {
