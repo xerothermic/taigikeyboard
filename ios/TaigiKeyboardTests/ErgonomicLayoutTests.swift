@@ -261,6 +261,110 @@ final class ErgonomicLayoutTests: XCTestCase {
         }
     }
 
+    // MARK: - F + H shaping
+
+    func testShaping_mapsCurvatureAndProgressBothWays() {
+        typealias Shaping = ErgonomicShaping
+        XCTAssertEqual(Shaping.curvature(forProgress: 0), 0)
+        XCTAssertEqual(Shaping.curvature(forProgress: 1), Shaping.maximumCurvature)
+        XCTAssertEqual(Shaping.curvature(forProgress: 2), Shaping.maximumCurvature)
+        for curvature in [CGFloat(0), 0.5, 1, 2, 3] {
+            XCTAssertEqual(Shaping.curvature(forProgress: Shaping.progress(forCurvature: curvature)), curvature, accuracy: 0.0001)
+        }
+        XCTAssertEqual(Shaping.startProgress(shape: .smile, curvature: 1) ?? -1, 1 / 3, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.startProgress(shape: .fanSplit, curvature: 1), 2)
+        XCTAssertNil(Shaping.startProgress(shape: .oneHandArc, curvature: 1))
+        XCTAssertEqual(Shaping.morphFraction(forProgress: 0.7), 0)
+        XCTAssertEqual(Shaping.morphFraction(forProgress: 1.25), 0.25, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.morphFraction(forProgress: 2), 1)
+    }
+
+    func testShaping_spreadDeepensTheSmileAndReachesTheFanAfterAThirdOfTheWidth() {
+        typealias Shaping = ErgonomicShaping
+        let width: CGFloat = 626
+        let start = Shaping.startProgress(shape: .smile, curvature: 1)!
+        XCTAssertEqual(Shaping.progress(start: start, distanceChange: 0, width: width), start)
+        let little = Shaping.progress(start: start, distanceChange: 0.1 * width, width: width)
+        XCTAssertGreaterThan(little, start)
+        XCTAssertFalse(Shaping.isFan(progress: little))
+        // A still hold changes nothing.
+        XCTAssertEqual(Shaping.progress(start: start, distanceChange: Shaping.stillDistance, width: width), start)
+        XCTAssertEqual(Shaping.progress(start: 2, distanceChange: -Shaping.stillDistance, width: width), 2)
+        // About 37% of the width apart: the fan.
+        XCTAssertFalse(Shaping.isFan(progress: Shaping.progress(start: start, distanceChange: 0.34 * width, width: width)))
+        XCTAssertTrue(Shaping.isFan(progress: Shaping.progress(start: start, distanceChange: 0.39 * width, width: width)))
+        // Clamped to 0 … 2; pinching from the fan goes back to the smile, then flat.
+        XCTAssertEqual(Shaping.progress(start: start, distanceChange: width, width: width), 2)
+        XCTAssertFalse(Shaping.isFan(progress: Shaping.progress(start: 2, distanceChange: -0.2 * width, width: width)))
+        XCTAssertEqual(Shaping.progress(start: 2, distanceChange: -width, width: width), 0)
+        XCTAssertTrue(Shaping.isFlat(progress: 0))
+        XCTAssertEqual(Shaping.settledProgress(1.6), 2)
+        XCTAssertEqual(Shaping.settledProgress(1.4), 1)
+        XCTAssertEqual(Shaping.settledProgress(0.5), 0.5)
+        // The badge names the shape a lift would keep.
+        XCTAssertEqual(Shaping.mode(forProgress: 0), .off)
+        XCTAssertEqual(Shaping.badge(forProgress: 0), "Normal")
+        XCTAssertEqual(Shaping.mode(forProgress: 0.4), .smile)
+        XCTAssertEqual(Shaping.badge(forProgress: 1.4), "Smile")
+        XCTAssertEqual(Shaping.mode(forProgress: 1.5), .fanSplit)
+        XCTAssertEqual(Shaping.badge(forProgress: 2), "Fan split")
+    }
+
+    func testShaping_keysAreTheSmileAtItsCurvatureAndTheFanAtTheEnd() {
+        for size in Self.sizes {
+            for progress in [CGFloat(0), 1.0 / 3, 1] {
+                let smile = Layout.layout(
+                    rows: Self.page,
+                    size: size,
+                    shape: .smile,
+                    smileCurvature: ErgonomicShaping.curvature(forProgress: progress),
+                )
+                XCTAssertEqual(Layout.shaped(rows: Self.page, size: size, progress: progress), smile, "\(progress) at \(size)")
+            }
+            // The default curvature is the smile as designed.
+            XCTAssertEqual(
+                Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: 1),
+                Layout.layout(rows: Self.page, size: size, shape: .smile),
+            )
+            let fan = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
+            let end = Layout.shaped(rows: Self.page, size: size, progress: 2).placements
+            XCTAssertEqual(end.map(\.id), fan.map(\.id))
+            for (morphed, target) in zip(end, fan) {
+                XCTAssertEqual(morphed.center.x, target.center.x, accuracy: 0.001)
+                XCTAssertEqual(morphed.center.y, target.center.y, accuracy: 0.001)
+                XCTAssertEqual(morphed.angle, target.angle, accuracy: 0.0001)
+                XCTAssertEqual(morphed.size.width, target.size.width, accuracy: 0.001)
+            }
+            // Half way: every key between where the deepest smile and the fan draw it.
+            let deepest = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: ErgonomicShaping.maximumCurvature)
+                .placements
+            let bySmileID = Dictionary(uniqueKeysWithValues: deepest.map { ($0.id, $0) })
+            let half = Layout.shaped(rows: Self.page, size: size, progress: 1.5).placements
+            for (morphed, target) in zip(half, fan) {
+                let source = bySmileID[target.keyID]!
+                XCTAssertEqual(morphed.center.x, (source.center.x + target.center.x) / 2, accuracy: 0.001)
+                XCTAssertEqual(morphed.angle, (source.angle + target.angle) / 2, accuracy: 0.0001)
+            }
+        }
+    }
+
+    func testShaping_deeperSmileRaisesTheEdgesMore() {
+        let size = Self.sizes[2]
+        func rise(_ curvature: CGFloat) -> CGFloat {
+            let top = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: curvature)
+                .placements.filter { $0.row == 0 }.map(\.center.y)
+            return top.max()! - top.min()!
+        }
+        XCTAssertLessThan(rise(0), 0.01)
+        XCTAssertGreaterThan(rise(2), rise(1) + 3)
+        XCTAssertGreaterThan(rise(3), rise(2) + 3)
+        for curvature in [CGFloat(0), 3] {
+            let placements = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: curvature).placements
+            let bounds = Layout.boundingBox(of: placements)
+            XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(bounds))
+        }
+    }
+
     // MARK: - One-handed callout
 
     func testOneHandedCallout_fanSplitHidesSplitAndHighlightsNoSide() {

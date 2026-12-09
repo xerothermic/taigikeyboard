@@ -112,6 +112,9 @@ final class SharedSettings {
     private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
     /// Ergonomic layout experiment (iOS only, not for upstream): off until the user picks a shape.
     private static let ergonomicLayoutModeKey: SettingsKey<ErgonomicLayoutMode> = .rawRep("ergonomicLayoutMode", default: .off)
+    /// Ergonomic layout experiment: how deep the smile bows (`ErgonomicShaping`), set by the
+    /// F + H spread gesture; 1 is the smile as first designed.
+    private static let ergonomicSmileCurvatureKey: SettingsKey<CGFloat> = .cgFloat("ergonomicSmileCurvature", default: 1.0)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -641,6 +644,13 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.ergonomicLayoutModeKey) }
     }
 
+    /// Ergonomic layout experiment: the smile's depth, a multiple of its designed lift
+    /// (`ErgonomicShaping.minimumCurvature` … `maximumCurvature`).
+    var ergonomicSmileCurvature: CGFloat {
+        get { userDefaults.value(for: Self.ergonomicSmileCurvatureKey) }
+        set { userDefaults.set(newValue, for: Self.ergonomicSmileCurvatureKey) }
+    }
+
     // MARK: - Swipe typing
 
     /// Experimental swipe typing: a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī
@@ -1025,6 +1035,7 @@ final class SharedSettings {
         isEnglishNextWordEnabled = false
         isSplitKeyboardEnabled = true
         ergonomicLayoutMode = .off
+        ergonomicSmileCurvature = 1
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

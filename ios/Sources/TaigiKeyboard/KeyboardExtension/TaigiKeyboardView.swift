@@ -675,9 +675,35 @@ struct TaigiKeyboardView: View {
                 },
                 swipeSurface: settings.isSwipeTypingEnabled ? swipeSurface : nil,
                 isSwipeEnabled: isSwipeEnabled,
+                smileCurvature: SharedSettings.shared.ergonomicSmileCurvature,
+                allowsShaping: (shape == .smile || shape == .fanSplit)
+                    && keyboardContext.keyboardType == .alphabetic,
+                onShapeEnded: { [keyboardContext] progress in
+                    Self.storeShape(progress: progress, shownShape: shape)
+                    keyboardContext.notifyDisplayChange()
+                },
             )
             .frame(width: geo.size.width, height: layout.totalHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+
+    /// Ergonomic layout experiment: stores where the F + H gesture settled (`ErgonomicShaping`):
+    /// the flat keyboard turns the experiment off, the smile keeps its curvature, the fan its
+    /// mode. The mode is written only when the shape changes, so Auto stays Auto otherwise.
+    private static func storeShape(progress: CGFloat, shownShape: ErgonomicLayout.Shape) {
+        let settings = SharedSettings.shared
+        if ErgonomicShaping.isFlat(progress: progress) {
+            settings.ergonomicLayoutMode = .off
+        } else if ErgonomicShaping.isFan(progress: progress) {
+            if shownShape != .fanSplit {
+                settings.ergonomicLayoutMode = .fanSplit
+            }
+        } else {
+            settings.ergonomicSmileCurvature = ErgonomicShaping.curvature(forProgress: progress)
+            if shownShape != .smile {
+                settings.ergonomicLayoutMode = .smile
+            }
         }
     }
 

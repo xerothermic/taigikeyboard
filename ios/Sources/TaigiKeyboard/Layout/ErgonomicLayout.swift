@@ -177,11 +177,13 @@ enum ErgonomicLayout {
     // MARK: - Layout
 
     /// Every key's placement for `shape` in a key area of `size`. Empty rows are skipped.
+    /// `smileCurvature` multiplies the smile's lift (`ErgonomicShaping`); the other shapes ignore it.
     static func layout(
         rows: [[Key]],
         size: CGSize,
         shape: Shape,
         dockSide: DockSide = .right,
+        smileCurvature: CGFloat = 1,
     ) -> Result {
         let rows = rows.filter { !$0.isEmpty }
         guard !rows.isEmpty, size.width > 0, size.height > 0 else {
@@ -191,7 +193,11 @@ enum ErgonomicLayout {
         case .flat:
             return Result(placements: bowed(rows: rows, size: size, isCurved: false), pivot: nil, rowRadii: [])
         case .smile:
-            return Result(placements: bowed(rows: rows, size: size, isCurved: true), pivot: nil, rowRadii: [])
+            return Result(
+                placements: bowed(rows: rows, size: size, isCurved: true, curvature: smileCurvature),
+                pivot: nil,
+                rowRadii: [],
+            )
         case .fanSplit:
             return Result(placements: fan(rows: rows, size: size), pivot: nil, rowRadii: [])
         case .oneHandArc:
@@ -256,13 +262,14 @@ enum ErgonomicLayout {
 
     // MARK: - Smile (and the flat keyboard)
 
-    private static func bowed(rows: [[Key]], size: CGSize, isCurved: Bool) -> [Placement] {
+    private static func bowed(rows: [[Key]], size: CGSize, isCurved: Bool, curvature: CGFloat = 1) -> [Placement] {
         let width = size.width
         let height = size.height
+        let depth = max(0, curvature)
         let topLift = isCurved
-            ? min(smileMaximumLift, max(smileMinimumLift, width * smileLiftWidthFraction))
+            ? min(smileMaximumLift, max(smileMinimumLift, width * smileLiftWidthFraction)) * depth
             : 0
-        let liftStep = isCurved ? smileLiftStep : 0
+        let liftStep = isCurved ? smileLiftStep * depth : 0
         let sideMargin = isCurved ? smileSideMargin : 0
         let usableWidth = max(1, width - 2 * sideMargin)
         let rowPitch = (height - topLift) / CGFloat(rows.count)
@@ -404,6 +411,41 @@ enum ErgonomicLayout {
         let placements = half(leftRows, widths: leftWidths, mirrored: false)
             + half(rightRows, widths: rightWidths, mirrored: true)
         return fitted(placements, into: CGRect(origin: .zero, size: size).insetBy(dx: edgeMargin, dy: edgeMargin))
+    }
+
+    // MARK: - Smile to fan morph
+
+    /// The keys for a shaping gesture's `progress` (`ErgonomicShaping`): the smile at the
+    /// progress's curvature up to 1, then morphing into the fan split up to 2.
+    static func shaped(rows: [[Key]], size: CGSize, progress: CGFloat) -> Result {
+        let smile = layout(
+            rows: rows,
+            size: size,
+            shape: .smile,
+            smileCurvature: ErgonomicShaping.curvature(forProgress: progress),
+        )
+        let fraction = ErgonomicShaping.morphFraction(forProgress: progress)
+        guard fraction > 0 else { return smile }
+        let fan = layout(rows: rows, size: size, shape: .fanSplit)
+        return Result(placements: morph(from: smile.placements, to: fan.placements, fraction: fraction), pivot: nil, rowRadii: [])
+    }
+
+    /// `to`'s keys, each moved `fraction` (0 … 1) of the way from where `from` draws it (by id,
+    /// else by key id: a fan row's repeated key starts on its original) to where `to` does.
+    static func morph(from: [Placement], to: [Placement], fraction: CGFloat) -> [Placement] {
+        let t = min(1, max(0, fraction))
+        let sources = Dictionary(from.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat {
+            a + (b - a) * t
+        }
+        return to.map { target in
+            guard let source = sources[target.id] ?? sources[target.keyID] else { return target }
+            var placement = target
+            placement.center = CGPoint(x: mix(source.center.x, target.center.x), y: mix(source.center.y, target.center.y))
+            placement.size = CGSize(width: mix(source.size.width, target.size.width), height: mix(source.size.height, target.size.height))
+            placement.angle = mix(source.angle, target.angle)
+            return placement
+        }
     }
 
     // MARK: - One-hand arc
@@ -548,5 +590,90 @@ enum ErgonomicLayout {
             placement.size = CGSize(width: placement.size.width * scale, height: placement.size.height * scale)
             return placement
         }
+    }
+}
+
+/// Ergonomic layout experiment: the F + H shaping gesture. Hold F and H together for
+/// `holdDelay`, then spread the two fingers apart to bow the smile deeper and on into the fan
+/// split; bring them together to go back, down to the flat keyboard. One `progress` covers it:
+/// 0 flat, 0 … 1 the smile's curvature from 0 to `maximumCurvature`, 1 … 2 the morph from that
+/// smile into the fan. Ending at 0 turns the experiment off (the normal keyboard).
+enum ErgonomicShaping {
+    /// How long both keys are held before the gesture takes over (no key types then).
+    static let holdDelay: TimeInterval = 0.25
+    /// The swipe letters of the two keys held.
+    static let keys: Set<String> = ["f", "h"]
+    /// The smile's curvature range (multiples of its designed lift, 1 the default, 0 flat).
+    static let minimumCurvature: CGFloat = 0
+    static let maximumCurvature: CGFloat = 3
+    /// The spread, as a share of the key area's width, that takes the whole range (progress 0 to
+    /// 2): from the default smile (progress 1/3) the fan is reached after ~37% of the width.
+    static let fullSpreadFraction: CGFloat = 0.6
+    /// A change in the fingers' distance up to this is a still hold: lifting then changes nothing.
+    static let stillDistance: CGFloat = 12
+    /// From this progress on the gesture ends in the fan split.
+    static let fanProgress: CGFloat = 1.5
+
+    /// The progress of a smile at `curvature`.
+    static func progress(forCurvature curvature: CGFloat) -> CGFloat {
+        let clamped = min(maximumCurvature, max(minimumCurvature, curvature))
+        return (clamped - minimumCurvature) / (maximumCurvature - minimumCurvature)
+    }
+
+    /// The smile's curvature at `progress` (the most from 1 on).
+    static func curvature(forProgress progress: CGFloat) -> CGFloat {
+        minimumCurvature + min(1, max(0, progress)) * (maximumCurvature - minimumCurvature)
+    }
+
+    /// How far the smile has morphed into the fan at `progress`: 0 up to 1, 1 at 2.
+    static func morphFraction(forProgress progress: CGFloat) -> CGFloat {
+        min(1, max(0, progress - 1))
+    }
+
+    /// Where the gesture starts: the smile's progress, the fan's (2); nil for the other shapes.
+    static func startProgress(shape: ErgonomicLayout.Shape, curvature: CGFloat) -> CGFloat? {
+        switch shape {
+        case .smile: progress(forCurvature: curvature)
+        case .fanSplit: 2
+        case .flat, .oneHandArc: nil
+        }
+    }
+
+    /// The progress once the fingers' horizontal distance changed by `distanceChange` (positive:
+    /// apart) on a key area `width` wide.
+    static func progress(start: CGFloat, distanceChange: CGFloat, width: CGFloat) -> CGFloat {
+        let span = max(1, width * fullSpreadFraction)
+        let moved = abs(distanceChange) <= stillDistance
+            ? 0
+            : distanceChange - (distanceChange > 0 ? stillDistance : -stillDistance)
+        return min(2, max(0, start + 2 * moved / span))
+    }
+
+    /// Whether the gesture at `progress` ends in the fan split.
+    static func isFan(progress: CGFloat) -> Bool {
+        progress >= fanProgress
+    }
+
+    /// Whether the gesture at `progress` ends on the flat keyboard (the experiment off).
+    static func isFlat(progress: CGFloat) -> Bool {
+        progress <= 0
+    }
+
+    /// The mode the gesture at `progress` stores on lift.
+    static func mode(forProgress progress: CGFloat) -> ErgonomicLayoutMode {
+        if isFlat(progress: progress) { return .off }
+        return isFan(progress: progress) ? .fanSplit : .smile
+    }
+
+    /// The badge shown while shaping: the shape a lift now would keep (English, like the
+    /// experiment's other names).
+    static func badge(forProgress progress: CGFloat) -> String {
+        let mode = mode(forProgress: progress)
+        return mode == .off ? "Normal" : mode.displayName
+    }
+
+    /// Where the keys settle when the fingers lift: the fan, or the smile at its curvature.
+    static func settledProgress(_ progress: CGFloat) -> CGFloat {
+        isFan(progress: progress) ? 2 : min(1, max(0, progress))
     }
 }

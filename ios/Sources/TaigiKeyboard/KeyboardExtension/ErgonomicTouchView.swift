@@ -12,6 +12,11 @@
 // (`SwipeTypingController.endErgonomicSwipe`). A tap that ends while a swipe is open is typed
 // right after the swiped word.
 //
+// F + H held together (`ErgonomicShaping`): after `holdDelay` with neither lifted nor swiping, the
+// two fingers shape the keys instead of typing: spreading them apart bows the smile deeper and on
+// into the fan split, bringing them together goes back. A light haptic tick marks crossing into
+// the fan and back. On lift the view reports where it ended (`ErgonomicTouchHandlers.shapeEnded`).
+//
 // API: `UIView.isMultipleTouchEnabled`, `touchesBegan/Moved/Ended/Cancelled(_:with:)`,
 // `UIEvent.coalescedTouches(for:)` (also used by `SwipeTypingRecognizer`), `UIViewRepresentable`.
 
@@ -28,6 +33,10 @@ struct ErgonomicTouchHandlers {
     var release: (_ placementID: String, _ action: KeyboardAction, _ isInside: Bool) -> Void
     /// The finger that went down on this key became a swipe: the key is no longer pressed.
     var swipeStarted: (_ placementID: String) -> Void
+    /// The F + H gesture's live progress (`ErgonomicShaping`).
+    var shapeChanged: (_ progress: CGFloat) -> Void = { _ in }
+    /// The F + H gesture ended (a finger lifted) at this progress.
+    var shapeEnded: (_ progress: CGFloat) -> Void = { _ in }
 }
 
 /// Lays `ErgonomicTouchView` over the ergonomic keys.
@@ -38,6 +47,8 @@ struct ErgonomicTouchArea: UIViewRepresentable {
     let swipeSurface: SwipeTypingSurface?
     /// No panel covers the keys.
     let isSwipeEnabled: Bool
+    /// Where the F + H gesture starts (`ErgonomicShaping.startProgress`); nil: no gesture.
+    var shapeStart: CGFloat?
     let handlers: ErgonomicTouchHandlers
 
     func makeUIView(context _: Context) -> ErgonomicTouchView {
@@ -50,6 +61,7 @@ struct ErgonomicTouchArea: UIViewRepresentable {
             actions: actions,
             swipeSurface: swipeSurface,
             isSwipeEnabled: isSwipeEnabled,
+            shapeStart: shapeStart,
             handlers: handlers,
         )
     }
@@ -66,6 +78,7 @@ final class ErgonomicTouchView: UIView {
     private var letters: [String: String] = [:]
     private weak var swipeSurface: SwipeTypingSurface?
     private var isSwipeEnabled = false
+    private var shapeStart: CGFloat?
     private var handlers: ErgonomicTouchHandlers?
 
     /// One finger on a key.
@@ -74,6 +87,10 @@ final class ErgonomicTouchView: UIView {
         let placement: ErgonomicLayout.Placement
         let action: KeyboardAction
         let downTime: TimeInterval
+        /// The finger's latest location.
+        var point: CGPoint = .zero
+        /// One of the F + H gesture's two fingers: it types nothing.
+        var isShaping = false
         var tracker = SwipeTypingTracker()
         var stroke = ErgonomicSwipe.Stroke()
         /// Its stroke number in the open swipe once it became one (the trail's stroke).
@@ -107,6 +124,19 @@ final class ErgonomicTouchView: UIView {
     /// Taps that ended while the swipe was open: typed after the swiped word.
     private var deferredReleases: [() -> Void] = []
 
+    /// The F + H gesture under way: the fingers' horizontal distance and the progress it started
+    /// from, and the progress now.
+    private struct Shaping {
+        var startDistance: CGFloat
+        var startProgress: CGFloat
+        var progress: CGFloat
+    }
+
+    private var shaping: Shaping?
+    /// Bumped whenever a scheduled F + H hold check is called off.
+    private var holdGeneration = 0
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
@@ -125,8 +155,10 @@ final class ErgonomicTouchView: UIView {
         actions: [String: KeyboardAction],
         swipeSurface: SwipeTypingSurface?,
         isSwipeEnabled: Bool,
+        shapeStart: CGFloat?,
         handlers: ErgonomicTouchHandlers,
     ) {
+        self.shapeStart = shapeStart
         self.placements = placements
         self.actions = actions
         self.swipeSurface = swipeSurface
@@ -145,7 +177,9 @@ final class ErgonomicTouchView: UIView {
     func cancelAll() {
         let touches = Array(tracked.values)
         tracked = [:]
-        for touch in touches {
+        holdGeneration &+= 1
+        shaping = nil
+        for touch in touches where !touch.isShaping {
             handlers?.release(touch.placementID, touch.action, false)
         }
         finishSwipe(cancelled: true)
@@ -175,6 +209,7 @@ final class ErgonomicTouchView: UIView {
                 finishSwipe(cancelled: false)
             }
             let entry = TrackedTouch(placement: placement, action: action, downTime: touch.timestamp)
+            entry.point = point
             if canSwipe, let letter {
                 swipeController?.ergonomicTouchBegan()
                 entry.tracker.begin(
@@ -190,6 +225,7 @@ final class ErgonomicTouchView: UIView {
             tracked[ObjectIdentifier(touch)] = entry
             handlers?.press(placement.id, action)
         }
+        scheduleShapeHold()
         // A finger that may still join the open swipe holds its end back.
         if isSwipeOpen {
             checkSwipeEnd()
@@ -199,6 +235,11 @@ final class ErgonomicTouchView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             guard let entry = tracked[ObjectIdentifier(touch)] else { continue }
+            entry.point = touch.location(in: self)
+            if entry.isShaping {
+                updateShaping()
+                continue
+            }
             let samples = event?.coalescedTouches(for: touch) ?? [touch]
             for sample in samples {
                 move(entry, to: sample.location(in: self), time: sample.timestamp)
@@ -271,6 +312,12 @@ final class ErgonomicTouchView: UIView {
 
     private func end(_ touch: UITouch, cancelled: Bool) {
         guard let entry = tracked.removeValue(forKey: ObjectIdentifier(touch)) else { return }
+        // Any finger lifting calls off an F + H hold not yet taken over.
+        holdGeneration &+= 1
+        if entry.isShaping {
+            endShaping()
+            return
+        }
         let point = touch.location(in: self)
         if entry.isSwiping {
             if !cancelled {
@@ -295,6 +342,78 @@ final class ErgonomicTouchView: UIView {
         } else {
             release()
         }
+    }
+
+    // MARK: - F + H shaping
+
+    /// The two fingers on F and H, while they are the only ones down and neither swipes.
+    private func shapeHoldPair() -> [TrackedTouch]? {
+        guard shapeStart != nil, shaping == nil, !isSwipeOpen, tracked.count == 2 else { return nil }
+        let entries = Array(tracked.values)
+        let held = Set(entries.compactMap { letters[$0.placement.keyID] })
+        guard held == ErgonomicShaping.keys, entries.allSatisfy({ !$0.isSwiping && $0.tracker.phase != .swiping })
+        else { return nil }
+        return entries
+    }
+
+    /// F and H just went down together: takes over once both are still held after `holdDelay`.
+    private func scheduleShapeHold() {
+        holdGeneration &+= 1
+        guard let pair = shapeHoldPair() else { return }
+        let generation = holdGeneration
+        let heldSince = pair.map(\.downTime).max() ?? 0
+        let wait = max(0, ErgonomicShaping.holdDelay - (ProcessInfo.processInfo.systemUptime - heldSince))
+        haptic.prepare()
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self, holdGeneration == generation, let pair = shapeHoldPair(),
+                  let start = shapeStart
+            else { return }
+            beginShaping(pair, start: start)
+        }
+    }
+
+    private func beginShaping(_ pair: [TrackedTouch], start: CGFloat) {
+        for entry in pair {
+            entry.isShaping = true
+            entry.tracker.cancel()
+            entry.stroke = ErgonomicSwipe.Stroke()
+            // Let go of the keys without typing them.
+            handlers?.release(entry.placementID, entry.action, false)
+        }
+        shaping = Shaping(
+            startDistance: abs(pair[0].point.x - pair[1].point.x),
+            startProgress: start,
+            progress: start,
+        )
+        handlers?.shapeChanged(start)
+    }
+
+    private func updateShaping() {
+        guard var current = shaping else { return }
+        let fingers = tracked.values.filter(\.isShaping)
+        guard fingers.count == 2 else { return }
+        let distance = abs(fingers[0].point.x - fingers[1].point.x)
+        let progress = ErgonomicShaping.progress(
+            start: current.startProgress,
+            distanceChange: distance - current.startDistance,
+            width: bounds.width,
+        )
+        guard progress != current.progress else { return }
+        if ErgonomicShaping.isFan(progress: progress) != ErgonomicShaping.isFan(progress: current.progress) {
+            haptic.impactOccurred()
+            haptic.prepare()
+        }
+        current.progress = progress
+        shaping = current
+        handlers?.shapeChanged(progress)
+    }
+
+    /// A shaping finger lifted: the gesture ends where it is; the other finger types nothing.
+    private func endShaping() {
+        guard let current = shaping else { return }
+        shaping = nil
+        tracked = tracked.filter { !$0.value.isShaping }
+        handlers?.shapeEnded(current.progress)
     }
 
     // MARK: - Ending the swipe

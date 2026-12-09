@@ -41,6 +41,13 @@ struct ErgonomicKeyboardView: View {
     var swipeSurface: SwipeTypingSurface?
     /// No panel covers the keys, so a swipe may start.
     var isSwipeEnabled = false
+    /// The smile's depth (`SharedSettings.ergonomicSmileCurvature`).
+    var smileCurvature: CGFloat = 1
+    /// The F + H shaping gesture may start (the smile or the fan on the letter page).
+    var allowsShaping = false
+    /// The F + H gesture ended at this settled progress (`ErgonomicShaping.settledProgress`):
+    /// the caller stores the curvature or the fan.
+    var onShapeEnded: (CGFloat) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressedID: String?
@@ -52,6 +59,11 @@ struct ErgonomicKeyboardView: View {
     /// over with the spring, so a switch of hands swings the one-hand arc over even when the
     /// switch rebuilds this view.
     @State private var drawnDockSide = ErgonomicKeyboardView.lastDockSide
+    /// The F + H gesture's progress while it runs and while the keys settle after it; nil:
+    /// the keys follow `shape` and `smileCurvature`.
+    @State private var shapeProgress: CGFloat?
+    /// The F + H gesture is under way (fingers down): its badge shows.
+    @State private var isShaping = false
 
     /// Kept across re-renders that rebuild this view (`notifyDisplayChange`), so only turning the
     /// experiment on (or the extension's first appearance) bends the keys from the flat keyboard.
@@ -63,6 +75,9 @@ struct ErgonomicKeyboardView: View {
     static let springResponse: Double = 0.35
     static let springDamping: Double = 0.82
     static let repeatDelay: Duration = .milliseconds(500)
+    /// After the F + H gesture: how long the keys keep the settled shape before `shape` /
+    /// `smileCurvature` (by then stored) take over; longer than the spring.
+    static let shapeHandBackDelay: Duration = .milliseconds(650)
     static let repeatInterval: Duration = .milliseconds(100)
     static let doubleTapInterval: TimeInterval = 0.3
     /// How far outside its (turned) key a lifted finger still counts as a tap.
@@ -76,12 +91,7 @@ struct ErgonomicKeyboardView: View {
         GeometryReader { geo in
             let size = geo.size
             let drawnShape = hasSettled ? shape : .flat
-            let result = ErgonomicLayout.layout(
-                rows: rows.map { row in row.map { ErgonomicLayout.Key(id: $0.id, width: $0.width) } },
-                size: size,
-                shape: drawnShape,
-                dockSide: drawnDockSide,
-            )
+            let result = layout(size: size, shape: drawnShape)
             let actions = Self.actionsByID(rows)
             ZStack(alignment: .topLeading) {
                 ForEach(result.placements, id: \.id) { placement in
@@ -96,11 +106,20 @@ struct ErgonomicKeyboardView: View {
                     actions: actions,
                     swipeSurface: swipeSurface,
                     isSwipeEnabled: isSwipeEnabled,
+                    shapeStart: allowsShaping && hasSettled
+                        ? ErgonomicShaping.startProgress(shape: shape, curvature: smileCurvature)
+                        : nil,
                     handlers: touchHandlers,
                 )
                 .frame(width: size.width, height: size.height)
                 // Above a pressed key too (`zIndex` 1).
                 .zIndex(2)
+                if isShaping, let shapeProgress {
+                    shapeBadge(ErgonomicShaping.badge(forProgress: shapeProgress))
+                        .position(x: size.width / 2, y: 18)
+                        .allowsHitTesting(false)
+                        .zIndex(3)
+                }
             }
             .frame(width: size.width, height: size.height)
             .animation(spring, value: AnimationKey(shape: drawnShape, size: size, dockSide: drawnDockSide))
@@ -126,6 +145,47 @@ struct ErgonomicKeyboardView: View {
         .onDisappear {
             stopRepeating()
             pressedID = nil
+        }
+    }
+
+    private func layout(size: CGSize, shape drawnShape: ErgonomicLayout.Shape) -> ErgonomicLayout.Result {
+        let keys = rows.map { row in row.map { ErgonomicLayout.Key(id: $0.id, width: $0.width) } }
+        if let shapeProgress {
+            return ErgonomicLayout.shaped(rows: keys, size: size, progress: shapeProgress)
+        }
+        return ErgonomicLayout.layout(
+            rows: keys,
+            size: size,
+            shape: drawnShape,
+            dockSide: drawnDockSide,
+            smileCurvature: smileCurvature,
+        )
+    }
+
+    private func shapeBadge(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.black.opacity(0.7)))
+            .fixedSize()
+    }
+
+    /// The F + H gesture ended: the keys spring to where they settle (snap under Reduce Motion),
+    /// the caller stores it, and the keys hand back to `shape` / `smileCurvature` after the spring.
+    private func endShaping(at progress: CGFloat) {
+        let settled = ErgonomicShaping.settledProgress(progress)
+        isShaping = false
+        if let spring {
+            withAnimation(spring) { shapeProgress = settled }
+        } else {
+            shapeProgress = settled
+        }
+        onShapeEnded(settled)
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.shapeHandBackDelay)
+            shapeProgress = nil
         }
     }
 
@@ -187,6 +247,11 @@ struct ErgonomicKeyboardView: View {
                     pressedID = nil
                 }
             },
+            shapeChanged: { progress in
+                isShaping = true
+                shapeProgress = progress
+            },
+            shapeEnded: { progress in endShaping(at: progress) },
         )
     }
 
