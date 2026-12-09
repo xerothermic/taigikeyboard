@@ -71,6 +71,27 @@ final class ErgonomicSwipeTests: XCTestCase {
         XCTAssertNil(ErgonomicSwipe.placement(at: CGPoint(x: size.width / 2, y: size.height / 2), in: placements))
     }
 
+    func testLeftHandArc_hitsEachKeyAtItsCentreAndTheDecoderReadsRowsLeftToRight() {
+        func letters(_ keys: String) -> [ErgonomicLayout.Key] {
+            keys.map { ErgonomicLayout.Key(id: String($0), width: .letters(1)) }
+        }
+        let rows = [letters("qwertyuiop"), letters("asdfghjkl"), letters("zxcvbnm")]
+        let size = CGSize(width: 626, height: 300)
+        let placements = ErgonomicLayout.layout(rows: rows, size: size, shape: .oneHandArc, dockSide: .left).placements
+        for placement in placements {
+            XCTAssertEqual(ErgonomicSwipe.placement(at: placement.center, in: placements, tolerance: 0)?.id, placement.id)
+        }
+        let ids = rows.flatMap { $0.map(\.id) }
+        let frames = ErgonomicSwipe.decoderFrames(
+            of: placements,
+            letters: Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }),
+        )
+        for row in rows {
+            let midXs = row.map { frames[$0.id]!.midX }
+            XCTAssertEqual(midXs, midXs.sorted(), "\(row.map(\.id).joined())")
+        }
+    }
+
     func testDecoderFrames_centreEachLetterOnItsTurnedKeyAndKeepTheLeftCopyOfARepeat() {
         let placements = [
             Self.placement("k1", center: CGPoint(x: 30, y: 40), angle: 0.2),

@@ -263,19 +263,32 @@ final class ErgonomicLayoutTests: XCTestCase {
         }
     }
 
-    func testOneHandArc_leftAndRightHandsAreMirrorImages() {
+    func testOneHandArc_leftHandMirrorsTheArcButNotTheKeyOrder() {
         for size in Self.sizes {
             let right = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .right)
             let left = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left)
             XCTAssertEqual(right.placements.count, left.placements.count)
+            let rightByID = Dictionary(uniqueKeysWithValues: right.placements.map { ($0.id, $0) })
             let leftByID = Dictionary(uniqueKeysWithValues: left.placements.map { ($0.id, $0) })
+            // Rows whose key widths read the same both ways fill the same slots on both hands,
+            // mirrored: the left hand's n-th key sits where the right hand's n-th from last is
+            // mirrored to.
+            for row in Self.page where row.map(\.width) == row.reversed().map(\.width) {
+                for (index, key) in row.enumerated() {
+                    let slot = rightByID[row[row.count - 1 - index].id]!
+                    let placement = leftByID[key.id]!
+                    XCTAssertEqual(placement.center.x, size.width - slot.center.x, accuracy: 0.001, "\(key.id)")
+                    XCTAssertEqual(placement.center.y, slot.center.y, accuracy: 0.001, "\(key.id)")
+                    XCTAssertEqual(placement.size.width, slot.size.width, accuracy: 0.001)
+                    XCTAssertEqual(placement.size.height, slot.size.height, accuracy: 0.001)
+                    XCTAssertEqual(placement.angle, -slot.angle, accuracy: 0.0001, "\(key.id)")
+                    XCTAssertEqual(placement.row, slot.row)
+                }
+            }
+            // Every key keeps its own size on both hands.
             for placement in right.placements {
-                guard let mirror = leftByID[placement.id] else { return XCTFail("\(placement.id) missing on the left") }
-                XCTAssertEqual(mirror.center.x, size.width - placement.center.x, accuracy: 0.001, "\(placement.id)")
-                XCTAssertEqual(mirror.center.y, placement.center.y, accuracy: 0.001, "\(placement.id)")
-                XCTAssertEqual(mirror.size.width, placement.size.width, accuracy: 0.001)
-                XCTAssertEqual(mirror.size.height, placement.size.height, accuracy: 0.001)
-                XCTAssertEqual(mirror.angle, -placement.angle, accuracy: 0.0001, "\(placement.id)")
+                let mirror = leftByID[placement.id]!
+                XCTAssertEqual(mirror.size.width, placement.size.width, accuracy: 0.001, "\(placement.id)")
                 XCTAssertEqual(mirror.row, placement.row)
             }
             // The thumb's pivot is below the bottom corner on the hand's own side.
@@ -286,6 +299,44 @@ final class ErgonomicLayoutTests: XCTestCase {
             XCTAssertLessThan(leftPivot.x, 3)
             XCTAssertGreaterThan(rightPivot.x, size.width - 3)
             XCTAssertEqual(left.rowRadii, right.rowRadii)
+        }
+    }
+
+    func testOneHandArc_rowsReadLeftToRightOnBothHands() {
+        for size in Self.sizes {
+            for dockSide in [Layout.DockSide.left, .right] {
+                let placements = Layout.layout(
+                    rows: Self.page, size: size, shape: .oneHandArc, dockSide: dockSide,
+                ).placements
+                for (rowIndex, row) in Self.page.enumerated() {
+                    let byX = placements.filter { $0.row == rowIndex }
+                        .sorted { $0.center.x < $1.center.x }
+                        .map(\.keyID)
+                    XCTAssertEqual(byX, row.map(\.id), "row \(rowIndex), \(dockSide) at \(size)")
+                }
+                let bottom = placements.filter { $0.row == 4 }.sorted { $0.center.x < $1.center.x }
+                XCTAssertEqual(bottom.first?.keyID, "123", "\(dockSide) at \(size)")
+                XCTAssertEqual(bottom.last?.keyID, "return", "\(dockSide) at \(size)")
+                let third = placements.filter { $0.row == 3 }.sorted { $0.center.x < $1.center.x }
+                XCTAssertEqual(third.first?.keyID, "shift", "\(dockSide) at \(size)")
+                XCTAssertEqual(third.last?.keyID, "backspace", "\(dockSide) at \(size)")
+                let q = placements.first { $0.keyID == "q" }!
+                let w = placements.first { $0.keyID == "w" }!
+                let p = placements.first { $0.keyID == "p" }!
+                XCTAssertLessThan(q.center.x, w.center.x)
+                XCTAssertLessThan(w.center.x, p.center.x)
+            }
+        }
+    }
+
+    func testOneHandArc_leftHandKeysDoNotOverlap() {
+        for size in Self.sizes {
+            let placements = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left).placements
+            for (index, first) in placements.enumerated() {
+                for second in placements[(index + 1)...] {
+                    XCTAssertFalse(Self.overlaps(first, second), "at \(size): \(first.id) overlaps \(second.id)")
+                }
+            }
         }
     }
 

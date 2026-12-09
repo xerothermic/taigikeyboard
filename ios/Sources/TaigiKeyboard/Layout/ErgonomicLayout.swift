@@ -404,37 +404,48 @@ enum ErgonomicLayout {
         let innerRadius = referenceRadius - designHeight / 2
 
         // Laid out for a right thumb around a pivot at the origin; φ = 0 points straight up and
-        // grows to the left. Each row starts at φ = 0 with its last key (the docked edge).
-        var placements: [Placement] = []
-        var radii: [CGFloat] = []
-        for (rowIndex, row) in rows.enumerated() {
-            let radius = innerRadius + (rowCount - 1 - CGFloat(rowIndex) + 0.5) * rowStep
-            radii.append(radius)
-            var phi: CGFloat = 0
-            for keyIndex in row.indices.reversed() {
-                let key = row[keyIndex]
-                let angle = widths[rowIndex][keyIndex] * unitAngle
-                let center = phi + angle / 2
-                phi += angle
-                // The key fits its wedge (half-width from the row band's inner radius) and its
-                // outer corners stay inside the band, so no two keys overlap.
-                let halfWidth = max(0.5, (radius - rowStep / 2) * angle / 2 - keyGap / 2)
-                let outer = radius + rowStep / 2 - keyGap / 2
-                let cornerRoom = max(0, outer * outer - halfWidth * halfWidth).squareRoot() - radius
-                let halfHeight = max(0.5, min((rowStep - keyGap) / 2, cornerRoom))
-                placements.append(Placement(
-                    id: key.id,
-                    keyID: key.id,
-                    row: rowIndex,
-                    center: CGPoint(x: -radius * sin(center), y: -radius * cos(center)),
-                    size: CGSize(width: 2 * halfWidth, height: 2 * halfHeight),
-                    angle: -center,
-                ))
-            }
+        // grows to the left. Each row starts at φ = 0 with its key on the docked edge: the last
+        // key for the right hand. The left hand's arc is this one mirrored, so it is laid out
+        // from each row's first key instead and every row still reads left to right once mirrored.
+        let radii = rows.indices.map { rowIndex in
+            innerRadius + (rowCount - 1 - CGFloat(rowIndex) + 0.5) * rowStep
         }
+        func laidOut(fromFirstKey: Bool) -> [Placement] {
+            var placements: [Placement] = []
+            for (rowIndex, row) in rows.enumerated() {
+                let radius = radii[rowIndex]
+                var phi: CGFloat = 0
+                let order = fromFirstKey ? Array(row.indices) : Array(row.indices.reversed())
+                for keyIndex in order {
+                    let key = row[keyIndex]
+                    let angle = widths[rowIndex][keyIndex] * unitAngle
+                    let center = phi + angle / 2
+                    phi += angle
+                    // The key fits its wedge (half-width from the row band's inner radius) and its
+                    // outer corners stay inside the band, so no two keys overlap.
+                    let halfWidth = max(0.5, (radius - rowStep / 2) * angle / 2 - keyGap / 2)
+                    let outer = radius + rowStep / 2 - keyGap / 2
+                    let cornerRoom = max(0, outer * outer - halfWidth * halfWidth).squareRoot() - radius
+                    let halfHeight = max(0.5, min((rowStep - keyGap) / 2, cornerRoom))
+                    placements.append(Placement(
+                        id: key.id,
+                        keyID: key.id,
+                        row: rowIndex,
+                        center: CGPoint(x: -radius * sin(center), y: -radius * cos(center)),
+                        size: CGSize(width: 2 * halfWidth, height: 2 * halfHeight),
+                        angle: -center,
+                    ))
+                }
+            }
+            return placements
+        }
+        let rightHanded = laidOut(fromFirstKey: false)
+        let leftHanded = laidOut(fromFirstKey: true)
+        var placements = dockSide == .left ? leftHanded : rightHanded
 
         // Scale the whole arc (pivot included) into the docked area, flush with its bottom corner.
-        let bounds = boundingBox(of: placements)
+        // Both hands' key orders share one box, so the two arcs are exact mirrors of each other.
+        let bounds = boundingBox(of: rightHanded).union(boundingBox(of: leftHanded))
         let scale = min(
             (areaWidth - 2 * edgeMargin) / max(1, bounds.width),
             (height - 2 * edgeMargin) / max(1, bounds.height),
