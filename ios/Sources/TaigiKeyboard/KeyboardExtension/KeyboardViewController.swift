@@ -74,7 +74,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// when it changes.
     var lastErgonomicShape: ErgonomicLayout.Shape?
 
-    /// Ergonomic layout experiment: the F + H gesture on the normal keyboard's own keys — what the
+    /// Ergonomic layout experiment: the D + J gesture on the normal keyboard's own keys — what the
     /// keyboard view and the touch watcher share, and the watcher
     /// (`KeyboardViewController+ErgonomicShapeTrigger.swift`).
     let ergonomicShapeSession = ErgonomicShapeSession()

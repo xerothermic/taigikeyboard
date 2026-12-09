@@ -266,7 +266,7 @@ extension KeyboardViewController {
         refreshSpaceFlickIfNeeded()
         // The experimental Swipe Typing switch, from the host app or the in-keyboard settings panel.
         refreshSwipeTypingIfNeeded()
-        // Ergonomic layout experiment: the F + H gesture on the normal keyboard.
+        // Ergonomic layout experiment: the D + J gesture on the normal keyboard.
         refreshErgonomicShapeTriggerIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded

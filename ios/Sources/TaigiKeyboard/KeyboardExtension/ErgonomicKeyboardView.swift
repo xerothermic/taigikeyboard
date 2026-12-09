@@ -43,15 +43,15 @@ struct ErgonomicKeyboardView: View {
     var isSwipeEnabled = false
     /// The smile's depth (`SharedSettings.ergonomicSmileCurvature`).
     var smileCurvature: CGFloat = 1
-    /// The F + H shaping gesture may start (the letter page).
+    /// The D + J shaping gesture may start (the letter page).
     var allowsShaping = false
-    /// The F + H gesture ended: the caller stores what it keeps.
+    /// The D + J gesture ended: the caller stores what it keeps.
     var onShapeEnded: (ErgonomicShapeGesture.Outcome) -> Void = { _ in }
-    /// An F + H gesture started on the normal keyboard's own keys (`ErgonomicShapeTrigger`) and
+    /// A D + J gesture started on the normal keyboard's own keys (`ErgonomicShapeTrigger`) and
     /// shown here: it drives the keys instead of this view's own gesture.
     var external: ExternalShaping?
 
-    /// An F + H gesture this view only shows.
+    /// A D + J gesture this view only shows.
     struct ExternalShaping {
         var source: ErgonomicShapeGesture.Source
         var preview: ErgonomicShapeGesture.Preview
@@ -69,10 +69,10 @@ struct ErgonomicKeyboardView: View {
     /// over with the spring, so a switch of hands swings the one-hand arc over even when the
     /// switch rebuilds this view.
     @State private var drawnDockSide = ErgonomicKeyboardView.lastDockSide
-    /// The F + H gesture's source and preview while it runs and while the keys settle after it;
+    /// The D + J gesture's source and preview while it runs and while the keys settle after it;
     /// nil: the keys follow `shape` and `smileCurvature`.
     @State private var shaping: (source: ErgonomicShapeGesture.Source, preview: ErgonomicShapeGesture.Preview)?
-    /// The F + H gesture is under way (fingers down): its badge shows.
+    /// The D + J gesture is under way (fingers down): its badge shows.
     @State private var isShaping = false
 
     /// Kept across re-renders that rebuild this view (`notifyDisplayChange`), so only turning the
@@ -85,7 +85,7 @@ struct ErgonomicKeyboardView: View {
     static let springResponse: Double = 0.35
     static let springDamping: Double = 0.82
     static let repeatDelay: Duration = .milliseconds(500)
-    /// After the F + H gesture: how long the keys keep the settled shape before `shape` /
+    /// After the D + J gesture: how long the keys keep the settled shape before `shape` /
     /// `smileCurvature` (by then stored) take over; longer than the spring.
     static let shapeHandBackDelay: Duration = .milliseconds(650)
     static let repeatInterval: Duration = .milliseconds(100)
@@ -190,7 +190,7 @@ struct ErgonomicKeyboardView: View {
             .fixedSize()
     }
 
-    /// The F + H gesture ended: the keys spring to where they settle (snap under Reduce Motion),
+    /// The D + J gesture ended: the keys spring to where they settle (snap under Reduce Motion),
     /// the caller stores it, and the keys hand back to `shape` / `smileCurvature` after the spring.
     private func endShaping(_ tracker: ErgonomicShapeTracker) {
         let settled = tracker.settled
@@ -207,7 +207,7 @@ struct ErgonomicKeyboardView: View {
         }
     }
 
-    /// The next appearance draws the stored shape at once: an F + H gesture started on the
+    /// The next appearance draws the stored shape at once: a D + J gesture started on the
     /// normal keyboard has already drawn the keys there.
     static func markShown() {
         hasShownBefore = true

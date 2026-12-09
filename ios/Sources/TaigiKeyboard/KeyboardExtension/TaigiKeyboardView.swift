@@ -42,7 +42,7 @@ struct TaigiKeyboardView: View {
     /// for this keyboard's size (`ErgonomicLayout.shape(for:keyboardWidth:screenSize:)`); nil while
     /// the setting is off, which leaves this view exactly as without the experiment.
     var ergonomicShape: ErgonomicLayout.Shape?
-    /// Ergonomic layout experiment: an F + H gesture started on the normal keyboard's own keys
+    /// Ergonomic layout experiment: a D + J gesture started on the normal keyboard's own keys
     /// (`ErgonomicShapeTrigger`); while it is active the ergonomic keys are drawn over them.
     @ObservedObject var ergonomicShapeSession: ErgonomicShapeSession
 
@@ -265,13 +265,13 @@ struct TaigiKeyboardView: View {
             && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
     }
 
-    /// Ergonomic layout experiment: an F + H gesture started on the normal keyboard draws the
+    /// Ergonomic layout experiment: a D + J gesture started on the normal keyboard draws the
     /// ergonomic keys over the (hidden, still touched) KeyboardKit keys.
     private var showsShapingFromNormal: Bool {
         !showsErgonomicKeys && ergonomicShapeSession.isActive
     }
 
-    /// Ergonomic layout experiment: the F + H gesture may start on the normal keyboard's own keys:
+    /// Ergonomic layout experiment: the D + J gesture may start on the normal keyboard's own keys:
     /// the experiment is off and the letter page is shown whole (not split, not docked).
     private var canShapeFromNormal: Bool {
         ergonomicShape == nil
@@ -459,7 +459,7 @@ struct TaigiKeyboardView: View {
                 let swipeFrames = SwipeTypingKeyFrameReporter(
                     letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
                 )
-                // Under the ergonomic keys: laid out but neither drawn nor touched. Under an F + H
+                // Under the ergonomic keys: laid out but neither drawn nor touched. Under a D + J
                 // gesture started on them they keep their touches (the two fingers are theirs).
                 let hidesKey = showsErgonomicKeys
                 let isUndrawn = hidesKey || showsShapingFromNormal
@@ -615,7 +615,7 @@ struct TaigiKeyboardView: View {
             surface: activeSwipeSurface,
             isPanelOpen: panels.isAnyOpen || expandState.isExpanded || showsErgonomicKeys,
         ))
-        // Around the whole rows, like the swipe frames: where F and H are for the F + H gesture
+        // Around the whole rows, like the swipe frames: where D and J are for the D + J gesture
         // on the normal keyboard.
         .modifier(ErgonomicShapeSessionHost(
             session: ergonomicShapeSession,
@@ -664,7 +664,7 @@ struct TaigiKeyboardView: View {
 
     /// Ergonomic layout experiment: the letter keys drawn bent and turned over the key area
     /// (`layout.totalHeight` high at the bottom, like the one-handed side panel), touches sent to
-    /// the action handler with the gestures a KeyboardKit key sends. `live`: an F + H gesture
+    /// the action handler with the gestures a KeyboardKit key sends. `live`: a D + J gesture
     /// started on the normal keyboard, which drives the keys.
     private func ergonomicKeys(
         p: RenderProviders,
@@ -757,8 +757,8 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// Ergonomic layout experiment: stores what the F + H gesture kept (`ErgonomicShapeGesture`):
-    /// Normal turns the experiment off, the smile keeps its curvature, an arc stores its hand as
+    /// Ergonomic layout experiment: stores what the D + J gesture kept (`ErgonomicShapeGesture`):
+    /// Normal turns the experiment off, the smile (and a curved fan) keeps its curvature, an arc stores its hand as
     /// the one-handed side (as the picker does; leaving an arc clears it). The mode is written
     /// only when the shape changes, so Auto stays Auto otherwise. `shownShape`: the shape the
     /// gesture started on, nil for the normal keyboard.

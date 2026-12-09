@@ -12,11 +12,11 @@
 // (`SwipeTypingController.endErgonomicSwipe`). A tap that ends while a swipe is open is typed
 // right after the swiped word.
 //
-// F + H held together (`ErgonomicShaping`, `ErgonomicShapeGesture`): after `holdDelay` with neither
-// lifted nor swiping, the two fingers shape the keys instead of typing: spreading them apart bows
-// the smile deeper and on into the fan split, bringing them together goes back (from a one-hand
-// arc the spread first unbends the arc into the flat keyboard); F alone dragged left morphs the
-// keys into the left-hand arc, H alone dragged right into the right-hand one. A light haptic tick
+// D + J held together (`ErgonomicShaping`, `ErgonomicShapeGesture`): after `holdDelay` with neither
+// lifted nor swiping, the two fingers shape the keys instead of typing: moving both up deepens the
+// smile's curve, down flattens it; spreading them apart morphs the keys into the fan split,
+// pinching them together goes back and on into the flat keyboard (Normal); D alone dragged left
+// morphs the keys into the left-hand arc, J alone dragged right into the right-hand one. A light haptic tick
 // marks every change of the shape a lift would keep. On lift the view reports where it ended
 // (`ErgonomicTouchHandlers.shapeEnded`).
 //
@@ -36,9 +36,9 @@ struct ErgonomicTouchHandlers {
     var release: (_ placementID: String, _ action: KeyboardAction, _ isInside: Bool) -> Void
     /// The finger that went down on this key became a swipe: the key is no longer pressed.
     var swipeStarted: (_ placementID: String) -> Void
-    /// The F + H gesture's live tracker (`ErgonomicShapeTracker`): its source and preview.
+    /// The D + J gesture's live tracker (`ErgonomicShapeTracker`): its source and preview.
     var shapeChanged: (_ tracker: ErgonomicShapeTracker) -> Void = { _ in }
-    /// The F + H gesture ended (a finger lifted) where the tracker is.
+    /// The D + J gesture ended (a finger lifted) where the tracker is.
     var shapeEnded: (_ tracker: ErgonomicShapeTracker) -> Void = { _ in }
 }
 
@@ -50,7 +50,7 @@ struct ErgonomicTouchArea: UIViewRepresentable {
     let swipeSurface: SwipeTypingSurface?
     /// No panel covers the keys.
     let isSwipeEnabled: Bool
-    /// The shape the F + H gesture starts from; nil: no gesture.
+    /// The shape the D + J gesture starts from; nil: no gesture.
     var shapeSource: ErgonomicShapeGesture.Source?
     let handlers: ErgonomicTouchHandlers
 
@@ -92,7 +92,7 @@ final class ErgonomicTouchView: UIView {
         let downTime: TimeInterval
         /// The finger's latest location.
         var point: CGPoint = .zero
-        /// One of the F + H gesture's two fingers: it types nothing.
+        /// One of the D + J gesture's two fingers: it types nothing.
         var isShaping = false
         var tracker = SwipeTypingTracker()
         var stroke = ErgonomicSwipe.Stroke()
@@ -127,9 +127,9 @@ final class ErgonomicTouchView: UIView {
     /// Taps that ended while the swipe was open: typed after the swiped word.
     private var deferredReleases: [() -> Void] = []
 
-    /// The F + H gesture under way.
+    /// The D + J gesture under way.
     private var shaping: ErgonomicShapeTracker?
-    /// Bumped whenever a scheduled F + H hold check is called off.
+    /// Bumped whenever a scheduled D + J hold check is called off.
     private var holdGeneration = 0
     private let haptic = UIImpactFeedbackGenerator(style: .light)
 
@@ -308,7 +308,7 @@ final class ErgonomicTouchView: UIView {
 
     private func end(_ touch: UITouch, cancelled: Bool) {
         guard let entry = tracked.removeValue(forKey: ObjectIdentifier(touch)) else { return }
-        // Any finger lifting calls off an F + H hold not yet taken over.
+        // Any finger lifting calls off a D + J hold not yet taken over.
         holdGeneration &+= 1
         if entry.isShaping {
             endShaping()
@@ -340,9 +340,9 @@ final class ErgonomicTouchView: UIView {
         }
     }
 
-    // MARK: - F + H shaping
+    // MARK: - D + J shaping
 
-    /// The two fingers on F and H, while they are the only ones down and neither swipes.
+    /// The two fingers on D and J, while they are the only ones down and neither swipes.
     private func shapeHoldPair() -> [TrackedTouch]? {
         guard shapeSource != nil, shaping == nil, !isSwipeOpen, tracked.count == 2 else { return nil }
         let entries = Array(tracked.values)
@@ -352,7 +352,7 @@ final class ErgonomicTouchView: UIView {
         return entries
     }
 
-    /// F and H just went down together: takes over once both are still held after `holdDelay`.
+    /// D and J just went down together: takes over once both are still held after `holdDelay`.
     private func scheduleShapeHold() {
         holdGeneration &+= 1
         guard let pair = shapeHoldPair() else { return }
@@ -379,26 +379,27 @@ final class ErgonomicTouchView: UIView {
         guard let fingers = shapeFingers() else { return }
         let tracker = ErgonomicShapeTracker(
             source: source,
-            fStart: fingers.f.point.x,
-            hStart: fingers.h.point.x,
+            dStart: fingers.d.point,
+            jStart: fingers.j.point,
             width: bounds.width,
         )
         shaping = tracker
         handlers?.shapeChanged(tracker)
     }
 
-    /// The shaping fingers on F and on H.
-    private func shapeFingers() -> (f: TrackedTouch, h: TrackedTouch)? {
+    /// The shaping fingers on D and on J (`ErgonomicShaping.triggerKeys`).
+    private func shapeFingers() -> (d: TrackedTouch, j: TrackedTouch)? {
         let fingers = tracked.values.filter(\.isShaping)
-        guard let f = fingers.first(where: { letters[$0.placement.keyID] == "f" }),
-              let h = fingers.first(where: { letters[$0.placement.keyID] == "h" })
+        let keys = ErgonomicShaping.triggerKeys
+        guard let d = fingers.first(where: { letters[$0.placement.keyID] == keys.left }),
+              let j = fingers.first(where: { letters[$0.placement.keyID] == keys.right })
         else { return nil }
-        return (f, h)
+        return (d, j)
     }
 
     private func updateShaping() {
         guard var current = shaping, let fingers = shapeFingers() else { return }
-        let change = current.move(fX: fingers.f.point.x, hX: fingers.h.point.x)
+        let change = current.move(d: fingers.d.point, j: fingers.j.point)
         guard change.changed else { return }
         if change.outcomeChanged {
             haptic.impactOccurred()

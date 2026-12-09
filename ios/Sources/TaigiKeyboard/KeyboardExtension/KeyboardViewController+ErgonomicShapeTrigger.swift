@@ -1,4 +1,4 @@
-// Ergonomic layout experiment (iOS only, not for upstream): installs the watcher for the F + H
+// Ergonomic layout experiment (iOS only, not for upstream): installs the watcher for the D + J
 // gesture on the normal keyboard (`ErgonomicShapeTrigger`). It only watches; the keyboard view
 // says when a gesture may start (`ErgonomicShapeSession.isEligible`).
 

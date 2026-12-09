@@ -8,8 +8,8 @@ import XCTest
 /// a Tâi-lô-like letter page at the widths of a small iPhone (375 pt), the outer (466 pt) and
 /// inner (626 pt) screens of a book-style foldable in portrait and the inner screen in landscape
 /// (890 pt): every key inside the key area, no two keys overlapping, the arc's rows on their
-/// circles, the smile's edges above its centre, the fan's halves mirrored. Plus the Auto rule and
-/// the setting's storage.
+/// circles, the smile's edges above its centre, the fan's halves mirrored and gently bowed. Plus the
+/// D + J shaping gesture, the one-handed callout's grid, the Auto rule and the setting's storage.
 final class ErgonomicLayoutTests: XCTestCase {
     private typealias Layout = ErgonomicLayout
     private typealias Key = ErgonomicLayout.Key
@@ -174,22 +174,89 @@ final class ErgonomicLayoutTests: XCTestCase {
     }
 
     func testFanSplit_turnsEachHalfTowardItsThumbAndLeavesTheMiddleEmpty() {
+        XCTAssertGreaterThanOrEqual(Layout.fanAngle, 8 * .pi / 180)
+        XCTAssertLessThanOrEqual(Layout.fanAngle, 12 * .pi / 180)
         for size in Self.sizes {
             let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
             let left = placements.filter { $0.angle > 0 }
             let right = placements.filter { $0.angle < 0 }
             XCTAssertEqual(left.count + right.count, placements.count)
-            XCTAssertEqual(left.first?.angle ?? 0, Layout.fanAngle, accuracy: 0.0001)
-            XCTAssertGreaterThanOrEqual(Layout.fanAngle, 8 * .pi / 180)
-            XCTAssertLessThanOrEqual(Layout.fanAngle, 12 * .pi / 180)
+            // Turned by the fan's angle, give or take the gentle curve along each half.
+            for placement in left {
+                XCTAssertEqual(placement.angle, Layout.fanAngle, accuracy: 4 * .pi / 180, "\(placement.id) at \(size)")
+            }
+            // Flat rows (curvature 0): exactly the fan's angle.
+            let uncurved = Layout.layout(rows: Self.page, size: size, shape: .fanSplit, smileCurvature: 0).placements
+            for placement in uncurved {
+                XCTAssertEqual(abs(placement.angle), Layout.fanAngle, accuracy: 0.0001, "\(placement.id) at \(size)")
+            }
             // The halves sit in the bottom corners with room between them.
             let leftBounds = Layout.boundingBox(of: left)
             let rightBounds = Layout.boundingBox(of: right)
             XCTAssertLessThan(leftBounds.minX, 3)
             XCTAssertGreaterThan(rightBounds.maxX, size.width - 3)
             XCTAssertGreaterThan(rightBounds.minX - leftBounds.maxX, 10, "at \(size)")
-            XCTAssertGreaterThan(leftBounds.maxY, size.height - 3)
+            XCTAssertGreaterThan(leftBounds.maxY, size.height - 6)
         }
+    }
+
+    func testFanSplit_bowsEachHalfGentlyByTheSmileCurvature() {
+        for size in Self.sizes {
+            func angles(_ curvature: CGFloat) -> (outer: CGFloat, inner: CGFloat) {
+                // The left half's QWERTY row: Q its outer edge, T its inner one.
+                let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit, smileCurvature: curvature).placements
+                let q = placements.first { $0.id == "q" }!
+                let t = placements.first { $0.id == "t" }!
+                return (q.angle, t.angle)
+            }
+            let gentle = angles(1)
+            // The half's edges are raised: its outer keys turn further, its inner ones less.
+            XCTAssertGreaterThan(gentle.outer, Layout.fanAngle + 0.3 * .pi / 180, "at \(size)")
+            XCTAssertLessThan(gentle.inner, Layout.fanAngle - 0.3 * .pi / 180, "at \(size)")
+            // Much gentler than the smile: under 3° either way at the default curvature.
+            XCTAssertLessThan(gentle.outer - Layout.fanAngle, 3 * .pi / 180, "at \(size)")
+            // A deeper smile bows the fan more, up to fanMaximumCurvature.
+            XCTAssertGreaterThan(angles(2).outer, gentle.outer + 0.2 * .pi / 180, "at \(size)")
+            XCTAssertEqual(angles(Layout.fanMaximumCurvature).outer, angles(ErgonomicShaping.maximumCurvature).outer, accuracy: 0.0001)
+        }
+    }
+
+    func testFanSplit_everyCurvatureStaysInBoundsWithoutOverlapInTwoHalves() {
+        for size in Self.sizes {
+            for curvature: CGFloat in [0, 1, 2, 3] {
+                let placements = Layout.layout(rows: Self.page, size: size, shape: .fanSplit, smileCurvature: curvature).placements
+                let bounds = Layout.boundingBox(of: placements)
+                XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(bounds), "\(curvature) at \(size)")
+                XCTAssertEqual(placements.filter { $0.angle > 0 }.count + placements.filter { $0.angle < 0 }.count, placements.count)
+                for row in 0 ..< Self.page.count {
+                    let keys = placements.filter { $0.row == row }
+                    XCTAssertTrue(keys.contains { $0.angle > 0 } && keys.contains { $0.angle < 0 }, "row \(row), \(curvature) at \(size)")
+                }
+                for (index, first) in placements.enumerated() {
+                    for second in placements[(index + 1)...] {
+                        XCTAssertFalse(Self.overlaps(first, second), "\(curvature) at \(size): \(first.id) overlaps \(second.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testFanSplit_keysStayNearlyAsTallAsNormalAndGrowWhereTheGapAllows() {
+        for size in Self.sizes {
+            let fan = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
+            let flat = Layout.layout(rows: Self.page, size: size, shape: .flat).placements
+            let fanQ = fan.first { $0.id == "q" }!
+            let flatQ = flat.first { $0.id == "q" }!
+            // A turned half loses some height to its turn; at least 80% of the normal keys'.
+            XCTAssertGreaterThan(fanQ.size.height, flatQ.size.height * 0.8, "at \(size)")
+        }
+        // The inner screen in landscape, where the gap has room to give: the letter keys are a
+        // quarter wider than the split keyboard's half would make them (5 letter keys and the
+        // 13% Shift to a half row).
+        let size = CGSize(width: 890, height: 320)
+        let q = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements.first { $0.id == "q" }!
+        let splitRoom = (size.width - Layout.fanSplitKeyboardGap(width: size.width)) / 2
+        XCTAssertGreaterThan(q.size.width, splitRoom / 6.3 * 1.15)
     }
 
     func testFanSplit_splitsRowsByTheSplitKeyboardRule() {
@@ -203,8 +270,8 @@ final class ErgonomicLayoutTests: XCTestCase {
     }
 
     func testFanSplit_growsEachHalfByFanGrowthFromTheGapAndKeepsTheHalvesApart() {
-        XCTAssertGreaterThanOrEqual(Layout.fanGrowth, 1.1)
-        XCTAssertLessThanOrEqual(Layout.fanGrowth, 1.15)
+        XCTAssertGreaterThanOrEqual(Layout.fanGrowth, 1.2)
+        XCTAssertLessThanOrEqual(Layout.fanGrowth, 1.3)
         for size in Self.sizes {
             let splitGap = Layout.fanSplitKeyboardGap(width: size.width)
             let gap = Layout.fanGap(width: size.width)
@@ -261,90 +328,96 @@ final class ErgonomicLayoutTests: XCTestCase {
         }
     }
 
-    // MARK: - F + H shaping
+    // MARK: - D + J shaping: the two axes
 
-    func testShaping_mapsCurvatureAndProgressBothWays() {
-        typealias Shaping = ErgonomicShaping
-        XCTAssertEqual(Shaping.curvature(forProgress: 0), 0)
-        XCTAssertEqual(Shaping.curvature(forProgress: 1), Shaping.maximumCurvature)
-        XCTAssertEqual(Shaping.curvature(forProgress: 2), Shaping.maximumCurvature)
-        for curvature: CGFloat in [0, 0.5, 1, 2, 3] {
-            XCTAssertEqual(Shaping.curvature(forProgress: Shaping.progress(forCurvature: curvature)), curvature, accuracy: 0.0001)
-        }
-        XCTAssertEqual(Shaping.startProgress(shape: .smile, curvature: 1) ?? -1, 1 / 3, accuracy: 0.0001)
-        XCTAssertEqual(Shaping.startProgress(shape: .fanSplit, curvature: 1), 2)
-        XCTAssertNil(Shaping.startProgress(shape: .oneHandArc, curvature: 1))
-        XCTAssertEqual(Shaping.morphFraction(forProgress: 0.7), 0)
-        XCTAssertEqual(Shaping.morphFraction(forProgress: 1.25), 0.25, accuracy: 0.0001)
-        XCTAssertEqual(Shaping.morphFraction(forProgress: 2), 1)
+    func testShaping_triggerKeysAreDAndJ() {
+        XCTAssertEqual(ErgonomicShaping.triggerKeys.left, "d")
+        XCTAssertEqual(ErgonomicShaping.triggerKeys.right, "j")
+        XCTAssertEqual(ErgonomicShaping.keys, ["d", "j"])
     }
 
-    func testShaping_spreadDeepensTheSmileAndReachesTheFanAfterAThirdOfTheWidth() {
+    func testShaping_mapsCurvatureAndCurveProgressBothWays() {
+        typealias Shaping = ErgonomicShaping
+        XCTAssertEqual(Shaping.curvature(forCurveProgress: 0), 0)
+        XCTAssertEqual(Shaping.curvature(forCurveProgress: 1), Shaping.maximumCurvature)
+        XCTAssertEqual(Shaping.curvature(forCurveProgress: 2), Shaping.maximumCurvature)
+        XCTAssertEqual(Shaping.curvature(forCurveProgress: -1), 0)
+        let curvatures: [CGFloat] = [0, 0.5, 1, 2, 3]
+        for curvature in curvatures {
+            XCTAssertEqual(Shaping.curvature(forCurveProgress: Shaping.curveProgress(forCurvature: curvature)), curvature, accuracy: 0.0001)
+        }
+        XCTAssertEqual(Shaping.curveProgress(forCurvature: 1), 1.0 / 3, accuracy: 0.0001)
+    }
+
+    func testShaping_upDeepensTheCurveDownFlattensItClamped() {
+        typealias Shaping = ErgonomicShaping
+        let dead = Shaping.deadZone
+        // Within the dead zone: nothing.
+        XCTAssertEqual(Shaping.curveProgress(start: 0, rise: dead), 0)
+        XCTAssertEqual(Shaping.curveProgress(start: 0.5, rise: -dead), 0.5)
+        // 40 pt up past the dead zone: the default smile from flat.
+        XCTAssertEqual(Shaping.curveProgress(start: 0, rise: dead + 40), 1.0 / 3, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.curvature(forCurveProgress: Shaping.curveProgress(start: 0, rise: dead + 40)), 1, accuracy: 0.0001)
+        // Up more: deeper, at most the deepest; down: flatter, at least flat.
+        XCTAssertGreaterThan(Shaping.curveProgress(start: 1.0 / 3, rise: dead + 10), 1.0 / 3)
+        XCTAssertLessThan(Shaping.curveProgress(start: 1.0 / 3, rise: -(dead + 10)), 1.0 / 3)
+        XCTAssertEqual(Shaping.curveProgress(start: 0, rise: 1000), 1)
+        XCTAssertEqual(Shaping.curveProgress(start: 1, rise: -1000), 0)
+    }
+
+    func testShaping_spreadMorphsIntoTheFanAndPinchIntoTheFlatKeyboard() {
         typealias Shaping = ErgonomicShaping
         let width: CGFloat = 626
-        let start = Shaping.startProgress(shape: .smile, curvature: 1)!
-        XCTAssertEqual(Shaping.progress(start: start, distanceChange: 0, width: width), start)
-        let little = Shaping.progress(start: start, distanceChange: 0.1 * width, width: width)
-        XCTAssertGreaterThan(little, start)
-        XCTAssertFalse(Shaping.isFan(progress: little))
-        // A still hold changes nothing.
-        XCTAssertEqual(Shaping.progress(start: start, distanceChange: Shaping.stillDistance, width: width), start)
-        XCTAssertEqual(Shaping.progress(start: 2, distanceChange: -Shaping.stillDistance, width: width), 2)
-        // About 37% of the width apart: the fan.
-        XCTAssertFalse(Shaping.isFan(progress: Shaping.progress(start: start, distanceChange: 0.34 * width, width: width)))
-        XCTAssertTrue(Shaping.isFan(progress: Shaping.progress(start: start, distanceChange: 0.39 * width, width: width)))
-        // Clamped to 0 … 2; pinching from the fan goes back to the smile, then flat.
-        XCTAssertEqual(Shaping.progress(start: start, distanceChange: width, width: width), 2)
-        XCTAssertFalse(Shaping.isFan(progress: Shaping.progress(start: 2, distanceChange: -0.2 * width, width: width)))
-        XCTAssertEqual(Shaping.progress(start: 2, distanceChange: -width, width: width), 0)
-        XCTAssertTrue(Shaping.isFlat(progress: 0))
-        XCTAssertEqual(Shaping.settledProgress(1.6), 2)
-        XCTAssertEqual(Shaping.settledProgress(1.4), 1)
-        XCTAssertEqual(Shaping.settledProgress(0.5), 0.5)
-        // The badge names the shape a lift would keep.
-        XCTAssertEqual(Shaping.mode(forProgress: 0), .off)
-        XCTAssertEqual(Shaping.badge(forProgress: 0), "Normal")
-        XCTAssertEqual(Shaping.mode(forProgress: 0.4), .smile)
-        XCTAssertEqual(Shaping.badge(forProgress: 1.4), "Smile")
-        XCTAssertEqual(Shaping.mode(forProgress: 1.5), .fanSplit)
-        XCTAssertEqual(Shaping.badge(forProgress: 2), "Fan split")
+        let dead = Shaping.deadZone
+        let span = width * Shaping.fullFanSpreadFraction
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: dead, width: width), 0)
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: -dead, width: width), 0)
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: dead + span / 2, width: width), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: dead + span, width: width), 1, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: 2 * width, width: width), 1)
+        // Pinching in: ~30 pt reaches halfway to the flat keyboard, a lift there keeps Normal.
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: -(dead + 20), width: width), -0.5, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: -(dead + Shaping.fullPinch), width: width), -1, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.fanProgress(start: 0, spread: -width, width: width), -1)
+        // From the fan: pinching first passes back through the shape, then on to flat.
+        XCTAssertEqual(Shaping.fanProgress(start: 1, spread: -(dead + span), width: width), 0, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.fanProgress(start: 1, spread: -(dead + span / 2), width: width), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(Shaping.fanProgress(start: 1, spread: -(dead + span + Shaping.fullPinch), width: width), -1, accuracy: 0.0001)
     }
 
-    func testShaping_keysAreTheSmileAtItsCurvatureAndTheFanAtTheEnd() {
+    func testShaping_keysAreTheSmileAtTheCurveMorphedIntoTheFanOrTheFlatKeyboard() {
+        typealias Preview = ErgonomicShapeGesture.Preview
         for size in Self.sizes {
-            for progress: CGFloat in [0, 1.0 / 3, 1] {
-                let smile = Layout.layout(
-                    rows: Self.page,
-                    size: size,
-                    shape: .smile,
-                    smileCurvature: ErgonomicShaping.curvature(forProgress: progress),
-                )
-                XCTAssertEqual(Layout.shaped(rows: Self.page, size: size, progress: progress), smile, "\(progress) at \(size)")
+            let curves: [CGFloat] = [0, 1.0 / 3, 1]
+            for curve in curves {
+                let curvature = ErgonomicShaping.curvature(forCurveProgress: curve)
+                let source = ErgonomicShapeGesture.Source.shaped(curve: curve, fan: 0)
+                let smile = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: curvature)
+                let atStart = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(curve: curve, fan: 0))
+                assertSamePlacements(atStart.placements, smile.placements, "smile \(curve) at \(size)")
+                // The fan's end: the fan split bowed by the same curvature.
+                let fan = Layout.layout(rows: Self.page, size: size, shape: .fanSplit, smileCurvature: curvature).placements
+                let end = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(curve: curve, fan: 1)).placements
+                XCTAssertEqual(end.map(\.id), fan.map(\.id))
+                assertSamePlacements(end, fan, "fan \(curve) at \(size)")
+                // Half way: every key between where the smile and the fan draw it.
+                let bySmileID = Dictionary(uniqueKeysWithValues: smile.placements.map { ($0.id, $0) })
+                let half = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(curve: curve, fan: 0.5)).placements
+                for (morphed, target) in zip(half, fan) {
+                    let from = bySmileID[target.keyID]!
+                    XCTAssertEqual(morphed.center.x, (from.center.x + target.center.x) / 2, accuracy: 0.001)
+                    XCTAssertEqual(morphed.angle, (from.angle + target.angle) / 2, accuracy: 0.0001)
+                }
+                // Pinched all the way: the flat keyboard.
+                let flat = Layout.layout(rows: Self.page, size: size, shape: .flat).placements
+                let pinched = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(curve: curve, fan: -1))
+                assertSamePlacements(pinched.placements, flat, "pinched \(curve) at \(size)")
             }
             // The default curvature is the smile as designed.
             XCTAssertEqual(
                 Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: 1),
                 Layout.layout(rows: Self.page, size: size, shape: .smile),
             )
-            let fan = Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements
-            let end = Layout.shaped(rows: Self.page, size: size, progress: 2).placements
-            XCTAssertEqual(end.map(\.id), fan.map(\.id))
-            for (morphed, target) in zip(end, fan) {
-                XCTAssertEqual(morphed.center.x, target.center.x, accuracy: 0.001)
-                XCTAssertEqual(morphed.center.y, target.center.y, accuracy: 0.001)
-                XCTAssertEqual(morphed.angle, target.angle, accuracy: 0.0001)
-                XCTAssertEqual(morphed.size.width, target.size.width, accuracy: 0.001)
-            }
-            // Half way: every key between where the deepest smile and the fan draw it.
-            let deepest = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: ErgonomicShaping.maximumCurvature)
-                .placements
-            let bySmileID = Dictionary(uniqueKeysWithValues: deepest.map { ($0.id, $0) })
-            let half = Layout.shaped(rows: Self.page, size: size, progress: 1.5).placements
-            for (morphed, target) in zip(half, fan) {
-                let source = bySmileID[target.keyID]!
-                XCTAssertEqual(morphed.center.x, (source.center.x + target.center.x) / 2, accuracy: 0.001)
-                XCTAssertEqual(morphed.angle, (source.angle + target.angle) / 2, accuracy: 0.0001)
-            }
         }
     }
 
@@ -358,7 +431,8 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertLessThan(rise(0), 0.01)
         XCTAssertGreaterThan(rise(2), rise(1) + 3)
         XCTAssertGreaterThan(rise(3), rise(2) + 3)
-        for curvature: CGFloat in [0, 3] {
+        let curvatures: [CGFloat] = [0, 3]
+        for curvature in curvatures {
             let placements = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: curvature).placements
             let bounds = Layout.boundingBox(of: placements)
             XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(bounds))
@@ -369,12 +443,8 @@ final class ErgonomicLayoutTests: XCTestCase {
 
     private typealias Callout = OneHandedModeCallout
 
-    private static func cells(_ rows: [[Callout.CellState]]) -> [Callout.Cell] {
-        rows.flatMap { $0.map(\.cell) }
-    }
-
-    private static func selected(_ rows: [[Callout.CellState]]) -> [Callout.Cell] {
-        rows.flatMap { $0.filter(\.isSelected).map(\.cell) }
+    private static func selected(_ cells: [Callout.CellState]) -> [Callout.Cell] {
+        cells.filter(\.isSelected).map(\.cell)
     }
 
     private static let shapeCells = ErgonomicShapeChoice.keyboardChoices.map { Callout.Cell.shape($0) }
@@ -382,34 +452,32 @@ final class ErgonomicLayoutTests: XCTestCase {
     func testOneHandedCallout_normalKeyboardOnAWideKeyboardOffersSplitHandsAndShapes() {
         // 424 pt: the narrowest keyboard a split is offered on.
         let metrics = SplitKeyboardTrigger.Metrics(keyboardWidth: 424, screenSize: CGSize(width: 424, height: 900))
-        let rows = Callout.cellRows(
+        let cells = Callout.cells(
             showsSplit: SplitKeyboardTrigger.canOfferSplit(metrics: metrics),
             isSplitActive: false,
             currentMode: .off,
             ergonomicShape: nil,
         )
-        XCTAssertEqual(rows.count, 2)
-        XCTAssertEqual(rows[0].map(\.cell), [.dismiss, .split, .hand(.left), .hand(.right)])
-        XCTAssertEqual(rows[1].map(\.cell), Self.shapeCells)
-        XCTAssertEqual(Self.selected(rows), [.shape(.normal)])
+        XCTAssertEqual(cells.map(\.cell), [.dismiss, .split, .hand(.left), .hand(.right)] + Self.shapeCells)
+        XCTAssertEqual(Self.selected(cells), [.shape(.normal)])
     }
 
     func testOneHandedCallout_narrowKeyboardHidesSplit() {
         let metrics = SplitKeyboardTrigger.Metrics(keyboardWidth: 375, screenSize: CGSize(width: 375, height: 812))
-        let rows = Callout.cellRows(
+        let cells = Callout.cells(
             showsSplit: SplitKeyboardTrigger.canOfferSplit(metrics: metrics),
             isSplitActive: false,
             currentMode: .off,
             ergonomicShape: nil,
         )
-        XCTAssertFalse(Self.cells(rows).contains(.split))
-        XCTAssertTrue(Self.cells(rows).contains(.hand(.left)))
+        XCTAssertFalse(cells.map(\.cell).contains(.split))
+        XCTAssertEqual(cells.map(\.cell), [.dismiss, .hand(.left), .hand(.right)] + Self.shapeCells)
     }
 
     func testOneHandedCallout_highlightsOnlyTheDockedHandOrTheSplit() {
-        let docked = Callout.cellRows(showsSplit: true, isSplitActive: false, currentMode: .left, ergonomicShape: nil)
+        let docked = Callout.cells(showsSplit: true, isSplitActive: false, currentMode: .left, ergonomicShape: nil)
         XCTAssertEqual(Self.selected(docked), [.hand(.left)])
-        let split = Callout.cellRows(showsSplit: true, isSplitActive: true, currentMode: .off, ergonomicShape: nil)
+        let split = Callout.cells(showsSplit: true, isSplitActive: true, currentMode: .off, ergonomicShape: nil)
         XCTAssertEqual(Self.selected(split), [.split])
     }
 
@@ -422,52 +490,92 @@ final class ErgonomicLayoutTests: XCTestCase {
             (.oneHandArc, .off, .rightArc),
         ]
         for (shape, side, choice) in cases {
-            let rows = Callout.cellRows(showsSplit: true, isSplitActive: true, currentMode: side, ergonomicShape: shape)
-            XCTAssertEqual(Self.cells(rows), [.dismiss] + Self.shapeCells, "\(shape) \(side)")
-            XCTAssertEqual(Self.selected(rows), [.shape(choice)], "\(shape) \(side)")
+            let cells = Callout.cells(showsSplit: true, isSplitActive: true, currentMode: side, ergonomicShape: shape)
+            XCTAssertEqual(cells.map(\.cell), [.dismiss] + Self.shapeCells, "\(shape) \(side)")
+            XCTAssertEqual(Self.selected(cells), [.shape(choice)], "\(shape) \(side)")
+        }
+    }
+
+    func testOneHandedCallout_gridShapeFillsAnEvenGrid() {
+        typealias Grid = Callout.GridShape
+        let wide: CGFloat = 600
+        let narrow: CGFloat = 300
+        // A shape mode: Hide keyboard and the five shapes.
+        XCTAssertEqual(Callout.gridShape(cellCount: 6, availableWidth: wide), Grid(rows: 2, columns: 3))
+        XCTAssertEqual(Callout.gridShape(cellCount: 6, availableWidth: narrow), Grid(rows: 3, columns: 2))
+        XCTAssertEqual(Callout.gridShape(cellCount: 6, availableWidth: Callout.narrowGridWidth), Grid(rows: 2, columns: 3))
+        // The normal keyboard: with Split (9), without (8).
+        XCTAssertEqual(Callout.gridShape(cellCount: 9, availableWidth: wide), Grid(rows: 3, columns: 3))
+        XCTAssertEqual(Callout.gridShape(cellCount: 9, availableWidth: narrow), Grid(rows: 3, columns: 3))
+        XCTAssertEqual(Callout.gridShape(cellCount: 8, availableWidth: narrow), Grid(rows: 3, columns: 3))
+        XCTAssertEqual(Callout.gridShape(cellCount: 7, availableWidth: wide), Grid(rows: 3, columns: 3))
+        XCTAssertEqual(Callout.gridShape(cellCount: 5, availableWidth: wide), Grid(rows: 2, columns: 3))
+        XCTAssertEqual(Callout.gridShape(cellCount: 5, availableWidth: narrow), Grid(rows: 3, columns: 2))
+        XCTAssertEqual(Callout.gridShape(cellCount: 4, availableWidth: wide), Grid(rows: 2, columns: 2))
+        XCTAssertEqual(Callout.gridShape(cellCount: 2, availableWidth: narrow), Grid(rows: 1, columns: 2))
+        XCTAssertEqual(Callout.gridShape(cellCount: 1, availableWidth: wide), Grid(rows: 1, columns: 1))
+        XCTAssertEqual(Callout.gridShape(cellCount: 0, availableWidth: wide), Grid(rows: 0, columns: 0))
+        // Every cell has a slot, and no row is left empty.
+        for count in 1 ... 12 {
+            for width in [narrow, wide] {
+                let grid = Callout.gridShape(cellCount: count, availableWidth: width)
+                XCTAssertGreaterThanOrEqual(grid.rows * grid.columns, count, "\(count) at \(width)")
+                XCTAssertGreaterThan(count, (grid.rows - 1) * grid.columns, "\(count) at \(width)")
+            }
         }
     }
 
     func testShapeChoice_namesMatchTheModesAndTheBadge() {
+        typealias Gesture = ErgonomicShapeGesture
+        typealias Preview = Gesture.Preview
         XCTAssertEqual(ErgonomicShapeChoice.allCases.map(\.name), ["Normal", "Smile", "Fan split", "Left arc", "Right arc", "Auto"])
         XCTAssertEqual(ErgonomicShapeChoice.keyboardChoices, [.normal, .smile, .fanSplit, .leftArc, .rightArc])
         for choice in ErgonomicShapeChoice.allCases {
             XCTAssertEqual(ErgonomicShapeChoice.current(mode: choice.mode, oneHandedMode: choice.side), choice)
         }
-        XCTAssertEqual(ErgonomicShapeChoice.normal.name, ErgonomicShaping.badge(forProgress: 0))
-        XCTAssertEqual(ErgonomicShapeChoice.smile.name, ErgonomicShaping.badge(forProgress: 0.5))
-        XCTAssertEqual(ErgonomicShapeChoice.fanSplit.name, ErgonomicShaping.badge(forProgress: 2))
+        let flat = Gesture.Source.shaped(curve: 0, fan: 0)
+        XCTAssertEqual(ErgonomicShapeChoice.normal.name, Gesture.badge(source: flat, preview: Preview(curve: 0, fan: 0)))
+        XCTAssertEqual(ErgonomicShapeChoice.smile.name, Gesture.badge(source: flat, preview: Preview(curve: 0.5, fan: 0)))
+        XCTAssertEqual(ErgonomicShapeChoice.fanSplit.name, Gesture.badge(source: flat, preview: Preview(curve: 0, fan: 1)))
         XCTAssertEqual(ErgonomicShapeChoice.leftArc.side, .left)
         XCTAssertEqual(ErgonomicShapeChoice.fanSplit.side, .off)
     }
 
-    // MARK: - F + H gesture: kinds, arcs and every source
+    // MARK: - D + J gesture: kinds, arcs and every source
 
-    func testShapeGesture_classifiesSymmetricAndOneSidedDrags() {
-        typealias Gesture = ErgonomicShapeGesture
-        // Within the dead zones: nothing.
-        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: 0), .still)
-        XCTAssertEqual(Gesture.classify(fMove: -5, hMove: 5), .still)
-        // Both fingers apart or together: symmetric, either way.
-        XCTAssertEqual(Gesture.classify(fMove: -30, hMove: 30), .symmetric)
-        XCTAssertEqual(Gesture.classify(fMove: 30, hMove: -30), .symmetric)
-        // F alone left: the run-up, then the left arc; H alone right: the right arc.
-        XCTAssertEqual(Gesture.classify(fMove: -39, hMove: 0), .still)
-        XCTAssertEqual(Gesture.classify(fMove: -40, hMove: 0), .leftArc)
-        XCTAssertEqual(Gesture.classify(fMove: -120, hMove: 14), .leftArc)
-        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: 39), .still)
-        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: 40), .rightArc)
-        XCTAssertEqual(Gesture.classify(fMove: -14, hMove: 120), .rightArc)
-        // The other finger moving too makes it a spread again.
-        XCTAssertEqual(Gesture.classify(fMove: -120, hMove: 15), .symmetric)
-        XCTAssertEqual(Gesture.classify(fMove: -15, hMove: 120), .symmetric)
-        // One finger moving inward while the other stays: a pinch.
-        XCTAssertEqual(Gesture.classify(fMove: 50, hMove: 0), .symmetric)
-        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: -50), .symmetric)
+    private static func move(_ dx: CGFloat, _ dy: CGFloat) -> CGVector {
+        CGVector(dx: dx, dy: dy)
     }
 
-    func testShapeGesture_arcProgressFollowsTheMovingFingerAndReverses() {
+    func testShapeGesture_classifiesVerticalSpreadAndOneFingerDrags() {
         typealias Gesture = ErgonomicShapeGesture
+        let still = Self.move(0, 0)
+        // Before a finger moved lockDistance: undecided.
+        XCTAssertEqual(Gesture.classify(dMove: still, jMove: still), .still)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-19, 0), jMove: still), .still)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-10, -10), jMove: Self.move(10, -10)), .still)
+        // Both fingers up or down together: symmetric (the curve).
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(0, -30), jMove: Self.move(0, -30)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(2, 30), jMove: Self.move(-3, 30)), .symmetric)
+        // Both fingers apart or together: symmetric (the fan, or Normal).
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-30, 0), jMove: Self.move(30, 0)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(30, 0), jMove: Self.move(-30, 0)), .symmetric)
+        // D alone outward (left), J still: the left arc; J alone outward (right): the right arc.
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-20, 0), jMove: still), .leftArc)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-40, 8), jMove: Self.move(5, -5)), .leftArc)
+        XCTAssertEqual(Gesture.classify(dMove: still, jMove: Self.move(20, 0)), .rightArc)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-6, 6), jMove: Self.move(40, -8)), .rightArc)
+        // The other finger moving too, or the one finger going inward or mostly up: symmetric.
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-40, 0), jMove: Self.move(12, 0)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-12, 0), jMove: Self.move(40, 0)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(30, 0), jMove: still), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: still, jMove: Self.move(-30, 0)), .symmetric)
+        XCTAssertEqual(Gesture.classify(dMove: Self.move(-20, -30), jMove: still), .symmetric)
+    }
+
+    func testShapeGesture_arcFollowsTheMovingFingerAndReverses() {
+        typealias Gesture = ErgonomicShapeGesture
+        typealias Preview = Gesture.Preview
         let width: CGFloat = 466
         let span = width * Gesture.arcFullDragFraction
         XCTAssertEqual(Gesture.arcFraction(drag: 0, width: width), 0)
@@ -476,80 +584,160 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertEqual(Gesture.arcFraction(drag: Gesture.arcThreshold + span, width: width), 1, accuracy: 0.0001)
         XCTAssertEqual(Gesture.arcFraction(drag: 2 * width, width: width), 1)
 
-        let smile = Gesture.Source.shaped(1.0 / 3)
-        let left = Gesture.preview(source: smile, fMove: -(Gesture.arcThreshold + span / 4), hMove: 0, width: width)
+        let smile = Gesture.Source.shaped(curve: 1.0 / 3, fan: 0)
+        let still = Self.move(0, 0)
+        let left = Gesture.preview(source: smile, dMove: Self.move(-(Gesture.arcThreshold + span / 4), 0), jMove: still, width: width)
         XCTAssertEqual(left.arc, .left)
         XCTAssertEqual(left.arcFraction, 0.25, accuracy: 0.0001)
-        XCTAssertEqual(left.progress, 1.0 / 3, accuracy: 0.0001)
-        let right = Gesture.preview(source: smile, fMove: 0, hMove: Gesture.arcThreshold + span, width: width)
+        XCTAssertEqual(left.curve, 1.0 / 3, accuracy: 0.0001)
+        XCTAssertEqual(left.fan, 0)
+        let right = Gesture.preview(source: smile, dMove: still, jMove: Self.move(Gesture.arcThreshold + span, 0), width: width)
         XCTAssertEqual(right.arc, .right)
         XCTAssertEqual(right.arcFraction, 1, accuracy: 0.0001)
         // Dragged back: back to the source.
-        XCTAssertEqual(Gesture.preview(source: smile, fMove: -10, hMove: 0, width: width), Gesture.Preview(progress: 1.0 / 3))
+        XCTAssertEqual(Gesture.preview(source: smile, dMove: Self.move(-10, 0), jMove: still, width: width), Preview(curve: 1.0 / 3, fan: 0))
 
         // The tracker follows the fingers from where they took over.
-        var tracker = ErgonomicShapeTracker(source: .shaped(0), fStart: 100, hStart: 200, width: width)
+        let d = CGPoint(x: 100, y: 120)
+        let j = CGPoint(x: 260, y: 120)
+        var tracker = ErgonomicShapeTracker(source: .shaped(curve: 0, fan: 0), dStart: d, jStart: j, width: width)
         XCTAssertEqual(tracker.badge, "Normal")
-        var change = tracker.move(fX: 100 - Gesture.arcThreshold - span, hX: 200)
+        var change = tracker.move(d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: j)
         XCTAssertTrue(change.changed)
         XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.kind, .leftArc)
         XCTAssertEqual(tracker.badge, "Left arc")
-        change = tracker.move(fX: 100 - Gesture.arcThreshold - span, hX: 200)
+        change = tracker.move(d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: j)
         XCTAssertFalse(change.changed)
-        change = tracker.move(fX: 100, hX: 200)
+        // Locked: J moving afterwards does not turn the arc into a spread.
+        _ = tracker.move(d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: CGPoint(x: j.x + 60, y: j.y))
+        XCTAssertEqual(tracker.kind, .leftArc)
+        // Back where they started: nothing kept, and undecided again.
+        change = tracker.move(d: d, j: j)
         XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.kind, .still)
         XCTAssertEqual(tracker.badge, "Normal")
+        // Now J alone to the right: the right arc.
+        _ = tracker.move(d: d, j: CGPoint(x: j.x + Gesture.arcThreshold + span, y: j.y))
+        XCTAssertEqual(tracker.badge, "Right arc")
     }
 
-    func testShapeGesture_symmetricSpreadFromEverySource() {
+    func testShapeGesture_verticalSetsTheCurveAndSpreadTheFanCombined() {
         typealias Gesture = ErgonomicShapeGesture
-        let width: CGFloat = 466
-        let spread = width * ErgonomicShaping.fullSpreadFraction / 2 + ErgonomicShaping.stillDistance
-        // From the normal keyboard (flat): half a full spread is the deepest smile.
-        let flat = Gesture.preview(source: .shaped(0), fMove: -spread / 2, hMove: spread / 2, width: width)
-        XCTAssertEqual(flat.progress, 1, accuracy: 0.0001)
-        XCTAssertNil(flat.arc)
-        // From an arc: the spread first unbends the arc into the flat keyboard, then on.
-        XCTAssertEqual(Gesture.startProgress(.arc(.right)), Gesture.arcProgress)
-        let unbent = Gesture.preview(source: .arc(.right), fMove: -spread / 2, hMove: spread / 2, width: width)
-        XCTAssertEqual(unbent.progress, 0, accuracy: 0.0001)
-        let pinched = Gesture.preview(source: .arc(.left), fMove: 60, hMove: -60, width: width)
-        XCTAssertEqual(pinched.progress, Gesture.arcProgress)
-        XCTAssertEqual(
-            Gesture.source(shape: .oneHandArc, curvature: 1, dockSide: .left),
-            .arc(.left),
+        let width: CGFloat = 626
+        let dead = ErgonomicShaping.deadZone
+        let span = width * ErgonomicShaping.fullFanSpreadFraction
+        let flat = Gesture.Source.shaped(curve: 0, fan: 0)
+        // Both fingers up 52 pt: the default smile, no fan.
+        let up = Gesture.preview(source: flat, dMove: Self.move(0, -(dead + 40)), jMove: Self.move(0, -(dead + 40)), width: width)
+        XCTAssertEqual(up.curve, 1.0 / 3, accuracy: 0.0001)
+        XCTAssertEqual(up.fan, 0)
+        XCTAssertEqual(Gesture.outcome(source: flat, preview: up), Gesture.Outcome(choice: .smile, curvature: 1))
+        // Averaged: one finger up 104 pt, the other still, is 52 pt (and not an arc: it moved up).
+        let oneUp = Gesture.preview(source: flat, dMove: Self.move(0, -2 * (dead + 40)), jMove: Self.move(0, 0), width: width)
+        XCTAssertEqual(oneUp.curve, 1.0 / 3, accuracy: 0.0001)
+        // Down from the smile: flatter, down to Normal.
+        let smile = Gesture.Source.shaped(curve: 1.0 / 3, fan: 0)
+        let down = Gesture.preview(source: smile, dMove: Self.move(0, 100), jMove: Self.move(0, 100), width: width)
+        XCTAssertEqual(down.curve, 0)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: down).choice, .normal)
+        // A small sideways jitter while moving up changes no fan.
+        let jitter = Gesture.preview(source: flat, dMove: Self.move(-5, -60), jMove: Self.move(5, -60), width: width)
+        XCTAssertEqual(jitter.fan, 0)
+        XCTAssertGreaterThan(jitter.curve, 0)
+        // Up and apart together: a deep smile spread into the fan, which keeps the curvature.
+        let both = Gesture.preview(
+            source: flat,
+            dMove: Self.move(-(dead + span) / 2, -(dead + 120)),
+            jMove: Self.move((dead + span) / 2, -(dead + 120)),
+            width: width,
         )
-        XCTAssertEqual(Gesture.source(shape: .fanSplit, curvature: 1, dockSide: .left), .shaped(2))
-        XCTAssertEqual(Gesture.source(shape: .flat, curvature: 1, dockSide: .left), .shaped(0))
+        XCTAssertEqual(both.curve, 1, accuracy: 0.0001)
+        XCTAssertEqual(both.fan, 1, accuracy: 0.0001)
+        XCTAssertEqual(Gesture.outcome(source: flat, preview: both), Gesture.Outcome(choice: .fanSplit, curvature: ErgonomicShaping.maximumCurvature))
+
+        // The tracker: up first (locks symmetric), then apart: both axes apply.
+        let d = CGPoint(x: 150, y: 140)
+        let j = CGPoint(x: 400, y: 140)
+        var tracker = ErgonomicShapeTracker(source: flat, dStart: d, jStart: j, width: width)
+        var change = tracker.move(d: CGPoint(x: d.x, y: d.y - 60), j: CGPoint(x: j.x, y: j.y - 60))
+        XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.kind, .symmetric)
+        XCTAssertEqual(tracker.badge, "Smile")
+        let curve = tracker.preview.curve
+        change = tracker.move(d: CGPoint(x: d.x - 100, y: d.y - 60), j: CGPoint(x: j.x + 100, y: j.y - 60))
+        XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.badge, "Fan split")
+        XCTAssertEqual(tracker.preview.curve, curve, accuracy: 0.0001)
+        XCTAssertEqual(tracker.outcome.curvature ?? 0, ErgonomicShaping.curvature(forCurveProgress: curve), accuracy: 0.0001)
+        // Back in: the smile again.
+        _ = tracker.move(d: CGPoint(x: d.x, y: d.y - 60), j: CGPoint(x: j.x, y: j.y - 60))
+        XCTAssertEqual(tracker.badge, "Smile")
+    }
+
+    func testShapeGesture_pinchingInGoesBackToNormalFromEverySource() {
+        typealias Gesture = ErgonomicShapeGesture
+        let width: CGFloat = 626
+        let dead = ErgonomicShaping.deadZone
+        let span = width * ErgonomicShaping.fullFanSpreadFraction
+        func pinch(_ source: Gesture.Source, _ amount: CGFloat) -> Gesture.Preview {
+            Gesture.preview(source: source, dMove: Self.move(amount / 2, 0), jMove: Self.move(-amount / 2, 0), width: width)
+        }
+        let smile = Gesture.Source.shaped(curve: 1.0 / 3, fan: 0)
+        let fan = Gesture.Source.shaped(curve: 1.0 / 3, fan: 1)
+        let arc = Gesture.Source.arc(.left)
+        // A little pinch keeps the shape; ~32 pt of pinch: Normal.
+        XCTAssertEqual(Gesture.badge(source: smile, preview: pinch(smile, dead + 10)), "Smile")
+        XCTAssertEqual(Gesture.badge(source: smile, preview: pinch(smile, dead + 20)), "Normal")
+        XCTAssertEqual(Gesture.badge(source: arc, preview: pinch(arc, dead + 10)), "Left arc")
+        XCTAssertEqual(Gesture.badge(source: arc, preview: pinch(arc, dead + 20)), "Normal")
+        // From the fan: back through the smile first, then Normal.
+        XCTAssertEqual(Gesture.badge(source: fan, preview: pinch(fan, dead + span)), "Smile")
+        XCTAssertEqual(Gesture.badge(source: fan, preview: pinch(fan, dead + span + 25)), "Normal")
+        // Normal settles on the flat keyboard; from an arc a spread goes to the fan.
+        XCTAssertEqual(Gesture.settled(source: smile, preview: pinch(smile, dead + 30)).fan, -1)
+        XCTAssertEqual(Gesture.badge(source: arc, preview: pinch(arc, -(dead + span))), "Fan split")
     }
 
     func testShapeGesture_liftKeepsTheShapeTheBadgeNames() {
         typealias Gesture = ErgonomicShapeGesture
         typealias Preview = Gesture.Preview
-        let smile = Gesture.Source.shaped(1.0 / 3)
-        XCTAssertEqual(Gesture.outcome(source: .shaped(0), preview: Preview(progress: 0)).choice, .normal)
-        let deeper = Gesture.outcome(source: smile, preview: Preview(progress: 0.5))
+        let flat = Gesture.Source.shaped(curve: 0, fan: 0)
+        let smile = Gesture.Source.shaped(curve: 1.0 / 3, fan: 0)
+        let fan = Gesture.Source.shaped(curve: 1.0 / 3, fan: 1)
+        // No move, no change: every source keeps itself.
+        XCTAssertEqual(Gesture.outcome(source: flat, preview: Gesture.start(flat)).choice, .normal)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Gesture.start(smile)), Gesture.Outcome(choice: .smile, curvature: 1))
+        XCTAssertEqual(Gesture.outcome(source: fan, preview: Gesture.start(fan)), Gesture.Outcome(choice: .fanSplit, curvature: 1))
+        XCTAssertEqual(Gesture.outcome(source: .arc(.right), preview: Gesture.start(.arc(.right))).choice, .rightArc)
+        let deeper = Gesture.outcome(source: smile, preview: Preview(curve: 0.5, fan: 0))
         XCTAssertEqual(deeper.choice, .smile)
-        XCTAssertEqual(deeper.curvature ?? 0, ErgonomicShaping.curvature(forProgress: 0.5), accuracy: 0.0001)
-        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(progress: 1.6)).choice, .fanSplit)
+        XCTAssertEqual(deeper.curvature ?? 0, ErgonomicShaping.curvature(forCurveProgress: 0.5), accuracy: 0.0001)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(curve: 1.0 / 3, fan: 0.6)).choice, .fanSplit)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(curve: 1.0 / 3, fan: 0.4)).choice, .smile)
+        // A flat fan leaves the stored curvature alone.
+        XCTAssertEqual(Gesture.outcome(source: flat, preview: Preview(curve: 0, fan: 1)), Gesture.Outcome(choice: .fanSplit, curvature: nil))
         // An arc more than halfway: that arc, whatever the source.
-        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(progress: 1.0 / 3, arc: .left, arcFraction: 0.5)).choice, .leftArc)
-        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(progress: -1, arc: .right, arcFraction: 0.9)).choice, .rightArc)
-        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(progress: 1.0 / 3, arc: .right, arcFraction: 0.4)).choice, .smile)
-        // From an arc: a little spread keeps it, more turns it off.
-        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(progress: -0.6)).choice, .leftArc)
-        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(progress: -0.4)).choice, .normal)
-        XCTAssertEqual(Gesture.badge(source: .arc(.right), preview: Preview(progress: -1)), "Right arc")
-        XCTAssertEqual(Gesture.badge(source: smile, preview: Preview(progress: 0.2, arc: .left, arcFraction: 1)), "Left arc")
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(curve: 1.0 / 3, fan: 0, arc: .left, arcFraction: 0.5)).choice, .leftArc)
+        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(curve: 0, fan: 0, arc: .right, arcFraction: 0.9)).choice, .rightArc)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(curve: 1.0 / 3, fan: 0, arc: .right, arcFraction: 0.4)).choice, .smile)
+        XCTAssertEqual(Gesture.badge(source: smile, preview: Preview(curve: 0.2, fan: 0, arc: .left, arcFraction: 1)), "Left arc")
         // The keys settle exactly where the stored shape draws them.
-        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 0.2, arc: .left, arcFraction: 0.7)), Preview(progress: 0.2, arc: .left, arcFraction: 1))
-        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 0.2, arc: .left, arcFraction: 0.3)), Preview(progress: 0.2))
-        XCTAssertEqual(Gesture.settled(source: .arc(.right), preview: Preview(progress: -0.7)), Preview(progress: -1))
-        XCTAssertEqual(Gesture.settled(source: .arc(.right), preview: Preview(progress: -0.2)), Preview(progress: 0))
-        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 1.7)), Preview(progress: 2))
-        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 1.2)), Preview(progress: 1))
+        XCTAssertEqual(
+            Gesture.settled(source: smile, preview: Preview(curve: 0.2, fan: 0, arc: .left, arcFraction: 0.7)),
+            Preview(curve: 0.2, fan: 0, arc: .left, arcFraction: 1),
+        )
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(curve: 0.2, fan: 0, arc: .left, arcFraction: 0.3)), Preview(curve: 0.2, fan: 0))
+        XCTAssertEqual(Gesture.settled(source: .arc(.right), preview: Preview(curve: 0, fan: -0.3)), Preview(curve: 0, fan: 0))
+        XCTAssertEqual(Gesture.settled(source: .arc(.right), preview: Preview(curve: 0, fan: -0.7)), Preview(curve: 0, fan: -1))
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(curve: 0.4, fan: 0.7)), Preview(curve: 0.4, fan: 1))
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(curve: 0.4, fan: 0.3)), Preview(curve: 0.4, fan: 0))
         XCTAssertEqual(ErgonomicShapeChoice.leftArc.shape, .oneHandArc)
         XCTAssertNil(ErgonomicShapeChoice.normal.shape)
+        XCTAssertEqual(Gesture.source(shape: .oneHandArc, curvature: 1, dockSide: .left), .arc(.left))
+        XCTAssertEqual(Gesture.source(shape: .fanSplit, curvature: 1, dockSide: .left), .shaped(curve: 1.0 / 3, fan: 1))
+        XCTAssertEqual(Gesture.source(shape: .smile, curvature: 3, dockSide: .left), .shaped(curve: 1, fan: 0))
+        XCTAssertEqual(Gesture.source(shape: .flat, curvature: 1, dockSide: .left), .shaped(curve: 0, fan: 0))
     }
 
     func testShapeGesture_keysRunFromTheSourceToTheArcOfEitherHand() {
@@ -557,26 +745,29 @@ final class ErgonomicLayoutTests: XCTestCase {
         typealias Preview = Gesture.Preview
         for size in Self.sizes {
             let sources: [(Gesture.Source, [Layout.Placement])] = [
-                (.shaped(0), Layout.layout(rows: Self.page, size: size, shape: .flat).placements),
-                (.shaped(1.0 / 3), Layout.layout(rows: Self.page, size: size, shape: .smile).placements),
-                (.shaped(2), Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements),
+                (.shaped(curve: 0, fan: 0), Layout.layout(rows: Self.page, size: size, shape: .flat).placements),
+                (.shaped(curve: 1.0 / 3, fan: 0), Layout.layout(rows: Self.page, size: size, shape: .smile).placements),
+                (.shaped(curve: 1.0 / 3, fan: 1), Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements),
                 (.arc(.right), Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .right).placements),
                 (.arc(.left), Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left).placements),
             ]
             for (source, sourceKeys) in sources {
-                let start = Gesture.startProgress(source)
+                let start = Gesture.start(source)
                 // Start: the source shape.
-                let atStart = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start))
+                let atStart = Layout.shaped(rows: Self.page, size: size, source: source, preview: start)
                 assertSamePlacements(atStart.placements, sourceKeys, "\(source) start at \(size)")
                 for side in [Layout.DockSide.left, .right] {
                     let arc = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: side).placements
-                    let none = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start, arc: side, arcFraction: 0))
+                    func toward(_ fraction: CGFloat) -> Preview {
+                        Preview(curve: start.curve, fan: start.fan, arc: side, arcFraction: fraction)
+                    }
+                    let none = Layout.shaped(rows: Self.page, size: size, source: source, preview: toward(0))
                     assertSamePlacements(none.placements, sourceKeys, "\(source) → \(side) at 0, \(size)")
                     // End: the arc on that hand.
-                    let end = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start, arc: side, arcFraction: 1))
+                    let end = Layout.shaped(rows: Self.page, size: size, source: source, preview: toward(1))
                     assertSamePlacements(end.placements, arc, "\(source) → \(side) at 1, \(size)")
                     // Halfway: every key between its two ends.
-                    let half = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start, arc: side, arcFraction: 0.5))
+                    let half = Layout.shaped(rows: Self.page, size: size, source: source, preview: toward(0.5))
                     let from = Dictionary(none.placements.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                     for placement in half.placements {
                         guard let target = arc.first(where: { $0.id == placement.id }),
@@ -587,10 +778,13 @@ final class ErgonomicLayoutTests: XCTestCase {
                     }
                 }
             }
-            // From an arc, progress 0 is the flat keyboard.
+            // From an arc, pinched all the way: the flat keyboard; spread all the way: the fan.
             let flat = Layout.layout(rows: Self.page, size: size, shape: .flat).placements
-            let unbent = Layout.shaped(rows: Self.page, size: size, source: .arc(.left), preview: Preview(progress: 0))
-            assertSamePlacements(unbent.placements, flat, "arc unbent at \(size)")
+            let pinched = Layout.shaped(rows: Self.page, size: size, source: .arc(.left), preview: Preview(curve: 0, fan: -1))
+            assertSamePlacements(pinched.placements, flat, "arc pinched at \(size)")
+            let fan = Layout.layout(rows: Self.page, size: size, shape: .fanSplit, smileCurvature: 0).placements
+            let spread = Layout.shaped(rows: Self.page, size: size, source: .arc(.left), preview: Preview(curve: 0, fan: 1))
+            assertSamePlacements(spread.placements, fan, "arc spread at \(size)")
         }
     }
 

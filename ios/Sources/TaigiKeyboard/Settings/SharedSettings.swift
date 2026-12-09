@@ -113,7 +113,7 @@ final class SharedSettings {
     /// Ergonomic layout experiment (iOS only, not for upstream): off until the user picks a shape.
     private static let ergonomicLayoutModeKey: SettingsKey<ErgonomicLayoutMode> = .rawRep("ergonomicLayoutMode", default: .off)
     /// Ergonomic layout experiment: how deep the smile bows (`ErgonomicShaping`), set by the
-    /// F + H spread gesture; 1 is the smile as first designed.
+    /// D + J gesture (both fingers up / down); 1 is the smile as first designed.
     private static let ergonomicSmileCurvatureKey: SettingsKey<CGFloat> = .cgFloat("ergonomicSmileCurvature", default: 1.0)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)

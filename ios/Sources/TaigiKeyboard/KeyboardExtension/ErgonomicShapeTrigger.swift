@@ -1,15 +1,15 @@
-// Ergonomic layout EXPERIMENT (iOS only, not for upstream): the F + H gesture started on the
+// Ergonomic layout EXPERIMENT (iOS only, not for upstream): the D + J gesture started on the
 // normal keyboard (the experiment off). The normal keyboard stays KeyboardKit's own — long-press
 // accents, the space bar's cursor drag and flick, swipe typing — which the ergonomic view has
 // not all of, so it is not replaced. Instead a gesture recogniser that only watches (like
-// `SwipeTypingRecognizer`) sees F and H held together for `ErgonomicShaping.holdDelay`, both
+// `SwipeTypingRecognizer`) sees D and J (`ErgonomicShaping.triggerKeys`) held together for `ErgonomicShaping.holdDelay`, both
 // still, on the whole (not split, not docked) letter page with no panel open. Then:
 // - `ActionHandler.beginSwipeTyping()` keeps both keys from typing (KeyboardKit still sends their
 //   releases) and their long-press callouts away, until both fingers have lifted;
 // - the keyboard view draws the ergonomic keys flat over the hidden KeyboardKit keys
 //   (`ErgonomicShapeSession.isActive`) and the two fingers shape them exactly as on the
-//   ergonomic keys (`ErgonomicShapeTracker`): spread for the smile and the fan, F alone left /
-//   H alone right for the arcs;
+//   ergonomic keys (`ErgonomicShapeTracker`): up / down for the smile's curve, spread for the fan,
+//   pinch for Normal, D alone left / J alone right for the arcs;
 // - on lift the result is stored (`TaigiKeyboardView.storeShape`); Normal stores nothing and the
 //   KeyboardKit keys come back once the flat keys have settled.
 //
@@ -28,7 +28,7 @@ final class ErgonomicShapeSession: ObservableObject {
     /// Coordinate space `keyFrames` are in: the bounds of `anchorView`.
     static let coordinateSpaceName = "ergonomicShapeTrigger"
 
-    /// The touch areas of the F and H keys, by letter ("f", "h"); empty off the letter page.
+    /// The touch areas of the D and J keys, by letter ("d", "j"); empty off the letter page.
     var keyFrames: [String: CGRect] = [:]
     /// The normal keyboard's whole letter page is shown with no panel over it: a gesture may start.
     var isEligible = false
@@ -42,8 +42,8 @@ final class ErgonomicShapeSession: ObservableObject {
 
 /// The gesture under way, for the ergonomic keys drawn during it.
 final class ErgonomicShapeLive: ObservableObject {
-    @Published fileprivate(set) var source: ErgonomicShapeGesture.Source = .shaped(0)
-    @Published fileprivate(set) var preview = ErgonomicShapeGesture.Preview(progress: 0)
+    @Published fileprivate(set) var source: ErgonomicShapeGesture.Source = .shaped(curve: 0, fan: 0)
+    @Published fileprivate(set) var preview = ErgonomicShapeGesture.Preview(curve: 0, fan: 0)
     /// The fingers are still down: the badge shows.
     @Published fileprivate(set) var isShaping = false
 
@@ -62,7 +62,7 @@ final class ErgonomicShapeTrigger {
 
     /// One finger on the keyboard.
     private struct Finger {
-        /// "f" or "h" when it went down on that key.
+        /// "d" or "j" when it went down on that key.
         var letter: String?
         var start: CGPoint
         var point: CGPoint
@@ -70,7 +70,7 @@ final class ErgonomicShapeTrigger {
     }
 
     private var fingers: [ObjectIdentifier: Finger] = [:]
-    /// The gesture's two fingers (F, H) while it runs, then those of them still down.
+    /// The gesture's two fingers (D, J) while it runs, then those of them still down.
     private var shapingFingers: Set<ObjectIdentifier> = []
     private var tracker: ErgonomicShapeTracker?
     /// `ActionHandler.beginSwipeTyping()` was called and its end is still owed.
@@ -169,13 +169,14 @@ final class ErgonomicShapeTrigger {
 
     // MARK: - The gesture
 
-    /// The F and H fingers, while they are the only two down and the page allows a gesture.
-    private func holdPair() -> (f: ObjectIdentifier, h: ObjectIdentifier)? {
+    /// The D and J fingers, while they are the only two down and the page allows a gesture.
+    private func holdPair() -> (d: ObjectIdentifier, j: ObjectIdentifier)? {
         guard tracker == nil, !isSuppressing, session.isEligible, fingers.count == 2 else { return nil }
-        guard let f = fingers.first(where: { $0.value.letter == "f" })?.key,
-              let h = fingers.first(where: { $0.value.letter == "h" })?.key
+        let keys = ErgonomicShaping.triggerKeys
+        guard let d = fingers.first(where: { $0.value.letter == keys.left })?.key,
+              let j = fingers.first(where: { $0.value.letter == keys.right })?.key
         else { return nil }
-        return (f, h)
+        return (d, j)
     }
 
     private func scheduleHold() {
@@ -187,23 +188,23 @@ final class ErgonomicShapeTrigger {
         haptic.prepare()
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self, holdGeneration == generation, let pair = holdPair() else { return }
-            beginShaping(f: pair.f, h: pair.h)
+            beginShaping(d: pair.d, j: pair.j)
         }
     }
 
-    private func beginShaping(f: ObjectIdentifier, h: ObjectIdentifier) {
-        guard let handler = controller?.actionHandler, let fFinger = fingers[f], let hFinger = fingers[h],
+    private func beginShaping(d: ObjectIdentifier, j: ObjectIdentifier) {
+        guard let handler = controller?.actionHandler, let dFinger = fingers[d], let jFinger = fingers[j],
               let anchor = session.anchorView
         else { return }
         // Neither key types when its finger lifts, and no callout opens meanwhile.
         handler.beginSwipeTyping()
         isSuppressing = true
-        shapingFingers = [f, h]
-        let source = ErgonomicShapeGesture.Source.shaped(0)
+        shapingFingers = [d, j]
+        let source = ErgonomicShapeGesture.Source.shaped(curve: 0, fan: 0)
         let tracker = ErgonomicShapeTracker(
             source: source,
-            fStart: fFinger.point.x,
-            hStart: hFinger.point.x,
+            dStart: dFinger.point,
+            jStart: jFinger.point,
             width: anchor.bounds.width,
         )
         self.tracker = tracker
@@ -215,11 +216,12 @@ final class ErgonomicShapeTrigger {
 
     private func updateShaping() {
         guard var current = tracker, shapingFingers.count == 2 else { return }
-        let ids = Array(shapingFingers)
-        guard let f = ids.compactMap({ fingers[$0] }).first(where: { $0.letter == "f" }),
-              let h = ids.compactMap({ fingers[$0] }).first(where: { $0.letter == "h" })
+        let shaping = shapingFingers.compactMap { fingers[$0] }
+        let keys = ErgonomicShaping.triggerKeys
+        guard let d = shaping.first(where: { $0.letter == keys.left }),
+              let j = shaping.first(where: { $0.letter == keys.right })
         else { return }
-        let change = current.move(fX: f.point.x, hX: h.point.x)
+        let change = current.move(d: d.point, j: j.point)
         guard change.changed else { return }
         if change.outcomeChanged {
             haptic.impactOccurred()
@@ -311,9 +313,9 @@ private final class ErgonomicShapeTriggerRecognizer: UIGestureRecognizer {
     }
 }
 
-// MARK: - The F and H keys' frames
+// MARK: - The D and J keys' frames
 
-/// The F and H keys' frames in `ErgonomicShapeSession.coordinateSpaceName`.
+/// The D and J keys' frames in `ErgonomicShapeSession.coordinateSpaceName`.
 struct ErgonomicShapeKeyFrames: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
 
@@ -322,7 +324,7 @@ struct ErgonomicShapeKeyFrames: PreferenceKey {
     }
 }
 
-/// Publishes one key's frame; `letter` nil (not F or H) adds nothing.
+/// Publishes one key's frame; `letter` nil (not D or J) adds nothing.
 struct ErgonomicShapeKeyFrameReporter: ViewModifier {
     let letter: String?
 
@@ -341,7 +343,7 @@ struct ErgonomicShapeKeyFrameReporter: ViewModifier {
 }
 
 /// Applied to the key area: defines the coordinate space, mounts the anchor view and copies the
-/// F and H frames and the eligibility into the session.
+/// D and J frames and the eligibility into the session.
 struct ErgonomicShapeSessionHost: ViewModifier {
     let session: ErgonomicShapeSession
     let isEligible: Bool
