@@ -43,11 +43,21 @@ struct ErgonomicKeyboardView: View {
     var isSwipeEnabled = false
     /// The smile's depth (`SharedSettings.ergonomicSmileCurvature`).
     var smileCurvature: CGFloat = 1
-    /// The F + H shaping gesture may start (the smile or the fan on the letter page).
+    /// The F + H shaping gesture may start (the letter page).
     var allowsShaping = false
-    /// The F + H gesture ended at this settled progress (`ErgonomicShaping.settledProgress`):
-    /// the caller stores the curvature or the fan.
-    var onShapeEnded: (CGFloat) -> Void = { _ in }
+    /// The F + H gesture ended: the caller stores what it keeps.
+    var onShapeEnded: (ErgonomicShapeGesture.Outcome) -> Void = { _ in }
+    /// An F + H gesture started on the normal keyboard's own keys (`ErgonomicShapeTrigger`) and
+    /// shown here: it drives the keys instead of this view's own gesture.
+    var external: ExternalShaping?
+
+    /// An F + H gesture this view only shows.
+    struct ExternalShaping {
+        var source: ErgonomicShapeGesture.Source
+        var preview: ErgonomicShapeGesture.Preview
+        /// The fingers are still down: the badge shows.
+        var isShaping: Bool
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressedID: String?
@@ -59,9 +69,9 @@ struct ErgonomicKeyboardView: View {
     /// over with the spring, so a switch of hands swings the one-hand arc over even when the
     /// switch rebuilds this view.
     @State private var drawnDockSide = ErgonomicKeyboardView.lastDockSide
-    /// The F + H gesture's progress while it runs and while the keys settle after it; nil:
-    /// the keys follow `shape` and `smileCurvature`.
-    @State private var shapeProgress: CGFloat?
+    /// The F + H gesture's source and preview while it runs and while the keys settle after it;
+    /// nil: the keys follow `shape` and `smileCurvature`.
+    @State private var shaping: (source: ErgonomicShapeGesture.Source, preview: ErgonomicShapeGesture.Preview)?
     /// The F + H gesture is under way (fingers down): its badge shows.
     @State private var isShaping = false
 
@@ -106,16 +116,16 @@ struct ErgonomicKeyboardView: View {
                     actions: actions,
                     swipeSurface: swipeSurface,
                     isSwipeEnabled: isSwipeEnabled,
-                    shapeStart: allowsShaping && hasSettled
-                        ? ErgonomicShaping.startProgress(shape: shape, curvature: smileCurvature)
+                    shapeSource: allowsShaping && hasSettled && external == nil
+                        ? ErgonomicShapeGesture.source(shape: shape, curvature: smileCurvature, dockSide: drawnDockSide)
                         : nil,
                     handlers: touchHandlers,
                 )
                 .frame(width: size.width, height: size.height)
                 // Above a pressed key too (`zIndex` 1).
                 .zIndex(2)
-                if isShaping, let shapeProgress {
-                    shapeBadge(ErgonomicShaping.badge(forProgress: shapeProgress))
+                if let current = currentShaping, external?.isShaping ?? isShaping {
+                    shapeBadge(ErgonomicShapeGesture.badge(source: current.source, preview: current.preview))
                         .position(x: size.width / 2, y: 18)
                         .allowsHitTesting(false)
                         .zIndex(3)
@@ -148,10 +158,18 @@ struct ErgonomicKeyboardView: View {
         }
     }
 
+    /// The gesture the keys follow now: the external one, else this view's own.
+    private var currentShaping: (source: ErgonomicShapeGesture.Source, preview: ErgonomicShapeGesture.Preview)? {
+        if let external {
+            return (external.source, external.preview)
+        }
+        return shaping
+    }
+
     private func layout(size: CGSize, shape drawnShape: ErgonomicLayout.Shape) -> ErgonomicLayout.Result {
         let keys = rows.map { row in row.map { ErgonomicLayout.Key(id: $0.id, width: $0.width) } }
-        if let shapeProgress {
-            return ErgonomicLayout.shaped(rows: keys, size: size, progress: shapeProgress)
+        if let current = currentShaping {
+            return ErgonomicLayout.shaped(rows: keys, size: size, source: current.source, preview: current.preview)
         }
         return ErgonomicLayout.layout(
             rows: keys,
@@ -174,19 +192,25 @@ struct ErgonomicKeyboardView: View {
 
     /// The F + H gesture ended: the keys spring to where they settle (snap under Reduce Motion),
     /// the caller stores it, and the keys hand back to `shape` / `smileCurvature` after the spring.
-    private func endShaping(at progress: CGFloat) {
-        let settled = ErgonomicShaping.settledProgress(progress)
+    private func endShaping(_ tracker: ErgonomicShapeTracker) {
+        let settled = tracker.settled
         isShaping = false
         if let spring {
-            withAnimation(spring) { shapeProgress = settled }
+            withAnimation(spring) { shaping = (tracker.source, settled) }
         } else {
-            shapeProgress = settled
+            shaping = (tracker.source, settled)
         }
-        onShapeEnded(settled)
+        onShapeEnded(tracker.outcome)
         Task { @MainActor in
             try? await Task.sleep(for: Self.shapeHandBackDelay)
-            shapeProgress = nil
+            shaping = nil
         }
+    }
+
+    /// The next appearance draws the stored shape at once: an F + H gesture started on the
+    /// normal keyboard has already drawn the keys there.
+    static func markShown() {
+        hasShownBefore = true
     }
 
     /// Lets the next appearance (the experiment turned on again) bend the keys from flat.
@@ -247,11 +271,11 @@ struct ErgonomicKeyboardView: View {
                     pressedID = nil
                 }
             },
-            shapeChanged: { progress in
+            shapeChanged: { tracker in
                 isShaping = true
-                shapeProgress = progress
+                shaping = (tracker.source, tracker.preview)
             },
-            shapeEnded: { progress in endShaping(at: progress) },
+            shapeEnded: { tracker in endShaping(tracker) },
         )
     }
 

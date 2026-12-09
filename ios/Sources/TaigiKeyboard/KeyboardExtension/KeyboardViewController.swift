@@ -74,6 +74,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// when it changes.
     var lastErgonomicShape: ErgonomicLayout.Shape?
 
+    /// Ergonomic layout experiment: the F + H gesture on the normal keyboard's own keys — what the
+    /// keyboard view and the touch watcher share, and the watcher
+    /// (`KeyboardViewController+ErgonomicShapeTrigger.swift`).
+    let ergonomicShapeSession = ErgonomicShapeSession()
+    var ergonomicShapeTrigger: ErgonomicShapeTrigger?
+
     /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
     /// the touch watcher, which exists only while the setting is on
     /// (`KeyboardViewController+SwipeTyping.swift`).
@@ -267,6 +273,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             },
             swipeSurface: swipeTypingSurface,
             ergonomicShape: ergonomicShape,
+            ergonomicShapeSession: ergonomicShapeSession,
         )
     }
 

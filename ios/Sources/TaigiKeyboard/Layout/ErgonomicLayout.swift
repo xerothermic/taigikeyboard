@@ -330,7 +330,8 @@ enum ErgonomicLayout {
             ? min(smileMaximumLift, max(smileMinimumLift, width * smileLiftWidthFraction)) * depth
             : 0
         let liftStep = isCurved ? smileLiftStep * depth : 0
-        let sideMargin = isCurved ? smileSideMargin : 0
+        // The side room shrinks with the curvature, so a smile at curvature 0 is the flat keyboard.
+        let sideMargin = isCurved ? smileSideMargin * min(1, depth) : 0
         let usableWidth = max(1, width - 2 * sideMargin)
         let rowPitch = (height - topLift) / CGFloat(rows.count)
         let widths = rowLetterWidths(rows)
@@ -363,7 +364,7 @@ enum ErgonomicLayout {
                 ))
             }
         }
-        guard isCurved else { return placements }
+        guard isCurved, depth > 0 else { return placements }
         return fitted(placements, into: CGRect(origin: .zero, size: size).insetBy(dx: edgeMargin, dy: edgeMargin))
     }
 
@@ -734,5 +735,263 @@ enum ErgonomicShaping {
     /// Where the keys settle when the fingers lift: the fan, or the smile at its curvature.
     static func settledProgress(_ progress: CGFloat) -> CGFloat {
         isFan(progress: progress) ? 2 : min(1, max(0, progress))
+    }
+}
+
+/// Ergonomic layout experiment: the F + H gesture as a whole, from any shape (the flat normal
+/// keyboard, the smile, the fan split or a one-hand arc). Each finger's horizontal move since the
+/// gesture took over decides what it does:
+/// - both move (or the still one moves inward): a symmetric spread / pinch along
+///   `ErgonomicShaping`'s progress (flat ↔ smile ↔ fan). From an arc the progress starts at
+///   `arcProgress` (-1): the first part of a spread morphs the arc into the flat keyboard.
+/// - only F moves left (H stays within `stillFinger`): past `arcThreshold` the keys morph from
+///   where they started into the LEFT-hand arc, further by F's leftward distance; only H moving
+///   right does the same into the RIGHT-hand arc. Dragging back reverses it.
+/// - anything within the dead zones (`Kind.still`): nothing changes.
+enum ErgonomicShapeGesture {
+    /// What the keys were when the gesture took over.
+    enum Source: Equatable {
+        /// The flat keyboard (0), the smile or the fan split: its `ErgonomicShaping` progress.
+        case shaped(CGFloat)
+        /// The one-hand arc on this hand.
+        case arc(ErgonomicLayout.DockSide)
+    }
+
+    /// Which way the two fingers move.
+    enum Kind: Equatable {
+        /// Within the dead zones (or the run-up to an arc): nothing changes.
+        case still
+        case symmetric
+        case leftArc
+        case rightArc
+    }
+
+    /// What the keys show.
+    struct Preview: Equatable {
+        /// `ErgonomicShaping`'s progress (0 flat … 2 fan); below 0 (down to `arcProgress`) the
+        /// source arc's morph into the flat keyboard.
+        var progress: CGFloat
+        /// The arc an asymmetric drag morphs toward; nil for none.
+        var arc: ErgonomicLayout.DockSide?
+        /// How far the keys have morphed from `progress`'s shape into `arc` (0 … 1).
+        var arcFraction: CGFloat = 0
+    }
+
+    /// What a lift stores: the shape, and for the smile its curvature.
+    struct Outcome: Equatable {
+        var choice: ErgonomicShapeChoice
+        var curvature: CGFloat?
+    }
+
+    /// A finger that moved less than this (either way) stays put for the arc drags.
+    static let stillFinger: CGFloat = 15
+    /// How far the one moving finger goes outward before the keys start toward an arc.
+    static let arcThreshold: CGFloat = 40
+    /// The drag beyond `arcThreshold`, as a share of the key area's width, that reaches the arc.
+    static let arcFullDragFraction: CGFloat = 0.3
+    /// The progress of a one-hand arc source: -1 the arc, 0 the flat keyboard.
+    static let arcProgress: CGFloat = -1
+
+    /// The source for the shape the keys are drawn in.
+    static func source(
+        shape: ErgonomicLayout.Shape,
+        curvature: CGFloat,
+        dockSide: ErgonomicLayout.DockSide,
+    ) -> Source {
+        switch shape {
+        case .flat: .shaped(0)
+        case .smile: .shaped(ErgonomicShaping.progress(forCurvature: curvature))
+        case .fanSplit: .shaped(2)
+        case .oneHandArc: .arc(dockSide)
+        }
+    }
+
+    /// The progress the gesture starts from.
+    static func startProgress(_ source: Source) -> CGFloat {
+        switch source {
+        case let .shaped(progress): min(2, max(0, progress))
+        case .arc: arcProgress
+        }
+    }
+
+    /// The gesture's kind from F's and H's horizontal moves (positive: right).
+    static func classify(fMove: CGFloat, hMove: CGFloat) -> Kind {
+        let isFStill = abs(fMove) < stillFinger
+        let isHStill = abs(hMove) < stillFinger
+        if isHStill, fMove < 0 {
+            return -fMove >= arcThreshold ? .leftArc : .still
+        }
+        if isFStill, hMove > 0 {
+            return hMove >= arcThreshold ? .rightArc : .still
+        }
+        // F is left of H on every shape: their distance grows by H's move minus F's.
+        return abs(hMove - fMove) <= ErgonomicShaping.stillDistance ? .still : .symmetric
+    }
+
+    /// How far toward an arc a drag of the moving finger outward by `drag` goes, on a key area
+    /// `width` wide: 0 up to `arcThreshold`, 1 after a further `arcFullDragFraction` of the width.
+    static func arcFraction(drag: CGFloat, width: CGFloat) -> CGFloat {
+        let span = max(1, width * arcFullDragFraction)
+        return min(1, max(0, (drag - arcThreshold) / span))
+    }
+
+    /// The symmetric progress once the fingers' distance changed by `distanceChange`: like
+    /// `ErgonomicShaping.progress(start:distanceChange:width:)`, from an arc down to `arcProgress`.
+    static func progress(source: Source, distanceChange: CGFloat, width: CGFloat) -> CGFloat {
+        let span = max(1, width * ErgonomicShaping.fullSpreadFraction)
+        let still = ErgonomicShaping.stillDistance
+        let moved = abs(distanceChange) <= still
+            ? 0
+            : distanceChange - (distanceChange > 0 ? still : -still)
+        let lowest: CGFloat
+        switch source {
+        case .shaped: lowest = 0
+        case .arc: lowest = arcProgress
+        }
+        return min(2, max(lowest, startProgress(source) + 2 * moved / span))
+    }
+
+    /// What the keys show once F moved `fMove` and H `hMove` since the gesture took over.
+    static func preview(source: Source, fMove: CGFloat, hMove: CGFloat, width: CGFloat) -> Preview {
+        let start = startProgress(source)
+        switch classify(fMove: fMove, hMove: hMove) {
+        case .still:
+            return Preview(progress: start)
+        case .symmetric:
+            return Preview(progress: progress(source: source, distanceChange: hMove - fMove, width: width))
+        case .leftArc:
+            return Preview(progress: start, arc: .left, arcFraction: arcFraction(drag: -fMove, width: width))
+        case .rightArc:
+            return Preview(progress: start, arc: .right, arcFraction: arcFraction(drag: hMove, width: width))
+        }
+    }
+
+    /// The arc the keys are more than halfway into, if any.
+    private static func chosenArc(_ preview: Preview) -> ErgonomicLayout.DockSide? {
+        guard let side = preview.arc, preview.arcFraction >= 0.5 else { return nil }
+        return side
+    }
+
+    private static func arcChoice(_ side: ErgonomicLayout.DockSide) -> ErgonomicShapeChoice {
+        side == .left ? .leftArc : .rightArc
+    }
+
+    /// What a lift at `preview` stores.
+    static func outcome(source: Source, preview: Preview) -> Outcome {
+        if let side = chosenArc(preview) {
+            return Outcome(choice: arcChoice(side))
+        }
+        let progress = preview.progress
+        if progress <= arcProgress / 2, case let .arc(side) = source {
+            return Outcome(choice: arcChoice(side))
+        }
+        if ErgonomicShaping.isFlat(progress: progress) {
+            return Outcome(choice: .normal)
+        }
+        if ErgonomicShaping.isFan(progress: progress) {
+            return Outcome(choice: .fanSplit)
+        }
+        return Outcome(choice: .smile, curvature: ErgonomicShaping.curvature(forProgress: progress))
+    }
+
+    /// The badge while shaping: the shape a lift now would keep.
+    static func badge(source: Source, preview: Preview) -> String {
+        outcome(source: source, preview: preview).choice.name
+    }
+
+    /// Where the keys settle when the fingers lift: exactly the shape the lift stores.
+    static func settled(source: Source, preview: Preview) -> Preview {
+        if let side = chosenArc(preview) {
+            return Preview(progress: preview.progress, arc: side, arcFraction: 1)
+        }
+        switch outcome(source: source, preview: preview).choice {
+        case .leftArc, .rightArc: return Preview(progress: arcProgress)
+        case .fanSplit: return Preview(progress: 2)
+        case .smile: return Preview(progress: min(1, max(0, preview.progress)))
+        case .normal, .auto: return Preview(progress: 0)
+        }
+    }
+}
+
+/// One F + H gesture under way: where the two fingers took over and what the keys show now.
+struct ErgonomicShapeTracker {
+    let source: ErgonomicShapeGesture.Source
+    let fStart: CGFloat
+    let hStart: CGFloat
+    let width: CGFloat
+    private(set) var preview: ErgonomicShapeGesture.Preview
+
+    init(source: ErgonomicShapeGesture.Source, fStart: CGFloat, hStart: CGFloat, width: CGFloat) {
+        self.source = source
+        self.fStart = fStart
+        self.hStart = hStart
+        self.width = width
+        preview = ErgonomicShapeGesture.Preview(progress: ErgonomicShapeGesture.startProgress(source))
+    }
+
+    /// What a lift now stores.
+    var outcome: ErgonomicShapeGesture.Outcome {
+        ErgonomicShapeGesture.outcome(source: source, preview: preview)
+    }
+
+    var badge: String {
+        outcome.choice.name
+    }
+
+    var settled: ErgonomicShapeGesture.Preview {
+        ErgonomicShapeGesture.settled(source: source, preview: preview)
+    }
+
+    /// The fingers are at `fX` and `hX`. Returns whether the preview changed and whether the
+    /// shape a lift would keep changed with it (a haptic tick).
+    mutating func move(fX: CGFloat, hX: CGFloat) -> (changed: Bool, outcomeChanged: Bool) {
+        let next = ErgonomicShapeGesture.preview(source: source, fMove: fX - fStart, hMove: hX - hStart, width: width)
+        guard next != preview else { return (false, false) }
+        let before = outcome.choice
+        preview = next
+        return (true, outcome.choice != before)
+    }
+}
+
+extension ErgonomicShapeChoice {
+    /// The shape the choice draws; nil for the normal keyboard and Auto.
+    var shape: ErgonomicLayout.Shape? {
+        switch self {
+        case .smile: .smile
+        case .fanSplit: .fanSplit
+        case .leftArc, .rightArc: .oneHandArc
+        case .normal, .auto: nil
+        }
+    }
+}
+
+extension ErgonomicLayout {
+    /// The keys for an F + H gesture's `preview` from `source`: the shaped progress (the source
+    /// arc morphing into the flat keyboard below 0), then morphed toward the preview's arc.
+    static func shaped(
+        rows: [[Key]],
+        size: CGSize,
+        source: ErgonomicShapeGesture.Source,
+        preview: ErgonomicShapeGesture.Preview,
+    ) -> Result {
+        let base: [Placement]
+        if preview.progress >= 0 {
+            base = shaped(rows: rows, size: size, progress: preview.progress).placements
+        } else if case let .arc(side) = source {
+            let arc = layout(rows: rows, size: size, shape: .oneHandArc, dockSide: side).placements
+            let flat = layout(rows: rows, size: size, shape: .flat).placements
+            base = morph(from: arc, to: flat, fraction: 1 + preview.progress)
+        } else {
+            base = layout(rows: rows, size: size, shape: .flat).placements
+        }
+        guard let side = preview.arc, preview.arcFraction > 0 else {
+            return Result(placements: base, pivot: nil, rowRadii: [])
+        }
+        let arc = layout(rows: rows, size: size, shape: .oneHandArc, dockSide: side)
+        return Result(
+            placements: morph(from: base, to: arc.placements, fraction: preview.arcFraction),
+            pivot: nil,
+            rowRadii: [],
+        )
     }
 }

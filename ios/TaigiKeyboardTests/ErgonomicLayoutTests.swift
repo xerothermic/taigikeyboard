@@ -441,6 +441,185 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertEqual(ErgonomicShapeChoice.fanSplit.side, .off)
     }
 
+    // MARK: - F + H gesture: kinds, arcs and every source
+
+    func testShapeGesture_classifiesSymmetricAndOneSidedDrags() {
+        typealias Gesture = ErgonomicShapeGesture
+        // Within the dead zones: nothing.
+        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: 0), .still)
+        XCTAssertEqual(Gesture.classify(fMove: -5, hMove: 5), .still)
+        // Both fingers apart or together: symmetric, either way.
+        XCTAssertEqual(Gesture.classify(fMove: -30, hMove: 30), .symmetric)
+        XCTAssertEqual(Gesture.classify(fMove: 30, hMove: -30), .symmetric)
+        // F alone left: the run-up, then the left arc; H alone right: the right arc.
+        XCTAssertEqual(Gesture.classify(fMove: -39, hMove: 0), .still)
+        XCTAssertEqual(Gesture.classify(fMove: -40, hMove: 0), .leftArc)
+        XCTAssertEqual(Gesture.classify(fMove: -120, hMove: 14), .leftArc)
+        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: 39), .still)
+        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: 40), .rightArc)
+        XCTAssertEqual(Gesture.classify(fMove: -14, hMove: 120), .rightArc)
+        // The other finger moving too makes it a spread again.
+        XCTAssertEqual(Gesture.classify(fMove: -120, hMove: 15), .symmetric)
+        XCTAssertEqual(Gesture.classify(fMove: -15, hMove: 120), .symmetric)
+        // One finger moving inward while the other stays: a pinch.
+        XCTAssertEqual(Gesture.classify(fMove: 50, hMove: 0), .symmetric)
+        XCTAssertEqual(Gesture.classify(fMove: 0, hMove: -50), .symmetric)
+    }
+
+    func testShapeGesture_arcProgressFollowsTheMovingFingerAndReverses() {
+        typealias Gesture = ErgonomicShapeGesture
+        let width: CGFloat = 466
+        let span = width * Gesture.arcFullDragFraction
+        XCTAssertEqual(Gesture.arcFraction(drag: 0, width: width), 0)
+        XCTAssertEqual(Gesture.arcFraction(drag: Gesture.arcThreshold, width: width), 0)
+        XCTAssertEqual(Gesture.arcFraction(drag: Gesture.arcThreshold + span / 2, width: width), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(Gesture.arcFraction(drag: Gesture.arcThreshold + span, width: width), 1, accuracy: 0.0001)
+        XCTAssertEqual(Gesture.arcFraction(drag: 2 * width, width: width), 1)
+
+        let smile = Gesture.Source.shaped(1.0 / 3)
+        let left = Gesture.preview(source: smile, fMove: -(Gesture.arcThreshold + span / 4), hMove: 0, width: width)
+        XCTAssertEqual(left.arc, .left)
+        XCTAssertEqual(left.arcFraction, 0.25, accuracy: 0.0001)
+        XCTAssertEqual(left.progress, 1.0 / 3, accuracy: 0.0001)
+        let right = Gesture.preview(source: smile, fMove: 0, hMove: Gesture.arcThreshold + span, width: width)
+        XCTAssertEqual(right.arc, .right)
+        XCTAssertEqual(right.arcFraction, 1, accuracy: 0.0001)
+        // Dragged back: back to the source.
+        XCTAssertEqual(Gesture.preview(source: smile, fMove: -10, hMove: 0, width: width), Gesture.Preview(progress: 1.0 / 3))
+
+        // The tracker follows the fingers from where they took over.
+        var tracker = ErgonomicShapeTracker(source: .shaped(0), fStart: 100, hStart: 200, width: width)
+        XCTAssertEqual(tracker.badge, "Normal")
+        var change = tracker.move(fX: 100 - Gesture.arcThreshold - span, hX: 200)
+        XCTAssertTrue(change.changed)
+        XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.badge, "Left arc")
+        change = tracker.move(fX: 100 - Gesture.arcThreshold - span, hX: 200)
+        XCTAssertFalse(change.changed)
+        change = tracker.move(fX: 100, hX: 200)
+        XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.badge, "Normal")
+    }
+
+    func testShapeGesture_symmetricSpreadFromEverySource() {
+        typealias Gesture = ErgonomicShapeGesture
+        let width: CGFloat = 466
+        let spread = width * ErgonomicShaping.fullSpreadFraction / 2 + ErgonomicShaping.stillDistance
+        // From the normal keyboard (flat): half a full spread is the deepest smile.
+        let flat = Gesture.preview(source: .shaped(0), fMove: -spread / 2, hMove: spread / 2, width: width)
+        XCTAssertEqual(flat.progress, 1, accuracy: 0.0001)
+        XCTAssertNil(flat.arc)
+        // From an arc: the spread first unbends the arc into the flat keyboard, then on.
+        XCTAssertEqual(Gesture.startProgress(.arc(.right)), Gesture.arcProgress)
+        let unbent = Gesture.preview(source: .arc(.right), fMove: -spread / 2, hMove: spread / 2, width: width)
+        XCTAssertEqual(unbent.progress, 0, accuracy: 0.0001)
+        let pinched = Gesture.preview(source: .arc(.left), fMove: 60, hMove: -60, width: width)
+        XCTAssertEqual(pinched.progress, Gesture.arcProgress)
+        XCTAssertEqual(
+            Gesture.source(shape: .oneHandArc, curvature: 1, dockSide: .left),
+            .arc(.left),
+        )
+        XCTAssertEqual(Gesture.source(shape: .fanSplit, curvature: 1, dockSide: .left), .shaped(2))
+        XCTAssertEqual(Gesture.source(shape: .flat, curvature: 1, dockSide: .left), .shaped(0))
+    }
+
+    func testShapeGesture_liftKeepsTheShapeTheBadgeNames() {
+        typealias Gesture = ErgonomicShapeGesture
+        typealias Preview = Gesture.Preview
+        let smile = Gesture.Source.shaped(1.0 / 3)
+        XCTAssertEqual(Gesture.outcome(source: .shaped(0), preview: Preview(progress: 0)).choice, .normal)
+        let deeper = Gesture.outcome(source: smile, preview: Preview(progress: 0.5))
+        XCTAssertEqual(deeper.choice, .smile)
+        XCTAssertEqual(deeper.curvature ?? 0, ErgonomicShaping.curvature(forProgress: 0.5), accuracy: 0.0001)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(progress: 1.6)).choice, .fanSplit)
+        // An arc more than halfway: that arc, whatever the source.
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(progress: 1.0 / 3, arc: .left, arcFraction: 0.5)).choice, .leftArc)
+        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(progress: -1, arc: .right, arcFraction: 0.9)).choice, .rightArc)
+        XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(progress: 1.0 / 3, arc: .right, arcFraction: 0.4)).choice, .smile)
+        // From an arc: a little spread keeps it, more turns it off.
+        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(progress: -0.6)).choice, .leftArc)
+        XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(progress: -0.4)).choice, .normal)
+        XCTAssertEqual(Gesture.badge(source: .arc(.right), preview: Preview(progress: -1)), "Right arc")
+        XCTAssertEqual(Gesture.badge(source: smile, preview: Preview(progress: 0.2, arc: .left, arcFraction: 1)), "Left arc")
+        // The keys settle exactly where the stored shape draws them.
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 0.2, arc: .left, arcFraction: 0.7)), Preview(progress: 0.2, arc: .left, arcFraction: 1))
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 0.2, arc: .left, arcFraction: 0.3)), Preview(progress: 0.2))
+        XCTAssertEqual(Gesture.settled(source: .arc(.right), preview: Preview(progress: -0.7)), Preview(progress: -1))
+        XCTAssertEqual(Gesture.settled(source: .arc(.right), preview: Preview(progress: -0.2)), Preview(progress: 0))
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 1.7)), Preview(progress: 2))
+        XCTAssertEqual(Gesture.settled(source: smile, preview: Preview(progress: 1.2)), Preview(progress: 1))
+        XCTAssertEqual(ErgonomicShapeChoice.leftArc.shape, .oneHandArc)
+        XCTAssertNil(ErgonomicShapeChoice.normal.shape)
+    }
+
+    func testShapeGesture_keysRunFromTheSourceToTheArcOfEitherHand() {
+        typealias Gesture = ErgonomicShapeGesture
+        typealias Preview = Gesture.Preview
+        for size in Self.sizes {
+            let sources: [(Gesture.Source, [Layout.Placement])] = [
+                (.shaped(0), Layout.layout(rows: Self.page, size: size, shape: .flat).placements),
+                (.shaped(1.0 / 3), Layout.layout(rows: Self.page, size: size, shape: .smile).placements),
+                (.shaped(2), Layout.layout(rows: Self.page, size: size, shape: .fanSplit).placements),
+                (.arc(.right), Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .right).placements),
+                (.arc(.left), Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left).placements),
+            ]
+            for (source, sourceKeys) in sources {
+                let start = Gesture.startProgress(source)
+                // Start: the source shape.
+                let atStart = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start))
+                assertSamePlacements(atStart.placements, sourceKeys, "\(source) start at \(size)")
+                for side in [Layout.DockSide.left, .right] {
+                    let arc = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: side).placements
+                    let none = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start, arc: side, arcFraction: 0))
+                    assertSamePlacements(none.placements, sourceKeys, "\(source) → \(side) at 0, \(size)")
+                    // End: the arc on that hand.
+                    let end = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start, arc: side, arcFraction: 1))
+                    assertSamePlacements(end.placements, arc, "\(source) → \(side) at 1, \(size)")
+                    // Halfway: every key between its two ends.
+                    let half = Layout.shaped(rows: Self.page, size: size, source: source, preview: Preview(progress: start, arc: side, arcFraction: 0.5))
+                    let from = Dictionary(none.placements.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                    for placement in half.placements {
+                        guard let target = arc.first(where: { $0.id == placement.id }),
+                              let origin = from[placement.id]
+                        else { continue }
+                        XCTAssertEqual(placement.center.x, (origin.center.x + target.center.x) / 2, accuracy: 0.001)
+                        XCTAssertEqual(placement.angle, (origin.angle + target.angle) / 2, accuracy: 0.0001)
+                    }
+                }
+            }
+            // From an arc, progress 0 is the flat keyboard.
+            let flat = Layout.layout(rows: Self.page, size: size, shape: .flat).placements
+            let unbent = Layout.shaped(rows: Self.page, size: size, source: .arc(.left), preview: Preview(progress: 0))
+            assertSamePlacements(unbent.placements, flat, "arc unbent at \(size)")
+        }
+    }
+
+    /// The same keys (by id, the fan's repeated keys aside) at the same centres, sizes and turns.
+    private func assertSamePlacements(
+        _ actual: [Layout.Placement],
+        _ expected: [Layout.Placement],
+        _ message: String,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+    ) {
+        let expectedByID = Dictionary(expected.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        XCTAssertEqual(
+            Set(actual.map(\.id)).subtracting(expectedByID.keys).filter { !$0.hasSuffix(Layout.repeatSuffix) },
+            [],
+            message,
+            file: file,
+            line: line,
+        )
+        for placement in actual {
+            guard let other = expectedByID[placement.id] else { continue }
+            XCTAssertEqual(placement.center.x, other.center.x, accuracy: 0.001, message, file: file, line: line)
+            XCTAssertEqual(placement.center.y, other.center.y, accuracy: 0.001, message, file: file, line: line)
+            XCTAssertEqual(placement.size.width, other.size.width, accuracy: 0.001, message, file: file, line: line)
+            XCTAssertEqual(placement.size.height, other.size.height, accuracy: 0.001, message, file: file, line: line)
+            XCTAssertEqual(placement.angle, other.angle, accuracy: 0.0001, message, file: file, line: line)
+        }
+    }
+
     // MARK: - One-hand arc
 
     func testOneHandArc_putsEveryKeyOnItsRowsCircle() {

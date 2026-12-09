@@ -42,6 +42,9 @@ struct TaigiKeyboardView: View {
     /// for this keyboard's size (`ErgonomicLayout.shape(for:keyboardWidth:screenSize:)`); nil while
     /// the setting is off, which leaves this view exactly as without the experiment.
     var ergonomicShape: ErgonomicLayout.Shape?
+    /// Ergonomic layout experiment: an F + H gesture started on the normal keyboard's own keys
+    /// (`ErgonomicShapeTrigger`); while it is active the ergonomic keys are drawn over them.
+    @ObservedObject var ergonomicShapeSession: ErgonomicShapeSession
 
     @StateObject private var expandState = CandidateExpandState()
     @State private var currentInputMode: InputMode
@@ -75,6 +78,7 @@ struct TaigiKeyboardView: View {
         onToggleSplitKeyboard: @escaping () -> Void = {},
         swipeSurface: SwipeTypingSurface? = nil,
         ergonomicShape: ErgonomicLayout.Shape? = nil,
+        ergonomicShapeSession: ErgonomicShapeSession = ErgonomicShapeSession(),
     ) {
         self.settings = settings
         self.services = services
@@ -96,6 +100,7 @@ struct TaigiKeyboardView: View {
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
         self.swipeSurface = swipeSurface
         self.ergonomicShape = ergonomicShape
+        self.ergonomicShapeSession = ergonomicShapeSession
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -258,6 +263,22 @@ struct TaigiKeyboardView: View {
         ergonomicShape != nil
             && settings.ergonomicLayoutMode != .off
             && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
+    /// Ergonomic layout experiment: an F + H gesture started on the normal keyboard draws the
+    /// ergonomic keys over the (hidden, still touched) KeyboardKit keys.
+    private var showsShapingFromNormal: Bool {
+        !showsErgonomicKeys && ergonomicShapeSession.isActive
+    }
+
+    /// Ergonomic layout experiment: the F + H gesture may start on the normal keyboard's own keys:
+    /// the experiment is off and the letter page is shown whole (not split, not docked).
+    private var canShapeFromNormal: Bool {
+        ergonomicShape == nil
+            && settings.ergonomicLayoutMode == .off
+            && keyboardContext.keyboardType == .alphabetic
+            && !isSplit
+            && settings.oneHandedMode == .off
     }
 
     /// The ergonomic shape the keys are drawn in now; nil while the KeyboardKit rows are shown.
@@ -438,8 +459,13 @@ struct TaigiKeyboardView: View {
                 let swipeFrames = SwipeTypingKeyFrameReporter(
                     letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
                 )
-                // Under the ergonomic keys: laid out but neither drawn nor touched.
+                // Under the ergonomic keys: laid out but neither drawn nor touched. Under an F + H
+                // gesture started on them they keep their touches (the two fingers are theirs).
                 let hidesKey = showsErgonomicKeys
+                let isUndrawn = hidesKey || showsShapingFromNormal
+                let shapeFrames = ErgonomicShapeKeyFrameReporter(
+                    letter: Self.swipeLetter(for: params.item.action).flatMap { ErgonomicShaping.keys.contains($0) ? $0 : nil },
+                )
                 if borderWidth > 0, params.item.action != .none {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
@@ -452,13 +478,15 @@ struct TaigiKeyboardView: View {
                     )
                     .modifier(spaceBarFrame)
                     .modifier(swipeFrames)
-                    .opacity(hidesKey ? 0 : 1)
+                    .modifier(shapeFrames)
+                    .opacity(isUndrawn ? 0 : 1)
                     .allowsHitTesting(!hidesKey)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
                         .modifier(swipeFrames)
-                        .opacity(hidesKey ? 0 : 1)
+                        .modifier(shapeFrames)
+                        .opacity(isUndrawn ? 0 : 1)
                         .allowsHitTesting(!hidesKey)
                 }
             },
@@ -587,6 +615,12 @@ struct TaigiKeyboardView: View {
             surface: activeSwipeSurface,
             isPanelOpen: panels.isAnyOpen || expandState.isExpanded || showsErgonomicKeys,
         ))
+        // Around the whole rows, like the swipe frames: where F and H are for the F + H gesture
+        // on the normal keyboard.
+        .modifier(ErgonomicShapeSessionHost(
+            session: ergonomicShapeSession,
+            isEligible: canShapeFromNormal && !(panels.isAnyOpen || expandState.isExpanded),
+        ))
         .overlay {
             if showsErgonomicKeys, let ergonomicShape {
                 ZStack {
@@ -598,6 +632,8 @@ struct TaigiKeyboardView: View {
                         ergonomicArcSidePanel(side: arcSide)
                     }
                 }
+            } else if showsShapingFromNormal {
+                ergonomicKeys(p: p, shape: .flat, isSwipeEnabled: false, live: ergonomicShapeSession.live)
             } else if effectiveOneHandedMode != .off {
                 oneHandedSidePanel(mode: effectiveOneHandedMode)
             }
@@ -628,8 +664,14 @@ struct TaigiKeyboardView: View {
 
     /// Ergonomic layout experiment: the letter keys drawn bent and turned over the key area
     /// (`layout.totalHeight` high at the bottom, like the one-handed side panel), touches sent to
-    /// the action handler with the gestures a KeyboardKit key sends.
-    private func ergonomicKeys(p: RenderProviders, shape: ErgonomicLayout.Shape, isSwipeEnabled: Bool) -> some View {
+    /// the action handler with the gestures a KeyboardKit key sends. `live`: an F + H gesture
+    /// started on the normal keyboard, which drives the keys.
+    private func ergonomicKeys(
+        p: RenderProviders,
+        shape: ErgonomicLayout.Shape,
+        isSwipeEnabled: Bool,
+        live: ErgonomicShapeLive? = nil,
+    ) -> some View {
         let colors = p.settings.colorSettings
         let insets = layout.itemRows.first?.first?.edgeInsets ?? EdgeInsets()
         let style = ErgonomicKeyboardView.KeyStyle(
@@ -639,7 +681,7 @@ struct TaigiKeyboardView: View {
             shadowSize: p.settings.keyShadowIntensity,
             insets: insets,
         )
-        return GeometryReader { geo in
+        func keys(external: ErgonomicKeyboardView.ExternalShaping?) -> ErgonomicKeyboardView {
             ErgonomicKeyboardView(
                 rows: ErgonomicKeyboardView.entries(from: layout.itemRows),
                 shape: shape,
@@ -681,13 +723,22 @@ struct TaigiKeyboardView: View {
                 swipeSurface: settings.isSwipeTypingEnabled ? swipeSurface : nil,
                 isSwipeEnabled: isSwipeEnabled,
                 smileCurvature: SharedSettings.shared.ergonomicSmileCurvature,
-                allowsShaping: (shape == .smile || shape == .fanSplit)
-                    && keyboardContext.keyboardType == .alphabetic,
-                onShapeEnded: { [keyboardContext] progress in
-                    Self.storeShape(progress: progress, shownShape: shape)
+                allowsShaping: keyboardContext.keyboardType == .alphabetic,
+                onShapeEnded: { [keyboardContext] outcome in
+                    Self.storeShape(outcome, shownShape: shape)
                     keyboardContext.notifyDisplayChange()
                 },
+                external: external,
             )
+        }
+        return GeometryReader { geo in
+            Group {
+                if let live {
+                    ErgonomicLiveShaping(live: live) { external in keys(external: external) }
+                } else {
+                    keys(external: nil)
+                }
+            }
             .frame(width: geo.size.width, height: layout.totalHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
@@ -706,22 +757,23 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// Ergonomic layout experiment: stores where the F + H gesture settled (`ErgonomicShaping`):
-    /// the flat keyboard turns the experiment off, the smile keeps its curvature, the fan its
-    /// mode. The mode is written only when the shape changes, so Auto stays Auto otherwise.
-    private static func storeShape(progress: CGFloat, shownShape: ErgonomicLayout.Shape) {
+    /// Ergonomic layout experiment: stores what the F + H gesture kept (`ErgonomicShapeGesture`):
+    /// Normal turns the experiment off, the smile keeps its curvature, an arc stores its hand as
+    /// the one-handed side (as the picker does; leaving an arc clears it). The mode is written
+    /// only when the shape changes, so Auto stays Auto otherwise. `shownShape`: the shape the
+    /// gesture started on, nil for the normal keyboard.
+    static func storeShape(_ outcome: ErgonomicShapeGesture.Outcome, shownShape: ErgonomicLayout.Shape?) {
         let settings = SharedSettings.shared
-        if ErgonomicShaping.isFlat(progress: progress) {
-            selectErgonomicShape(.normal)
-        } else if ErgonomicShaping.isFan(progress: progress) {
-            if shownShape != .fanSplit {
-                settings.ergonomicLayoutMode = .fanSplit
-            }
-        } else {
-            settings.ergonomicSmileCurvature = ErgonomicShaping.curvature(forProgress: progress)
-            if shownShape != .smile {
-                settings.ergonomicLayoutMode = .smile
-            }
+        let choice = outcome.choice
+        if let curvature = outcome.curvature {
+            settings.ergonomicSmileCurvature = curvature
+        }
+        let isArc = choice.shape == .oneHandArc
+        if isArc || choice == .normal || shownShape == .oneHandArc, settings.oneHandedMode != choice.side {
+            settings.oneHandedMode = choice.side
+        }
+        if choice.shape != shownShape, settings.ergonomicLayoutMode != choice.mode {
+            settings.ergonomicLayoutMode = choice.mode
         }
     }
 

@@ -27,6 +27,8 @@ extension KeyboardViewController {
         tearDownSpaceFlick()
         // Before the action handler goes: an open swipe ends through it.
         tearDownSwipeTyping()
+        // Before the action handler goes: a gesture under way lets its keys go through it.
+        tearDownErgonomicShapeTrigger()
         cleanupInputState()
         cleanupServices()
 
