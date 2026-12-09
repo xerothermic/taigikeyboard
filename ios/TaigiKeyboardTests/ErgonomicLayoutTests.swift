@@ -268,7 +268,7 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertEqual(Shaping.curvature(forProgress: 0), 0)
         XCTAssertEqual(Shaping.curvature(forProgress: 1), Shaping.maximumCurvature)
         XCTAssertEqual(Shaping.curvature(forProgress: 2), Shaping.maximumCurvature)
-        for curvature in [CGFloat(0), 0.5, 1, 2, 3] {
+        for curvature: CGFloat in [0, 0.5, 1, 2, 3] {
             XCTAssertEqual(Shaping.curvature(forProgress: Shaping.progress(forCurvature: curvature)), curvature, accuracy: 0.0001)
         }
         XCTAssertEqual(Shaping.startProgress(shape: .smile, curvature: 1) ?? -1, 1 / 3, accuracy: 0.0001)
@@ -312,7 +312,7 @@ final class ErgonomicLayoutTests: XCTestCase {
 
     func testShaping_keysAreTheSmileAtItsCurvatureAndTheFanAtTheEnd() {
         for size in Self.sizes {
-            for progress in [CGFloat(0), 1.0 / 3, 1] {
+            for progress: CGFloat in [0, 1.0 / 3, 1] {
                 let smile = Layout.layout(
                     rows: Self.page,
                     size: size,
@@ -358,7 +358,7 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertLessThan(rise(0), 0.01)
         XCTAssertGreaterThan(rise(2), rise(1) + 3)
         XCTAssertGreaterThan(rise(3), rise(2) + 3)
-        for curvature in [CGFloat(0), 3] {
+        for curvature: CGFloat in [0, 3] {
             let placements = Layout.layout(rows: Self.page, size: size, shape: .smile, smileCurvature: curvature).placements
             let bounds = Layout.boundingBox(of: placements)
             XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains(bounds))
