@@ -1,0 +1,7 @@
+Swipe typing (experimental, off by default): slide one finger across the letter keys to type a whole word.
+- Turn it on first: open the app, Settings -> 齒盤設定 (Keyboard settings) -> Swipe Typing (experimental) / 滑咧拍字（試驗）.
+- English keyboard: swipe "the", "have", "hello" and a few longer words. The word is typed, the other guesses show in the candidate bar; tap one to replace it.
+- Taigi keyboard (Tai-lo and POJ): swipe a few common words; the letters go into the pre-edit and the usual candidates appear. This is still an early alpha, English is the stable one.
+- Backspace right after a swipe takes the whole swiped word back.
+- Taps, long-press callouts, the space drag and the space flick must still work with swipe typing on.
+- Known limits: no trailing space after a swiped word when Auto-Space is off; the key preview bubble can stay on screen after a swipe; on the split keyboard a letter shown on both halves can confuse the path.
