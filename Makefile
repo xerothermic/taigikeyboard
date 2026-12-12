@@ -59,8 +59,6 @@ protos:
 	@echo "==> Cleaning protos build cache"
 	cd $(ENGINE) && cargo clean -p protos
 
-# One platform's engine binary — what that platform links. Each needs only its
-# own toolchain (docs/BUILDING.md § 2), so a single-platform contributor runs one.
 # The iOS word lists for English suggestions (and swipe typing), generated from
 # sources in the repository and not committed (ios/.gitignore). Python 3 only,
 # any host; ios-libs runs it so the lists are in place before an Xcode build.
@@ -68,6 +66,8 @@ ios-lexicons:
 	@echo "==> Generating iOS word lists"
 	python3 -I ios/tools/build_swipe_lexicons.py
 
+# One platform's engine binary — what that platform links. Each needs only its
+# own toolchain (docs/BUILDING.md § 2), so a single-platform contributor runs one.
 ios-libs: ios-lexicons
 	@echo "==> Building iOS xcframework"
 	cd $(ENGINE) && bash scripts/build-xcframework.sh
@@ -430,7 +430,7 @@ help:
 	@echo "  make test-changed [BASE=<ref>] [PLATFORM=engine,macos]  Only the gates the branch's changes need"
 	@echo "  make doc                Build rustdoc HTML for the engine workspace and open it"
 	@echo "  make protos             Regenerate the committed Swift + Java protobuf bindings (protoc 36.2)"
-	@echo "  make ios-lexicons       Generate the iOS English word lists (any host, Python 3)"
+	@echo "  make ios-lexicons       Generate the iOS word lists (any host, Python 3)"
 	@echo "  make ios-libs           iOS word lists + engine xcframework for iOS (macOS host)"
 	@echo "  make android-libs       Engine jniLibs for Android (cargo-ndk + NDK)"
 	@echo "  make macos-libs         Engine xcframework for the macOS input method (macOS host)"

@@ -30,6 +30,7 @@ variable reads another copy, which must still match BIGRAMS_SHA256) it also writ
 
 Every source is in the repository, so the build needs no network. The output is not committed
 (ios/.gitignore): `make ios-lexicons` writes it, and `make ios-libs` runs that first.
+Tests: tools/ios_swipe_lexicons_test.py.
 
 Usage: python3 -I ios/tools/build_swipe_lexicons.py [--bigrams PATH]
 """
@@ -152,7 +153,7 @@ ENGLISH_CAPITALIZED = (
     "Mary Elizabeth Sarah Jennifer Susan Linda Barbara Jessica Lisa Karen Nancy Anna Maria "
     "Emily Laura Andrew Steven Kevin Brian Jason Matthew Christopher Anthony Donald Kenneth "
     "Edward Ronald Timothy Jeffrey Ryan Jacob Gary Eric Stephen Jonathan Larry Justin Scott "
-    "Brandon Benjamin Samuel Gregory Alexander Patrick Dennis Jerry Tyler Aaron Adam Douglas "
+    "Brandon Benjamin Samuel Gregory Alexander Dennis Jerry Tyler Aaron Adam Douglas "
     "Nathan Kyle Walter Harold Jeremy Carl Keith Gerald Sean Arthur Noah Lawrence Jesse Joe "
     "Bryan Jordan Albert Dylan Bruce Gabriel Alan Juan Logan Wayne Roy Eugene Vincent Russell "
     "Louis Philip Bradley Simon Norman Francis Oliver Lucas Owen "
