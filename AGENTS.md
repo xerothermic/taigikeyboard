@@ -76,6 +76,7 @@ Full setup: [`docs/BUILDING.md`](docs/BUILDING.md). **Bootstrap**: clone with `-
 | `engine/` (Rust, `Cargo.toml`) | `make build` (or the one platform's `make ios-libs` / `android-libs` / `macos-libs`) |
 | a `.proto` file | `make build` (or `make protos`, then the platform's target) |
 | `dictionary/` | `make dict` then `make build` |
+| `ios/tools/build_swipe_lexicons.py`, or the lists' sources (`english_freq.txt`, `word_unigrams.tsv`) | `make ios-lexicons` (also run by `make ios-libs`) before an iOS build or test |
 | `desktop/`, `macos/crates/`, `macos/Cargo.*` (the archive macOS links) | `make macos-libs` (or `make build`) before a macOS build or test |
 | platform-only Swift / Kotlin / docs | nothing |
 
