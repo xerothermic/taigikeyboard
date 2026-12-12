@@ -9,6 +9,7 @@
 ## Summary
 
 - Engine binaries (the iOS / macOS xcframeworks with their swift-bridge wrappers, `jniLibs/*.so`) are **generated** by `make build` and gitignored (`.gitignore` § Rust shared-core platform artifacts).
+- The iOS swipe-typing word lists (`ios/Sources/TaigiKeyboard/Input/SwipeTyping/*.txt`) are **generated** by `make ios-lexicons` (run by `make ios-libs`, so by `make build`) from `word_unigrams.tsv` and Android's `english_freq.txt`, and gitignored (`ios/.gitignore`); Python 3 only, under a second (`ios-swipe-typing.md`).
 - The platform proto bindings `make build` regenerates (`make protos`: Java under `android/app/src/main/java/…/engine/proto/`, `.pb.swift` under `ios/…/Engine/Generated/` and `macos/…/DesktopCore/Generated/`) are **committed**, so only a `.proto` change needs protoc 36.2.
 - The dictionary artifacts (`assets/dictionaries/`) and the typefaces (`assets/fonts/font/`) are **committed** and packaged by every platform, the web builds included.
 - Commands per platform and the stale-artifact gate: [`../BUILDING.md`](../BUILDING.md) §4–5 (condensed in `AGENTS.md` § Build & Test). This file holds the rationale and the timings.

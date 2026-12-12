@@ -156,11 +156,14 @@ Notes:
   need it. The Swift and Java protobuf bindings are committed, so only a
   `.proto` change needs them regenerated (protoc 36.2, § 2). The engine's own
   Rust build always needs protoc.
-- `make ios-libs` first runs `make ios-lexicons`, which writes the iOS English
-  word lists (`ios/tools/build_swipe_lexicons.py`, Python 3, any host, no
-  network) into the keyboard's `Input/SwipeTyping` folder, which Xcode bundles
-  as it finds it. They are not committed (`ios/.gitignore`); without them the app builds, but English suggestions and next
-  words come up empty.
+- `make ios-libs` first runs `make ios-lexicons`, which writes the iOS word
+  lists (English suggestions and swipe typing;
+  `ios/tools/build_swipe_lexicons.py`, Python 3, any host, no network) into the
+  keyboard's `Input/SwipeTyping` folder, which Xcode bundles as it finds it.
+  They are not committed (`ios/.gitignore`); without them the app builds, but
+  English suggestions and next words come up empty, a swipe types the keys it
+  passed instead of a word, and
+  `SwipeAlternativesTests.testSwipeLexiconStore_readsEveryBundledList` fails.
 - iOS signing: the project names the maintainer's development team. Pick your
   own team under *Signing & Capabilities* for a device build, and leave that
   change out of your commits.
