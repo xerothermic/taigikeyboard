@@ -35,6 +35,7 @@ struct SettingsSelectionOverlay: View {
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
+    @State private var isSwipeTypingEnabled: Bool
     private let goodTaigiSwitches = GoodTaigiSwitches()
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`); elsewhere the Split
     /// Keyboard toggle (the automatic split) would do nothing visible, so it is hidden (Android
@@ -95,6 +96,7 @@ struct SettingsSelectionOverlay: View {
         _isSpaceFlickEnabled = State(initialValue: s.isSpaceFlickEnabled)
         _isSplitKeyboardEnabled = State(initialValue: s.isSplitKeyboardEnabled)
         _isEnglishAutocorrectEnabled = State(initialValue: s.isEnglishAutocorrectEnabled)
+        _isSwipeTypingEnabled = State(initialValue: s.isSwipeTypingEnabled)
     }
 
     var body: some View {
@@ -173,6 +175,11 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsSpaceFlick), isOn: $isSpaceFlickEnabled) {
                         SharedSettings.shared.isSpaceFlickEnabled = $0
                     }
+                    // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
+                    // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
+                    settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
+                        SharedSettings.shared.isSwipeTypingEnabled = $0
+                    }
                     // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
                     settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
                         SharedSettings.shared.isEnglishAutocorrectEnabled = $0
@@ -245,6 +252,7 @@ struct SettingsSelectionOverlay: View {
             isSpaceFlickEnabled = s.isSpaceFlickEnabled
             isSplitKeyboardEnabled = s.isSplitKeyboardEnabled
             isEnglishAutocorrectEnabled = s.isEnglishAutocorrectEnabled
+            isSwipeTypingEnabled = s.isSwipeTypingEnabled
             isReady = true
         }
     }

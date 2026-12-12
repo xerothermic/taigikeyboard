@@ -35,6 +35,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private let caseLock = NSLock()
     private var nextWordStartsCapitalized = false
 
+    /// Swipe typing: the other words the last swipe could have meant, offered in place of
+    /// completions while the swiped word is still the one before the caret (`swipeStrip`).
+    var swipeAlternatives: SwipeAlternativesStore?
+
     // MARK: - Initialization
 
     init(language: String = "en_US") {
@@ -97,6 +101,11 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let fragment = EnglishWordEdit.fragment(before: text)
         let word = fragment.word
         guard !word.isEmpty else { return [] }
+
+        let swiped = swipeAlternatives?.alternatives(at: word) ?? []
+        if !swiped.isEmpty {
+            return Self.swipeStrip(word: word, alternatives: swiped)
+        }
 
         let lexicon = currentLexicon()
         let isWordFinished = fragment.isWordFinished
@@ -237,6 +246,23 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
                 wrap: false,
                 language: language,
             ).location == NSNotFound
+        }
+    }
+
+    /// The strip while a swiped word is still the one before the caret: the word itself first,
+    /// so the strip shows which word was kept (the system keyboard does the same), then the
+    /// other words the swipe could have meant, in the decoder's order. Each cell names its
+    /// word under `SwipeAlternatives.infoKey`, so a tap replaces the swiped word
+    /// (`ActionHandler.pickEnglishSwipeAlternative`).
+    static func swipeStrip(word: String, alternatives: [String]) -> [AutocompleteSuggestion] {
+        let cells = [word] + alternatives.filter { $0 != word }.prefix(SwipeAlternatives.maxCount - 1)
+        return cells.map { cell in
+            AutocompleteSuggestion(
+                text: cell,
+                title: cell,
+                subtitle: nil,
+                additionalInfo: [SwipeAlternatives.infoKey: cell],
+            )
         }
     }
 

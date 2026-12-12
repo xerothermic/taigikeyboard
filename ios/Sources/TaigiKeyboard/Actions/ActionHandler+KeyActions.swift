@@ -305,12 +305,7 @@ extension ActionHandler {
         hostText.deleteBackward()
         hostText.insert(written)
         if isSpaced {
-            englishAutoSpaceArmed = true
-            hostText.snapshotArmedCaretAnchor(
-                preWriteBefore: String(docBefore.dropLast()),
-                writtenText: written,
-                after: docAfter,
-            )
+            armEnglishAutoSpace(textBefore: String(docBefore.dropLast()), written: written, textAfter: docAfter)
         } else {
             hostText.clearArmedCaretAnchor()
         }
@@ -488,6 +483,12 @@ extension ActionHandler {
     func handleBackspaceAction() -> Bool {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
+
+        // Right after a swipe: the whole swiped word goes (English: with the spaces the swipe
+        // wrote around it; Taigi: its letters in the pre-edit).
+        if takeBackSwipedText() {
+            return true
+        }
 
         // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {

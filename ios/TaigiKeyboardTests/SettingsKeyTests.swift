@@ -113,6 +113,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
+        XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
         XCTAssertFalse(settings.isSplitKeyboardEnabled, "the keys stay whole until the user turns the split on")
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled, "English auto-correction is off until the user turns it on")
@@ -279,6 +280,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.keyboardLayoutType = .qwerty
         settings.fontType = .system
         settings.isSpaceFlickEnabled = true
+        settings.isSwipeTypingEnabled = true
         settings.isSplitKeyboardEnabled = true
         settings.isEnglishAutocorrectEnabled = true
         settings.isEnglishNextWordEnabled = true
@@ -292,6 +294,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.keyboardLayoutType, .phahTaigi)
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertFalse(settings.isSpaceFlickEnabled)
+        XCTAssertFalse(settings.isSwipeTypingEnabled)
         XCTAssertFalse(settings.isSplitKeyboardEnabled)
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled)
         XCTAssertFalse(settings.isEnglishNextWordEnabled)

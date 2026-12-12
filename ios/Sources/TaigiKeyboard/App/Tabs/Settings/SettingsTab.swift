@@ -28,6 +28,7 @@ struct SettingsTab: View {
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
+    @State private var isSwipeTypingEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
     @State private var isEnglishAutocorrectEnabled: Bool
     @State private var isEnglishNextWordEnabled: Bool
@@ -76,6 +77,7 @@ struct SettingsTab: View {
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
         _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
+        _isSwipeTypingEnabled = State(initialValue: settings.isSwipeTypingEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
         _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
         _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
@@ -306,6 +308,16 @@ struct SettingsTab: View {
                         settings.isSpaceFlickEnabled = newValue
                     }
 
+                    Toggle(isOn: $isSwipeTypingEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSwipeTyping))
+                            SettingInfoButton(description: lang.string(.settingsSwipeTypingInfo))
+                        }
+                    }
+                    .onChange(of: isSwipeTypingEnabled) { _, newValue in
+                        settings.isSwipeTypingEnabled = newValue
+                    }
+
                     Toggle(isOn: $isEnglishAutocorrectEnabled) {
                         HStack {
                             Text(lang.string(.settingsEnglishAutocorrect))
@@ -491,6 +503,7 @@ struct SettingsTab: View {
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
+        isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
