@@ -22,7 +22,7 @@ CARGO_TEST_FLAGS := $(if $(filter-out 0 false no,$(VERBOSE)),,-q)
 # with every toolchain installed (docs/BUILDING.md).
 .DEFAULT_GOAL := help
 
-.PHONY: build protos ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
+.PHONY: build protos ios-lexicons ios-libs android-libs macos-libs test test-crate test-changed doc dict dogfood e2e help \
         fmt lint lint-ps1 lint-rust-toolchain lint-swiftui-literals lint-agent-rule-paths lint-doc-paths lint-i18n lint-ci-tool-versions hooks scan-secrets scan-secrets-full scan-private scan-branch \
         i18n i18n-test contributors \
         desktop-release desktop-patch desktop-announce release-mobile version-mobile version-desktop \
@@ -61,7 +61,14 @@ protos:
 
 # One platform's engine binary — what that platform links. Each needs only its
 # own toolchain (docs/BUILDING.md § 2), so a single-platform contributor runs one.
-ios-libs:
+# The iOS swipe-typing word lists, generated from sources in the repository and
+# not committed (ios/.gitignore). Python 3 only, any host; ios-libs runs it so
+# the lists are in place before an Xcode build.
+ios-lexicons:
+	@echo "==> Generating iOS word lists"
+	python3 -I ios/tools/build_swipe_lexicons.py
+
+ios-libs: ios-lexicons
 	@echo "==> Building iOS xcframework"
 	cd $(ENGINE) && bash scripts/build-xcframework.sh
 
@@ -399,7 +406,8 @@ help:
 	@echo "  make test-changed [BASE=<ref>] [PLATFORM=engine,macos]  Only the gates the branch's changes need"
 	@echo "  make doc                Build rustdoc HTML for the engine workspace and open it"
 	@echo "  make protos             Regenerate the committed Swift + Java protobuf bindings (protoc 36.2)"
-	@echo "  make ios-libs           Engine xcframework for iOS (macOS host)"
+	@echo "  make ios-lexicons       Generate the iOS swipe-typing word lists (any host, Python 3)"
+	@echo "  make ios-libs           iOS word lists + engine xcframework for iOS (macOS host)"
 	@echo "  make android-libs       Engine jniLibs for Android (cargo-ndk + NDK)"
 	@echo "  make macos-libs         Engine xcframework for the macOS input method (macOS host)"
 	@echo "  make build              All four above, in order (macOS host, every toolchain; no tests)"
