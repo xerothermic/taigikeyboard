@@ -26,6 +26,7 @@ struct SettingsTab: View {
     @State private var toolbarAutoCollapse: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSpaceFlickEnabled: Bool
+    @State private var isSwipeTypingEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
     @State private var diagnosticCopied = false
     @State private var diagnosticText = ""
@@ -70,6 +71,7 @@ struct SettingsTab: View {
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
         _isGlobeKeyEnabled = State(initialValue: settings.isGlobeKeyEnabled)
         _isSpaceFlickEnabled = State(initialValue: settings.isSpaceFlickEnabled)
+        _isSwipeTypingEnabled = State(initialValue: settings.isSwipeTypingEnabled)
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
     }
 
@@ -270,6 +272,16 @@ struct SettingsTab: View {
                     .onChange(of: isSpaceFlickEnabled) { _, newValue in
                         settings.isSpaceFlickEnabled = newValue
                     }
+
+                    Toggle(isOn: $isSwipeTypingEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSwipeTyping))
+                            SettingInfoButton(description: lang.string(.settingsSwipeTypingInfo))
+                        }
+                    }
+                    .onChange(of: isSwipeTypingEnabled) { _, newValue in
+                        settings.isSwipeTypingEnabled = newValue
+                    }
                 } header: {
                     Text(lang.string(.settingsKeyboardSectionTitle))
                         .font(AppStyle.sectionHeaderFont)
@@ -431,6 +443,7 @@ struct SettingsTab: View {
         toolbarAutoCollapse = settings.isToolbarAutoCollapse
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
+        isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.

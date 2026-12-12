@@ -152,8 +152,10 @@ extension KeyboardViewController {
         from service: any KeyboardKit.AutocompleteService,
         to handler: ActionHandler,
     ) {
+        (service as? EnglishAutocompleteService)?.swipeAlternatives = handler.swipeAlternatives
         guard let taigiService = service as? TaigiAutocompleteService else { return }
         taigiService.setComposingManager(handler.composingManager)
+        taigiService.swipeAlternatives = handler.swipeAlternatives
     }
 
     /// Re-read settings from App Group UserDefaults.
@@ -236,6 +238,8 @@ extension KeyboardViewController {
         refreshSplitKeyboardIfNeeded()
         // The space-bar flick switch (off by default), set in the host app.
         refreshSpaceFlickIfNeeded()
+        // The experimental Swipe Typing switch, likewise.
+        refreshSwipeTypingIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
