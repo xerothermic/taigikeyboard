@@ -33,6 +33,7 @@ struct SettingsSelectionOverlay: View {
     @State private var isTpsOrMappedToER: Bool
     @State private var isGlobeKeyEnabled: Bool
     @State private var isSplitKeyboardEnabled: Bool
+    @State private var isSwipeTypingEnabled: Bool
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`); elsewhere the Split
     /// Keyboard toggle (the automatic split) would do nothing visible, so it is hidden (Android
     /// `showSplitKeyboard`). The one-handed callout's Split still forces a split there.
@@ -88,6 +89,7 @@ struct SettingsSelectionOverlay: View {
         _isTpsOrMappedToER = State(initialValue: s.isTpsOrMappedToER)
         _isGlobeKeyEnabled = State(initialValue: s.isGlobeKeyEnabled)
         _isSplitKeyboardEnabled = State(initialValue: s.isSplitKeyboardEnabled)
+        _isSwipeTypingEnabled = State(initialValue: s.isSwipeTypingEnabled)
     }
 
     var body: some View {
@@ -156,6 +158,11 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsGlobeKey), isOn: $isGlobeKeyEnabled) {
                         SharedSettings.shared.isGlobeKeyEnabled = $0
                     }
+                    // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
+                    // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
+                    settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
+                        SharedSettings.shared.isSwipeTypingEnabled = $0
+                    }
 
                     sectionHeader(lang.string(.settingsPojMode))
                     settingsToggle(lang.string(.settingsDoubleTapOO), isOn: $isDoubleTapOOEnabled) {
@@ -215,6 +222,7 @@ struct SettingsSelectionOverlay: View {
             isTpsOrMappedToER = s.isTpsOrMappedToER
             isGlobeKeyEnabled = s.isGlobeKeyEnabled
             isSplitKeyboardEnabled = s.isSplitKeyboardEnabled
+            isSwipeTypingEnabled = s.isSwipeTypingEnabled
             isReady = true
         }
     }

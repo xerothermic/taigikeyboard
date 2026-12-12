@@ -157,6 +157,12 @@ Notes:
   need it. The Swift and Java protobuf bindings are committed, so only a
   `.proto` change needs them regenerated (protoc 36.2, § 2). The engine's own
   Rust build always needs protoc.
+- `make ios-libs` first runs `make ios-lexicons`, which writes the iOS
+  swipe-typing word lists (`ios/tools/build_swipe_lexicons.py`, Python 3, any
+  host, no network) into the keyboard's `Input/SwipeTyping` folder, which Xcode
+  bundles as it finds it. They are not committed (`ios/.gitignore`); without
+  them the app builds, a swipe types the keys it passed instead of a word, and
+  `SwipeAlternativesTests.testSwipeLexiconStore_readsEveryBundledList` fails.
 - iOS signing: the project names the maintainer's development team. Pick your
   own team under *Signing & Capabilities* for a device build, and leave that
   change out of your commits.
@@ -172,6 +178,7 @@ against the old engine and pass for the wrong reason:
 | `engine/` (Rust, `Cargo.toml`) | the platform's native build from § 4 (`make ios-libs` / `android-libs` / `macos-libs`; `make build` on macOS does all of them) |
 | a `.proto` file | `make protos` first (protoc 36.2), then as above |
 | `dictionary/` | `make dict`, then as above |
+| `ios/tools/build_swipe_lexicons.py`, `android/app/src/main/assets/english_freq.txt`, `dictionary/shared/data/word_unigrams.tsv` | `make ios-lexicons` before iOS tests |
 | `desktop/`, `macos/crates/`, `macos/Cargo.*` | `make macos-libs` (or `make build`) before macOS tests — the archive the app links |
 | platform-only Swift / Kotlin, docs | nothing |
 

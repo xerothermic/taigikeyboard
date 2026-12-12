@@ -69,6 +69,28 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// release it sends is held back while the touch may be a flick (`SpaceFlickController`).
     private var spaceFlickGate = SpaceFlickReleaseGate()
 
+    /// Swipe typing: the words the last swipe could also have meant, which the autocomplete
+    /// services offer in the candidate strip (`ActionHandler+SwipeTyping`).
+    let swipeAlternatives = SwipeAlternativesStore()
+
+    /// Swipe typing: what the swipe that just ended wrote, or nil. Event-scoped like the arm:
+    /// only a Backspace that comes right after the swipe takes the whole word back
+    /// (`takeBackSwipedText`); any other key, pick or swipe in between clears it, and Backspace
+    /// deletes one character as always.
+    private var swipeTakeBack: SwipeTakeBack?
+    private var swipeTakeBackAtEventStart: SwipeTakeBack?
+
+    private struct SwipeTakeBack {
+        let text: SwipedText
+        /// Whether the space the swipe was written after was the keyboard's own: taking the
+        /// swipe back leaves that space before the caret, armed as it was.
+        let wasArmedBefore: Bool
+    }
+
+    /// Swipe typing: KeyboardKit still tracks a swipe as a press of its start key, so the
+    /// character release it sends for that touch is swallowed (`SwipeTypingController`).
+    private var swipeReleaseGate = SwipeTypingReleaseGate()
+
     /// Runs one user event — a key, a backspace repeat, a candidate tap, an
     /// emoji or symbol pick — as one host write.
     ///
@@ -87,6 +109,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         let wasComposingAtEventStart = composingManager.isComposing
         plainSpaceUptimeAtEventStart = plainSpaceUptime
         plainSpaceUptime = nil
+        swipeTakeBackAtEventStart = swipeTakeBack
+        swipeTakeBack = nil
         hostText.beginEvent()
         defer {
             if !composingManager.isComposing {
@@ -170,6 +194,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         isAutoSpaceArmed = false
         isCompositionAutoSpaceArmed = false
         plainSpaceUptime = nil
+        swipeTakeBack = nil
         hostText.cancelDeferredWrite()
     }
 
@@ -255,12 +280,21 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if holdsReleaseForSpaceFlick(of: action) {
             return
         }
+        if swallowsReleaseForSwipeTyping(of: action) {
+            logger.debug("[SWIPE] swallowed release action=\(String(describing: action))")
+            return
+        }
         performRelease(of: action)
     }
 
     /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
-    private func performRelease(of action: KeyboardAction) {
+    func performRelease(of action: KeyboardAction) {
         var handled = false
+        // A key that writes moves the text on from the last swipe; the swipe paths set their
+        // alternatives after their own releases.
+        if !Self.keepsAutoSpaceArm(action) {
+            swipeAlternatives.current = nil
+        }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
             // Every release gets exactly one chance at the swap: the arm is
@@ -331,6 +365,89 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return spaceFlickGate.holdsRelease()
     }
 
+    // MARK: - Swipe Typing
+
+    /// A touch became a swipe across the letter keys: from now until `endSwipeTyping(_:)` no
+    /// key release types a character and no long-press callout opens
+    /// (`TaigiCallouts.isSwipeTypingActive`).
+    func beginSwipeTyping() {
+        swipeReleaseGate.begin()
+        TaigiCallouts.isSwipeTypingActive = true
+    }
+
+    /// The swipe's finger lifted (or the swipe was abandoned, `.nothing`). Decoded words are
+    /// written by `writeSwipedWords`; where the word list is missing from the bundle the
+    /// letters of the keys passed are typed one by one, so the missing list shows.
+    func endSwipeTyping(_ result: SwipeTypingResult) {
+        swipeReleaseGate.end(at: ProcessInfo.processInfo.systemUptime)
+        TaigiCallouts.isSwipeTypingActive = false
+        switch result {
+        case .nothing:
+            break
+        case let .letters(letters):
+            for letter in letters {
+                performRelease(of: .character(letter))
+            }
+        case let .words(words):
+            writeSwipedWords(words)
+        }
+    }
+
+    /// A new touch went down: a release that arrives from here on is its own.
+    func clearPendingSwipeTypingRelease() {
+        swipeReleaseGate.clearLateRelease()
+    }
+
+    /// Remembers what the swipe that is ending wrote, for the Backspace that may come next.
+    /// Called inside the swipe's own event (English) or after its last one (Taigi).
+    /// `keepsArmBefore`: the swipe wrote straight after the text that was there, so taking it
+    /// back leaves that text's own space, if it had one, armed as it was.
+    func noteSwipedText(_ text: SwipedText?, keepsArmBefore: Bool) {
+        swipeTakeBack = text.map { text in
+            SwipeTakeBack(text: text, wasArmedBefore: keepsArmBefore && wasAutoSpaceArmedAtEventStart)
+        }
+    }
+
+    /// Backspace right after a swipe: the whole swipe goes, as on the system keyboard. English:
+    /// the word with the spaces the swipe wrote around it, back to the text as it stood. Taigi:
+    /// the swiped letters leave the pre-edit; letters typed before them stay. False when the
+    /// previous event was no swipe, text is selected, or the text is no longer what the swipe
+    /// left (the caret moved); Backspace then deletes as always.
+    func takeBackSwipedText() -> Bool {
+        guard let swiped = swipeTakeBackAtEventStart else { return false }
+        // Once per event: a second delete of the same event is a plain one.
+        swipeTakeBackAtEventStart = nil
+        switch swiped.text {
+        case .document:
+            let proxy = controllerContext.textDocumentProxy
+            guard !composingManager.isComposing, (proxy.selectedText ?? "").isEmpty,
+                  let count = swiped.text.documentDeleteCount(textBeforeCaret: proxy.documentContextBeforeInput)
+            else { return false }
+            for _ in 0 ..< count {
+                hostText.deleteBackward()
+            }
+            if swiped.wasArmedBefore {
+                armAutoSpaceSwap()
+            }
+        case .preedit:
+            guard composingManager.isComposing,
+                  let count = swiped.text.preeditDeleteCount(rawInput: composingManager.rawInput)
+            else { return false }
+            for _ in 0 ..< count where composingManager.isComposing {
+                composingManager.deleteBackward()
+            }
+        }
+        logger.debug("[SWIPE] backspace took the swiped text back")
+        return true
+    }
+
+    /// Whether this release is the one KeyboardKit sends for the touch that became a swipe —
+    /// its start key, or a callout character should a callout have opened after all.
+    private func swallowsReleaseForSwipeTyping(of action: KeyboardAction) -> Bool {
+        guard case .character = action else { return false }
+        return swipeReleaseGate.swallowsRelease(at: ProcessInfo.processInfo.systemUptime)
+    }
+
     /// Whether `action` writes nothing and moves no caret — shift, the layout-page keys (emoji page
     /// included) and the TPS ↻ key (it edits only the composition) — so the auto-space arm outlives it.
     /// CROSS-PLATFORM INVARIANT — mirrors Android `keepsAutoSpaceArm`.
@@ -377,11 +494,22 @@ public class ActionHandler: StandardKeyboardActionHandler {
         // CROSS-PLATFORM INVARIANT — mirrors Android
         // CandidateClickHandler.handleEnglishCandidateClick.
         if settings.inputMode == .english {
+            // A swipe alternative replaces the swiped word, wherever the caret stands after it.
+            if let pick = suggestion.additionalInfo[SwipeAlternatives.infoKey] {
+                pickEnglishSwipeAlternative(pick)
+                return
+            }
+            swipeAlternatives.current = nil
             performInputEvent {
                 Self.writeEnglishPick(suggestion.text, to: controllerContext.textDocumentProxy)
                 appendAutoSpaceIfEarned(documentText: suggestion.text)
             }
             keyboardController?.performAutocomplete()
+            return
+        }
+        // Taigi mode: a swipe alternative replaces the swiped letters in the pre-edit.
+        if let pick = suggestion.additionalInfo[SwipeAlternatives.infoKey] {
+            pickTaigiSwipeAlternative(pick)
             return
         }
         // Taigi mode: custom handling

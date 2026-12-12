@@ -291,6 +291,12 @@ extension ActionHandler {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 
+        // Right after a swipe: the whole swiped word goes (English: with the spaces the swipe
+        // wrote around it; Taigi: its letters in the pre-edit).
+        if takeBackSwipedText() {
+            return true
+        }
+
         // English mode: delete directly
         if settings.inputMode == .english {
             hostText.deleteBackward()

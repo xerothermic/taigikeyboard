@@ -57,6 +57,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         base.lastTaigiInputMode
     }
 
+    /// The preview never takes a swipe on its letter keys.
+    var isSwipeTypingEnabled: Bool {
+        false
+    }
+
     /// The preview never splits, whatever the setting.
     var isSplitKeyboardEnabled: Bool {
         false

@@ -60,6 +60,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
 
+    /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
+    /// the touch watcher, which exists only while the setting is on
+    /// (`KeyboardViewController+SwipeTyping.swift`).
+    let swipeTypingSurface = SwipeTypingSurface()
+    var swipeTyping: SwipeTypingController?
+
     /// Split state the current layout was built with. The split is baked into the layout;
     /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
     /// (`KeyboardViewController+SplitKeyboard.swift`).
@@ -248,6 +254,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             spaceFlickSurface: spaceFlickSurface,
+            swipeSurface: swipeTypingSurface,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,

@@ -11,6 +11,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private let checker = UITextChecker()
     private let language: String
 
+    /// Swipe typing: the other words the last swipe could have meant, offered in place of
+    /// completions while the swiped word is still the one before the caret (`swipeStrip`).
+    var swipeAlternatives: SwipeAlternativesStore?
+
     // MARK: - Initialization
 
     init(language: String = "en_US") {
@@ -33,6 +37,11 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private func getSuggestions(for text: String) -> [AutocompleteSuggestion] {
         let currentWord = Self.extractCurrentWord(from: text)
         guard !currentWord.isEmpty else { return [] }
+
+        let swiped = swipeAlternatives?.alternatives(at: currentWord) ?? []
+        if !swiped.isEmpty {
+            return Self.swipeStrip(word: currentWord, alternatives: swiped)
+        }
 
         var suggestions: [AutocompleteSuggestion] = []
 
@@ -70,6 +79,23 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         }
 
         return suggestions
+    }
+
+    /// The strip while a swiped word is still the one before the caret: the word itself first,
+    /// so the strip shows which word was kept (the system keyboard does the same), then the
+    /// other words the swipe could have meant, in the decoder's order. Each cell names its
+    /// word under `SwipeAlternatives.infoKey`, so a tap replaces the swiped word
+    /// (`ActionHandler.pickEnglishSwipeAlternative`).
+    static func swipeStrip(word: String, alternatives: [String]) -> [AutocompleteSuggestion] {
+        let cells = [word] + alternatives.filter { $0 != word }.prefix(SwipeAlternatives.maxCount - 1)
+        return cells.map { cell in
+            AutocompleteSuggestion(
+                text: cell,
+                title: cell,
+                subtitle: nil,
+                additionalInfo: [SwipeAlternatives.infoKey: cell],
+            )
+        }
     }
 
     /// The word being typed at the end of `text`: what follows the last whitespace or `.,!?;:`
