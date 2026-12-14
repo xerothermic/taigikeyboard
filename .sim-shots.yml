@@ -1,3 +1,4 @@
+# Steps for the sim/* screenshot workflow (personal; see ci/sim-shots/sim_shots.py).
 # Simulator screenshots (PERSONAL CI, NOT FOR UPSTREAM; only on sim/* branches).
 # Push a sim/<topic> branch, then on the NUC: repo-push shots --project taigikeyboard --branch sim/<topic>
 # Every step and option: ci/sim-shots/sim_shots.py (top of the file).
