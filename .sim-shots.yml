@@ -1,24 +1,24 @@
-# Steps for the sim/* screenshot workflow (personal; see ci/sim-shots/sim_shots.py).
 # Simulator screenshots (PERSONAL CI, NOT FOR UPSTREAM; only on sim/* branches).
 # Push a sim/<topic> branch, then on the NUC: repo-push shots --project taigikeyboard --branch sim/<topic>
 # Every step and option: ci/sim-shots/sim_shots.py (top of the file).
 project: ios/TaigiKeyboard.xcodeproj
 scheme: TaigiKeyboard
-# The engine xcframework; cargo's target folder is kept in the runner's cache between runs.
+# The engine xcframework; cargo's target folder is kept in the runner's cache between runs,
+# and the finished xcframework is reused while the engine/ folder is unchanged (keyed by its git tree hash).
 prebuild:
   - mkdir -p "$SIMSHOTS_CACHE/engine-target" && rm -rf engine/target && ln -s "$SIMSHOTS_CACHE/engine-target" engine/target
-  - make ios-libs
+  - K="$SIMSHOTS_CACHE/ios-libs/$(git rev-parse HEAD:engine)"; if [ -f "$K/ok" ]; then echo "engine unchanged: reusing the xcframework"; mkdir -p ios/RustEngine && rm -rf ios/RustEngine/RustTaigi.xcframework && cp -R "$K/RustEngine/." ios/RustEngine/; else make ios-libs && rm -rf "$SIMSHOTS_CACHE/ios-libs" && mkdir -p "$K" && cp -R ios/RustEngine "$K/RustEngine" && touch "$K/ok"; fi
 device: iPhone 17 Pro
 appearance: light
 steps:
   - wait 4
   - shot home
   - tree
-  - tap @0.9,0.96
+  - tap Settings
   - wait 2
-  - shot last-tab
+  - shot settings
   - appearance dark
   - wait 1
-  - shot last-tab-dark
+  - shot settings-dark
   - rotate landscape
   - shot landscape
