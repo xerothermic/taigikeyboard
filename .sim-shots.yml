@@ -1,0 +1,23 @@
+# Simulator screenshots (PERSONAL CI, NOT FOR UPSTREAM; only on sim/* branches).
+# Push a sim/<topic> branch, then on the NUC: repo-push shots --project taigikeyboard --branch sim/<topic>
+# Every step and option: ci/sim-shots/sim_shots.py (top of the file).
+project: ios/TaigiKeyboard.xcodeproj
+scheme: TaigiKeyboard
+# The engine xcframework; cargo's target folder is kept in the runner's cache between runs.
+prebuild:
+  - mkdir -p "$SIMSHOTS_CACHE/engine-target" && rm -rf engine/target && ln -s "$SIMSHOTS_CACHE/engine-target" engine/target
+  - make ios-libs
+device: iPhone 17 Pro
+appearance: light
+steps:
+  - wait 4
+  - shot home
+  - tree
+  - tap @0.9,0.96
+  - wait 2
+  - shot last-tab
+  - appearance dark
+  - wait 1
+  - shot last-tab-dark
+  - rotate landscape
+  - shot landscape

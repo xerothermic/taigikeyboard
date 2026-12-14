@@ -1,0 +1,74 @@
+name: Sim shots (personal)
+
+# PERSONAL CI, NOT FOR UPSTREAM. Lives only on the fork's sim/* branches.
+# Builds the app for the iOS Simulator (Debug, unsigned) on the owner's Mac runner, boots the simulator named in
+# .sim-shots.yml, installs and launches the app, runs the steps listed there and keeps screenshots (PNG) as the
+# artifact "sim-shots". Nothing is signed or uploaded. Details: ci/sim-shots/sim_shots.py.
+# DerivedData (and, for the engine, cargo's target folder) stay in ~/Library/Caches/sim-shots between runs.
+
+on:
+  push:
+    branches: ['sim/**']
+  workflow_dispatch:
+
+# One run at a time per repo (they share the build cache); a newer push waits, older waiting ones are dropped.
+concurrency:
+  group: sim-shots-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: Simulator screenshots
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 45
+
+    env:
+      SIMSHOTS_OUT: ${{ github.workspace }}/build/sim-shots
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The newest Xcode in /Applications. Nothing is installed here: a missing tool stops the run with a message.
+      - name: Pick Xcode
+        run: |
+          set -euo pipefail
+          for dir in "$HOME/.cargo/bin" /opt/homebrew/bin /usr/local/bin; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+          best=""; bestv=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
+            if [ -z "$bestv" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
+          done
+          if [ -z "$best" ]; then echo "::error::No Xcode found in /Applications."; exit 1; fi
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $best ($bestv)"
+
+      # Only in repos that have them (taigikeyboard's engine): the pinned protoc and the Rust toolchain.
+      - name: Install protoc (pinned, repo action)
+        if: ${{ hashFiles('.github/actions/setup-protoc/action.yml') != '' }}
+        uses: ./.github/actions/setup-protoc
+
+      - name: Rust toolchain (engine/rust-toolchain.toml)
+        if: ${{ hashFiles('engine/rust-toolchain.toml') != '' }}
+        working-directory: engine
+        run: rustup toolchain install --no-self-update
+
+      - name: Build, run and screenshot
+        run: python3 -I ci/sim-shots/sim_shots.py .sim-shots.yml
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sim-shots
+          path: build/sim-shots/artifact
+          retention-days: 7
+          if-no-files-found: ignore
