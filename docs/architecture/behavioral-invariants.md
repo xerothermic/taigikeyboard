@@ -1437,7 +1437,7 @@ On foldable inner screens, tablets, and other wide screens, both mobile apps spl
 ### `INVARIANT_split_keyboard_eligibility`
 
 - **Automatic split threshold**: keys split automatically when the keyboard container is at least `600` dp/pt wide (`MIN_SPLIT_CONTAINER_WIDTH_DP` / `minimumKeyboardWidth`) and the screen's smallest side is at least `600` dp/pt (`LARGE_SCREEN_SW_DP` / `minimumScreenSmallestSide`), or on Android when a vertical `FoldingFeature` is present (`containerWidth >= 600` dp). Phones in portrait and landscape never auto-split.
-- **Shared setting**: stored under `keyboard__split_keyboard_enabled` (`PreferenceKeys.SPLIT_KEYBOARD_ENABLED` / `SharedSettings.isSplitKeyboardEnabledKey`), defaults to `true`, and resets to `true` on settings reset. Host Settings always shows the toggle; the in-keyboard settings panel shows it only where the live window can auto-split.
+- **Shared setting**: stored under `keyboard__split_keyboard_enabled` (`PreferenceKeys.SPLIT_KEYBOARD_ENABLED` / `SharedSettings.isSplitKeyboardEnabledKey`), defaults to `true`, and resets to `true` on settings reset, except on iPad, where iOS defaults to (and resets to) `false` (`DeviceCapabilities.prefersSplitKeyboardByDefault`; `docs/contributing/cross-platform-alignment.md` divergence 4). Host Settings always shows the toggle; the in-keyboard settings panel shows it only where the live window can auto-split.
 
 **Scope**: iOS `ios/Sources/TaigiKeyboard/Layout/SplitKeyboardTrigger.swift`, `ios/Sources/TaigiKeyboard/Settings/SharedSettings.swift`; Android `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/text/keyboard/SplitKeyboardLayout.kt`, `android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/PreferenceKeys.kt`.
 

@@ -102,7 +102,9 @@ final class SharedSettings {
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
-    // key string and default (on). Drift causes silent divergence.
+    // key string. Drift causes silent divergence. The default is device-dependent on iOS
+    // (`DeviceCapabilities.prefersSplitKeyboardByDefault`, off on iPad), so the getter is
+    // hand-written like the globe key's; the descriptor's default is unused.
     private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: true)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
@@ -615,11 +617,18 @@ final class SharedSettings {
 
     // MARK: - Split keyboard
 
-    /// Split Keyboard toggle (on by default): the key rows break into two halves around a gap
-    /// where the keyboard is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode,
-    /// while on, keeps the rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`.
+    /// Split Keyboard toggle: the key rows break into two halves around a gap where the keyboard
+    /// is wide on a large screen (`SplitKeyboardTrigger`). One-handed mode, while on, keeps the
+    /// rows whole without clearing this. Mirrors Android `isSplitKeyboardEnabled`, except for the
+    /// default: off on iPad until the user turns it on (Apple's own iPad keyboard stays whole
+    /// unless split by the user), on elsewhere (`DeviceCapabilities.prefersSplitKeyboardByDefault`).
     var isSplitKeyboardEnabled: Bool {
-        get { userDefaults.value(for: Self.isSplitKeyboardEnabledKey) }
+        get {
+            guard let stored = userDefaults.storedObject(for: Self.isSplitKeyboardEnabledKey) as? Bool else {
+                return DeviceCapabilities.prefersSplitKeyboardByDefault
+            }
+            return stored
+        }
         set { userDefaults.set(newValue, for: Self.isSplitKeyboardEnabledKey) }
     }
 
@@ -973,7 +982,8 @@ final class SharedSettings {
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
         isSpaceFlickEnabled = false
-        isSplitKeyboardEnabled = true
+        // Split keyboard: remove stored value so device-based default takes effect
+        userDefaults.remove(Self.isSplitKeyboardEnabledKey)
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS
