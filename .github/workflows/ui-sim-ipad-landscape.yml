@@ -1,0 +1,165 @@
+name: UI sim iPad landscape (personal)
+
+# PERSONAL CI, NOT FOR UPSTREAM. Lives only on the fork's sim/ipad-landscape branch.
+# Regression test for the iPad-landscape report (iPad Air 4th gen, 1180 pt): the key rows were split
+# into two 300 pt halves at the screen edges around a 580 pt gap because the Split Keyboard setting
+# defaulted to on. Builds TaigiKeyboard.app for the simulator (Debug, unsigned) twice:
+#   fixed   = this branch,
+#   control = this branch with the old default (split on everywhere) patched back in,
+# and runs ci/ui-sim/UITests/IPadLandscapeUITests.swift (keyboard up, rotate to landscape, read the key
+# layout from the screenshot's pixels) on:
+#   ipad11         fixed,   11-inch iPad Air (1180 x 820 pt), expects whole rows
+#   ipad13         fixed,   13-inch iPad, expects whole rows
+#   ipad11-control control, 11-inch iPad Air, expects the split (shows the check tells the two apart)
+# Every measured number is in the log and the job summary ("UISIM|<device>|landscape|...").
+
+on:
+  push:
+    branches: ['sim/ipad-landscape']
+  workflow_dispatch:
+
+concurrency:
+  group: ui-sim-ipad-landscape-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ipad-landscape:
+    name: iPad landscape key rows
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+
+    env:
+      UISIM_OUT: ${{ github.workspace }}/build/ui-sim
+      HARNESS_DD: ${{ github.workspace }}/build/dd-harness
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pick Xcode and tools
+        run: |
+          set -euo pipefail
+          for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+          best=""; bestv=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
+            if [ -z "$bestv" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
+          done
+          if [ -z "$best" ]; then echo "::error::No Xcode found in /Applications."; exit 1; fi
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $best ($bestv)"
+
+      - name: Show Xcode and simulators
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -E 'iPad' || true
+
+      - name: Install protoc
+        uses: ./.github/actions/setup-protoc
+
+      - name: Install the toolchain (engine/rust-toolchain.toml)
+        working-directory: engine
+        run: rustup toolchain install --no-self-update
+
+      - name: Build the engine xcframework
+        run: make ios-libs
+
+      - name: Build TaigiKeyboard.app (fixed, then control)
+        run: |
+          set -euo pipefail
+          build() {
+            xcodebuild -project ios/TaigiKeyboard.xcodeproj -scheme TaigiKeyboard \
+              -sdk iphonesimulator -configuration Debug \
+              -derivedDataPath "$RUNNER_TEMP/dd" \
+              CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/app-build-$1.log" 2>&1 \
+              || { grep -E 'error:|\*\* BUILD' "$RUNNER_TEMP/app-build-$1.log" | tail -60; exit 1; }
+            grep -E '\*\* BUILD' "$RUNNER_TEMP/app-build-$1.log" || true
+            APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/TaigiKeyboard.app"
+            test -d "$APP/PlugIns/TaigiKeyboardExtension.appex"
+            rm -rf "$RUNNER_TEMP/app-$1"; mkdir -p "$RUNNER_TEMP/app-$1"
+            cp -R "$APP" "$RUNNER_TEMP/app-$1/"
+          }
+          build fixed
+          # Control: the old default, Split Keyboard on for every device (incremental rebuild).
+          CAPS=ios/Sources/TaigiKeyboard/Settings/DeviceCapabilities.swift
+          perl -0pi -e 's/UIDevice\.current\.userInterfaceIdiom != \.pad/true/' "$CAPS"
+          grep -n 'prefersSplitKeyboardByDefault' -A2 "$CAPS"
+          grep -q -E '^[[:space:]]*true[[:space:]]*$' "$CAPS" || { echo "::error::control patch did not apply"; exit 1; }
+          build control
+          git checkout -- "$CAPS"
+          echo "APP_FIXED=$RUNNER_TEMP/app-fixed/TaigiKeyboard.app" >> "$GITHUB_ENV"
+          echo "APP_CONTROL=$RUNNER_TEMP/app-control/TaigiKeyboard.app" >> "$GITHUB_ENV"
+
+      - name: Generate and build the UI-test harness
+        id: harness
+        run: |
+          set -euo pipefail
+          command -v xcodegen > /dev/null || brew install xcodegen
+          (cd ci/ui-sim && xcodegen generate)
+          xcodebuild build-for-testing \
+            -project ci/ui-sim/UISimHarness.xcodeproj -scheme UISimHarness \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$HARNESS_DD" > "$RUNNER_TEMP/harness-build.log" 2>&1 \
+            || { grep -E 'error:|\*\* TEST BUILD' "$RUNNER_TEMP/harness-build.log" | tail -60; exit 1; }
+          grep -E 'warning:.*(IPadLandscapeUITests|HostApp)|\*\* TEST BUILD' "$RUNNER_TEMP/harness-build.log" | tail -30 || true
+
+      - name: 11-inch iPad Air, landscape (fixed, expects whole rows)
+        id: ipad11
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          UISIM_EXPECT: whole
+        run: APP_PATH="$APP_FIXED" bash ci/ui-sim/run-device.sh ipad11 ipad11
+
+      - name: 13-inch iPad, landscape (fixed, expects whole rows)
+        id: ipad13
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          UISIM_EXPECT: whole
+        run: APP_PATH="$APP_FIXED" bash ci/ui-sim/run-device.sh ipad13 ipad
+
+      - name: 11-inch iPad Air, landscape (control, old default, expects the split)
+        id: control
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          UISIM_EXPECT: split
+        run: APP_PATH="$APP_CONTROL" bash ci/ui-sim/run-device.sh ipad11-control ipad11
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-sim-ipad-landscape
+          path: build/ui-sim/*/artifact
+          if-no-files-found: ignore
+
+      - name: Summary (all runs)
+        if: always()
+        env:
+          R_IPAD11: ${{ steps.ipad11.outcome }}
+          R_IPAD13: ${{ steps.ipad13.outcome }}
+          R_CONTROL: ${{ steps.control.outcome }}
+        run: |
+          echo "================ iPad landscape: all runs ================"
+          for label in ipad11 ipad13 ipad11-control; do
+            f="build/ui-sim/$label/summary.md"
+            if [ -f "$f" ]; then cat "$f"; else echo "### UI sim: $label"; echo "- not run"; echo; fi
+          done
+          echo "ipad11=$R_IPAD11 ipad13=$R_IPAD13 ipad11-control=$R_CONTROL"
+          [ "$R_IPAD11" = success ] && [ "$R_IPAD13" = success ] && [ "$R_CONTROL" = success ]
