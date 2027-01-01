@@ -1,5 +1,5 @@
 // Swipe typing: what the SwiftUI keyboard tells the UIKit swipe recogniser — where the
-// letter keys are, and whether a panel covers them. A plain reference object, not SwiftUI state:
+// keys of the letter page are, and whether a panel covers them. A plain reference object, not SwiftUI state:
 // writing it never re-renders the keyboard.
 
 import KeyboardKit
@@ -17,48 +17,85 @@ final class SwipeTypingSurface {
     /// letter page.
     var keys: [SwipePath.Key] = []
 
+    /// The rest of the letter page that types a character: the digits and marks around the letters,
+    /// and the room beside a short row. A finger that aims at a letter may come down there and swipe on.
+    var otherKeys: [SwipePath.Key] = []
+
     /// A toolbar panel or the expanded candidate grid is open: no swipe starts.
     var isPanelOpen = false
 
     /// A view that fills the area `keys` are measured in, so a touch converts into the same
     /// coordinates (`UITouch.location(in:)`) whatever SwiftUI's hosting view does with safe areas.
     weak var anchorView: UIView?
-}
 
-/// Each letter key with its frame in `SwipeTypingSurface.coordinateSpaceName` (pattern: `LayoutKeyGrid.KeyFrames`).
-struct SwipeTypingKeyFrames: PreferenceKey {
-    static let defaultValue: [SwipePath.Key] = []
-
-    static func reduce(value: inout [SwipePath.Key], nextValue: () -> [SwipePath.Key]) {
-        value += nextValue()
+    /// The key under `point`; in the room beside a short row, the letter key next to it.
+    func key(at point: CGPoint) -> SwipePath.Key? {
+        if let letterKey = SwipePath.key(at: point, of: keys) {
+            return letterKey
+        }
+        guard let other = SwipePath.key(at: point, of: otherKeys) else { return nil }
+        return keys.first { $0.letter == other.letter } ?? other
     }
 }
 
-/// Makes a key one that swipes pass through: publishes its frame, and opens its long-press callout
-/// only under a finger that rests. `letter` nil (swipe typing off, or not a letter key) changes nothing.
-struct SwipeTypingLetterKey: ViewModifier {
+/// The keys of the letter page with their frames in `SwipeTypingSurface.coordinateSpaceName`
+/// (pattern: `LayoutKeyGrid.KeyFrames`).
+struct SwipeTypingKeyFrames: PreferenceKey {
+    struct Value: Equatable {
+        var letters: [SwipePath.Key] = []
+        var others: [SwipePath.Key] = []
+    }
+
+    static let defaultValue = Value()
+
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value.letters += next.letters
+        value.others += next.others
+    }
+}
+
+/// Makes a key one that swipes start on or pass through: publishes its frame, and opens its long-press
+/// callout only under a finger that rests. Changes nothing for a key that types no character, nor for any
+/// key where `action` is nil: with swipe typing off, and off the letter page.
+struct SwipeTypingKey: ViewModifier {
     /// How far the finger may wander, in points, for the press still to become a long one: the
     /// system's own limit (`UILongPressGestureRecognizer.allowableMovement`) where KeyboardKit has
     /// 50, more than a key's width. A finger that starts a swipe slowly is past it in time.
     private static let gestures = GestureButtonConfiguration(longPressMaxDragDistance: 10)
 
-    let letter: String?
+    let action: KeyboardAction?
 
     func body(content: Content) -> some View {
-        if let letter {
+        if let action, Self.frames(of: action, in: .zero) != SwipeTypingKeyFrames.defaultValue {
             content
                 .keyboardGestureConfiguration(Self.gestures)
                 .background(GeometryReader { proxy in
                     Color.clear.preference(
                         key: SwipeTypingKeyFrames.self,
-                        value: [SwipePath.Key(
-                            letter: letter,
-                            frame: proxy.frame(in: .named(SwipeTypingSurface.coordinateSpaceName)),
-                        )],
+                        value: Self.frames(
+                            of: action,
+                            in: proxy.frame(in: .named(SwipeTypingSurface.coordinateSpaceName)),
+                        ),
                     )
                 })
         } else {
             content
+        }
+    }
+
+    static func frames(of action: KeyboardAction, in frame: CGRect) -> SwipeTypingKeyFrames.Value {
+        switch action {
+        case let .character(character):
+            if let letter = SwipeTypingKeys.letter(forCharacter: character) {
+                return SwipeTypingKeyFrames.Value(letters: [SwipePath.Key(letter: letter, frame: frame)])
+            }
+            return SwipeTypingKeyFrames.Value(others: [SwipePath.Key(letter: character, frame: frame)])
+        case let .characterMargin(character):
+            // A swipe is read with the letter's own key, so this is none of them.
+            return SwipeTypingKeyFrames.Value(others: [SwipePath.Key(letter: character, frame: frame)])
+        default:
+            return SwipeTypingKeyFrames.defaultValue
         }
     }
 }
@@ -74,7 +111,8 @@ struct SwipeTypingSurfaceHost: ViewModifier {
             .background(SwipeTypingAnchor(surface: surface))
             .coordinateSpace(name: SwipeTypingSurface.coordinateSpaceName)
             .onPreferenceChange(SwipeTypingKeyFrames.self) { [surface] keys in
-                surface?.keys = keys
+                surface?.keys = keys.letters
+                surface?.otherKeys = keys.others
             }
             .onChange(of: isPanelOpen, initial: true) { _, isOpen in
                 surface?.isPanelOpen = isOpen

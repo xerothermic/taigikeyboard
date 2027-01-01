@@ -140,6 +140,26 @@ final class EnglishLayoutTests: XCTestCase {
         }
     }
 
+    /// `A` to `L` are nine keys where the other rows have ten: the room on both sides types the letter beside it.
+    func testShortLetterRow_typesItsEndLettersBesideIt() {
+        withCleanSharedSettings {
+            SharedSettings.shared.inputMode = .english
+            let context = KeyboardContext(settings: KeyboardSettings())
+            context.keyboardType = .alphabetic
+            let rows = CustomLayoutService().keyboardLayout(for: context).itemRows
+            let letters = "asdfghjkl".map { KeyboardAction.character(String($0)) }
+            guard let shortRow = rows.first(where: { $0.contains { $0.action == .character("a") } }) else {
+                return XCTFail("Expected a row with A")
+            }
+
+            XCTAssertEqual(shortRow.map(\.action), [.characterMargin("a")] + letters + [.characterMargin("l")])
+            for margin in [shortRow.first, shortRow.last] {
+                XCTAssertEqual(margin?.size.width, .available)
+            }
+            XCTAssertEqual(rows.flatMap(\.self).filter(\.action.isCharacterMarginAction).count, 2, "only that row has room")
+        }
+    }
+
     func testEnglishLayout_splitKeyboard_keepsCrossPlatformReturnRatio() {
         withCleanSharedSettings {
             SharedSettings.shared.inputMode = .english
@@ -157,6 +177,8 @@ final class EnglishLayoutTests: XCTestCase {
                 equals: SplitKeyboardLayout.returnLetters * letterWidth,
                 "split english alphabetic return",
             )
+            let splitRows = CustomLayoutService().keyboardLayout(for: context, splitGapFraction: gapFraction).itemRows
+            XCTAssertFalse(splitRows.joined().contains(where: \.action.isCharacterMarginAction), "its halves are full")
         }
     }
 }

@@ -18,7 +18,7 @@
 | Piece | File | Role |
 | --- | --- | --- |
 | `SwipeTypingRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before. It reports the newest finger |
-| `SwipeTypingSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, and whether a panel is open |
+| `SwipeTypingSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, the digits, marks and room around them, and whether a panel is open |
 | `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
 | `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
 | `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |
@@ -32,9 +32,10 @@ Keys are measured from the keyboard on screen, so one-handed mode, the split key
 Of 607 recorded English swipes between two neighbouring keys (How We Swipe) the finger goes 1.45 key widths in 257 ms at the median; two in a hundred stay under 0.75 key widths, one in a hundred is over within 72 ms. From these (`SwipeTypingTracker`):
 
 - A touch that went down on a letter key is a swipe as soon as the finger is on another letter key, 0.75 key widths or more from where it went down.
+- A finger that aims at a letter at the edge may come down on the digit or the mark beside it. Its swipe begins at the first letter key it comes to and is read from where it went down; a slide that reaches no second letter stays a press of the digit. The room beside a short row (`A` to `L`) counts as the letter next to it (`LayoutConverter`).
 - Right after a letter was tapped it has to go 2 key widths, easing back to 0.75 over 0.4 s: in fast typing fingers slide, and nobody swipes that soon.
 - A swipe that stayed within 1.2 key widths and was over in 70 ms was a hurried tap, and types its first key.
-- There is no time limit for the start. In one recorded swipe of twenty the finger takes more than 0.3 s over the first half key, and the long-press callout opens at 0.5 s only under a finger that has moved 10 points at most (`SwipeTypingLetterKey`, KeyboardKit's `longPressMaxDragDistance`). While a callout is open the finger picks in it, and the touch is no swipe.
+- There is no time limit for the start. In one recorded swipe of twenty the finger takes more than 0.3 s over the first half key, and the long-press callout opens at 0.5 s only under a finger that has moved 10 points at most (`SwipeTypingKey`, KeyboardKit's `longPressMaxDragDistance`). While a callout is open the finger picks in it, and the touch is no swipe.
 
 When a touch becomes a swipe its key preview goes, and until it ends no callout opens (`ActionHandler.beginSwipeTyping(end:)`, `TaigiCallouts.isSwipeTypingActive`).
 

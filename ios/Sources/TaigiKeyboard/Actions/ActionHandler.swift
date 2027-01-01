@@ -428,6 +428,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // KeyboardKit gesture entry. Every key is followed from touch-down to lift (`HeldKeys`), Backspace on its own.
     // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
+        let action = action.pressedKey
         if action == .backspace {
             handleBackspace(gesture)
             return
@@ -701,8 +702,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch end {
         case .abandoned:
             break
-        case let .tap(letter):
-            performRelease(of: .character(letter))
+        case let .tap(character):
+            performRelease(of: .character(character))
         case let .path(path):
             writeSwipe(path)
         }

@@ -78,10 +78,8 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
         guard let anchor = surface.anchorView, anchor.window != nil else { return }
         let point = touch.location(in: anchor)
-        // The settings read behind `isAllowed` is skipped for a touch that is on no letter key.
-        guard let key = SwipePath.key(at: point, of: surface.keys), !surface.isPanelOpen, dependencies.isAllowed() else {
-            return
-        }
+        // The settings read behind `isAllowed` is skipped for a touch that is on none of the keys.
+        guard let key = surface.key(at: point), !surface.isPanelOpen, dependencies.isAllowed() else { return }
         tracker.begin(on: key, at: point, time: touch.timestamp)
         touchDownTime = touch.timestamp
         path = SwipePath(keys: surface.keys)
@@ -155,7 +153,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     private func endTouch(at time: TimeInterval) -> SwipeTypingEnd {
         switch tracker.end(at: time) {
         case .notSwiped: .abandoned
-        case let .brushed(letter): .tap(letter: letter)
+        case let .brushed(character): .tap(character: character)
         case .swiped: .path(path)
         }
     }

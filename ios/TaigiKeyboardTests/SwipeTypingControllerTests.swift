@@ -134,6 +134,45 @@ final class SwipeTypingControllerTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "hello ")
     }
 
+    /// The digits are drawn above the letters, and a finger that aims at the top row often comes down on one.
+    private func downOnZero() -> Finger {
+        surface.otherKeys = [SwipePath.Key(
+            letter: "0",
+            frame: CGRect(x: 9 * DrawnSwipe.keySize.width, y: -54, width: DrawnSwipe.keySize.width, height: 54),
+        )]
+        let middle = CGPoint(x: DrawnSwipe.center(of: "p").x, y: -27)
+        return down(at: middle, on: .character("0"))
+    }
+
+    func testSwipe_fromADigitAboveTheLetters_writesItsWord() {
+        let finger = downOnZero()
+        draw(finger, over: "people")
+        up(finger, from: .character("0"))
+        XCTAssertEqual(proxy.fullDocument, "people ")
+    }
+
+    func testDigit_isTypedWhereTheFingerReachesOneLetterAtMost() {
+        let finger = downOnZero()
+        finger.point = DrawnSwipe.center(of: "p")
+        recognizer.touchesMoved([finger], with: UIEvent())
+        XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+        up(finger, from: .character("0"))
+        XCTAssertEqual(proxy.fullDocument, "0")
+    }
+
+    /// A tap there types `a`, and a swipe begins at `a`.
+    func testSwipe_fromTheRoomBesideAShortRow_beginsAtItsLetter() {
+        let size = CGSize(width: DrawnSwipe.keySize.width / 2, height: DrawnSwipe.keySize.height)
+        surface.otherKeys = [SwipePath.Key(letter: "a", frame: CGRect(origin: CGPoint(x: 0, y: 54), size: size))]
+        let finger = down(at: CGPoint(x: size.width / 2, y: 54 + size.height / 2), on: .characterMargin("a"))
+        finger.point = CGPoint(x: DrawnSwipe.center(of: "a").x + size.width / 2, y: DrawnSwipe.center(of: "a").y)
+        recognizer.touchesMoved([finger], with: UIEvent())
+        XCTAssertFalse(TaigiCallouts.isSwipeTypingActive, "still on A, one key from where it came down")
+        finger.point = DrawnSwipe.center(of: "s")
+        recognizer.touchesMoved([finger], with: UIEvent())
+        XCTAssertTrue(TaigiCallouts.isSwipeTypingActive)
+    }
+
     func testTap_isTheKeyboards() {
         let finger = down(on: "h")
         up(finger, from: "h")

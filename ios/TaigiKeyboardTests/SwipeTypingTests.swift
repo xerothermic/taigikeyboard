@@ -78,7 +78,19 @@ final class SwipeTypingTests: XCTestCase {
         XCTAssertTrue(move(&tracker, to: "d", x: 100, at: 0.1))
     }
 
-    /// Space, Shift, a digit, the split gap, a page or panel without swipes.
+    /// The finger aims at `a` and comes down on the digit above it: the swipe is the one from `a`.
+    func testTracker_fromAKeyBesideTheLetters_beginsAtTheFirstLetter() {
+        var tracker = SwipeTypingTracker()
+        let one = SwipePath.Key(letter: "1", frame: CGRect(x: 0, y: -50, width: 40, height: 50))
+        tracker.begin(on: one, at: CGPoint(x: 20, y: -25), time: 0)
+        XCTAssertFalse(move(&tracker, to: nil, x: 20, at: 0.05))
+        XCTAssertFalse(move(&tracker, to: "a", x: 20, at: 0.1), "a slide to one letter is no swipe")
+        XCTAssertFalse(move(&tracker, to: "a", x: 35, at: 0.15))
+        XCTAssertTrue(move(&tracker, to: "s", x: 45, at: 0.2))
+        XCTAssertEqual(tracker.end(at: 0.3), .swiped)
+    }
+
+    /// Space, Shift, the split gap, a page or panel without swipes.
     func testTracker_touchNoSwipeStartsFrom_isNotTracked() {
         var tracker = SwipeTypingTracker()
         tracker.begin(on: nil, at: Self.point(20), time: 0)
@@ -136,7 +148,7 @@ final class SwipeTypingTests: XCTestCase {
         var tracker = SwipeTypingTracker()
         touchA(&tracker)
         XCTAssertTrue(move(&tracker, to: "s", x: 55, at: 0.05))
-        XCTAssertEqual(tracker.end(at: 0.06), .brushed(letter: "a"))
+        XCTAssertEqual(tracker.end(at: 0.06), .brushed(character: "a"))
 
         touchA(&tracker, at: 0.1)
         XCTAssertFalse(move(&tracker, to: "s", x: 60, at: 0.12), "it typed a letter")

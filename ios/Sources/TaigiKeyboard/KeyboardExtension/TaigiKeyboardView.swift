@@ -26,7 +26,7 @@ struct TaigiKeyboardView: View {
     /// Where the space bar reports its frame for the space-bar flick; nil where no flick is taken
     /// (the theme preview). Used only while the setting is on.
     var spaceFlickSurface: SpaceFlickSurface?
-    /// Where the letter keys report their frames for swipe typing; nil where no swipe is taken
+    /// Where the keys of the letter page report their frames for swipe typing; nil where no swipe is taken
     /// (the theme preview). Used only while the Swipe Typing setting is on.
     var swipeSurface: SwipeTypingSurface?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
@@ -409,6 +409,11 @@ struct TaigiKeyboardView: View {
         let activeFlickSurface = settings.isSpaceFlickEnabled ? spaceFlickSurface : nil
         // Swipe typing (experimental), likewise: with the setting off the keys measure nothing.
         let activeSwipeSurface = settings.isSwipeTypingEnabled ? swipeSurface : nil
+        let isSwipePage = activeSwipeSurface != nil && SwipeTypingKeys.isAllowed(
+            inputMode: p.settings.inputMode,
+            isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,
+            isPanelOpen: false,
+        )
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
             layout: layout,
@@ -443,15 +448,13 @@ struct TaigiKeyboardView: View {
                 let spaceBarFrame = SpaceBarFrameReporter(
                     isSpaceBar: activeFlickSurface != nil && params.item.action == .space,
                 )
-                // Likewise, so the letter keys tile each row.
-                let swipeKey = SwipeTypingLetterKey(
-                    letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
-                )
+                // Likewise, so the keys tile each row.
+                let swipeKey = SwipeTypingKey(action: isSwipePage ? params.item.action : nil)
                 if areKeyRowsCovered {
                     // The rows hold their height and draw no key, because a key that is only transparent
                     // keeps its whole view tree in the extension's memory.
                     Color.clear.frame(height: params.item.size.height)
-                } else if borderWidth > 0, params.item.action != .none {
+                } else if borderWidth > 0, !Self.isEmptyRoom(params.item.action) {
                     // Border follows the key text color (role-first → adaptive
                     // Color(.label) when the theme leaves keyTextColor nil), so the
                     // The Outlined family's outline stays visible on both light and adaptive-dark
@@ -536,9 +539,9 @@ struct TaigiKeyboardView: View {
             },
         )
         .keyboardButtonStyle { params in
-            // The split keyboard's gap is a `.none` item: keep KeyboardKit's invisible style, or
-            // the theme's shadow below would draw a key there.
-            guard params.action != .none else { return params.standardStyle() }
+            // Empty room keeps KeyboardKit's invisible style, or the theme's shadow below would draw a
+            // key there.
+            guard !Self.isEmptyRoom(params.action) else { return params.standardStyle() }
             // `台` and `ABC` of the GoodTaigi grid look like the `123` / `ABC` keys: KeyboardKit
             // fills a custom action as a letter key.
             var style = params.action.isGoodTaigiSwitch
@@ -616,10 +619,10 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// The letter a key contributes to a swipe; nil for every key that is none (`SwipeTypingKeys`).
-    private static func swipeLetter(for action: KeyboardAction) -> String? {
-        guard case let .character(character) = action else { return nil }
-        return SwipeTypingKeys.letter(forCharacter: character)
+    /// Whether an item of the layout is drawn as no key: the split keyboard's gap, and the room beside a
+    /// short row (`LayoutConverter`).
+    private static func isEmptyRoom(_ action: KeyboardAction) -> Bool {
+        action == .none || action.isCharacterMarginAction
     }
 
     /// The colorScheme the emoji-switch key's content should render in, so KeyboardKit's

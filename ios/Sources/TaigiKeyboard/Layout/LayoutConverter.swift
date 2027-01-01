@@ -34,15 +34,34 @@ struct LayoutConverter {
             }
         }
         guard let splitGapFraction else {
-            let itemRows = shownRows.map { row in
-                row.map { createItem(from: $0, width: widthFor($0), typesFullWidth: typesFullWidth) }
-            }
-            return KeyboardLayout(itemRows: itemRows, configuration: config)
+            return KeyboardLayout(itemRows: wholeItemRows(shownRows, typesFullWidth: typesFullWidth), configuration: config)
         }
         return KeyboardLayout(
             itemRows: splitItemRows(shownRows, gapFraction: splitGapFraction, typesFullWidth: typesFullWidth),
             configuration: config,
         )
+    }
+
+    /// Whole rows. A row of letters with fewer keys than the widest one, such as `A` to `L`, leaves room on both
+    /// sides; a tap there types the letter next to it, as on the system keyboard and on Android, where a row's
+    /// first and last key reach the keyboard's edge (`KeyboardLayout.kt`, `hitLeft` / `hitRight`).
+    private func wholeItemRows(_ rows: [[KeyDef]], typesFullWidth: Bool) -> [[KeyboardLayoutItem]] {
+        let charactersPerRow = rows.map { row in row.allSatisfy { $0.characterLabel != nil } ? row.count : 0 }
+        let mostCharacters = charactersPerRow.max() ?? 0
+        return zip(rows, charactersPerRow).map { row, characters in
+            let items = row.map { createItem(from: $0, width: widthFor($0), typesFullWidth: typesFullWidth) }
+            guard characters > 0, characters < mostCharacters, let first = items.first, let last = items.last else {
+                return items
+            }
+            return [marginItem(beside: first)] + items + [marginItem(beside: last)]
+        }
+    }
+
+    /// The room between a character key and the edge. API: `KeyboardAction.characterMargin(_:)`, "Inserts a text
+    /// character when released, rendered as empty space."
+    private func marginItem(beside item: KeyboardLayoutItem) -> KeyboardLayoutItem {
+        guard case let .character(character) = item.action else { return item }
+        return KeyboardAction.characterMargin(character).standardLayoutItem(for: config, width: .available)
     }
 
     /// Split rows: left half, the gap, right half. Every key gets an explicit share of the row

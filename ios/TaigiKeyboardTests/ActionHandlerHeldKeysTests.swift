@@ -71,6 +71,13 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
     }
 
     /// The letter is written when the other thumb goes down, not when its own lifts.
+    func testRoomBesideAShortRow_typesTheLetterNextToIt() {
+        startEnglish()
+        tap(.characterMargin("a"))
+        tap(.characterMargin("l"))
+        XCTAssertEqual(proxy.fullDocument, "al")
+    }
+
     func testHeldKeys_heldLetter_isWrittenOnTheSecondTouchDown() {
         startEnglish()
         press(.character("a"))

@@ -16,6 +16,14 @@ extension KeyboardAction {
     var isGoodTaigiSwitch: Bool {
         self == .goodTaigi || self == .goodTaigiEnglish
     }
+
+    /// The key a touch counts for: in the room beside a short row (`LayoutConverter`) the letter next to it.
+    var pressedKey: KeyboardAction {
+        if case let .characterMargin(character) = self {
+            return .character(character)
+        }
+        return self
+    }
 }
 
 extension ActionHandler {

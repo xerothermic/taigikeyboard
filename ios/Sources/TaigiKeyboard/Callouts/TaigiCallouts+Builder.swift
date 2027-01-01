@@ -24,6 +24,8 @@ public extension TaigiCallouts {
         guard !TaigiCallouts.isSwipeTypingActive else { return [] }
         // A callout opened now would type the key a second time.
         guard !TaigiCallouts.typedHeldKeys.contains(params.action) else { return [] }
+        // The room beside a short row is no key that a callout could open over.
+        guard !params.action.isCharacterMarginAction else { return [] }
         guard case let .character(char) = params.action else {
             return KeyboardCalloutActions.english.actions(for: params.action)
         }

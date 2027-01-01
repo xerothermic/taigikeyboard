@@ -9,13 +9,14 @@ import Foundation
 /// A touch may become a swipe when it goes down on a letter key while swiping is allowed (a
 /// Tâi-lô / Pe̍h-ōe-jī / English letter page, no panel open). It is one as soon as the finger is on
 /// another letter key and far enough from where it went down (`requiredTravel(at:)`), however long
-/// it rested before. While a long-press callout is open the finger picks in it, and the touch
-/// stays the callout's.
+/// it rested before. A finger that came down on a digit or a mark beside the letters starts its swipe
+/// at the first letter key it comes to. While a long-press callout is open the finger picks in it, and
+/// the touch stays the callout's.
 struct SwipeTypingTracker: Equatable {
     enum Phase: Equatable {
         /// No touch that may become a swipe, or may still become one.
         case idle
-        /// A touch on a letter key that is a tap so far.
+        /// A touch on a key that types a character, a tap so far.
         case pending
         /// The touch is a swipe: its start key is not typed, callouts stay away.
         case swiping
@@ -26,8 +27,8 @@ struct SwipeTypingTracker: Equatable {
         /// No swipe: the keyboard handles the touch as always.
         case notSwiped
         /// The finger brushed the next key and was gone: a hurried tap of the key it went down on,
-        /// which is named by its letter. KeyboardKit's release for it is swallowed like a swipe's.
-        case brushed(letter: String)
+        /// which is named by what it types. KeyboardKit's release for it is swallowed like a swipe's.
+        case brushed(character: String)
         case swiped
     }
 
@@ -47,7 +48,10 @@ struct SwipeTypingTracker: Equatable {
     static let brushDuration: TimeInterval = 0.07
 
     private(set) var phase: Phase = .idle
-    private var startLetter = ""
+    /// What the key types that the finger went down on.
+    private var startCharacter = ""
+    /// The letter key a swipe begins with: that one, or the first the finger comes to; nil until then.
+    private var startLetter: String?
     private var startPoint: CGPoint = .zero
     private var startTime: TimeInterval = 0
     private var keyWidth: CGFloat = 1
@@ -61,7 +65,8 @@ struct SwipeTypingTracker: Equatable {
         phase = .idle
         guard let key, key.frame.size.width > 0 else { return }
         phase = .pending
-        startLetter = key.letter
+        startCharacter = key.letter
+        startLetter = SwipeTypingKeys.letter(forCharacter: key.letter)
         startPoint = point
         startTime = time
         keyWidth = key.frame.size.width
@@ -79,7 +84,12 @@ struct SwipeTypingTracker: Equatable {
             phase = .idle
             return false
         }
-        guard let letter, letter != startLetter, travel >= requiredTravel(at: time) else { return false }
+        guard let letter else { return false }
+        guard let startLetter else {
+            startLetter = letter
+            return false
+        }
+        guard letter != startLetter, travel >= requiredTravel(at: time) else { return false }
         phase = .swiping
         return true
     }
@@ -96,7 +106,7 @@ struct SwipeTypingTracker: Equatable {
         case .swiping:
             guard farthestTravel <= Self.brushTravel, time - startTime <= Self.brushDuration else { return .swiped }
             lastLetterTime = time
-            return .brushed(letter: startLetter)
+            return .brushed(character: startCharacter)
         }
     }
 

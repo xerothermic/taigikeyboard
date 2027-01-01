@@ -7,17 +7,17 @@ enum SwipeTypingEnd: Equatable {
     /// Nothing is written: the system took the touch, Backspace was pressed meanwhile, or the
     /// keyboard goes away.
     case abandoned
-    /// The finger only brushed the next key: the key of this letter is typed, as by a tap.
-    case tap(letter: String)
+    /// The finger only brushed the next key: the one it went down on is typed, as by a tap.
+    case tap(character: String)
     /// The word this path means is written.
     case path(SwipePath)
 }
 
 /// A finger's path across the letter keys: where the keys were, and where the finger was when.
 struct SwipePath: Equatable {
-    /// A letter key as it was drawn.
+    /// A key as it was drawn: a letter key, or one beside the letters (`SwipeTypingSurface.otherKeys`).
     struct Key: Equatable {
-        /// What it types, in lower case (`SwipeTypingKeys.letter(forCharacter:)`).
+        /// What it types, a letter in lower case (`SwipeTypingKeys.letter(forCharacter:)`).
         let letter: String
         /// Its whole touch area; the areas tile a row.
         let frame: CGRect

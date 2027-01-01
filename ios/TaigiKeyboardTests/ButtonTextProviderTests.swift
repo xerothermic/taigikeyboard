@@ -10,12 +10,12 @@ final class ButtonTextProviderTests: XCTestCase {
         let confirm: String?
     }
 
-    private func labels(
+    private func provider(
         _ inputMode: InputMode,
         isHanjiFirst: Bool = true,
-        isSpacePickEnabled: Bool,
-        isComposing: Bool = true,
-    ) -> Labels {
+        isSpacePickEnabled: Bool = false,
+        isComposing: Bool = false,
+    ) -> ButtonTextProvider {
         let context = KeyboardContext(settings: KeyboardSettings())
         context.isComposingText = isComposing
         let snapshot = SettingsSnapshot(
@@ -35,7 +35,21 @@ final class ButtonTextProviderTests: XCTestCase {
             keyShadowIntensity: nil,
             goodTaigiWheelStyle: .circle,
         )
-        let provider = ButtonTextProvider(keyboardContext: context, settings: snapshot)
+        return ButtonTextProvider(keyboardContext: context, settings: snapshot)
+    }
+
+    private func labels(
+        _ inputMode: InputMode,
+        isHanjiFirst: Bool = true,
+        isSpacePickEnabled: Bool,
+        isComposing: Bool = true,
+    ) -> Labels {
+        let provider = provider(
+            inputMode,
+            isHanjiFirst: isHanjiFirst,
+            isSpacePickEnabled: isSpacePickEnabled,
+            isComposing: isComposing,
+        )
         return Labels(
             space: provider.buttonText(for: .space),
             confirm: provider.buttonText(for: .primary(.return)),
@@ -59,6 +73,10 @@ final class ButtonTextProviderTests: XCTestCase {
     /// There Space may be the tone of the syllable first.
     func testSpacePick_inTPS_saysNothingOnSpace() {
         XCTAssertEqual(labels(.tps, isSpacePickEnabled: true), Labels(space: nil, confirm: "好"))
+    }
+
+    func testRoomBesideAShortRow_isBlank() {
+        XCTAssertEqual(provider(.english).buttonText(for: .characterMargin("a")), "")
     }
 
     func testIdleKeys_sayNothingOfTheirOwn() {

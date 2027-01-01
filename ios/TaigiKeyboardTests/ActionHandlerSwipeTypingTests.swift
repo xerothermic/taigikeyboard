@@ -216,7 +216,7 @@ final class ActionHandlerSwipeTypingTests: KeyGestureTestCase {
         startEnglish()
         press(.character("h"))
         handler.beginSwipeTyping { _ in }
-        handler.endSwipeTyping(.tap(letter: "h"))
+        handler.endSwipeTyping(.tap(character: "h"))
         lift(.character("h"))
         XCTAssertEqual(proxy.fullDocument, "h")
     }

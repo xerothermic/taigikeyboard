@@ -103,6 +103,8 @@ final class ButtonTextProvider {
         switch action {
         case let .character(char):
             characterText(for: char)
+        case .characterMargin:
+            "" // empty room beside a short row
         case .keyboardType(.numeric):
             "123"
         case .keyboardType(.alphabetic), .goodTaigiEnglish:
