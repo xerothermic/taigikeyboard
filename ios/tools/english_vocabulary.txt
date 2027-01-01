@@ -699,10 +699,10 @@
 10 wealth whereas wipe witnesses writers
 9 arriving grandparents hike lbs makeup max net patience potato snack struggling
 8 absence achievement admission adopted affordable alcoholic apologies arena attorneys attraction
-8 audit awareness baker banned barbecue bargain betting bio biology booking broadcast bulk bummer
-8 bunny cakes calculated cartoons celebrating chamber channels chapters classroom clay closes
-8 closet clown combine commissioner constitution consult contribution cooperation cotton coupons
-8 courts cows crappy crashed declared democracy demon departure dependent desert disability
+8 audit awareness baker banned barbecue bargain betting bio biology booking bra broadcast bulk
+8 bummer bunny cakes calculated cartoons celebrating chamber channels chapters classroom clay
+8 closes closet clown combine commissioner constitution consult contribution cooperation cotton
+8 coupons courts cows crappy crashed declared democracy demon departure dependent desert disability
 8 disabled disorder diving divorced dodge donations effectively eighty employed encouraged
 8 engineers enjoys excel explaining explosion fabric farmers fed fixing flags folder font formed
 8 foster generate generous ghosts graduated grey guardian habit hassle haunted heating heights
@@ -736,7 +736,7 @@
 7 vitamins wasting whilst widely widow
 6 absent abused acquired acres adds adoption aging aim alternate anxious anyhow apology appeals
 6 approaches athletic attracted awarded baba beaches bee behaviour bishop blessing blunt boarding
-6 bookstore bra brandy brush bum cam cargo celebration challenging chapel cheated cheek chess chuck
+6 bookstore brandy brush bum cam cargo celebration challenging chapel cheated cheek chess chuck
 6 churches cloudy clues coaching collecting commands commonly compound contrary coordinator corps
 6 costume creator crossing cruel cycling dads damaged damages decrease deer depressing desired
 6 detect detected diesel discharge dismissed diverse downloading dramatic drill elegant engagement
@@ -1201,10 +1201,11 @@
 25 January November September
 24 April
 20 February
+10 Tue
 6 Fri Fridays Saturdays
-5 Dec Mon Sept Sundays Tues
+5 Dec Mon Sept Sundays Thu Tues
 4 Aug Feb Jan Mondays Nov Oct Thurs Thursdays Tuesdays Wednesdays
-3 Apr Sep Thu Tue
+3 Apr Sep
 2.5 Jul Jun
 2 Thur
 1.5 Weds
@@ -1889,15 +1890,17 @@
 # A code one slip from a common word (`OS`: is, `IB`: in, `UAE`: use, `LSAT`: last) is left out:
 # the keyboard corrects a listed word only when it is all but certain, and the slip is the likelier.
 26000 I
+200 Mr
+60 Dr
 50 TV
-45 Dr Mr
 38 Mrs
 22 UK
 16 AI
+15 Ms
 14 USA
 12 ATM
 11 St
-8 Ms PC
+8 PC
 7 Ave NYC
 5 AC CD DC DM GPT PS
 4 BS DNA MRT PDF
@@ -1992,9 +1995,9 @@
 12 discount economy edit effective engine error examples feature federal fees files forms fund
 12 funds guide highest individual informed label loan machines magazine material medium minimum
 12 minister mode officer organization packages palm patients phase platform previous prime
-12 production programs projects recommended repair reported reports requests require royal secure
-12 settings shops significant sorted southern steel studies submitted supply systems tech thus
-12 unique units upgrade valley various watches weekly youth
+12 production programs projects recommended repair reported reports requests require royal sample
+12 secure settings shops significant sorted southern steel studies submitted supply systems tech
+12 thus unique units upgrade valley various watches weekly youth
 11 marketing register
 10 acid agency allows annual arts assets auto avenue awards basket cable cameras cart cells
 10 certificate civil clothing compare construction core council coverage credits creek deals
@@ -2017,7 +2020,7 @@
 8 maximum method nations obtain operating opportunities organic organizations outdoor outdoors
 8 owners partnership performed personnel philosophy photography poetry population portfolio
 8 practical preview pricing printing professionals promote reader reference referred region
-8 registered relevant rental resources revenue sample selected shipping solutions sponsor standards
+8 registered relevant rental resources revenue selected shipping solutions sponsor standards
 8 storage structure subjects subscription translation transportation universal usage valid values
 8 versions virtual void
 7 administrator alpha analysis author authorized beta bureau buyer capacity carrier checkout column
