@@ -380,6 +380,20 @@ class RepositoryListTests(unittest.TestCase):
         self.assertIn("want", self.next_words["don't"])
         self.assertIn("is", self.next_words["Taipei"])
 
+    def test_next_words_are_not_those_of_shops_and_adult_pages(self) -> None:
+        pages = {
+            "girls young hot horse blow": "hunter pee ghetto fat spy flashing oops",
+            "butt black huge": "bubble massive huge oops",
+            "poker": "paradise empire tilt clay",
+            "pharmacy pharmacies Viagra": "Mexican Canadian generic",
+            "com org layouts archive free": "sandy MySpace gnome cats parked thumb",
+            "attack attacks bomb bombing bombings": "suicide",
+        }
+        for unwanted, firsts in pages.items():
+            for first in firsts.split():
+                nexts = set(self.next_words.get(first, ()))
+                self.assertEqual(nexts.intersection(unwanted.split()), set(), first)
+
     def test_next_words_by_hand_name_a_word_once_and_only_words_of_the_list(self) -> None:
         lines = lexicons.NEXT_WORDS_BY_HAND.read_text(encoding="utf-8").splitlines()
         entries = [line.split() for line in lines if line and not line.startswith("#")]
