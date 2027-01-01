@@ -394,7 +394,7 @@ class RepositoryListTests(unittest.TestCase):
             "a may march august china polish turkey apple windows jersey mark jack bill brown rose "
             "will grace hunter amber angel art ash bath buffalo chase cliff dawn dean drew faith "
             "frank gene grant holly hope jade joy lily mobile nice olive pat penny ray reading rob "
-            "robin ruby sandy stone sue summer wade young"
+            "robin ruby sandy stone sue summer wade young gobi moro neva rona"
         )
         self.assertEqual([word for word in words.split() if word not in self.counts], [])
 
