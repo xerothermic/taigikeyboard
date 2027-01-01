@@ -2,7 +2,10 @@
 //! toneless bodies every edge offers.
 
 use crate::shadow::{custom_toneless_key, strip_tones_for_mode, tl_literal_toneless_key};
-use lexicon::{homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx, EdgeBest, EdgePlace};
+use lexicon::{
+    homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx, CustomEntry, EdgeBest, EdgePlace,
+    LearnedEntry,
+};
 
 /// The rows `map` ([`edge_key_map`]) holds under an edge's `key` that `admits`
 /// lets through, in `map` order.
@@ -165,8 +168,8 @@ pub(super) fn edge_lookup(
     })
 }
 
-/// What the dictionary's words on an edge depend on: what it is looked up with
-/// and where it stands.
+/// What the words on an edge depend on: what it is looked up with, where it
+/// stands and the user rows under it.
 #[derive(PartialEq, Eq, Hash)]
 pub(crate) struct WalkedEdge {
     pub(super) span_key: crate::shadow::SpanKey,
@@ -174,12 +177,13 @@ pub(crate) struct WalkedEdge {
     pub(super) place: EdgePlace,
     /// The previous word's context ranks the first word alone.
     pub(super) is_first: bool,
+    pub(super) custom: Vec<CustomEntry>,
+    pub(super) learned: Vec<LearnedEntry>,
 }
 
 /// The edges the walks of one fetch have looked up. The readings of one
 /// pending input (§68) agree up to its last word, so a walk finds most of its
-/// edges here. An edge with user rows is not kept: its words depend on the
-/// rows its walk was handed.
+/// edges here.
 #[derive(Default)]
 pub(crate) struct WalkedEdges(std::collections::HashMap<WalkedEdge, Vec<EdgeBest>>);
 
@@ -188,12 +192,12 @@ impl WalkedEdges {
     pub(super) fn words(
         &mut self,
         edge: WalkedEdge,
-        look_up: impl FnOnce(&WalkedEdge) -> Vec<EdgeBest>,
+        look_up: impl FnOnce(&crate::shadow::SpanKey) -> Vec<EdgeBest>,
     ) -> Vec<EdgeBest> {
         if let Some(words) = self.0.get(&edge) {
             return words.clone();
         }
-        let words = look_up(&edge);
+        let words = look_up(&edge.span_key);
         self.0.insert(edge, words.clone());
         words
     }
@@ -267,4 +271,68 @@ pub(crate) fn edge_toneless_bodies(
         .map(|lookup| lookup.toneless)
         .filter(|body| seen.insert(body.clone()))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::continuous::candidate_row;
+
+    /// The edge `gi` of `taigi` with the user rows `custom` and `learned`,
+    /// named by their Hanji, under it.
+    fn gi_edge(custom: &[&str], learned: &[&str]) -> WalkedEdge {
+        WalkedEdge {
+            span_key: crate::shadow::SpanKey {
+                key: "tl:gi".to_owned(),
+                final_only: Vec::new(),
+                tone_pin: lexicon::TonePin::None,
+            },
+            raw_span: (3, 5),
+            place: EdgePlace {
+                in_sentence: true,
+                meets_khinsiann: false,
+            },
+            is_first: false,
+            custom: custom
+                .iter()
+                .map(|&hanji| CustomEntry {
+                    roman: "gí".to_owned(),
+                    hanji: Some(hanji.to_owned()),
+                })
+                .collect(),
+            learned: learned
+                .iter()
+                .map(|&hanji| LearnedEntry {
+                    hanji: hanji.to_owned(),
+                    canonical_tl: "gí".to_owned(),
+                })
+                .collect(),
+        }
+    }
+
+    // §68 — an edge is looked up once per fetch, its user rows a part of what
+    // tells it: a walk handed other rows finds its own words.
+    #[test]
+    fn walks_share_an_edge_that_has_the_same_user_rows() {
+        let mut walked = WalkedEdges::default();
+        let mut lookups = 0;
+        let mut found_in = |custom: &[&str], learned: &[&str]| {
+            let words = walked.words(gi_edge(custom, learned), |_| {
+                lookups += 1;
+                vec![EdgeBest {
+                    candidate: candidate_row("gí", Some("語"), (3, 5)),
+                    span_walker_cost: lookups,
+                    bigram_rowid: 0,
+                    span_user_weight: 0.0,
+                }]
+            });
+            words[0].span_walker_cost
+        };
+        for _walk in 0..2 {
+            assert_eq!(found_in(&[], &[]), 1);
+            assert_eq!(found_in(&["客"], &[]), 2);
+            assert_eq!(found_in(&[], &["客"]), 3);
+            assert_eq!(found_in(&["客", "語"], &[]), 4);
+        }
+    }
 }

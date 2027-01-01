@@ -296,7 +296,7 @@ impl RawCandidate {
 /// `dict.bin`'s `DictionaryRecord.tl` / `.hanji`. `hanji = None`
 /// is a romanization-only custom entry (mirrors
 /// `DictionaryRecord.hanji` / `RawCandidate.hanji` `Option` semantics).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CustomEntry {
     /// Stored romanization as entered by the user (TL or POJ display form).
     pub roman: String,
@@ -313,7 +313,7 @@ pub struct CustomEntry {
 /// (`docs/architecture/behavioral-invariants.md` §50).
 ///
 /// [`CandidateSortKey`]: ranking::CandidateSortKey
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LearnedEntry {
     /// Canonical Hanji text of the learned phrase.
     pub hanji: String,

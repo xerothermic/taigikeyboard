@@ -256,29 +256,33 @@ pub(crate) fn walk_buffer(
             let is_first = start == 0;
             let ctx = if is_first { ctx } else { &later_words };
             let has_user_row = !custom_for_edge.is_empty() || !learned_for_edge.is_empty();
-            let edge = WalkedEdge {
-                span_key,
-                raw_span,
-                place,
-                is_first,
-            };
-            let look_up = |edge: &WalkedEdge| {
+            let look_up = |span_key: &crate::shadow::SpanKey| {
                 edge_words_for_key_with_barriers(
-                    &edge.span_key.key,
-                    &edge.span_key.final_only,
-                    &edge.span_key.tone_pin,
-                    edge.raw_span,
+                    &span_key.key,
+                    &span_key.final_only,
+                    &span_key.tone_pin,
+                    raw_span,
                     EdgeUserRows {
                         custom: &custom_for_edge,
                         learned: &learned_for_edge,
                     },
                     ctx,
-                    edge.place,
+                    place,
                 )
             };
             let words = match walked.as_deref_mut() {
-                Some(walked) if !has_user_row => walked.words(edge, look_up),
-                _ => look_up(&edge),
+                Some(walked) => walked.words(
+                    WalkedEdge {
+                        span_key,
+                        raw_span,
+                        place,
+                        is_first,
+                        custom: custom_for_edge.iter().copied().cloned().collect(),
+                        learned: learned_for_edge.iter().copied().cloned().collect(),
+                    },
+                    look_up,
+                ),
+                None => look_up(&span_key),
             };
             if !words.is_empty() {
                 let toneless_len = toneless.chars().count();
