@@ -19,6 +19,8 @@ final class SwipeTypingSurface {
 
     /// The rest of the letter page that types a character: the digits and marks around the letters,
     /// and the room beside a short row. A finger that aims at a letter may come down there and swipe on.
+    /// A key of several letters (`tsh`) is none of them: no swipe is read with it, so one that begins
+    /// there would write another word.
     var otherKeys: [SwipePath.Key] = []
 
     /// A toolbar panel or the expanded candidate grid is open: no swipe starts.
@@ -90,6 +92,7 @@ struct SwipeTypingKey: ViewModifier {
             if let letter = SwipeTypingKeys.letter(forCharacter: character) {
                 return SwipeTypingKeyFrames.Value(letters: [SwipePath.Key(letter: letter, frame: frame)])
             }
+            guard !character.contains(where: \.isLetter) else { return SwipeTypingKeyFrames.defaultValue }
             return SwipeTypingKeyFrames.Value(others: [SwipePath.Key(letter: character, frame: frame)])
         case let .characterMargin(character):
             // A swipe is read with the letter's own key, so this is none of them.

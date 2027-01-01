@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
@@ -180,6 +181,26 @@ final class SwipeTypingTests: XCTestCase {
         for other in ["1", "-", ",", "?", "", "nn", "á", "a\u{0301}", "ⁿ", "ㄅ", "ˋ", "，"] {
             XCTAssertNil(SwipeTypingKeys.letter(forCharacter: other), "'\(other)' is no swipe key")
         }
+    }
+
+    /// A swipe that begins on a key of several letters would be read without them.
+    func testKeyFrames_swipesBeginOnLettersDigitsAndMarks_notOnKeysOfSeveralLetters() {
+        let frame = CGRect(x: 1, y: 2, width: 3, height: 4)
+        func frames(of character: String) -> SwipeTypingKeyFrames.Value {
+            SwipeTypingKey.frames(of: .character(character), in: frame)
+        }
+        XCTAssertEqual(frames(of: "G"), .init(letters: [SwipePath.Key(letter: "g", frame: frame)]))
+        XCTAssertEqual(frames(of: "o\u{0358}"), .init(letters: [SwipePath.Key(letter: "o\u{0358}", frame: frame)]))
+        for other in ["0", "-", "，"] {
+            XCTAssertEqual(frames(of: other), .init(others: [SwipePath.Key(letter: other, frame: frame)]))
+        }
+        for several in ["ph", "tsh", "nn", "ⁿ", "oo"] {
+            XCTAssertEqual(frames(of: several), .init(), several)
+        }
+        XCTAssertEqual(
+            SwipeTypingKey.frames(of: .characterMargin("a"), in: frame),
+            .init(others: [SwipePath.Key(letter: "a", frame: frame)]),
+        )
     }
 
     func testKeys_isAllowed_onlyOnALatinLetterPage() {

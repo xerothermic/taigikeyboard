@@ -58,7 +58,8 @@ struct LayoutConverter {
     }
 
     /// The room between a character key and the edge. API: `KeyboardAction.characterMargin(_:)`, "Inserts a text
-    /// character when released, rendered as empty space."
+    /// character when released, rendered as empty space." Held, it types the letter as well and opens no tone
+    /// marks, which the key itself does: KeyboardKit would hang them over the room.
     private func marginItem(beside item: KeyboardLayoutItem) -> KeyboardLayoutItem {
         guard case let .character(character) = item.action else { return item }
         return KeyboardAction.characterMargin(character).standardLayoutItem(for: config, width: .available)

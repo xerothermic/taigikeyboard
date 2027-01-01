@@ -97,6 +97,7 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "x a ")
     }
 
+    /// The room between a short row and the edge of the keyboard (`LayoutConverter`).
     func testRoomBesideAShortRow_typesTheLetterNextToIt() {
         startEnglish()
         tap(.characterMargin("a"))

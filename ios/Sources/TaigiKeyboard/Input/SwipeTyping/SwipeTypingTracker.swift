@@ -56,7 +56,7 @@ struct SwipeTypingTracker: Equatable {
     private var startTime: TimeInterval = 0
     private var keyWidth: CGFloat = 1
     private var farthestTravel: CGFloat = 0
-    /// When a tap last typed a letter.
+    /// When a tap last typed a letter, a digit or a mark.
     private var lastLetterTime = -TimeInterval.infinity
 
     /// A finger went down on `key`, or on nothing a swipe starts from (nil). The touch before it is
