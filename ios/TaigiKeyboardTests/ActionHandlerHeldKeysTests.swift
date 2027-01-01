@@ -289,6 +289,82 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "helll")
     }
 
+    /// The touch watcher tells of the cancelled touch: its key is not held any more, however soon another follows.
+    func testHeldKeys_cancelledTouch_isOverAtOnce() {
+        for cancelled in [KeyboardAction.space, .character("b")] {
+            startEnglish(with: "hel")
+            press(cancelled)
+            handler.lastFingerLeft(isCancelled: true)
+            time += 0.1
+            tap(.character("l"))
+            XCTAssertEqual(proxy.fullDocument, "hell", "\(cancelled)")
+        }
+    }
+
+    /// KeyboardKit sends no touch-down for the next touch on a key whose last one the system cancelled, here
+    /// one that was typed already when the finger beside it went down.
+    func testHeldKeys_nextTouchOnACancelledKey_isWritten() {
+        startEnglish()
+        press(.character("a"))
+        press(.character("b"))
+        handler.lastFingerLeft(isCancelled: true)
+        XCTAssertEqual(proxy.fullDocument, "a")
+
+        handler.fingerWentDown()
+        lift(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "aa")
+    }
+
+    /// KeyboardKit may report a lift just after the finger left.
+    func testHeldKeys_liftReportedBehindTheFinger_isWritten() {
+        startEnglish()
+        for character in ["a", "b"] {
+            handler.fingerWentDown()
+            press(.character(character))
+            handler.lastFingerLeft(isCancelled: false)
+            time += 0.1
+            lift(.character(character))
+        }
+        XCTAssertEqual(proxy.fullDocument, "ab")
+    }
+
+    /// A panel that opens takes the key from under the finger, and with it the lift.
+    func testHeldKeys_lostLift_isNotWrittenForALaterKey() {
+        startEnglish()
+        press(.character("a"))
+        handler.lastFingerLeft(isCancelled: false)
+        time += 0.5
+        handler.fingerWentDown()
+        tap(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "b")
+    }
+
+    /// The callout of a cancelled touch closes: the next lift, of whatever key, would pick from it. One that
+    /// KeyboardKit opens for the finger that is gone types nothing either.
+    func testHeldKeys_cancelledLongPress_leavesNoCallout() {
+        startEnglish()
+        let callouts = controller.state.calloutContext
+        press(.character("-"))
+        longPress(.character("-"))
+        XCTAssertFalse(callouts.secondaryActions.isEmpty)
+        handler.lastFingerLeft(isCancelled: true)
+        XCTAssertEqual(callouts.secondaryActions, [])
+    }
+
+    /// The space bar's long press comes half a second after the touch-down, whatever became of the touch.
+    func testHeldKeys_fingerGoneFromTheSpaceBar_movesNoCursor() {
+        for isCancelled in [true, false] {
+            startEnglish(with: "x")
+            press(.space)
+            handler.lastFingerLeft(isCancelled: isCancelled)
+            time += 0.5
+            feedback.events = []
+            handler.handle(.longPress, on: .space)
+            XCTAssertFalse(controller.state.keyboardContext.isSpacebarDragGestureActive)
+            XCTAssertEqual(feedback.events, [])
+        }
+    }
+
     /// A finger that moves is there, however long it has been down.
     func testHeldKeys_fingerRestingOnAKey_isWrittenBeforeALaterKey() {
         startEnglish()

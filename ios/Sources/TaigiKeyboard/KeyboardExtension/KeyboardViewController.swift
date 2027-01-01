@@ -67,6 +67,9 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let swipeTypingSurface = SwipeTypingSurface()
     var swipeTyping: SwipeTypingController?
 
+    /// Tells the action handler whether a finger is on the keyboard.
+    let touchPresence = TouchPresenceRecognizer(target: nil, action: nil)
+
     /// Split state the current layout was built with. The split is baked into the layout;
     /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
     /// (`KeyboardViewController+SplitKeyboard.swift`).
@@ -152,13 +155,17 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         observeKeyboardGeometryTraits()
     }
 
-    /// The setup `performCleanup()` undoes: ActionHandler + autocomplete service, the settings
-    /// observer and the keyboard-case guard (the emoji service is rebuilt lazily). Runs from
-    /// `viewDidLoad` and again from `viewWillAppear` when a cleaned-up controller is re-shown.
-    /// The space-bar flick watcher, also torn down by cleanup, is not rebuilt here: it comes
-    /// back through `viewDidAppear` → `syncSettings()` → `refreshSpaceFlickIfNeeded()`.
+    /// The setup `performCleanup()` undoes: ActionHandler + autocomplete service, the touch
+    /// watcher, the settings observer and the keyboard-case guard (the emoji service is rebuilt
+    /// lazily). Runs from `viewDidLoad` and again from `viewWillAppear` when a cleaned-up
+    /// controller is re-shown. The space-bar flick watcher, also torn down by cleanup, is not
+    /// rebuilt here: it comes back through `viewDidAppear` → `syncSettings()` →
+    /// `refreshSpaceFlickIfNeeded()`.
     func setupKeyboardSession() {
         setupCoreServices()
+
+        touchPresence.controller = self
+        view.addGestureRecognizer(touchPresence)
 
         // Observe settings changes (live sync from main app)
         setupSettingsObserver()

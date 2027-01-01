@@ -11,6 +11,7 @@ extension ActionHandler {
     func handleBackspace(_ gesture: Keyboard.Gesture) {
         switch gesture {
         case .press:
+            backspaceLostTime = nil
             backspaceHold.touchDown(at: uptime())
             tryTriggerFeedback(for: .press, on: .backspace)
             if !takeBackHeldKey() {
@@ -19,6 +20,9 @@ extension ActionHandler {
         case .repeatPress:
             repeatBackspace()
         case .release, .end:
+            if gesture == .release, isBackspaceTouchDownMissing {
+                handleBackspace(.press)
+            }
             heldKeys.end(.backspace)
             // Repeats and slides leave the English strip alone; the Taigi one follows the engine.
             if backspaceHold.lift(), settings.inputMode == .english {

@@ -57,6 +57,11 @@ struct BackspaceHold: Equatable {
     /// The finger on the key, or nil while there is none.
     private var touch: Touch?
 
+    /// Whether a finger is on the key.
+    var isTouched: Bool {
+        touch != nil
+    }
+
     /// The finger went down; the caller deletes.
     mutating func touchDown(at time: TimeInterval) {
         touch = Touch(startTime: time, resumeTime: time)
@@ -107,7 +112,7 @@ struct BackspaceHold: Equatable {
         touch?.resumeTime = time + Self.compositionPause
     }
 
-    /// Another key went down. Backspace may still be held, but what is typed now is not its to delete.
+    /// Another finger went down. Backspace may still be held, but what is typed now is not its to delete.
     mutating func interrupt() {
         touch?.isInterrupted = true
     }

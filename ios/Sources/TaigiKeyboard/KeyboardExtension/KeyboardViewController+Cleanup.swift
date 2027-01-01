@@ -25,6 +25,7 @@ extension KeyboardViewController {
         // size the dismissed one last had (`KeyboardViewController+Geometry.swift`).
         lastKeyboardGeometry = nil
         cancelSubscriptions()
+        touchPresence.view?.removeGestureRecognizer(touchPresence)
 
         // Before the action handler goes: a flick under way ends through it.
         tearDownSpaceFlick()

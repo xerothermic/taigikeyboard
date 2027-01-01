@@ -203,13 +203,79 @@ final class ActionHandlerBackspaceTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "hello worl")
     }
 
-    /// The English strip follows the text once the key is let go.
-    func testBackspaceHold_lift_refreshesTheEnglishStrip() {
-        startEnglish(with: "hello there")
+    /// Control Center or an alert takes the finger away, or a panel the key from under it. KeyboardKit reports
+    /// neither and repeats on, also while the next finger is somewhere else.
+    func testBackspaceHold_fingerGoneWithoutALift_deletesNothingMore() {
+        for isCancelled in [true, false] {
+            startEnglish(with: "one two three four five six")
+            let start = time
+            press(.backspace)
+            hold(.backspace, since: start, until: start + 2.15)
+            let text = proxy.fullDocument
+            XCTAssertLessThan(text.count, 27 - 10, "it was deleting words")
+            handler.lastFingerLeft(isCancelled: isCancelled)
+            feedback.events = []
+            hold(.backspace, since: start, until: start + 2.35)
+            handler.fingerWentDown()
+            hold(.backspace, since: start, until: start + 6)
+            XCTAssertEqual(proxy.fullDocument, text)
+            XCTAssertEqual(feedback.events, [])
+        }
+    }
+
+    /// KeyboardKit has the key pressed still after a cancelled touch, so the next one comes without its
+    /// touch-down. It deletes all the same, and the one after it is as always.
+    func testBackspaceTap_afterACancelledTouch_deletesOnce() {
+        startEnglish(with: "abcdef")
         press(.backspace)
-        hold(.backspace, since: time, until: time + 0.95)
-        controller.autocompleteRequests = []
+        handler.lastFingerLeft(isCancelled: true)
+        XCTAssertEqual(proxy.fullDocument, "abcde")
+
+        time += 1
+        handler.fingerWentDown()
+        drag(.backspace, left: 0)
+        handler.lastFingerLeft(isCancelled: false)
         lift(.backspace)
-        XCTAssertEqual(controller.autocompleteRequests.count, 1)
+        XCTAssertEqual(proxy.fullDocument, "abcd")
+
+        tap(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "abc")
+    }
+
+    /// Should KeyboardKit report a cancelled touch as a lift after all, it is that touch's own.
+    func testBackspaceTap_cancelReportedAsALift_deletesOnce() {
+        startEnglish(with: "abcd")
+        press(.backspace)
+        handler.lastFingerLeft(isCancelled: true)
+        lift(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "abc")
+
+        time += 1
+        tap(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "ab")
+    }
+
+    /// KeyboardKit may report the lift just after the finger left, with the next one down already.
+    func testBackspaceTap_liftReportedBehindTheFinger_deletesOnce() {
+        startEnglish(with: "abc")
+        press(.backspace)
+        handler.lastFingerLeft(isCancelled: false)
+        time += 0.1
+        handler.fingerWentDown()
+        lift(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "ab")
+    }
+
+    /// The English strip follows the text once the key is let go, or its touch is cancelled.
+    func testBackspaceHold_lift_refreshesTheEnglishStrip() {
+        let ends: [() -> Void] = [{ self.lift(.backspace) }, { self.handler.lastFingerLeft(isCancelled: true) }]
+        for end in ends {
+            startEnglish(with: "hello there")
+            press(.backspace)
+            hold(.backspace, since: time, until: time + 0.95)
+            controller.autocompleteRequests = []
+            end()
+            XCTAssertEqual(controller.autocompleteRequests.count, 1)
+        }
     }
 }
