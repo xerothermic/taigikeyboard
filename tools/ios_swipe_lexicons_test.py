@@ -398,6 +398,13 @@ class RepositoryListTests(unittest.TestCase):
             more, less = pair.split(">")
             self.assertGreater(self.counts[more], self.counts.get(less, 0), pair)
 
+    def test_a_contraction_typed_alone_needs_no_apostrophe(self) -> None:
+        """Space writes it for the plain word on its keys where no word before tells them apart
+        (OVER_A_TWIN in engine/touch/src/taps.rs)."""
+        for pair in "it's>its let's>lets I'll>ill I'd>id we'd>wed".split():
+            contraction, plain = pair.split(">")
+            self.assertGreater(self.counts[contraction], 9 * self.counts[plain], pair)
+
     def test_a_slip_to_correct_is_no_word(self) -> None:
         slips = "dont im ive youre yall aint cmon alot everytime noone teh"
         self.assertEqual(self.listed.intersection(slips.split()), set())

@@ -78,9 +78,11 @@ PAIR_TWINS = dict(
     twin.split(":")
     for twin in """
     mom:mother moms:mothers mama:mother grandpa:grandfather auntie:aunt aunty:aunt
-    bc:because bday:birthday bf:boyfriend cuz:because fav:favorite gf:girlfriend
-    mins:minutes msg:message ok:okay pls:please plz:please ppl:people sorta:kinda sry:sorry
-    thx:thanks tmrw:tomorrow tv:television ur:your xmas:christmas ya:you yep:yeah yup:yeah
+    bc:because bday:birthday bf:boyfriend comin:coming cuz:because doin:doing fav:favorite
+    gf:girlfriend goin:going lookin:looking mins:minutes mornin:morning msg:message
+    nothin:nothing ok:okay pls:please plz:please ppl:people somethin:something sorta:kinda
+    sry:sorry talkin:talking thx:thanks tmrw:tomorrow tryin:trying tv:television ur:your
+    workin:working xmas:christmas ya:you yep:yeah yup:yeah
     """.split()
 )
 
