@@ -70,6 +70,33 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         }
     }
 
+    /// The split keyboard shows `g`, `v` and the space bar in both halves, one for each thumb.
+    func testHeldKeys_splitKeyboard_sameKeyInBothHalvesWritesEachTouchOnce() {
+        let settings = SharedSettings.shared
+        let isSplitKeyboardShown = settings.isSplitKeyboardShown
+        settings.isSplitKeyboardShown = true
+        defer { settings.isSplitKeyboardShown = isSplitKeyboardShown }
+        for events in overlaps(of: "gg") + overlaps(of: "ggh") {
+            startEnglish(with: "x")
+            run(events)
+            XCTAssertEqual(proxy.fullDocument, "x" + pressedText(events))
+
+            SharedSettings.shared.inputMode = .tl
+            handler.composingManager.bumpGeneration()
+            proxy.reset()
+            run(events)
+            XCTAssertEqual(handler.composingManager.rawInput, pressedText(events))
+        }
+
+        // Both space bars around a letter, in an order that the keys' names alone cannot tell apart.
+        startEnglish(with: "x")
+        run([
+            .press(.space), .press(.character("a")), .lift(.character("a")), .press(.space), .lift(.space),
+            .lift(.space),
+        ])
+        XCTAssertEqual(proxy.fullDocument, "x a ")
+    }
+
     /// The letter is written when the other thumb goes down, not when its own lifts.
     func testRoomBesideAShortRow_typesTheLetterNextToIt() {
         startEnglish()

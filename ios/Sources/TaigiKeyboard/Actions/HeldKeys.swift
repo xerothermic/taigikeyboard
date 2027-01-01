@@ -55,6 +55,8 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
     private var keys: [Held] = []
     /// A swipe is under way whose start key KeyboardKit has not reported yet: the next key is that one.
     private(set) var isSwipeKeyMissing = false
+    /// The key released last, until its `end`: that touch is settled, and the next one on the key is another.
+    private var releasedKey: Key?
 
     /// The keys still held whose text is typed already.
     var typedKeys: [Key] {
@@ -63,15 +65,21 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
 
     /// `key` went down. Returns the keys to type now, oldest first: the text keys held from before
     /// it, but for the `unsettled` ones, whose text is not decided yet.
+    ///
+    /// `hasTwin`: the page can have two keys that do the same, as the split keyboard has, so a touch that
+    /// is on `key` already is another finger's. Anywhere else the system cancelled that touch.
     mutating func press(
         _ key: Key,
         isText: Bool,
+        hasTwin: Bool = false,
         on page: Page,
         at time: TimeInterval,
         leaving unsettled: [Key] = [],
     ) -> [Key] {
-        // The touch before this one on the same key was cancelled by the system.
-        keys.removeAll { $0.key == key }
+        if !hasTwin {
+            keys.removeAll { $0.key == key }
+        }
+        releasedKey = nil
         var overtaken: [Key] = []
         for index in keys.indices {
             let held = keys[index]
@@ -90,14 +98,19 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
 
     /// The finger on `key` is still there: a long press, a move. Not a repeat (`silenceLimit`).
     mutating func hear(_ key: Key, at time: TimeInterval) {
-        guard let index = keys.firstIndex(where: { $0.key == key }) else { return }
-        keys[index].lastHeard = time
+        for index in keys.indices where keys[index].key == key {
+            keys[index].lastHeard = time
+        }
     }
 
     /// The finger on `key` lifted. A page turned under a finger puts another key there, and its
     /// release then comes for that one: it is the finger's that was down when the page turned.
+    ///
+    /// Which of two fingers on twin keys lifted is unknown, and the same for the text: the first lift types
+    /// what is still to type.
     mutating func release(_ key: Key, on page: Page, at time: TimeInterval) -> Release {
-        let own = keys.firstIndex { $0.key == key }
+        releasedKey = key
+        let own = keys.firstIndex { $0.key == key && $0.state == .waiting } ?? keys.firstIndex { $0.key == key }
         let turned = keys.firstIndex { $0.page != page && time - $0.lastHeard <= Self.silenceLimit }
         guard let index = own ?? turned else { return .unclaimed }
         let held = keys.remove(at: index)
@@ -113,7 +126,9 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
 
     /// The touch on `key` is over, released or not: a finger that slid far away types nothing.
     mutating func end(_ key: Key) {
-        keys.removeAll { $0.key == key }
+        defer { releasedKey = nil }
+        guard releasedKey != key, let index = keys.firstIndex(where: { $0.key == key }) else { return }
+        keys.remove(at: index)
     }
 
     // MARK: - Swipe typing

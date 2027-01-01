@@ -536,6 +536,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return heldKeys.press(
             action,
             isText: isText,
+            hasTwin: settings.isSplitKeyboardShown,
             on: keyboardContext.keyboardType,
             at: uptime(),
             leaving: unsettledKeys,

@@ -25,17 +25,19 @@ final class HeldKeysTests: XCTestCase {
     }
 
     /// What a keyboard types that runs its keys through `HeldKeys`, one event every 10 ms.
-    private func typed(_ events: [Event]) -> String {
+    private func typed(_ events: [Event], hasTwins: Bool = false) -> String {
         var keys = Keys()
         var text = ""
         for (index, event) in events.enumerated() {
             let time = Double(index) * 0.01
             switch event {
             case let .press(key):
-                text += keys.press(key, isText: true, on: 0, at: time)
+                text += keys.press(key, isText: true, hasTwin: hasTwins, on: 0, at: time)
             case let .release(key):
-                if case let .types(key) = keys.release(key, on: 0, at: time) {
-                    text.append(key)
+                switch keys.release(key, on: 0, at: time) {
+                case let .types(key): text.append(key)
+                case .nothing: break
+                case .unclaimed: text.append(key)
                 }
                 keys.end(key)
             case let .end(key):
@@ -92,6 +94,18 @@ final class HeldKeysTests: XCTestCase {
         return text
     }
 
+    private func taps(on keys: String) -> [[Event]] {
+        keys.map { [.press($0), .release($0)] }
+    }
+
+    /// The keys in the order they went down.
+    private func pressedKeys(_ events: [Event]) -> String {
+        String(events.compactMap { event -> Character? in
+            guard case let .press(key) = event else { return nil }
+            return key
+        })
+    }
+
     // MARK: - Order
 
     func testHeldKeys_secondKeyDownFirst_typesTheHeldOneBeforeIt() {
@@ -129,15 +143,10 @@ final class HeldKeysTests: XCTestCase {
 
     /// Nothing is lost when every finger lifts on its key: three keys, three characters.
     func testHeldKeys_everyOrderOfThreeTaps_typesAllThree() {
-        let taps: [[Event]] = "abc".map { [.press($0), .release($0)] }
-        let orders = interleavings(of: taps)
+        let orders = interleavings(of: taps(on: "abc"))
         XCTAssertEqual(orders.count, 90)
         for events in orders {
-            let pressed = events.compactMap { event -> Character? in
-                guard case let .press(key) = event else { return nil }
-                return key
-            }
-            XCTAssertEqual(typed(events), String(pressed), "\(events)")
+            XCTAssertEqual(typed(events), pressedKeys(events), "\(events)")
         }
     }
 
@@ -156,6 +165,34 @@ final class HeldKeysTests: XCTestCase {
     /// The system cancelled the first touch on `a`; its new one is the one that counts.
     func testHeldKeys_sameKeyAfterACancelledTouch_typesOnce() {
         XCTAssertEqual(typed([.press("a"), .press("a"), .release("a")]), "a")
+    }
+
+    // MARK: - Twin keys
+
+    /// The split keyboard has its center keys and its space bar in both halves: two thumbs on `g` are two
+    /// touches with one name, and nothing says which of them lifts.
+    func testHeldKeys_twinKeys_everyOrderTypesEachTouchOnce() {
+        for keys in ["gg", "ggh", "gggh", "gghh", "gg a"] {
+            for events in interleavings(of: taps(on: keys)) {
+                XCTAssertEqual(typed(events, hasTwins: true), pressedKeys(events), "\(events)")
+            }
+        }
+        XCTAssertEqual(typed([.press("g"), .press("g"), .release("g")], hasTwins: true), "gg", "not on the last lift")
+    }
+
+    /// A finger that leaves one of the twins without a release takes nothing from the other.
+    func testHeldKeys_twinKeyLiftedAway_leavesTheOtherTouch() {
+        XCTAssertEqual(typed([.press("g"), .press("g"), .end("g"), .release("g")], hasTwins: true), "gg")
+        XCTAssertEqual(typed([.press("g"), .end("g"), .press("g"), .release("g")], hasTwins: true), "g")
+    }
+
+    /// A move on either of them keeps both from falling silent.
+    func testHeldKeys_twinKeys_areHeardTogether() {
+        var keys = Keys()
+        _ = keys.press("g", isText: true, hasTwin: true, on: 0, at: 0)
+        XCTAssertEqual(keys.press("g", isText: true, hasTwin: true, on: 0, at: 0.5), ["g"])
+        keys.hear("g", at: 1)
+        XCTAssertEqual(keys.press("h", isText: true, on: 0, at: 1.5), ["g"])
     }
 
     // MARK: - Keys that are not typed for another one
@@ -235,6 +272,7 @@ final class HeldKeysTests: XCTestCase {
         XCTAssertEqual(keys.release("x", on: 0, at: 0.4), .types("x"), "another finger's key types")
         keys.endSwipe()
         XCTAssertEqual(keys.release("h", on: 0, at: 2), .nothing, "however late")
+        keys.end("h")
         XCTAssertEqual(keys, Keys())
     }
 
