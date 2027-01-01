@@ -233,27 +233,95 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
 
     // MARK: - Long press
 
+    /// Half a second after `key` went down KeyboardKit opens its callout. A key without one leaves an open one be.
+    private func longPress(_ key: KeyboardAction) {
+        let params = KeyboardCalloutActions.BuilderParams(action: key, context: controller.state.keyboardContext)
+        time += 0.5
+        if let actions = TaigiCallouts.taigiCalloutActions(params) {
+            let callout = controller.state.calloutContext
+            callout.updateSecondaryActions(actions, for: key, in: GestureButtonGeometry())
+        }
+        handler.handle(.longPress, on: key)
+    }
+
+    /// The finger on `key` lifts while a callout is open, its own or another key's: KeyboardKit sends what is
+    /// selected there in place of `key`, and closes it.
+    private func lift(_ key: KeyboardAction, picking action: KeyboardAction) {
+        let callout = controller.state.calloutContext
+        XCTAssertTrue(callout.secondaryActions.contains(action), "\(callout.secondaryActions)")
+        handler.handle(.release, on: action)
+        callout.resetSecondaryActions()
+        handler.handle(.end, on: key)
+    }
+
     func testHeldKeys_openCallout_leavesItsKeyAlone() {
         startEnglish()
-        let callout = controller.state.calloutContext
-        press(.character("a"))
-        time += 0.5
-        callout.updateSecondaryActions(
-            [.character("a"), .character("á")],
-            for: .character("a"),
-            in: GestureButtonGeometry(),
-        )
-        XCTAssertFalse(callout.secondaryActions.isEmpty)
-        handler.handle(.longPress, on: .character("a"))
+        press(.character("-"))
+        longPress(.character("-"))
         press(.character("b"))
-        XCTAssertEqual(proxy.fullDocument, "", "what a types is not picked yet")
+        XCTAssertEqual(proxy.fullDocument, "", "what - types is not picked yet")
         press(.character("c"))
         XCTAssertEqual(proxy.fullDocument, "b")
+        lift(.character("-"), picking: .character("–"))
+        XCTAssertEqual(proxy.fullDocument, "b–")
+        lift(.character("b"))
         lift(.character("c"))
-        handler.handle(.release, on: .character("á"))
-        handler.handle(.end, on: .character("a"))
-        callout.resetSecondaryActions()
-        XCTAssertEqual(proxy.fullDocument, "bcá")
+        XCTAssertEqual(proxy.fullDocument, "b–c")
+    }
+
+    /// A letter has no callout in English: held for as long, it leaves the one that is open to its key.
+    func testHeldKeys_longPressWithoutCallout_leavesTheOpenOneToItsKey() {
+        startEnglish()
+        press(.character("-"))
+        longPress(.character("-"))
+        press(.character("b"))
+        longPress(.character("b"))
+        press(.character("c"))
+        XCTAssertEqual(proxy.fullDocument, "b")
+        lift(.character("-"), picking: .character("–"))
+        lift(.character("b"))
+        lift(.character("c"))
+        XCTAssertEqual(proxy.fullDocument, "b–c")
+    }
+
+    /// The first thumb still rests on the letter before when the callout opens, and lifts ahead of the second.
+    func testHeldKeys_calloutPickedByAnotherFingersLift_writesEachKeyOnce() {
+        startEnglish()
+        press(.character("b"))
+        press(.character("-"))
+        longPress(.character("-"))
+        lift(.character("b"), picking: .character("–"))
+        XCTAssertEqual(proxy.fullDocument, "b–")
+        lift(.character("-"))
+        XCTAssertEqual(proxy.fullDocument, "b–", "its own finger lifts after the pick")
+        tap(.character("-"))
+        XCTAssertEqual(proxy.fullDocument, "b–-")
+    }
+
+    /// A key tapped while a callout is open does what it does, behind the pick its lift made.
+    func testHeldKeys_keyTappedBesideAnOpenCallout_actsAfterThePick() {
+        startEnglish()
+        press(.character("-"))
+        longPress(.character("-"))
+        press(.character("c"))
+        lift(.character("c"), picking: .character("–"))
+        XCTAssertEqual(proxy.fullDocument, "–c")
+        lift(.character("-"))
+        XCTAssertEqual(proxy.fullDocument, "–c")
+
+        startEnglish(with: "xy")
+        press(.character("b"))
+        press(.character("-"))
+        longPress(.character("-"))
+        press(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "xy", "it deletes b, which is written already")
+        lift(.backspace, picking: .character("–"))
+        press(.character("c"))
+        handler.handle(.end, on: .character("c"))
+        XCTAssertEqual(proxy.fullDocument, "xy–", "a finger that slides away from its key picks nothing")
+        lift(.character("b"))
+        lift(.character("-"))
+        XCTAssertEqual(proxy.fullDocument, "xy–")
     }
 
     /// A thumb that rests on a key after it was typed opens no callout: its pick would be a second letter.

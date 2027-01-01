@@ -23,7 +23,7 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         case types(Key)
         /// Nothing: the key was typed when another one went down, or its touch became a swipe.
         case nothing
-        /// No key is known to have gone down for it: a pick from a long-press callout, say.
+        /// No key is known to have gone down for it.
         case unclaimed
     }
 
@@ -122,6 +122,13 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         case .system:
             return own == nil ? .nothing : .types(held.key)
         }
+    }
+
+    /// What `key` types is written, though its finger has not been seen to lift: it was picked from the
+    /// callout of the key, which any finger's lift does.
+    mutating func settle(_ key: Key) {
+        guard let index = keys.firstIndex(where: { $0.key == key && $0.state == .waiting }) else { return }
+        keys[index].state = .typed
     }
 
     /// The touch on `key` is over, released or not: a finger that slid far away types nothing.

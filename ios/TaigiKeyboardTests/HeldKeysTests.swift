@@ -216,6 +216,16 @@ final class HeldKeysTests: XCTestCase {
         XCTAssertEqual(keys.release("a", on: 0, at: 0.7), .types("a"))
     }
 
+    /// What `a` types was picked from its callout, by whichever finger.
+    func testHeldKeys_settledKey_typesNothingMore() {
+        var keys = Keys()
+        _ = keys.press("a", isText: true, on: 0, at: 0)
+        keys.settle("a")
+        XCTAssertEqual(keys.typedKeys, ["a"])
+        XCTAssertEqual(keys.press("b", isText: true, on: 0, at: 0.6), [])
+        XCTAssertEqual(keys.release("a", on: 0, at: 0.7), .nothing)
+    }
+
     /// A touch the system cancelled reports nothing any more: its letter does not turn up in front
     /// of a key pressed long after it.
     func testHeldKeys_silentKey_isNotTypedForAnother() {

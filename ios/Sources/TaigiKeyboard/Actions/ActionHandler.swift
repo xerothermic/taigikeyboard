@@ -82,8 +82,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
         didSet { TaigiCallouts.typedHeldKeys = heldKeys.typedKeys }
     }
 
-    /// The key long-pressed last: an open callout is that key's.
-    private var longPressedKey: KeyboardAction?
+    /// The key that opened a long-press callout last: a callout that is open is its own.
+    private var lastCalloutKey: KeyboardAction?
+
+    /// The key whose callout the lift under way picked from, until the lift's `.end` says which key it was of.
+    private var pickedKey: KeyboardAction?
 
     /// The Backspace key while a finger holds it (`ActionHandler+Backspace`).
     var backspaceHold = BackspaceHold()
@@ -429,6 +432,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
         let action = action.pressedKey
+        defer {
+            if gesture == .end {
+                pickedKey = nil
+            }
+        }
         if action == .backspace {
             handleBackspace(gesture)
             return
@@ -457,10 +465,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         case .longPress:
             // A key typed for another one has had its say: no callout, no cursor drag.
             guard !heldKeys.typedKeys.contains(action) else { return }
-            longPressedKey = action
+            if opensCallout(action) {
+                lastCalloutKey = action
+            }
             heldKeys.hear(action, at: uptime())
             super.handle(gesture, on: action)
         case .end:
+            // The pick from another key's callout took the place of this key's own release.
+            if let pickedKey, pickedKey != action {
+                handleRelease(of: action)
+            }
             heldKeys.end(action)
             super.handle(gesture, on: action)
         default:
@@ -497,6 +511,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// The finger on a key other than Backspace lifted.
     private func handleRelease(of action: KeyboardAction) {
+        pickedKey = calloutKey(offering: action)
+        if let pickedKey {
+            // KeyboardKit (9.9) has the lift of any finger pick from the open callout and closes it. The key the
+            // callout is of has typed with that, and its own finger may still be down.
+            heldKeys.settle(pickedKey)
+            performUnclaimedRelease(of: action)
+            return
+        }
         switch heldKeys.release(action, on: keyboardContext.keyboardType, at: uptime()) {
         case let .types(key):
             if holdsReleaseForSpaceFlick(of: key) {
@@ -530,8 +552,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if keyboardContext.isSpacebarDragGestureActive || spaceFlickGate.isArmed {
             unsettledKeys.append(.space)
         }
-        if let longPressedKey, keyboardController?.state.calloutContext.secondaryActions.isEmpty == false {
-            unsettledKeys.append(longPressedKey)
+        if let openCalloutKey {
+            unsettledKeys.append(openCalloutKey)
         }
         return heldKeys.press(
             action,
@@ -541,6 +563,24 @@ public class ActionHandler: StandardKeyboardActionHandler {
             at: uptime(),
             leaving: unsettledKeys,
         )
+    }
+
+    /// The key whose long-press callout is open, or nil.
+    private var openCalloutKey: KeyboardAction? {
+        guard keyboardController?.state.calloutContext.secondaryActions.isEmpty == false else { return nil }
+        return lastCalloutKey
+    }
+
+    /// The key from whose open callout `action` is picked, or nil for a key's own release.
+    private func calloutKey(offering action: KeyboardAction) -> KeyboardAction? {
+        guard keyboardController?.state.calloutContext.secondaryActions.contains(action) == true else { return nil }
+        return lastCalloutKey
+    }
+
+    /// Whether a long press of `action` opens a callout. One that opens none leaves another key's open.
+    private func opensCallout(_ action: KeyboardAction) -> Bool {
+        let params = KeyboardCalloutActions.BuilderParams(action: action, context: keyboardContext)
+        return TaigiCallouts.taigiCalloutActions(params)?.isEmpty == false
     }
 
     /// Backspace went down while another finger still holds a letter or a space, or is swiping. Returns whether
