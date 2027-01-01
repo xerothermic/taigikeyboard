@@ -71,8 +71,8 @@ The iOS files (English suggestions and swipe typing) are made from the two
 SymSpell files below by `ios/tools/build_swipe_lexicons.py` at build time
 (`make ios-lexicons`); they are bundled in the app but not committed. The words
 and rates it adds (`ios/tools/english_vocabulary.txt`,
-`english_pairs_by_hand.txt`, `english_next_words_by_hand.txt`) are this
-project's own.
+`english_spellings.txt`, `english_pairs_by_hand.txt`,
+`english_next_words_by_hand.txt`) are this project's own.
 
 ## Third-party data in the repository, not shipped as is
 

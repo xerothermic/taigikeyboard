@@ -1,0 +1,290 @@
+# American spellings and the British ones of the same words: `american:british`.
+# Read by ios/tools/build_swipe_lexicons.py, which puts the American spelling first: a swipe or a
+# tap between two keys means it, and it is the one offered. The British one stays a word, so that
+# it is not corrected when it is typed.
+# Not here: spellings that Americans use as well (`theater` and `theatre` mean the same, `disc` and
+# `disk` do not), and words that are another word in American English (`tonne`, `cheque`).
+abridgment:abridgement accessorize:accessorise accessorizing:accessorising
+acclimatization:acclimatisation acclimatize:acclimatise acclimatized:acclimatised
+acknowledgment:acknowledgement acknowledgments:acknowledgements actualization:actualisation
+aggrandizement:aggrandisement aging:ageing agonize:agonise agonized:agonised agonizing:agonising
+airplane:aeroplane airplanes:aeroplanes aluminum:aluminium americanization:americanisation
+amortization:amortisation amortized:amortised amphitheater:amphitheatre amphitheaters:amphitheatres
+analog:analogue analogs:analogues analyze:analyse analyzed:analysed analyzer:analyser
+analyzers:analysers analyzing:analysing anemia:anaemia anemic:anaemic anesthesia:anaesthesia
+anesthesiologist:anaesthesiologist anesthesiology:anaesthesiology anesthetic:anaesthetic
+anesthetics:anaesthetics anesthetist:anaesthetist anesthetists:anaesthetists
+anesthetized:anaesthetised anesthetized:anaesthetized anglicized:anglicised annualized:annualised
+anodized:anodised anodizing:anodising antagonize:antagonise apnea:apnoea apologize:apologise
+apologized:apologised apologizes:apologises apologizing:apologising appall:appal appetizer:appetiser
+appetizers:appetisers appetizing:appetising arbor:arbour arbors:arbours ardor:ardour armor:armour
+armored:armoured armorer:armourer armories:armouries armoring:armouring armors:armours
+armory:armoury artifact:artefact artifacts:artefacts atomized:atomised atomizer:atomiser
+authorization:authorisation authorizations:authorisations authorize:authorise authorized:authorised
+authorizes:authorises authorizing:authorising baptize:baptise baptized:baptised baptizing:baptising
+barreled:barrelled barreling:barrelling behavior:behaviour behavioral:behavioural
+behaviorally:behaviourally behaviorism:behaviourism behaviorist:behaviourist behaviors:behaviours
+bejeweled:bejewelled beveled:bevelled breathalyzer:breathalyser brutalized:brutalised
+caliber:calibre calibers:calibres cancelable:cancellable canceled:cancelled canceler:canceller
+canceling:cancelling candor:candour canonized:canonised capitalization:capitalisation
+capitalize:capitalise capitalized:capitalised capitalizes:capitalises capitalizing:capitalising
+caramelized:caramelised carburetor:carburettor carburetors:carburettors catalog:catalogue
+cataloged:catalogued cataloging:cataloguing catalogs:catalogues catalyze:catalyse
+catalyzed:catalysed catalyzes:catalyses catalyzing:catalysing categorization:categorisation
+categorizations:categorisations categorize:categorise categorized:categorised
+categorizes:categorises categorizing:categorising celiac:coeliac center:centre centered:centred
+centers:centres centimeter:centimetre centimeters:centimetres centralization:centralisation
+centralize:centralise centralized:centralised centralizing:centralising cesarean:caesarean
+channeled:channelled channeling:channelling characterization:characterisation
+characterizations:characterisations characterize:characterise characterized:characterised
+characterizes:characterises characterizing:characterising checkbook:chequebook checker:chequer
+checkered:chequered checkers:chequers chili:chilli chilies:chillies chiseled:chiselled cipher:cypher
+civilization:civilisation civilizations:civilisations civilize:civilise civilized:civilised
+civilizing:civilising clamor:clamour clamored:clamoured clamoring:clamouring
+collectivization:collectivisation colonization:colonisation colonize:colonise colonized:colonised
+colonizers:colonisers colonizing:colonising color:colour colorants:colourants coloration:colouration
+colored:coloured colorful:colourful colorfully:colourfully coloring:colouring colorings:colourings
+colorless:colourless colors:colours colorway:colourway commercialization:commercialisation
+commercialize:commercialise commercialized:commercialised commercializing:commercialising
+compartmentalization:compartmentalisation compartmentalized:compartmentalised
+computerization:computerisation computerized:computerised conceptualization:conceptualisation
+conceptualizations:conceptualisations conceptualize:conceptualise conceptualized:conceptualised
+conceptualizing:conceptualising connection:connexion connections:connexions
+containerized:containerised contextualization:contextualisation contextualize:contextualise
+contextualized:contextualised councilor:councillor councilors:councillors counseled:counselled
+counseling:counselling counselor:counsellor counselors:counsellors cozier:cosier coziness:cosiness
+cozy:cosy criminalization:criminalisation criminalize:criminalise criminalized:criminalised
+criminalizing:criminalising criticize:criticise criticized:criticised criticizes:criticises
+criticizing:criticising crystallization:crystallisation crystallize:crystallise
+crystallized:crystallised curb:kerb curbing:kerbing curbs:kerbs curbside:kerbside
+customization:customisation customizations:customisations customize:customise customized:customised
+customizing:customising cyclopedia:cyclopaedia decentralization:decentralisation
+decentralize:decentralise decentralized:decentralised decentralizing:decentralising
+decolonization:decolonisation decriminalization:decriminalisation decriminalized:decriminalised
+defense:defence defenseless:defenceless defenses:defences dehumanizing:dehumanising
+deionized:deionised dematerialized:dematerialised demeanor:demeanour
+demilitarization:demilitarisation demilitarized:demilitarised demobilization:demobilisation
+demobilized:demobilised democratization:democratisation democratize:democratise
+democratizing:democratising demonization:demonisation demonize:demonise demonized:demonised
+demonizing:demonising demoralization:demoralisation demoralize:demoralise demoralized:demoralised
+demoralizing:demoralising depolarization:depolarisation desensitization:desensitisation
+destabilization:destabilisation destabilize:destabilise destabilized:destabilised
+destabilizing:destabilising dialed:dialled dialer:dialler dialing:dialling dialyzed:dialysed
+diarrhea:diarrhoea diarrheal:diarrhoeal digitalized:digitalised digitization:digitisation
+digitize:digitise digitized:digitised digitizer:digitiser digitizing:digitising disfavor:disfavour
+disfavored:disfavoured disheveled:dishevelled dishonor:dishonour dishonorable:dishonourable
+dishonored:dishonoured disorganization:disorganisation disorganized:disorganised distill:distil
+draft:draught drafts:draughts draftsman:draughtsman draftsmen:draughtsmen drafty:draughty
+dramatization:dramatisation dramatize:dramatise dramatized:dramatised dueling:duelling
+dyspnea:dyspnoea economize:economise edema:oedema elasticized:elasticised embolization:embolisation
+empathize:empathise emphasize:emphasise emphasized:emphasised emphasizes:emphasises
+emphasizing:emphasising enameled:enamelled enameling:enamelling enamored:enamoured
+encyclopedia:encyclopaedia encyclopedias:encyclopaedias encyclopedic:encyclopaedic
+endeavor:endeavour endeavored:endeavoured endeavoring:endeavouring endeavors:endeavours
+energize:energise energized:energised energizer:energiser energizes:energises energizing:energising
+enroll:enrol enrollment:enrolment enrollments:enrolments epicenter:epicentre epitomize:epitomise
+epitomized:epitomised epitomizes:epitomises equaled:equalled equaling:equalling
+equalization:equalisation equalize:equalise equalized:equalised equalizer:equaliser
+equalizers:equalisers equalizing:equalising esophagitis:oesophagitis esophagus:oesophagus
+estradiol:oestradiol estrogen:oestrogen estrogenic:oestrogenic estrogens:oestrogens
+etiology:aetiology evangelization:evangelisation evangelize:evangelise
+externalization:externalisation factorization:factorisation familiarization:familiarisation
+familiarize:familiarise familiarized:familiarised familiarizing:familiarising fantasize:fantasise
+fantasized:fantasised fantasizes:fantasises fantasizing:fantasising favor:favour
+favorable:favourable favorably:favourably favored:favoured favoring:favouring favorite:favourite
+favorites:favourites favoritism:favouritism favors:favours fecal:faecal feces:faeces
+feminization:feminisation feminized:feminised fertilization:fertilisation fertilize:fertilise
+fertilized:fertilised fertilizer:fertiliser fertilizers:fertilisers fertilizing:fertilising
+fervor:fervour fetal:foetal fetus:foetus fetuses:foetuses fiber:fibre fibers:fibres
+fictionalized:fictionalised finalization:finalisation finalize:finalise finalized:finalised
+finalizes:finalises finalizing:finalising flavor:flavour flavored:flavoured flavorful:flavourful
+flavoring:flavouring flavorings:flavourings flavors:flavours flavorsome:flavoursome
+fluidized:fluidised formalization:formalisation formalize:formalise formalized:formalised
+formalizes:formalises formalizing:formalising fossilized:fossilised fueled:fuelled fueling:fuelling
+fulfill:fulfil fulfillment:fulfilment fulfills:fulfils funneled:funnelled funneling:funnelling
+furor:furore galvanize:galvanise galvanized:galvanised galvanizing:galvanising
+generalizable:generalisable generalization:generalisation generalizations:generalisations
+generalize:generalise generalized:generalised generalizes:generalises generalizing:generalising
+glamorize:glamorise globalization:globalisation globalize:globalise globalized:globalised
+globalizing:globalising goiter:goitre gonorrhea:gonorrhoea gray:grey graybeard:greybeard
+grayed:greyed grayer:greyer graying:greying grayish:greyish grayness:greyness grays:greys
+groveling:grovelling grueling:gruelling gynecological:gynaecological gynecologist:gynaecologist
+gynecologists:gynaecologists gynecology:gynaecology harbor:harbour harbored:harboured
+harboring:harbouring harbors:harbours harmonization:harmonisation harmonize:harmonise
+harmonized:harmonised harmonizes:harmonises harmonizing:harmonising hematite:haematite
+hematological:haematological hematology:haematology hematoma:haematoma hemodialysis:haemodialysis
+hemoglobin:haemoglobin hemolysis:haemolysis hemophilia:haemophilia hemophiliacs:haemophiliacs
+hemorrhage:haemorrhage hemorrhages:haemorrhages hemorrhaging:haemorrhaging hemorrhoids:haemorrhoids
+hemostasis:haemostasis homeopathic:homoeopathic homeopathy:homoeopathy homogenization:homogenisation
+homogenized:homogenised honor:honour honorable:honourable honorably:honourably honored:honoured
+honoring:honouring honors:honours hospitalization:hospitalisation hospitalizations:hospitalisations
+hospitalize:hospitalise hospitalized:hospitalised humanize:humanise humor:humour humored:humoured
+humorless:humourless humors:humours hybridization:hybridisation hybridized:hybridised
+hydrolyzed:hydrolysed hydrolyzing:hydrolysing hypnotize:hypnotise hypnotized:hypnotised
+hypnotizing:hypnotising hypoglycemia:hypoglycaemia hypothesize:hypothesise hypothesized:hypothesised
+idealize:idealise idealized:idealised idolize:idolise idolized:idolised
+immobilization:immobilisation immobilize:immobilise immobilized:immobilised immobilizer:immobiliser
+immobilizers:immobilisers immortalized:immortalised immunization:immunisation
+immunizations:immunisations immunize:immunise immunized:immunised imperiled:imperilled
+incentivize:incentivise individualization:individualisation individualized:individualised
+industrialization:industrialisation industrialized:industrialised industrializing:industrialising
+initialed:initialled initialization:initialisation initialize:initialise initialized:initialised
+initializes:initialises initializing:initialising inquire:enquire inquired:enquired
+inquirer:enquirer inquirers:enquirers inquires:enquires inquiries:enquiries inquiring:enquiring
+inquiry:enquiry installment:instalment installments:instalments instill:instil
+institutionalization:institutionalisation institutionalize:institutionalise
+institutionalized:institutionalised institutionalizing:institutionalising
+internalization:internalisation internalize:internalise internalized:internalised
+internalizing:internalising internationalization:internationalisation
+internationalize:internationalise internationalized:internationalised iodized:iodised
+ionization:ionisation ionized:ionised ionizer:ioniser ionizing:ionising italicized:italicised
+itemize:itemise itemized:itemised jeopardize:jeopardise jeopardized:jeopardised
+jeopardizes:jeopardises jeopardizing:jeopardising jeweled:jewelled jeweler:jeweller
+jewelers:jewellers jewelry:jewellery judgment:judgement judgmental:judgemental judgments:judgements
+kilometer:kilometre kilometers:kilometres labeled:labelled labeler:labeller labeling:labelling
+labor:labour labored:laboured laborer:labourer laborers:labourers laboring:labouring labors:labours
+lackluster:lacklustre legalization:legalisation legalize:legalise legalized:legalised
+legalizing:legalising legitimization:legitimisation legitimize:legitimise legitimized:legitimised
+legitimizing:legitimising leukemia:leukaemia leveled:levelled leveler:leveller levelers:levellers
+leveling:levelling libelous:libellous liberalization:liberalisation liberalize:liberalise
+liberalized:liberalised liberalizing:liberalising license:licence licensed:licenced
+licenses:licences licensing:licencing linearized:linearised liter:litre liters:litres
+localization:localisation localize:localise localized:localised localizing:localising
+louvers:louvres luster:lustre magnetization:magnetisation magnetized:magnetised maneuver:manoeuvre
+maneuverability:manoeuvrability maneuverable:manoeuvrable maneuvered:manoeuvred
+maneuvering:manoeuvring maneuvers:manoeuvres marginalization:marginalisation marginalize:marginalise
+marginalized:marginalised marginalizing:marginalising marshaled:marshalled marshaling:marshalling
+marveled:marvelled marveling:marvelling marvelous:marvellous marvelously:marvellously
+materialization:materialisation materialize:materialise materialized:materialised
+materializes:materialises math:maths maximization:maximisation maximize:maximise maximized:maximised
+maximizer:maximiser maximizes:maximises maximizing:maximising meager:meagre
+mechanization:mechanisation mechanized:mechanised medalist:medallist medalists:medallists
+medieval:mediaeval memorization:memorisation memorize:memorise memorized:memorised
+memorizing:memorising mesmerize:mesmerise mesmerized:mesmerised mesmerizing:mesmerising
+metabolize:metabolise metabolized:metabolised metallized:metallised meter:metre meters:metres
+micrometers:micrometres militarization:militarisation militarized:militarised milliliter:millilitre
+milliliters:millilitres millimeter:millimetre millimeters:millimetres mineralization:mineralisation
+miniaturization:miniaturisation miniaturized:miniaturised minimization:minimisation
+minimize:minimise minimized:minimised minimizes:minimises minimizing:minimising
+misbehavior:misbehaviour misdemeanor:misdemeanour misdemeanors:misdemeanours miter:mitre
+mobilization:mobilisation mobilizations:mobilisations mobilize:mobilise mobilized:mobilised
+mobilizes:mobilises mobilizing:mobilising modeled:modelled modeler:modeller modelers:modellers
+modeling:modelling modernization:modernisation modernize:modernise modernized:modernised
+modernizing:modernising moisturize:moisturise moisturized:moisturised moisturizer:moisturiser
+moisturizers:moisturisers moisturizes:moisturises moisturizing:moisturising mold:mould
+molded:moulded moldering:mouldering molding:moulding moldings:mouldings molds:moulds moldy:mouldy
+mollusk:mollusc mollusks:molluscs molt:moult molting:moulting monetize:monetise monetized:monetised
+monetizing:monetising monopolize:monopolise monopolized:monopolised moralizing:moralising
+motorized:motorised multicolor:multicolour multicolored:multicoloured mustache:moustache
+mustached:moustached mustaches:moustaches nanometer:nanometre nanometers:nanometres
+nationalization:nationalisation nationalize:nationalise nationalized:nationalised
+naturalization:naturalisation naturalized:naturalised nebulizer:nebuliser neighbor:neighbour
+neighborhood:neighbourhood neighborhoods:neighbourhoods neighboring:neighbouring
+neighborliness:neighbourliness neighborly:neighbourly neighbors:neighbours
+neutralization:neutralisation neutralize:neutralise neutralized:neutralised
+neutralizing:neutralising normalization:normalisation normalize:normalise normalized:normalised
+normalizing:normalising odor:odour odorless:odourless odors:odours offense:offence offenses:offences
+optimization:optimisation optimizations:optimisations optimize:optimise optimized:optimised
+optimizer:optimiser optimizers:optimisers optimizes:optimises optimizing:optimising
+organization:organisation organizational:organisational organizations:organisations
+organize:organise organized:organised organizer:organiser organizers:organisers organizes:organises
+organizing:organising orthopedic:orthopaedic orthopedics:orthopaedics ostracized:ostracised
+oxidize:oxidise oxidized:oxidised oxidizing:oxidising pajama:pyjama pajamas:pyjamas
+paleography:palaeography paleolithic:palaeolithic paleontological:palaeontological
+paleontologists:palaeontologists paleontology:palaeontology paleozoic:palaeozoic paneled:panelled
+paneling:panelling panelist:panellist panelists:panellists paralyze:paralyse paralyzed:paralysed
+paralyzes:paralyses paralyzing:paralysing parametrization:parametrisation parametrized:parametrised
+parceled:parcelled parlor:parlour parlors:parlours pasteurization:pasteurisation
+pasteurized:pasteurised patronize:patronise patronized:patronised patronizing:patronising
+pedaled:pedalled pedaling:pedalling peddler:pedlar pedestrianized:pedestrianised
+pediatric:paediatric pediatrician:paediatrician pediatricians:paediatricians pediatrics:paediatrics
+pedophile:paedophile pedophiles:paedophiles pedophilia:paedophilia penalize:penalise
+penalized:penalised penalizes:penalises penalizing:penalising penciled:pencilled
+personalization:personalisation personalize:personalise personalized:personalised
+personalizing:personalising phony:phoney plagiarize:plagiarise plagiarized:plagiarised
+plagiarizing:plagiarising plasticizers:plasticisers plow:plough plowed:ploughed plowing:ploughing
+plowman:ploughman plows:ploughs plowshares:ploughshares polarization:polarisation polarize:polarise
+polarized:polarised polarizer:polariser polarizing:polarising politicization:politicisation
+politicize:politicise politicized:politicised polymerization:polymerisation
+popularization:popularisation popularize:popularise popularized:popularised
+popularizing:popularising practice:practise practiced:practised practices:practises
+practicing:practising presidium:praesidium pressurization:pressurisation pressurize:pressurise
+pressurized:pressurised pressurizing:pressurising pretense:pretence pretenses:pretences
+prioritization:prioritisation prioritize:prioritise prioritized:prioritised prioritizes:prioritises
+prioritizing:prioritising privatization:privatisation privatizations:privatisations
+privatize:privatise privatized:privatised privatizing:privatising
+professionalization:professionalisation program:programme programs:programmes
+proselytizing:proselytising publicize:publicise publicized:publicised publicizing:publicising
+pulverized:pulverised quantization:quantisation quantized:quantised quarreled:quarrelled
+quarreling:quarrelling radicalization:radicalisation radicalized:radicalised rancor:rancour
+randomization:randomisation randomize:randomise randomized:randomised
+rationalization:rationalisation rationalize:rationalise rationalized:rationalised
+rationalizing:rationalising realizable:realisable realization:realisation realizations:realisations
+realize:realise realized:realised realizes:realises realizing:realising
+recapitalization:recapitalisation recognizable:recognisable recognize:recognise
+recognized:recognised recognizer:recogniser recognizes:recognises recognizing:recognising
+reconnoiter:reconnoitre refueled:refuelled refueling:refuelling regularization:regularisation
+regularize:regularise regularized:regularised relabeling:relabelling remodeled:remodelled
+remodeling:remodelling renormalization:renormalisation reorganization:reorganisation
+reorganizations:reorganisations reorganize:reorganise reorganized:reorganised
+reorganizing:reorganising reveled:revelled revelers:revellers reveling:revelling
+revitalization:revitalisation revitalize:revitalise revitalized:revitalised
+revitalizing:revitalising revolutionize:revolutionise revolutionized:revolutionised
+revolutionizing:revolutionising rigor:rigour rigors:rigours rivaled:rivalled rivaling:rivalling
+romanticize:romanticise romanticized:romanticised romanticizing:romanticising rubberized:rubberised
+rumor:rumour rumored:rumoured rumors:rumours saber:sabre salinization:salinisation sanitize:sanitise
+sanitized:sanitised sanitizer:sanitiser sanitizing:sanitising savior:saviour saviors:saviours
+savor:savour savored:savoured savories:savouries savoring:savouring savors:savours savory:savoury
+scandalized:scandalised scepter:sceptre scrutinize:scrutinise scrutinized:scrutinised
+scrutinizes:scrutinises scrutinizing:scrutinising secularization:secularisation
+sensitization:sensitisation sensitize:sensitise sensitized:sensitised sensitizing:sensitising
+septicemia:septicaemia sepulcher:sepulchre serialization:serialisation serialized:serialised
+shoveled:shovelled shoveling:shovelling shriveled:shrivelled signaled:signalled signaling:signalling
+skeptic:sceptic skeptical:sceptical skepticism:scepticism skeptics:sceptics skillful:skilful
+skillfully:skilfully smolder:smoulder smoldering:smouldering sniveling:snivelling
+socialization:socialisation socialize:socialise socialized:socialised socializing:socialising
+somber:sombre specialization:specialisation specializations:specialisations specialize:specialise
+specialized:specialised specializes:specialises specializing:specialising specialties:specialities
+specialty:speciality specter:spectre specters:spectres spiraled:spiralled spiraling:spiralling
+splendor:splendour splendors:splendours stabilization:stabilisation stabilize:stabilise
+stabilized:stabilised stabilizer:stabiliser stabilizers:stabilisers stabilizes:stabilises
+stabilizing:stabilising standardization:standardisation standardize:standardise
+standardized:standardised standardizing:standardising stenciled:stencilled stenciling:stencilling
+sterilization:sterilisation sterilize:sterilise sterilized:sterilised sterilizer:steriliser
+sterilizers:sterilisers sterilizing:sterilising stigmatization:stigmatisation stigmatize:stigmatise
+stigmatized:stigmatised stigmatizing:stigmatising stories:storeys story:storey stylized:stylised
+subsidization:subsidisation subsidize:subsidise subsidized:subsidised subsidizes:subsidises
+subsidizing:subsidising succor:succour sulfate:sulphate sulfates:sulphates sulfide:sulphide
+sulfides:sulphides sulfonate:sulphonate sulfur:sulphur sulfuric:sulphuric sulfurous:sulphurous
+summarization:summarisation summarize:summarise summarized:summarised summarizes:summarises
+summarizing:summarising swiveled:swivelled swiveling:swivelling symbolize:symbolise
+symbolized:symbolised symbolizes:symbolises symbolizing:symbolising sympathize:sympathise
+sympathized:sympathised sympathizer:sympathiser sympathizers:sympathisers sympathizes:sympathises
+sympathizing:sympathising synchronization:synchronisation synchronize:synchronise
+synchronized:synchronised synchronizer:synchroniser synchronizes:synchronises
+synchronizing:synchronising synthesize:synthesise synthesized:synthesised synthesizer:synthesiser
+synthesizers:synthesisers synthesizes:synthesises synthesizing:synthesising
+systematized:systematised tantalize:tantalise tantalizing:tantalising terrorize:terrorise
+terrorized:terrorised terrorizing:terrorising theater:theatre theaters:theatres theorize:theorise
+theorized:theorised theorizing:theorising tire:tyre tires:tyres totaled:totalled totaling:totalling
+toweling:towelling tranquility:tranquillity tranquilizers:tranquillisers traumatize:traumatise
+traumatized:traumatised traumatizing:traumatising traveled:travelled traveler:traveller
+travelers:travellers traveling:travelling trialed:trialled trialing:trialling tricolor:tricolour
+trivialize:trivialise tumor:tumour tumors:tumours tunneled:tunnelled tunneling:tunnelling
+unauthorized:unauthorised uncivilized:uncivilised uncolored:uncoloured underutilized:underutilised
+unequaled:unequalled unfavorable:unfavourable unfavorably:unfavourably uninitialized:uninitialised
+unionization:unionisation unionize:unionise unionized:unionised unionizing:unionising
+unitized:unitised unlabeled:unlabelled unorganized:unorganised unpasteurized:unpasteurised
+unraveled:unravelled unraveling:unravelling unrealized:unrealised unrecognizable:unrecognisable
+unrecognized:unrecognised unrivaled:unrivalled unsavory:unsavoury unsubsidized:unsubsidised
+unutilized:unutilised urbanization:urbanisation urbanized:urbanised utilization:utilisation
+utilize:utilise utilized:utilised utilizer:utiliser utilizes:utilises utilizing:utilising
+valor:valour valorization:valorisation vandalize:vandalise vandalized:vandalised
+vandalizing:vandalising vapor:vapour vaporization:vaporisation vaporizer:vaporiser vapors:vapours
+vaporware:vapourware victimization:victimisation victimize:victimise victimized:victimised
+vigor:vigour virtualization:virtualisation visualization:visualisation visualizations:visualisations
+visualize:visualise visualized:visualised visualizer:visualiser visualizes:visualises
+visualizing:visualising vitalize:vitalise vocalize:vocalise wagon:waggon wagoner:waggoner
+wagons:waggons watercolor:watercolour watercolors:watercolours westernized:westernised
+willful:wilful willfully:wilfully willfulness:wilfulness womanizer:womaniser womanizing:womanising
+woolen:woollen woolens:woollens yodeling:yodelling yogurt:yoghurt yogurts:yoghurts

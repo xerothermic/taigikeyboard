@@ -10,6 +10,7 @@ Sources:
       https://github.com/wolfgarbe/SymSpell); each must match the SHA-256 pinned below
   ios/tools/english_vocabulary.txt              what that word list lacks or counts badly for a
       phone: contractions, chat words, names and other words with a capital, everyday words
+  ios/tools/english_spellings.txt               the American and the British spelling of a word
   ios/tools/english_pairs_by_hand.txt           which word of a swipe path follows a word (`of its`,
       `and it's`) where those pairs do not tell
   ios/tools/english_next_words_by_hand.txt      next words where those pairs know none or poor ones
@@ -47,6 +48,7 @@ ENGLISH_SHA256 = "c604e1121e398ae7c7fbf777f11e0a0f2fa66eda932cb9fba1321466cf3acd
 BIGRAMS = SYMSPELL / "frequency_bigramdictionary_en_243_342.txt"
 BIGRAMS_SHA256 = "fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd"
 VOCABULARY = Path(__file__).resolve().parent / "english_vocabulary.txt"
+SPELLINGS = Path(__file__).resolve().parent / "english_spellings.txt"
 PAIRS_BY_HAND = Path(__file__).resolve().parent / "english_pairs_by_hand.txt"
 NEXT_WORDS_BY_HAND = Path(__file__).resolve().parent / "english_next_words_by_hand.txt"
 OUT_DIR = ROOT / "ios/Sources/TaigiKeyboard/Input/SwipeTyping"
@@ -66,27 +68,17 @@ SOURCE_UNCOUNTED = 300_000
 # the keys.
 COARSE_SECTION = "Coarse and adult words"
 
-# Words the word pairs lack, each with the word whose neighbours it shares: the British spelling,
-# the only one the source has, the long form, or the same person.
+# The keyboard writes American English: the British spelling of a word counts as this part of the
+# American one at most.
+BRITISH_SHARE = 0.05
+
+# Words the word pairs lack, each with the word whose neighbours it shares: the long form, or the
+# same person. (A British spelling shares those of the American one.)
 PAIR_TWINS = dict(
     twin.split(":")
     for twin in """
-    aluminum:aluminium analyze:analyse analyzed:analysed analyzing:analysing
-    behavior:behaviour behavioral:behavioural behaviors:behaviours canceled:cancelled
-    catalog:catalogue catalogs:catalogues center:centre centered:centred centers:centres
-    color:colour colored:coloured colorful:colourful colors:colours counseling:counselling
-    cozy:cosy defense:defence endeavor:endeavour endeavors:endeavours enrollment:enrolment
-    favor:favour favorable:favourable favored:favoured favorite:favourite favorites:favourites
-    fiber:fibre fueled:fuelled fulfill:fulfil fulfillment:fulfilment harbor:harbour
-    honored:honoured honors:honours humor:humour installment:instalment jewelry:jewellery
-    kilometers:kilometres labeled:labelled labeling:labelling labor:labour liter:litre
-    liters:litres marvelous:marvellous modeled:modelled modeling:modelling neighbor:neighbour
-    neighborhood:neighbourhood neighboring:neighbouring neighbors:neighbours offense:offence
-    offenses:offences practiced:practised rumors:rumours specter:spectre splendor:splendour
-    sulfur:sulphur theater:theatre theaters:theatres traveled:travelled traveler:traveller
-    travelers:travellers traveling:travelling tumor:tumour vapor:vapour
     mom:mother moms:mothers mama:mother grandpa:grandfather auntie:aunt aunty:aunt
-    bc:because bday:birthday bf:boyfriend cuz:because fav:favourite gf:girlfriend
+    bc:because bday:birthday bf:boyfriend cuz:because fav:favorite gf:girlfriend
     mins:minutes msg:message ok:okay pls:please plz:please ppl:people sorta:kinda sry:sorry
     thx:thanks tmrw:tomorrow tv:television ur:your xmas:christmas ya:you yep:yeah yup:yeah
     """.split()
@@ -209,8 +201,18 @@ def vocabulary() -> dict[str, dict[str, float]]:
     return sections
 
 
+def spellings() -> dict[str, str]:
+    """english_spellings.txt: the American spelling of each British one."""
+    lines = SPELLINGS.read_text(encoding="utf-8").splitlines()
+    pairs = [pair.split(":") for line in lines if not line.startswith("#") for pair in line.split()]
+    american = {british: spelled for spelled, british in pairs}
+    if len(american) != len(pairs):
+        raise ValueError(f"{SPELLINGS.name} has a British spelling twice")
+    return american
+
+
 def english_words(
-    source: dict[str, int], sections: dict[str, dict[str, float]]
+    source: dict[str, int], sections: dict[str, dict[str, float]], american: dict[str, str]
 ) -> list[tuple[str, int]]:
     """Every English word with its count, most frequent first, equal counts by spelling."""
     counts = {word: round(SOURCE_SHARE * count) for word, count in source.items()}
@@ -218,6 +220,9 @@ def english_words(
         for word, rate in words.items():
             counts.pop(word.lower(), None)
             counts[word] = round(COUNT_PER_USE * rate)
+    for british, spelled in american.items():
+        counts[spelled] = max(counts.get(spelled, 0), counts[british])
+        counts[british] = min(counts[british], round(BRITISH_SHARE * counts[spelled]))
     return sorted(counts.items(), key=lambda entry: (-entry[1], entry[0]))
 
 
@@ -226,6 +231,20 @@ def english_pairs(bigrams: Path) -> list[tuple[str, str, int]]:
     so they hold no contraction."""
     rows = (line.split() for line in pinned_text(bigrams, BIGRAMS_SHA256).splitlines())
     return [(previous, word, int(count)) for previous, word, count in rows]
+
+
+def american_pairs(
+    pairs: list[tuple[str, str, int]], source: dict[str, int], american: dict[str, str]
+) -> tuple[list[tuple[str, str, int]], dict[str, int]]:
+    """The pairs in American spelling, and the source counts that go with them: a word's is that of
+    all its spellings in the pairs."""
+    spelled: Counter[tuple[str, str]] = Counter()
+    for previous, word, count in pairs:
+        spelled[american.get(previous, previous), american.get(word, word)] += count
+    counted: Counter[str] = Counter()
+    for word in {word for pair in pairs for word in pair[:2]} & source.keys():
+        counted[american.get(word, word)] += source[word]
+    return [(*pair, count) for pair, count in spelled.items()], source | counted
 
 
 def typed_pairs(
@@ -242,13 +261,13 @@ def typed_pairs(
 
 
 def twin_pairs(
-    pairs: list[tuple[str, str, float]], words: list[tuple[str, int]]
+    pairs: list[tuple[str, str, float]], words: list[tuple[str, int]], twins: dict[str, str]
 ) -> list[tuple[str, str, float]]:
-    """The pairs, and for each word of PAIR_TWINS the pairs of its twin, as many times as often as
+    """The pairs, and for each word of `twins` the pairs of its twin, as many times as often as
     the word is typed for the twin."""
     counts = {text.lower(): count for text, count in words}
     spelled: dict[str, list[tuple[str, float]]] = {}
-    for word, twin in PAIR_TWINS.items():
+    for word, twin in twins.items():
         spelled.setdefault(twin, [(twin, 1.0)]).append((word, counts[word] / counts[twin]))
     return [
         (first, second, count * first_share * second_share)
@@ -391,6 +410,7 @@ def english_next_words(
     pairs: list[tuple[str, str, float]],
     words: list[tuple[str, int]],
     sections: dict[str, dict[str, float]],
+    twins: dict[str, str],
 ) -> list[tuple[str, list[str]]]:
     """The likeliest next words of each common word, all written as in `words` (`i` -> `I`);
     equally likely ones by spelling. Of a word and its twin only the commoner one is offered, and
@@ -402,7 +422,7 @@ def english_next_words(
     leaders -= ADULT_PAGE_WORDS
     rarer = {
         twin if counts.get(word, 0) >= counts.get(twin, 0) else word
-        for word, twin in PAIR_TWINS.items()
+        for word, twin in twins.items()
     }
     people = {word.lower() for word in sections.get(PERSON_SECTION, ())}
     followers = spelling.keys() - ADULT_PAGE_WORDS - rarer - people - refused["*"]
@@ -438,16 +458,19 @@ def main() -> int:
     bigrams = bigrams_path(sys.argv[1:])
     # A fresh checkout may have no folder yet: it can hold only these generated lists.
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    source, sections = source_counts(), vocabulary()
-    words = english_words(source, sections)
+    source, sections, american = source_counts(), vocabulary(), spellings()
+    words = english_words(source, sections, american)
     write_list(OUT_DIR / "english_words.txt", ENGLISH_HEADER, words)
 
     coarse = sections[COARSE_SECTION].keys()
-    pairs = [pair for pair in english_pairs(bigrams) if coarse.isdisjoint(pair[:2])]
-    pairs = twin_pairs(typed_pairs(pairs, source, words), words)
+    counted = [pair for pair in english_pairs(bigrams) if coarse.isdisjoint(pair[:2])]
+    twins = PAIR_TWINS | american
+    pairs = typed_pairs(*american_pairs(counted, source, american), words)
+    pairs = twin_pairs(pairs, words, twins)
     gains = told_apart(english_gains(pairs, words), words)
     write_gains(OUT_DIR / "english_bigrams.bin", gains)
-    write_next_words(OUT_DIR / "english_next_words.txt", english_next_words(pairs, words, sections))
+    nexts = english_next_words(pairs, words, sections, twins)
+    write_next_words(OUT_DIR / "english_next_words.txt", nexts)
     return 0
 
 

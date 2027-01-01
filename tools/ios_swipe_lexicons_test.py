@@ -71,7 +71,7 @@ class WordTests(unittest.TestCase):
         source = {"monday": 9_000_000, "the": 50, "zig": 1_000, "zag": 1_000}
         sections = {"Days": {"Monday": 2}, "Words": {"the": 30_000, "ok": 0.5}}
         self.assertEqual(
-            lexicons.english_words(source, sections),
+            lexicons.english_words(source, sections, {}),
             [
                 ("the", 9_000_000_000),
                 ("Monday", 600_000),
@@ -80,6 +80,36 @@ class WordTests(unittest.TestCase):
                 ("zig", 300),
             ],
         )
+
+    def test_the_american_spelling_of_a_word_comes_first(self) -> None:
+        source = {"analyser": 2_000_000, "colour": 1_000, "color": 1_000, "grey": 10, "gray": 900}
+        american = {"analyser": "analyzer", "colour": "color", "grey": "gray"}
+        self.assertEqual(
+            lexicons.english_words(source, {"Words": {"color": 1}}, american),
+            [
+                # The source has no `analyzer`.
+                ("analyzer", 600_000),
+                ("color", 300_000),
+                ("analyser", 30_000),
+                ("colour", 300),
+                ("gray", 270),
+                # Rarer than a twentieth of the American one as it is.
+                ("grey", 3),
+            ],
+        )
+
+    def test_spellings_hold_a_british_word_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "spellings.txt"
+            with mock.patch.object(lexicons, "SPELLINGS", path):
+                path.write_text("# note\nanalyze:analyse gray:grey\ncenter:centre\n")
+                self.assertEqual(
+                    lexicons.spellings(),
+                    {"analyse": "analyze", "grey": "gray", "centre": "center"},
+                )
+                path.write_text("gray:grey\ngrey:grey\n")
+                with self.assertRaisesRegex(ValueError, "twice"):
+                    lexicons.spellings()
 
     def test_vocabulary_holds_a_word_once_whatever_its_case(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -137,10 +167,8 @@ class PairTests(unittest.TestCase):
     def test_twins_share_their_pairs(self) -> None:
         words = [("the", 90), ("of", 90), ("color", 40), ("colour", 10)]
         pairs = [("the", "colour", 100), ("colour", "of", 50), ("of", "the", 7)]
-        with mock.patch.object(lexicons, "PAIR_TWINS", {"color": "colour"}):
-            both = lexicons.twin_pairs(pairs, words)
         self.assertEqual(
-            sorted(both),
+            sorted(lexicons.twin_pairs(pairs, words, {"color": "colour"})),
             [
                 ("color", "of", 200),
                 ("colour", "of", 50),
@@ -148,6 +176,25 @@ class PairTests(unittest.TestCase):
                 ("the", "color", 400),
                 ("the", "colour", 100),
             ],
+        )
+
+    def test_the_pairs_know_one_spelling_of_a_word(self) -> None:
+        source = {"the": 90, "color": 40, "colour": 40, "gray": 30, "grey": 20, "dark": 8}
+        pairs = [("the", "colour", 100), ("dark", "gray", 50), ("dark", "grey", 20)]
+        pairs += [("grey", "colour", 3), ("dark", "nowhere", 1)]
+        american = {"colour": "color", "grey": "gray"}
+        self.assertEqual(
+            lexicons.american_pairs(pairs, source, american),
+            (
+                [
+                    ("the", "color", 100),
+                    ("dark", "gray", 70),
+                    ("gray", "color", 3),
+                    ("dark", "nowhere", 1),
+                ],
+                # The pairs hold no `color`: their count goes with that of `colour`.
+                {"the": 90, "color": 40, "colour": 40, "gray": 50, "grey": 20, "dark": 8},
+            ),
         )
 
     def test_a_contraction_follows_what_its_verb_or_a_clause_follows(self) -> None:
@@ -209,6 +256,7 @@ class PairTests(unittest.TestCase):
         pairs: list[tuple[str, str, float]],
         words: list[tuple[str, int]],
         sections: dict[str, dict[str, float]] | None = None,
+        twins: dict[str, str] | None = None,
     ) -> dict[str, list[str]]:
         """The next words where every count of 5 or more is common."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -219,14 +267,15 @@ class PairTests(unittest.TestCase):
                 mock.patch.object(lexicons, "COUNT_PER_USE", 5),
                 mock.patch.object(lexicons, "NEXT_WORDS_USES", 1),
             ):
-                return dict(lexicons.english_next_words(pairs, words, sections or {}))
+                return dict(
+                    lexicons.english_next_words(pairs, words, sections or {}, twins or {})
+                )
 
     def test_next_words_are_the_likeliest_in_the_spelling_of_the_list(self) -> None:
         words = [("I", 9), ("am", 8), ("the", 6), ("color", 7), ("colour", 5), ("rare", 1)]
         pairs = [("i", "the", 5), ("i", "am", 5), ("i", "rare", 7), ("i", "nowhere", 99)]
         pairs += [("i", "colour", 30), ("i", "color", 20), ("the", "i", 1), ("rare", "i", 9)]
-        with mock.patch.object(lexicons, "PAIR_TWINS", {"color": "colour"}):
-            nexts = self.next_words("", pairs, words)
+        nexts = self.next_words("", pairs, words, twins={"color": "colour"})
         self.assertEqual(nexts, {"I": ["color", "rare", "am", "the"], "the": ["I"]})
 
     def test_next_words_by_hand_replace_or_refuse_those_of_the_pairs(self) -> None:
@@ -261,6 +310,7 @@ class RepositoryListTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.sections = lexicons.vocabulary()
         cls.source = lexicons.source_counts()
+        cls.american = lexicons.spellings()
         with tempfile.TemporaryDirectory() as directory:
             cls.built = build(Path(directory))
         cls.words = [(text, int(count)) for text, count in rows(cls.built["english_words.txt"])]
@@ -383,10 +433,27 @@ class RepositoryListTests(unittest.TestCase):
     def test_a_twin_lends_its_pairs_to_a_word_without_any(self) -> None:
         pairs = lexicons.english_pairs(lexicons.BIGRAMS)
         self.assertEqual(len(pairs), 242_342)
+        pairs, _ = lexicons.american_pairs(pairs, self.source, self.american)
         paired = {word for pair in pairs for word in pair[:2]}
         self.assertEqual(paired.intersection(lexicons.PAIR_TWINS), set())
         self.assertEqual(set(lexicons.PAIR_TWINS.values()) - paired, set())
         self.assertEqual(lexicons.PAIR_TWINS.keys() - self.listed, set())
+
+    def test_american_spellings_come_first(self) -> None:
+        """Whatever the word before: only their rates tell the two apart, so the decoder never has
+        the British one lead on a path they share."""
+        offered = {word.lower() for nexts in self.next_words.values() for word in nexts}
+        self.assertEqual(offered & self.american.keys(), set())
+        for british, american in self.american.items():
+            self.assertLessEqual(20 * self.counts[british], self.counts[american] + 20, british)
+        for word in ("color", "gray", "canceled", "traveling", "analyzer", "favorite"):
+            self.assertEqual(self.first_of_path("the", word), word)
+        for previous in ("the", "my", "a", "of"):
+            for american, british in (("favorite", "favourite"), ("program", "programme")):
+                self.assertEqual(
+                    self.gains.get(lexicons.fnv1a(f"{previous} {american}")),
+                    self.gains.get(lexicons.fnv1a(f"{previous} {british}")),
+                )
 
     def test_gains_hold_the_pairs_and_a_default_for_the_rest(self) -> None:
         self.assertTrue(all(-3000 <= gain <= 9000 for gain in self.gains.values()))
