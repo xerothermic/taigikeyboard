@@ -383,7 +383,7 @@ fn literal_roman_candidate(
     let learning_text = crate::derived::learning_text(typed, config);
     let canonical_tl = phonetics::api::canonical_tl_form(&learning_text, mode);
     let syllables: usize = literal
-        .split(' ')
+        .split(|c: char| spaces_part_words && c == ' ')
         .filter(|word| !word.is_empty())
         .map(|word| word.split('-').count())
         .sum();
@@ -747,6 +747,21 @@ pub(crate) mod tests {
                 literal_roman_candidate(raw, &cfg, phonetics::InputMode::Tl).is_none(),
                 "{raw:?}"
             );
+        }
+    }
+
+    #[test]
+    fn literal_roman_candidate_counts_a_tps_separator_tail_by_its_hyphens() {
+        // The separators a pick left behind, under the TPS layout: the Space
+        // is the tone 1 / 4 separator there and parts no words.
+        let cfg = AppConfig {
+            input_mode: "tps".to_string(),
+            ..config_tl()
+        };
+        for (raw, syllable_count) in [("- -", 3), ("- --", 4), ("- -- ", 4)] {
+            let cand = literal_roman_candidate(raw, &cfg, phonetics::InputMode::Tl).unwrap();
+            assert_eq!(cand.roman, raw);
+            assert_eq!(cand.syllable_count, syllable_count, "{raw:?}");
         }
     }
 
