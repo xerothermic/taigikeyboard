@@ -278,7 +278,10 @@ class RepositoryListTests(unittest.TestCase):
         justified = {word for title in reasons for word in self.sections[title]}
         capitalized = {word for word in self.counts if word != word.lower()}
         self.assertEqual(capitalized - justified, set())
-        names = "I Monday January English Taiwanese Taipei Hokkien London John iPhone YouTube"
+        names = (
+            "I Monday January English Taiwanese Taipei Hokkien London John iPhone YouTube "
+            "Mon Tue Tues Weds Thu Thur Thurs Fri Las Los Barack"
+        )
         self.assertEqual(set(names.split()) - capitalized, set())
 
     def test_a_name_that_is_an_everyday_word_stays_lower_case(self) -> None:

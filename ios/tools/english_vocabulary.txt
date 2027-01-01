@@ -915,12 +915,12 @@
 2 emperor endorsed engaging ethnicity eyebrows feasible feds foil frost fuels gag gallon garland
 2 globally goddess govt granting graves groove hacking hacks hallmark hardwood hash hollow hooks
 2 hunters hypothetical impaired influences ingredient insects insufficient internship jacuzzi jets
-2 jewel joints judged justified las lateral lawsuits librarian lifelong lining lobster locals loco
-2 los malaria malpractice manipulation mare margins marijuana marines masses mating memorable
-2 methodist mob modest momentum mon morality mosaic moss motherboard motorbike myrtle mythology
-2 nationally navigator negotiated nominated noodle nos numbered nutrients oak oatmeal obey obsolete
-2 occurrence odyssey ole opponent outlets owl pancake panda pant penetration phantom philosophical
-2 pinnacle pix plantation planted planting pod pogo poses positioning potty predictions prefers
+2 jewel joints judged justified lateral lawsuits librarian lifelong lining lobster locals loco
+2 malaria malpractice manipulation mare margins marijuana marines masses mating memorable methodist
+2 mob modest momentum morality mosaic moss motherboard motorbike myrtle mythology nationally
+2 navigator negotiated nominated noodle nos numbered nutrients oak oatmeal obey obsolete occurrence
+2 odyssey ole opponent outlets owl pancake panda pant penetration phantom philosophical pinnacle
+2 pix plantation planted planting pod pogo poses positioning potty predictions prefers
 2 prescriptions presidents privately privileged probation projections prop proposes psychiatrist
 2 psychic puma pursuing rainfall ram ranger rebound rebuild recognizing refreshing relaxation
 2 releasing relied remark remover rendered renowned reproduce respects rifle roasted sailor scans
@@ -1051,8 +1051,8 @@
 0.5 blushed blushes boast boasting bobs boils booger boosted booted booties bora bravery bridesmaid
 0.5 burping businessmen calmly capt carefree caretaker cashing cellphones chopping chuffed
 0.5 civilized cockroach coles competed comrade concealer conceited concur coughs coy crayons
-0.5 creamer crepe croissant crore crud cubicle cutey cyst dali dank darned deceive deceived decency
-0.5 deem dependant dimples disapprove disciple disgust dislikes ditched dodo doings dopamine dorky
+0.5 creamer crepe croissant crore crud cubicle cutey cyst dank darned deceive deceived decency deem
+0.5 dependant dimples disapprove disciple disgust dislikes ditched dodo doings dopamine dorky
 0.5 downright drenched drinkers dumpling dung eerie emery emphasised enchiladas euphoria exclaimed
 0.5 eyeshadow fades farted favoured fifties fila fink flatmates fluke fright frown gab gall
 0.5 gaslight gestures giggled gist goner goof groin grouchy gullible haircuts hairdryer hangouts
@@ -1183,11 +1183,12 @@
 24 April
 20 February
 6 Fri Fridays Saturdays
-5 Dec Sept Sundays Tues
+5 Dec Mon Sept Sundays Tues
 4 Aug Feb Jan Mondays Nov Oct Thurs Thursdays Tuesdays Wednesdays
-3 Apr Sep
+3 Apr Sep Thu Tue
 2.5 Jul Jun
 2 Thur
+1.5 Weds
 
 ## Peoples, languages, faiths and their feasts
 110 Christmas
@@ -1254,9 +1255,9 @@
 0.1 Moldovan Montenegrin Moravian Neapolitan Nicaraguan Okinawan Panamanian Paraguayan Patagonian
 0.1 Pharisee Phoenician Purim Quechua Ramayana Romanesque Sardinian Senegalese Sephardi Shoshone
 0.1 Singaporeans Tahitian Tanzanian Tunisian Yugoslav Zambian Zimbabwean
-0.05 Australasian Bermudian Breton Chamorro Cherubim Cyrillic Habakkuk Haggai Hellenic Kabbalah
-0.05 Malagasy Mauritanian Mauritian Nahum Namibian Nazarene Obadiah Pekingese Philemon Potawatomi
-0.05 Qingming Rajasthani Theravada Trinitarian Unitarian Uruguayan Zephaniah Zoroastrian
+0.05 Australasian Bermudian Breton Chamorro Cyrillic Habakkuk Haggai Hellenic Kabbalah Malagasy
+0.05 Mauritanian Mauritian Nahum Namibian Nazarene Obadiah Pekingese Philemon Potawatomi Qingming
+0.05 Rajasthani Theravada Trinitarian Unitarian Uruguayan Zephaniah Zoroastrian
 0.03 Athenian
 
 ## Places
@@ -1278,11 +1279,11 @@
 9 Africa Dallas Houston Israel Seattle Spain
 8 Atlanta Austin Denver Hawaii Ireland Rome Singapore Tokyo Ukraine
 7 Asia Broadway Carolina Colorado Eden Georgia Hollywood Kaohsiung Ohio Orleans Toronto
-6 Angeles Beijing Berlin Brazil Columbia Detroit Liverpool Madison Manchester Michigan Orlando Rio
-6 Scotland Sydney Tainan Vietnam Virginia
-5 Alabama Arizona Atlantic Britain Chile Egypt Greece Holland Iran Iraq Kansas Manhattan Melbourne
-5 Montgomery Oregon Pacific Pakistan Philadelphia Philippines Portland Puerto Richmond Rico Seoul
-5 Shanghai Sri Taichung Tampa Thailand Vancouver Wales
+6 Angeles Beijing Berlin Brazil Columbia Detroit Las Liverpool Madison Manchester Michigan Orlando
+6 Rio Scotland Sydney Tainan Vietnam Virginia
+5 Alabama Arizona Atlantic Britain Chile Egypt Greece Holland Iran Iraq Kansas Los Manhattan
+5 Melbourne Montgomery Oregon Pacific Pakistan Philadelphia Philippines Portland Puerto Richmond
+5 Rico Seoul Shanghai Sri Taichung Tampa Thailand Vancouver Wales
 4 Albany Amsterdam Baltimore Bangkok Barcelona Birmingham Brooklyn Cambridge Caribbean Cleveland
 4 Delhi Dubai Dublin Francisco Hsinchu Illinois Indiana Indonesia Kentucky Louisville Madrid
 4 Malaysia Maryland Mediterranean Minnesota Montreal Nashville Nigeria Oklahoma Ontario Oxford
@@ -1371,7 +1372,7 @@
 0.3 Damascus Danang Danshui Danube Denali Dunedin Euston Evanston Fujian Fukuoka Galilee Genoa
 0.3 Gettysburg Guadeloupe Guangdong Guelph Guiana Gujarat Haifa Hainan Hampstead Hiroshima Hoi
 0.3 Hunan Janeiro Johor Juneau Kansai Kilimanjaro Kota Krakow Kremlin Lahore Leipzig Leone Lesotho
-0.3 Louvre Luxor Madeira Maharashtra Markham Mayfair Mecca Mekong Micronesia Middlesbrough
+0.3 Louvre Luxor Madeira Maharashtra Markham Mayfair Mecca Mekong Micronesia Middlesbrough Mojave
 0.3 Monterrey Mykonos Narita Nola Northamptonshire Oaxaca Paddington Palermo Peking Pomona Pompeii
 0.3 Potomac Puebla Puget Pulaski Rajasthan Reims Saginaw Sapporo Seine Shandong Shibuya Shinjuku
 0.3 Stonehenge Strasbourg Suez Sunnyvale Swaziland Taroko Tivoli Transylvania Tuscaloosa Utrecht
@@ -1479,8 +1480,8 @@
 1 Zelda
 0.9 AirDrop Aldi Barbie Bengals Camry Hershey Marlboro Oreos Padres Pandora Redskins Roblox
 0.9 Steelers TikToks Viagra Wordle
-0.8 Avis Buick Cashapp Celtics Chevrolet Corolla Dyson Forbes Frankenstein JavaScript Kodak Kroger
-0.8 Mitsubishi Motorola Nutella Oscars Peugeot Reebok
+0.8 Avis Buick Cashapp Celtics Chevrolet Corolla Dyson Forbes Frankenstein JavaScript Jurassic
+0.8 Kodak Kroger Mitsubishi Motorola Nutella Oscars Peugeot Reebok
 0.7 Amtrak Atari Cartier Cuisinart Dropbox Duolingo DuPont Evite Firefox Goodyear Knicks
 0.7 Lamborghini Marquette Photoshop Prius Pullman Samsonite Sega Spiderman Teflon Tulane Tumblr
 0.7 Waldorf Waze Wolfram
@@ -1543,7 +1544,7 @@
 0.8 Saturn Taurus Virgo
 0.7 Libra Minerva Pisces
 0.6 Achilles Ares Capricorn Gaia
-0.5 Loki Sagittarius
+0.5 Loki Olympus Sagittarius
 0.4 Uranus
 0.3 Ariadne Odin
 0.2 Adonis Artemis Cupid Hades Hera Icarus Janus Medea Medusa Midas Oedipus Prometheus Sheba Styx
@@ -1687,9 +1688,9 @@
 1.2 Faye Felipe Fleming Flores Gomez Holt Jenkins Josiah Katelyn Kaylee Keynes Lila Lu Lyons Mara
 1.2 Mariah Marlene Mei Merlin Minnie Mohammad Morse Mubarak Nicky Oprah Patel Patterson Reynolds
 1.2 Silvia Simmons Tatiana Thea Torres Trisha Walt Yolanda
-1 Alejandro Alton Andres Atkinson Ballard Barnett Barr Bea Briggs Brody Browne Burgess Byrd Calhoun
-1 Callum Catalina Celia Cesar Cherie Christensen Ciara Clancy Cleo Cora Costello Cummings Darcy
-1 Darius Darryl Declan Della Dina Dwayne Elsie Emilio Epstein Foley Fowler Freya Gabriela Gao
+1 Alejandro Alton Andres Atkinson Ballard Barack Barnett Barr Bea Briggs Brody Browne Burgess Byrd
+1 Calhoun Callum Catalina Celia Cesar Cherie Christensen Ciara Clancy Cleo Cora Costello Cummings
+1 Darcy Darius Darryl Declan Della Dina Dwayne Elsie Emilio Epstein Foley Fowler Freya Gabriela Gao
 1 Gianna Grayson Harding Harrington Haynes Herrera Hewitt Hitchcock Hurley Hutchinson Igor Ingrid
 1 Ira Jacques Jamal Jaxon Jodie Johannes Joplin Kelley Kristi Krystal Langley Levin Lex Linus
 1 Ludwig Mabel Mach Mai Mallory Marietta Matilda McMahon Mellon Moran Muller Nadine Nikita Olivier
@@ -1739,8 +1740,8 @@
 0.5 Bertrand Brewster Brielle Carleton Carmelo Carmine Cecelia Cecile Celina Cervantes Chamberlain
 0.5 Chantal Chiang Choi Chou Cochran Connolly Contreras Copeland Cortez Dalia Daria Demetrius Dena
 0.5 Depp Dorothea Electra Elinor Ellison Elvira Ely Ericsson Erwin Ewing Faulkner Ferrell Francesca
-0.5 Fredrick Freud Gaga Gerber Gibbons Graeme Grover Guthrie Hahn Henley Hermann Hodges Holley Ike
-0.5 Ina Inez Inge Ismail Jacobson Jasmin Jayla Jeeves Kareem Kayleigh Keegan Kumar Laney Leann
+0.5 Fredrick Freud Gaga Gerber Gibbons Gogh Graeme Grover Guthrie Hahn Henley Hermann Hodges Holley
+0.5 Ike Ina Inez Inge Ismail Jacobson Jasmin Jayla Jeeves Kareem Kayleigh Keegan Kumar Laney Leann
 0.5 LeBron Leilani Lenore Lim Linn Lorena Loyola Lucinda Lyla MacArthur Madge Maldonado Mandela Mao
 0.5 Marlborough Maryann Mauricio Mavis Mays McIntosh McKinley McPherson Meade Mejia Messi Munoz
 0.5 Nico Niles Oppenheimer Orr Ozzie Pena Poe Rama Rambo Ramos Randal Reba Reginald Rhoda Ringo
@@ -1748,11 +1749,11 @@
 0.5 Stalin Stefanie Stephenson Sumner Thorpe Trujillo Velasquez Verna Wilkes Willa Wilton Xander
 0.5 Yasmine Yoda Yuki Zamora Zimmerman
 0.4 Alfie Alzheimer Amal Asa Aubree Audra Aurelia Austen Bieber Blythe Bragg Brigham Buffy Calderon
-0.4 Calum Carissa Cathleen Cayden Chiu Chu Clemens Coulter Espinoza Everly Fahrenheit Farrah
-0.4 Figueroa Gillespie Hardin Heller Hsieh Hurst Imani Jace Juarez Kamal Kardashian Lenin Lew
-0.4 Maddox Melville Morales Muir Murdoch Ng Noreen Ochoa Octavia Owens Peabody Rihanna Rockefeller
-0.4 Roderick Rosanna Salas Schumacher Simba Socrates Susannah Thatcher Trevino Trudeau Valenzuela
-0.4 Vang Villarreal Walden Wilkerson Woodard Yesenia Ying
+0.4 Calum Carissa Cathleen Cayden Chiu Chu Clemens Coulter Dali Espinoza Everly Fahrenheit Farrah
+0.4 Figueroa Gillespie Hardin Heller Hsieh Hurst Imani Jace Juarez Kamal Kardashian Kermit Lenin
+0.4 Lew Maddox Melville Morales Muir Murdoch Ng Noreen Ochoa Octavia Owens Peabody Rihanna
+0.4 Rockefeller Roderick Rosanna Salas Schumacher Simba Socrates Susannah Thatcher Trevino Trudeau
+0.4 Valenzuela Vang Villarreal Walden Wilkerson Woodard Yesenia Ying
 0.3 Addams Altman Alvarez Amari Amira Anson Aoife Arafat Ashcroft Audubon Avila Beckham Belen
 0.3 Bernhard Betsey Beulah Bria Cade Calvert Camelot Cantu Cardenas Carlotta Carmela Castaneda
 0.3 Castillo Cathryn Chauncey Chien Cho Chua Claiborne Cornelia Croft Culver Daren Deandre DeSantis
@@ -2137,14 +2138,14 @@
 1.5 landscapes lang lavender leasing lightweight linen livestock lords lows lyric mainstream majors
 1.5 manga manor manuals mats maturity mediation metallic millennium ministers missile modem
 1.5 molecular molecules monitored mono motels movers multimedia museums mustang narrative nets
-1.5 neural newsletter newsroom node nominal oasis offence olympus optic optimization optimized
-1.5 orbit organizational organs origins outlined parameter parental patent pathology pathway peer
-1.5 peers pensions phenomena photographers photographic pike pilots pixels polished porcelain
-1.5 poultry practitioners precipitation presently pressures prevents protects provinces provincial
-1.5 proxy psychiatry publishers pulmonary pursuit quotation rally realtor reef referrals refers
-1.5 reflected refurbished regime reimbursement relates relocation rendering rentals reporters resin
-1.5 restrict restriction resumes retailer retention revelation revisions revolutionary rogue rotten
-1.5 routines sage salaries satin scanners scattered scenic sculpture seals seas securely selections
+1.5 neural newsletter newsroom node nominal oasis offence optic optimization optimized orbit
+1.5 organizational organs origins outlined parameter parental patent pathology pathway peer peers
+1.5 pensions phenomena photographers photographic pike pilots pixels polished porcelain poultry
+1.5 practitioners precipitation presently pressures prevents protects provinces provincial proxy
+1.5 psychiatry publishers pulmonary pursuit quotation rally realtor reef referrals refers reflected
+1.5 refurbished regime reimbursement relates relocation rendering rentals reporters resin restrict
+1.5 restriction resumes retailer retention revelation revisions revolutionary rogue rotten routines
+1.5 sage salaries satin scanners scattered scenic sculpture seals seas securely selections
 1.5 sequences severity sewer shortcuts sigma slideshow snowboard spank specification specifies
 1.5 spies sponsored squirting starring stating statutory striking stripes structured subscriber
 1.5 subsidiary suburbs surround syndicate tanning targeting tariff taxable telegraph tenure
@@ -2281,7 +2282,7 @@
 0.5 editorials electives electromagnetic emblem embryo encoding enlargement enrichment entirety
 0.5 entrepreneurial enzyme epidemiology equip ethereal expands explanatory exploitation expresses
 0.5 facilitating faculties faucet faxes feasibility filtration fisheries flashers folklore
-0.5 fragments furnishings gamers gemstone genital glare glide glimpse gogh gorge gradient graphical
+0.5 fragments furnishings gamers gemstone genital glare glide glimpse gorge gradient graphical
 0.5 grievance groundwater grouping guesthouse hama handcrafted handset headers herpes hertz hummer
 0.5 huns hydration identifiable identifier imagery imaginative incremental incumbent indies infect
 0.5 infertility infusion inline insignificant instruct intellect interns inverse irritation keepers
@@ -2539,8 +2540,8 @@
 0.05 bock bolo borden bork boron bott brads brio brothels bruin bund burch bureaus burgh burley
 0.05 bustle bylaw cabal cabriolet caches cadmium calibrated calla cana canto cantor capacitor
 0.05 capella capote captives carbide carbonate caries carotid casters catania cation cayuga celts
-0.05 centrum chaco chromatography chronograph chubb circuitry claimants clandestine clovis coaxial
-0.05 cochin coeds coexistence coherence cohesion cohesive cols compilers completions compo
+0.05 centrum chaco cherubim chromatography chronograph chubb circuitry claimants clandestine clovis
+0.05 coaxial cochin coeds coexistence coherence cohesion cohesive cols compilers completions compo
 0.05 conciliation condensation condenser confluence confronts conjecture conn connexion conservancy
 0.05 consolidating consort constr consultative contends contrib convened coos corky corollary
 0.05 correlate cortland cosh cosponsors cotswold crackle crit croat cryptography crystalline
@@ -2697,8 +2698,7 @@
 ## Short codes, abbreviations and rare words
 # Two and three letters lie on the paths of the commonest words (of, if, is, us, or, the), so a
 # code there must neither beat them nor be offered next to them.
-1 ala arc ark cub doe dom dos dub eng fin goo gov ii lax pep rev rye sgt sig tar thu tot tsp tue
-1 vac
+1 ala arc ark cub doe dom dos dub eng fin goo gov ii lax pep rev rye sgt sig tar tot tsp vac
 0.8 alt avg bib bod dew din eff est kin mar mas mpg nom pos pow reg sax sen sol tic val vol wan
 0.7 qty
 0.6 aux elk emu hem imp org rue sap
