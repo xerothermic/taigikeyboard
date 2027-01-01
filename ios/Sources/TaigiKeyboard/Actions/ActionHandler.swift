@@ -94,6 +94,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         didSet { TaigiCallouts.typedHeldKeys = heldKeys.typedKeys }
     }
 
+    /// The two keys that shape the keyboard when they are held together (ergonomic layouts).
+    var shapingPair = ShapingPair()
+
+    /// The page draws some of its keys twice, like the split keyboard: the fan of the ergonomic layouts does.
+    var hasTwinKeys = false
+
     /// The key that opened a long-press callout last: a callout that is open is its own.
     private var lastCalloutKey: KeyboardAction?
 
@@ -530,6 +536,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             if let pickedKey, pickedKey != action {
                 handleRelease(of: action)
             }
+            typePostponedKey()
             heldKeys.end(action)
             super.handle(gesture, on: action)
         default:
@@ -549,8 +556,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if isText {
             super.handle(.press, on: action)
         }
-        for key in overtakenKeys {
-            performRelease(of: key)
+        typePostponedKey()
+        if !shapingPair.postpones(overtakenKeys, for: action) {
+            overtakenKeys.forEach { performRelease(of: $0) }
         }
         guard !isText else { return }
         super.handle(.press, on: action)
@@ -566,6 +574,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// The finger on a key other than Backspace lifted.
     private func handleRelease(of action: KeyboardAction) {
+        typePostponedKey()
         pickedKey = calloutKey(offering: action)
         if let pickedKey {
             // KeyboardKit (9.9) has the lift of any finger pick from the open callout and closes it. The key the
@@ -630,12 +639,18 @@ public class ActionHandler: StandardKeyboardActionHandler {
             isBackspaceTouchDownMissing = true
             handleBackspace(.end)
         }
+        // Typed when the key after it went down, so no longer held.
+        typePostponedKey()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
-        if let callouts = keyboardController?.state.calloutContext {
-            callouts.resetInputAction()
-            callouts.resetSecondaryActions()
-        }
+        closeCallouts()
+    }
+
+    /// Closes the preview of the key under a finger and its long-press callout.
+    func closeCallouts() {
+        guard let callouts = keyboardController?.state.calloutContext else { return }
+        callouts.resetInputAction()
+        callouts.resetSecondaryActions()
     }
 
     /// Notes that `action` went down. Returns the keys other fingers still hold whose text goes in first.
@@ -650,7 +665,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return heldKeys.press(
             action,
             isText: isText,
-            hasTwin: settings.isSplitKeyboardShown,
+            hasTwin: settings.isSplitKeyboardShown || hasTwinKeys,
             on: keyPage,
             at: uptime(),
             leaving: unsettledKeys,
@@ -695,6 +710,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         } else {
             takesBack = overtakenKeys.popLast() != nil
         }
+        typePostponedKey()
         for key in overtakenKeys {
             performRelease(of: key)
         }
@@ -824,14 +840,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The start key's preview goes: it says what the key would type, and it lies over the keys the
     /// finger is on its way to. KeyboardKit shows a preview on touch-down only, so none comes back.
     func beginSwipeTyping(end: @escaping (_ writes: Bool) -> Void) {
+        typePostponedKey()
         endOpenSwipe = end
         swipeReleaseGate.begin()
         heldKeys.beginSwipe()
         TaigiCallouts.isSwipeTypingActive = true
-        if let callouts = keyboardController?.state.calloutContext {
-            callouts.resetInputAction()
-            callouts.resetSecondaryActions()
-        }
+        closeCallouts()
     }
 
     /// The swipe is over (`KeyTouchController`): its word is written, or what the end says.
