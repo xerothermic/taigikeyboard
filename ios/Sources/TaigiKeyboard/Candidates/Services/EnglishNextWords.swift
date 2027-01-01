@@ -3,13 +3,13 @@
 import Foundation
 
 /// The words that most often follow each common English word, read from `english_next_words.txt`
-/// (`ios/tools/build_swipe_lexicons.py`, from the SymSpell English bigram dictionary; about
-/// 10 500 words of the English word list, `EnglishWordFrequencies`, with up to five next words each).
+/// (`ios/tools/build_swipe_lexicons.py`, from the SymSpell English bigram dictionary and, for
+/// contractions, names and the commonest words, from a list by hand; about 14 200 words, with up
+/// to four next words each).
 ///
 /// The strip offers them after a finished word and its space (`EnglishAutocompleteService`), as
-/// the system keyboard does: `best ` → `of`, `to`, `in`. A word the list does not hold gets
-/// none. The source was counted on text split at apostrophes, so no contraction leads an entry
-/// or follows one.
+/// the system keyboard does: `best ` → `friend`, `of`, `way`. A word the list does not hold gets
+/// none.
 struct EnglishNextWords {
     static let empty = EnglishNextWords(lines: "")
 

@@ -128,18 +128,19 @@ final class EnglishNextWordsTests: XCTestCase {
     // MARK: - Bundled list
 
     /// The list is a resource of the app the tests are hosted in, generated with
-    /// `ios/tools/build_swipe_lexicons.py` from the SymSpell bigram dictionary.
+    /// `ios/tools/build_swipe_lexicons.py`.
     func testBundledList_offersTheLikelyNextWords() {
         let bundled = EnglishNextWords.read(from: .main)
 
         XCTAssertFalse(bundled.isEmpty)
-        XCTAssertEqual(bundled.next(after: "the", limit: 3), ["same", "first", "following"])
-        XCTAssertEqual(bundled.next(after: "best", limit: 3), ["of", "to", "in"])
+        XCTAssertEqual(bundled.next(after: "the", limit: 3), ["same", "right", "best"])
+        XCTAssertEqual(bundled.next(after: "best", limit: 3), ["friend", "of", "way"])
         XCTAssertEqual(bundled.next(after: "is", limit: 3), ["a", "the", "not"], "one-letter words may follow")
-        XCTAssertEqual(bundled.next(after: "I", limit: 2), ["have", "am"])
+        XCTAssertEqual(bundled.next(after: "I", limit: 2), ["don't", "think"], "a contraction may follow")
+        XCTAssertEqual(bundled.next(after: "don\u{2019}t", limit: 3), ["know", "want", "think"], "and lead")
         XCTAssertEqual(bundled.next(after: "thank", limit: 1), ["you"])
         XCTAssertEqual(bundled.next(after: "zzzz", limit: 3), [])
-        XCTAssertEqual(strip("This is the best ", nextWords: bundled), ["of", "to", "in"])
+        XCTAssertEqual(strip("This is the best ", nextWords: bundled), ["friend", "of", "way"])
     }
 
     /// `This is the best ` typed: `best` is a known word, so nothing corrects it and the next
@@ -160,6 +161,9 @@ final class EnglishNextWordsTests: XCTestCase {
             rarity: frequencies.rarity(of:),
         )
         XCTAssertEqual(corrections, [])
-        XCTAssertEqual(strip("This is the best ", nextWords: EnglishNextWords.read(from: .main)), ["of", "to", "in"])
+        XCTAssertEqual(
+            strip("This is the best ", nextWords: EnglishNextWords.read(from: .main)),
+            ["friend", "of", "way"],
+        )
     }
 }

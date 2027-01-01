@@ -1,0 +1,425 @@
+# English next words by hand, where the word pairs of SymSpell (dictionary/sources/symspell/) know
+# none or poor ones: they were counted on web pages and split at apostrophes.
+# Read by ios/tools/build_swipe_lexicons.py. Estimates from general knowledge, like the rates of
+# english_vocabulary.txt.
+#   word next next ...     what follows the word, likeliest first, instead of the pairs
+#   word - next next ...   what the pairs have after the word and the keyboard does not offer
+#   * - next next ...      what it offers after no word
+
+## After a contraction
+# The pairs hold none.
+it's a not the so
+I'm not going so sorry
+don't know want think have
+that's what a not why
+you're not a going so
+he's not a so in
+I'll be see have get
+what's up the your going
+can't wait believe do get
+didn't know want get have
+I've been got never had
+we're going not all in
+there's a no nothing not
+she's not a so in
+they're not all going so
+I'd like love be rather
+doesn't have matter want know
+isn't it that the a
+let's go get do see
+we'll see be have get
+won't be let have work
+wasn't a sure the there
+here's the a my what
+where's the my your that
+you've got been never had
+haven't been seen heard had
+we've got been had never
+you'll be have see get
+who's that going there the
+wouldn't be have want mind
+couldn't find get believe even
+we'd love like be have
+aren't you we they going
+how's it your the everything
+you'd like be have better
+it'll be take work get
+they'll be have get never
+they've been got had never
+shouldn't be have do take
+ain't no got nothing that
+hasn't been even had come
+he'd be like been have
+weren't you there we they
+he'll be have get never
+she'll be have get love
+hadn't been even seen heard
+she'd be like been have
+they'd be like been have
+should've been known told seen
+could've been had told done
+would've been loved had done
+must've been had got left
+that'll be do work take
+it'd be take have make
+there'll be always never come
+who'd have be you want
+how'd it you the that
+when's the your it dinner
+y'all are have need want
+
+## After a word that opens a message
+# The pairs have `hello kitty`, `yes checking`, and nothing after `hi`.
+ok so I thanks cool
+okay so I thanks and
+oh my no yeah well
+ah I yes ok that
+aw thank so that I
+aww thank so that I
+hi there everyone guys mom
+hello there everyone my from
+hey guys man there what
+yes I it please we
+yep I that it and
+yup I that it and
+lol I yeah no that
+lmao I that no yeah
+haha yeah I no that
+omg I that so this
+wow that I this you
+ugh I this why that
+hmm I maybe not that
+um I what no yeah
+uh I no oh what
+yay I so for that
+alright I let so then
+goodnight my and sweet love
+btw I the did what
+idk what if how why
+crazy but and about how
+seriously I though what why
+
+## After the commonest words
+# Half of what is typed is one of these, and the pairs know no contraction after them.
+I don't think have was
+the same right best first
+to be get go do
+you are can have want
+a lot good little few
+and I the you then
+in the a my this
+of the a this my
+it is was will would
+is a the not it
+for the you a me
+that is you I was
+on the my your a
+me know to and a
+be a there able back
+my mom dad life phone
+have a to been you
+with the you me my
+was a the so just
+your mom own house phone
+this is morning week weekend
+he is was said has
+are you we they the
+at the home work least
+we are can have will
+what are do is time
+do you not it that
+not sure a the going
+know what how if that
+no one problem worries idea
+but I it you the
+can you I we be
+so much I you sorry
+all the of day good
+get a the it to
+just got a want wanted
+if you I it we
+by the a my then
+like a that it the
+they are have were will
+she is was said has
+go to back home out
+up to and with the
+now I and is that
+out of with to and
+about the it that to
+one of day more thing
+will be not have do
+her to and mom that
+here and is for to
+how are is do was
+from the my a you
+as well soon a much
+got a it to the
+or not something the a
+there is was are and
+think I it that so
+want to a me it
+his mom name own wife
+when you I are is
+him to and that a
+see you if what the
+time to for is do
+going to on out back
+well I as and that
+would be you like have
+come back over to home
+did you not it the
+good morning luck night idea
+had a to the been
+right now here there and
+more than time and of
+back to in home and
+been a so in there
+has been a to the
+who is are was has
+why are is not do
+need to a you some
+some of time more people
+am I so going not
+could be have you not
+really want good like need
+them to and all that
+then I we you the
+too much late many long
+let me us you him
+should be I have we
+where are is you do
+look at like for good
+love you it to the
+say that it something hi
+take care a the it
+tell me him her you
+way to too home you
+work on tomorrow today and
+down the to there and
+over the there to here
+any more of idea time
+day and off of I
+because I it you of
+new year one phone job
+mom and is said was
+dad and is said was
+happy birthday new to with
+next week time day year
+thanks for so again to
+were you we they not
+our house own way home
+still have not in a
+phone number call is and
+great day idea job to
+feel better like free the
+later today on this and
+soon as to and I
+best friend of way thing
+better than to be get
+nice to day and one
+big deal one day enough
+those are who people guys
+stay home with in at
+text me you him her
+meet you me up at
+hot and dog water chocolate
+cute and little but too
+sweet dreams and potato tooth
+kill it the me time
+barely a any have enough
+deep breath and in sleep
+lay down on in there
+bin and is day for
+papa and is said was
+mama and is said was
+
+## After a word of adult pages
+# The pairs of these come mainly from such pages (ADULT_PAGE_WORDS in the script).
+amateur and hour radio level
+Asian food and people market
+blond hair and
+blonde hair and
+Brazilian food and is music
+facial hair recognition and is
+fist bump and fight
+gay and marriage people rights
+gays and
+granny and is flat
+hairy and chest legs
+Indian food and is people
+Japanese food and restaurant is
+Latina and women
+Latino and community people music
+lesbian and couple
+lesbians and
+mature and enough for
+nylon and strings bag
+oral surgery exam history and
+Russian and is people food
+suck at it
+taboo and topic subject
+teen and years
+teenage years and daughter son
+teens and are in
+Thai food and tea restaurant
+underwear and for on
+
+## Names of two words
+San Francisco Diego Jose Antonio
+Santa Claus is and Monica
+St Louis and is for
+Hong Kong
+Puerto Rico
+Costa Rica
+Sri Lanka
+Saudi Arabia
+Abu Dhabi
+Buenos Aires
+Kuala Lumpur
+Sierra Leone
+Sao Paulo
+Rhode island
+Niagara falls
+Kansas city and is to
+Oklahoma city and is to
+Panama city and is to
+Atlantic ocean city and coast
+las Vegas
+los Angeles
+
+## Not offered: pairs of adult pages
+bang - bus boat
+bizarre - insertion insertions
+black - guys jack
+blow - job
+blowing - dogs
+breast - big
+bus - boat
+butt - butt
+camel - toe toes
+celebrity - oops
+circle - jerk
+diaper - stories
+dominant - mistress
+doggy - style
+farm - girls
+fat - girl
+flashing - girls totally
+gang - bang bangs
+glory - hole
+golden - shower showers
+Hilton - video
+horse - hung
+hotter - stories
+hunter - big
+jerk - off
+Latin - girls
+manga - girls
+mating - clips horses scenes video
+nip - slip
+pee - hole pants pee standing wee
+reel - big
+seeker - big girls hot young
+spreading - legs
+spy - girls bot totally sweeper
+stocking - legs mania
+swimsuit - models
+thick - butt
+throat - blow big gagging mics
+tickle - torture
+tight - little
+totally - spies
+wet - pants
+wild - cherries
+
+## Not offered: pairs of shops, feeds, programs and headlines
+* - breaking ringtones suicide bomb bomber bombers weapon weapons
+administrator - may
+ambition - lie
+annoy - garbage
+annoying - frog
+Apr - credit
+atom - feed
+badge - showing
+beast - dog
+bin - laden
+bio - search
+biz - notebooks markets servers
+bold - text type
+browser - does
+bunch - helium
+cakes - Philippines
+cartoon - horses
+cash - advance
+cheap - cigarettes
+cigarettes - cheap
+cinema - free
+clay - poker
+combo - drive
+comics - free
+competitor - info
+composer - ringtones
+discount - cigarettes
+docs - tech
+dot - cygnus org
+eBay - official
+echo - configure
+edit - someone
+endorse - any
+exact - phrase match
+fake - fakes
+focused - searching
+full - text
+gals - com
+garbage - messages
+goat - weed
+goo - goo
+gross - receipts income
+hacker - crime
+hide - dense
+highest - first
+illegal - character
+inbox - every
+Inc - VAT
+inheritance - diagram
+Jan - van
+keys - help
+king - bed
+lipstick - likes
+lowest - first
+mad - cow
+mailman - test edition
+minute - walk
+monster - performer
+nanny - rating
+nearby - continents towns
+nearest - first
+newest - first
+nuke - comes theme
+oldest - first
+pages - faster
+PayPal - first last
+polish - zloty
+quilt - label
+retrieving - revision
+revision - name
+salon - pages
+scent - possesses
+site - Manila
+sites - Singapore dive
+smooth - muscle
+snap - closure
+sports - betting
+spotlight - customer
+stylish - magnetic
+sub - menu navigation categories
+supplied - argument
+teasing - quizzes
+thumbnail - thumb
+tummy - tuck
+twins - camel
+unexpected - character
+van - den die
+worlds - biggest
+yard - touchdown

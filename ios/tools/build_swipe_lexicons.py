@@ -1,35 +1,30 @@
 #!/usr/bin/env python3
-"""Generates the English word data of the iOS keyboard: what swipes are read with, the
-corrections and the next words. (The Taigi words of a swipe are the dictionary's own.)
+"""Generates the English word data of the iOS keyboard: what the engine reads swipes and taps
+with, the corrections and the next words. (The Taigi words of a swipe are the dictionary's own.)
 
 Deterministic: the same sources always produce byte-identical files.
 
-Source:
-  android/app/src/main/assets/english_freq.txt      (word<TAB>count, most frequent first;
-      SymSpell frequency_dictionary_en_82_765.txt, Wolf Garbe, MIT license,
-      https://github.com/wolfgarbe/SymSpell; see android/tools/build_english_freq.py)
+Sources:
+  dictionary/sources/symspell/data/raw/         the English words (`word count`) and word pairs
+      (`w1 w2 count`) of SymSpell, unchanged (Wolf Garbe, MIT license,
+      https://github.com/wolfgarbe/SymSpell); each must match the SHA-256 pinned below
+  ios/tools/english_vocabulary.txt              what that word list lacks or counts badly for a
+      phone: contractions, chat words, names and other words with a capital, everyday words
+  ios/tools/english_next_words_by_hand.txt      next words where those pairs know none or poor ones
 
-Output (ios/Sources/TaigiKeyboard/Input/SwipeTyping/), `text<TAB>count`, most frequent first,
-`#` lines are comments:
-  english_words.txt           every word of the source, and the contractions and chat words
-                              it lacks (ENGLISH_CONTRACTIONS_MILLIONS,
-                              ENGLISH_CHAT_WORDS_MILLIONS below); names and other words always
-                              written with a capital are spelled so (ENGLISH_CAPITALIZED: the
-                              source is all lower case). Read by the engine (docs/engine/touch.md)
-  swipe_words_english.txt     the most frequent of them, for the corrections
-                              (`EnglishWordFrequencies`)
+Output (ios/Sources/TaigiKeyboard/Input/SwipeTyping/); in the text files `#` lines are comments.
+Word lists, `text<TAB>count`, most frequent first, equal counts by spelling:
+  english_words.txt           every English word, for the engine (docs/engine/touch.md)
+  swipe_words_english.txt     the common ones, for the corrections (`EnglishWordFrequencies`)
+What follows an English word:
+  english_bigrams.bin         how much likelier a word is after another one than on its own, for
+                              the engine (`english_gains`, `write_gains`)
+  english_next_words.txt      `word<TAB>next next ...`, likeliest first (`EnglishNextWords`)
 
-From the SymSpell English bigram dictionary (BIGRAMS, kept unchanged in
-dictionary/sources/symspell/data/raw/; `--bigrams PATH` or the ENGLISH_BIGRAMS environment
-variable reads another copy, which must still match BIGRAMS_SHA256) it also writes:
-  english_next_words.txt      `word<TAB>next next ...`: the likeliest words after each English
-                              word, most frequent first (`EnglishNextWords`)
-  english_bigrams.bin         how much likelier a word is after another one than on its own
-                              (`english_gains`). Read by the engine
-
-Every source is in the repository, so the build needs no network. The output is not committed
-(ios/.gitignore): `make ios-lexicons` writes it, and `make ios-libs` runs that first.
-Tests: tools/ios_swipe_lexicons_test.py.
+Every source is in the repository, so the build needs no network; `--bigrams PATH` or the
+ENGLISH_BIGRAMS environment variable reads another copy of the word pairs, which must still match
+BIGRAMS_SHA256. The output is not committed (ios/.gitignore): `make ios-lexicons` writes it, and
+`make ios-libs` runs that first. Tests: tools/ios_swipe_lexicons_test.py.
 
 Usage: python3 -I ios/tools/build_swipe_lexicons.py [--bigrams PATH]
 """
@@ -39,156 +34,121 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import re
 import struct
 import sys
 from collections import Counter
 from pathlib import Path
 
-ENGLISH_TOP_N = 12000
-
 ROOT = Path(__file__).resolve().parent.parent.parent
-ENGLISH = ROOT / "android/app/src/main/assets/english_freq.txt"
-BIGRAMS = ROOT / "dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt"
+SYMSPELL = ROOT / "dictionary/sources/symspell/data/raw"
+ENGLISH = SYMSPELL / "frequency_dictionary_en_82_765.txt"
+ENGLISH_SHA256 = "c604e1121e398ae7c7fbf777f11e0a0f2fa66eda932cb9fba1321466cf3acd7b"
+BIGRAMS = SYMSPELL / "frequency_bigramdictionary_en_243_342.txt"
+BIGRAMS_SHA256 = "fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd"
+VOCABULARY = Path(__file__).resolve().parent / "english_vocabulary.txt"
+NEXT_WORDS_BY_HAND = Path(__file__).resolve().parent / "english_next_words_by_hand.txt"
 OUT_DIR = ROOT / "ios/Sources/TaigiKeyboard/Input/SwipeTyping"
 
+ENGLISH_RE = re.compile(r"^[A-Za-z']+$")
+
+# An English count is the word's uses in a million words typed on a phone (the rates of
+# english_vocabulary.txt) times this.
+COUNT_PER_USE = 300_000
+# What a count of the source is worth on that scale, for a word english_vocabulary.txt does not
+# rate: a million there is one use in a million typed. That is half the word's share of the
+# source, because the words rated there make up most of what is typed.
+SOURCE_SHARE = 0.3
+# The source ends with words added by hand (`they'll`, `hi`), all with this count: no count at
+# all. english_vocabulary.txt rates them.
+SOURCE_UNCOUNTED = 300_000
+# The section of english_vocabulary.txt whose words neither follow a word nor lead to one. The
+# word pairs know them well (`big ...`, `hot ...`), and would put them ahead of the harmless
+# words next to them on the keys.
+COARSE_SECTION = "Coarse and adult words"
+
+# English suggestions go through their whole list at every key, so it stops at the words typed
+# this often in a million.
+SUGGESTED_USES = 2
+
+# Words the word pairs lack, each with the word whose neighbours it shares: the British spelling,
+# the only one the source has, the long form, or the same person.
+PAIR_TWINS = dict(
+    twin.split(":")
+    for twin in """
+    aluminum:aluminium analyze:analyse analyzed:analysed analyzing:analysing
+    behavior:behaviour behavioral:behavioural behaviors:behaviours canceled:cancelled
+    catalog:catalogue catalogs:catalogues center:centre centered:centred centers:centres
+    color:colour colored:coloured colorful:colourful colors:colours counseling:counselling
+    cozy:cosy defense:defence endeavor:endeavour endeavors:endeavours enrollment:enrolment
+    favor:favour favorable:favourable favored:favoured favorite:favourite favorites:favourites
+    fiber:fibre fueled:fuelled fulfill:fulfil fulfillment:fulfilment harbor:harbour
+    honored:honoured honors:honours humor:humour installment:instalment jewelry:jewellery
+    kilometers:kilometres labeled:labelled labeling:labelling labor:labour liter:litre
+    liters:litres marvelous:marvellous modeled:modelled modeling:modelling neighbor:neighbour
+    neighborhood:neighbourhood neighboring:neighbouring neighbors:neighbours offense:offence
+    offenses:offences practiced:practised rumors:rumours specter:spectre splendor:splendour
+    sulfur:sulphur theater:theatre theaters:theatres traveled:travelled traveler:traveller
+    travelers:travellers traveling:travelling tumor:tumour vapor:vapour
+    mom:mother moms:mothers mama:mother grandpa:grandfather auntie:aunt aunty:aunt
+    bc:because bday:birthday bf:boyfriend cuz:because fav:favourite gf:girlfriend
+    mins:minutes msg:message ok:okay pls:please plz:please ppl:people sorta:kinda sry:sorry
+    thx:thanks tmrw:tomorrow tv:television ur:your xmas:christmas ya:you yep:yeah yup:yeah
+    """.split()
+)
+
+# P(word | previous) is the word's share of the pairs there smoothed with P(word), which weighs at
+# least GAIN_FLOOR and the more the fewer pairs were seen: GAIN_COUNT of them halve the rest.
+GAIN_FLOOR = 0.3
+GAIN_COUNT = 2e7
+GAIN_RANGE = (-3.0, 9.0)
+
+# Words typed this often in a million have next words, this many at most; the strip shows three.
+NEXT_WORDS_USES = 1
+NEXT_WORDS_PER_WORD = 4
+# What follows every word of a section of english_vocabulary.txt. After a person the word pairs
+# know singers and actors (`Kate Bush`), after a place the next one of a list (`Athens Austria`).
+PERSON_SECTION = "Given names and surnames"
+SECTION_NEXT_WORDS = {
+    PERSON_SECTION: ["and", "is", "said", "was"],
+    "Places": ["and", "is", "to", "in"],
+}
+# Harmless words that the word pairs know mainly from adult pages (`asian girls`, `kissing teen`):
+# they are no next words, and have none but those given by hand.
+ADULT_PAGE_WORDS = frozenset(
+    """
+    amateur asian asians babe babes bikini bisexual blond blonde blondes booties booty brazilian
+    breasts brunette butts cam cams celeb chicks chubby ebony exploited facial facials fingering
+    fishnet fist galleries gay gays granny hairy housewives humiliation hunk hunks indian insertion
+    insertions jacking japanese jerking kinky kissing latex latina latino lesbian lesbians licking
+    lingerie mature midget milky naughty nipple nipples nylon oral pantie panties peeing petite
+    playboy plump puffy redhead rumps russian shaved soma spank spanking squirting sublime suck
+    sucking swallow taboo teen teenage teens thai thong tickling titans topless uncut underwear
+    valium virgin webcam webcams xxx
+    """.split()
+)
+
 HEADER = "# Generated by ios/tools/build_swipe_lexicons.py; do not edit by hand.\n"
+SYMSPELL_NOTICE = (
+    "# Copyright (c) Wolf Garbe, MIT license, https://github.com/wolfgarbe/SymSpell\n"
+    "# https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/"
+)
 ENGLISH_HEADER = (
     HEADER
-    + "# Source: android/app/src/main/assets/english_freq.txt, from the SymSpell frequency\n"
-    + "# dictionary (frequency_dictionary_en_82_765.txt), Copyright (c) Wolf Garbe, MIT license,\n"
-    + "# https://github.com/wolfgarbe/SymSpell\n"
-    + "# Words with an apostrophe: ENGLISH_CONTRACTIONS in the build script (estimated counts).\n"
-    + "# Chat words the source lacks (ok, oh, hi...): ENGLISH_CHAT_WORDS in the build script (estimated counts).\n"
-    + "# Capitals (Monday, Arizona, English): ENGLISH_CAPITALIZED in the build script.\n"
+    + "# Source: SymSpell English frequency dictionary\n"
+    + f"{SYMSPELL_NOTICE}{ENGLISH.name}\n"
+    + f"# sha256 {ENGLISH_SHA256}\n"
+    + "# Contractions, chat words, capitals and the counts of many words are estimates:\n"
+    + "# ios/tools/english_vocabulary.txt\n"
 )
-
-# The source list was counted on text split at apostrophes, so it holds no contraction at all:
-# `don't` is missing and `its`, `lets`, `ill`, `cant`, `wont` stand alone on their keys. These
-# are written with the apostrophe and swiped without it (`engine/touch`), and typed without it they
-# are one cheap slip away (`EnglishTypoModel`).
-#
-# Counts are estimates, in millions on the scale of the source list: how often the word is typed
-# in conversational English (about 0.3 million per occurrence in a million words), not measured
-# on the source corpus. Where a contraction shares its keys with a listed word the higher count
-# is what a swipe writes and the other is offered next to it, so each pair is set on the side
-# typed more often: it's > its, I'll > ill, I'd > id, let's > lets, can't > cant, won't > wont,
-# we'd > wed, she'd > shed; were > we're, well > we'll, hell > he'll, shell > she'll.
-# A count also weighs against the neighbours on the keyboard: `it's` is set to pass `is` on a
-# path through i-t-s, `let's` to leave `letters` and `legs` their own paths.
-# No count is below the rarest word of the list, which anchors the rarity scale.
-ENGLISH_CONTRACTIONS_MILLIONS: dict[str, float] = {
-    "it's": 2400, "I'm": 1450, "don't": 1300, "that's": 1100, "you're": 900,
-    "I'll": 540, "he's": 540, "what's": 450, "can't": 420, "didn't": 390,
-    "I've": 390, "we're": 390, "there's": 330, "she's": 270, "let's": 150,
-    "they're": 240, "I'd": 195, "doesn't": 170, "we'll": 150, "isn't": 150,
-    "won't": 150, "wasn't": 145, "here's": 120, "where's": 120, "you've": 120,
-    "haven't": 105, "you'll": 105, "we've": 105, "who's": 100, "wouldn't": 100,
-    "couldn't": 80, "we'd": 70, "aren't": 65, "how's": 45,
-    "you'd": 45, "it'll": 30, "they'll": 30, "they've": 30, "shouldn't": 30,
-    "ain't": 24, "he'd": 24, "hasn't": 24, "weren't": 24, "ma'am": 24, "he'll": 20,
-    "she'll": 18, "hadn't": 18, "o'clock": 18, "she'd": 15, "they'd": 15,
-    "that'll": 15, "should've": 15, "could've": 12, "c'mon": 12, "would've": 9,
-    "must've": 9, "y'all": 9, "who'd": 6, "it'd": 6, "when's": 6,
-    "who'll": 5, "what'd": 5, "how'd": 5, "where'd": 5, "that'd": 4,
-    "mustn't": 3.2, "there'll": 3.2, "there'd": 3.2, "why'd": 3.2, "why's": 3.2,
-    "who've": 3.2, "what'll": 3.2, "might've": 3.2, "needn't": 3.2, "shan't": 3.2,
-}
-
-
-# The source list was counted on books and web pages, so the short words of a chat are missing:
-# `ok` is not in it, and a swipe from o to k can only land on `on` or `pm`. Counts are estimates
-# on the same scale as the contractions above, set for conversational English.
-ENGLISH_CHAT_WORDS_MILLIONS: dict[str, float] = {
-    "ok": 600, "oh": 450, "hi": 200, "ah": 60, "lol": 60, "um": 40, "uh": 40,
-    "yep": 30, "ya": 30, "nope": 25, "omg": 20, "btw": 15, "thx": 10, "pls": 10,
-}
-
-# The source list is all lower case (`monday`, `arizona`, `english`), so the words that are
-# always written with a capital are spelled here, and the list writes them so: a swipe or a pick
-# writes `Monday` mid-sentence, and Space turns a typed `monday` into it (`EnglishTypoModel`).
-# Only words that are never an ordinary lower-case word: `may`, `march`, `august`, `china`,
-# `polish`, `apple`, `windows`, `jersey`, `mark`, `jack`, `bill`, `brown`, `rose`, `henry`
-# and the like are left as the source has them. Every word here must be in the list.
-ENGLISH_CAPITALIZED = (
-    # Days and months.
-    "Monday Tuesday Wednesday Thursday Friday Saturday Sunday "
-    "January February April June July September October November December "
-    # Languages, peoples, religions, holidays.
-    "English French Spanish German Japanese Korean Italian Russian Portuguese Dutch Greek "
-    "Arabic Hebrew Latin Hindi Swedish Norwegian Danish Finnish Irish Scottish Welsh Turkish "
-    "Vietnamese Thai Indonesian Persian Chinese American British European African Asian "
-    "Canadian Australian Mexican Indian Brazilian Israeli Egyptian Iranian Iraqi Cuban "
-    "Hispanic Latino Arab Roman Victorian Celtic "
-    "Christian Christianity Christmas Easter Halloween Thanksgiving Jewish Jews Jesus Christ "
-    "Muslim Islam Islamic Catholic Buddhist Buddhism Hindu Bible Allah Satan "
-    # Continents, seas, countries.
-    "America Africa Europe Asia Australia Antarctica Atlantic Pacific Mediterranean Caribbean "
-    "Canada Mexico Brazil Argentina Peru Colombia Venezuela Cuba England Britain France "
-    "Germany Italy Spain Portugal Greece Ireland Scotland Wales Sweden Norway Denmark Finland "
-    "Netherlands Holland Belgium Switzerland Austria Poland Russia Ukraine Japan Korea Taiwan "
-    "India Pakistan Vietnam Thailand Philippines Indonesia Malaysia Singapore Zealand Egypt "
-    "Nigeria Kenya Israel Iraq Iran Afghanistan Syria "
-    # States, cities, places.
-    "Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware Florida Georgia "
-    "Hawaii Idaho Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts "
-    "Michigan Minnesota Mississippi Missouri Montana Nebraska Nevada Hampshire Carolina Dakota "
-    "Ohio Oklahoma Oregon Pennsylvania Rhode Tennessee Texas Utah Vermont Virginia Washington "
-    "Wisconsin Wyoming "
-    "Hong Kong Tokyo Beijing Shanghai Taipei Seoul London Paris Berlin Rome Madrid Moscow "
-    "Sydney Toronto Vancouver Montreal Chicago Boston Seattle Houston Dallas Austin Atlanta "
-    "Denver Detroit Miami Orlando Vegas Angeles Francisco Diego Portland Philadelphia "
-    "Baltimore Pittsburgh Cleveland Manhattan Brooklyn Hollywood Cambridge Harvard Yale "
-    "Stanford Princeton "
-    # Companies and products.
-    "Google Microsoft Amazon Linux Wikipedia Sony Samsung Nokia Toyota Honda Disney Nintendo "
-    # Given names and surnames that are no other word.
-    "John David Michael James Robert William Richard Charles Thomas Paul George Joseph Daniel "
-    "Mary Elizabeth Sarah Jennifer Susan Linda Barbara Jessica Lisa Karen Nancy Anna Maria "
-    "Emily Laura Andrew Steven Kevin Brian Jason Matthew Christopher Anthony Donald Kenneth "
-    "Edward Ronald Timothy Jeffrey Ryan Jacob Gary Eric Stephen Jonathan Larry Justin Scott "
-    "Brandon Benjamin Samuel Gregory Alexander Dennis Jerry Tyler Aaron Adam Douglas "
-    "Nathan Kyle Walter Harold Jeremy Carl Keith Gerald Sean Arthur Noah Lawrence Jesse Joe "
-    "Bryan Jordan Albert Dylan Bruce Gabriel Alan Juan Logan Wayne Roy Eugene Vincent Russell "
-    "Louis Philip Bradley Simon Norman Francis Oliver Lucas Owen "
-    "Johnson Williams Jones Davis Wilson Anderson Taylor Moore Jackson Thompson Harris Clark "
-    "Lewis Robinson Allen Adams Carter Mitchell Roberts Phillips Campbell Parker Evans Edwards "
-    "Collins Stewart Morris Rogers Morgan Murphy Richardson Howard Peterson Watson Kelly "
-    "Bennett Barnes Henderson Coleman Jenkins Powell Patterson Hughes Simmons Bryant Hayes "
-    "Myers Hamilton Sullivan Wallace Owens Reynolds Ellis Harrison Gibson Cruz Murray Webb "
-    "Simpson Stevens Crawford Boyd Kennedy Dixon Gordon Shaw Holmes Robertson Daniels "
-    "Ferguson Perkins Hudson Stephens Matthews Arnold Wagner Willis Carroll Duncan "
-    "Cunningham Andrews Riley Armstrong Greene Elliott Kelley Schmidt Montgomery Richards "
-    "Williamson Johnston Meyer Morrison Hansen Harvey Burton Stanley Jacobs Reid Hanson "
-    "Hoffman Carlson Pearson Jensen Davidson Hopkins Curtis Neal Barrett Castro Sutton Bates "
-    "Rhodes Dawson Santiago Keller Leonard Walsh Schneider Benson Baldwin Stevenson Cohen "
-    "Blair Walton Hampton Goodman Becker Webster Hammond Quinn Floyd Fitzgerald Doyle "
-    "Schwartz Klein Brady Wong Jefferson Morton Norton Clayton Lloyd Carson Barton Casey "
-    "Clarke Allison Atkins "
-    # People and bands.
-    "Clinton Lincoln Shakespeare Einstein Darwin Hitler Elvis Beatles Reagan Nixon "
-    # Planets.
-    "Jupiter Venus Saturn "
-    # Abbreviations.
-    "PC ATM"
-).split()
-
-BIGRAMS_URL = (
-    "https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/"
-    "frequency_bigramdictionary_en_243_342.txt"
-)
-BIGRAMS_SHA256 = "fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd"
-# How many next words are kept per word; the strip shows the first three.
-NEXT_WORDS_PER_WORD = 5
-# One-letter words the swipe list leaves out (a swipe needs two keys) but a next word may be.
-ENGLISH_ONE_LETTER_WORDS = ("a", "I")
 NEXT_WORDS_HEADER = (
     HEADER
-    + "# Source: SymSpell English bigram dictionary (frequency_bigramdictionary_en_243_342.txt),\n"
-    + "# Copyright (c) Wolf Garbe, MIT license, https://github.com/wolfgarbe/SymSpell\n"
-    + f"# {BIGRAMS_URL}\n"
+    + "# Source: SymSpell English bigram dictionary\n"
+    + f"{SYMSPELL_NOTICE}{BIGRAMS.name}\n"
     + f"# sha256 {BIGRAMS_SHA256}\n"
-    + "# Pairs of words of swipe_words_english.txt (and a, I) only; `word<TAB>next next ...`,\n"
-    + f"# at most {NEXT_WORDS_PER_WORD} next words, most frequent first.\n"
+    + "# What follows a contraction, a very common word or a name is an estimate:\n"
+    + "# ios/tools/english_next_words_by_hand.txt\n"
+    + f"# `word<TAB>next next ...`, at most {NEXT_WORDS_PER_WORD} next words, likeliest first\n"
 )
 
 
@@ -203,82 +163,125 @@ def write_list(path: Path, header: str, entries: list[tuple[str, int]]) -> None:
     print(f"Wrote {path.relative_to(ROOT)}: {len(entries)} words, {path.stat().st_size} bytes")
 
 
-def english_entries(limit: int | None = ENGLISH_TOP_N) -> list[tuple[str, int]]:
-    """The `limit` most frequent English words (None: all) and the ones added here."""
-    entries: list[tuple[str, int]] = []
-    for line in ENGLISH.read_text(encoding="utf-8").splitlines():
-        parts = line.split("\t")
-        if len(parts) != 2 or not parts[1].isdigit():
-            continue
-        if stops(parts[0].replace("'", "")) < 2:
-            continue
-        entries.append((parts[0], int(parts[1])))
-        if limit is not None and len(entries) >= limit:
-            break
-    listed = {text for text, _ in entries}
-    capitalized = {word.lower(): word for word in ENGLISH_CAPITALIZED}
-    if len(capitalized) != len(ENGLISH_CAPITALIZED):
-        raise ValueError("ENGLISH_CAPITALIZED holds a word twice")
-    missing = sorted(set(capitalized) - listed)
-    if missing:
-        raise ValueError(f"capitalized words not in the list: {' '.join(missing)}")
-    counts = {capitalized.get(text, text): count for text, count in entries}
-    for text, millions in (ENGLISH_CONTRACTIONS_MILLIONS | ENGLISH_CHAT_WORDS_MILLIONS).items():
-        if stops(text.replace("'", "").lower()) < 2:
-            raise ValueError(f"{text!r} cannot be swiped")
-        # The rarest chat words (`yep`) are in the source, as rare as they are in books.
-        counts[text] = max(counts.get(text, 0), round(millions * 1_000_000))
-    # Stable: the source order holds among equal counts, contractions and chat words after listed words.
-    return sorted(counts.items(), key=lambda entry: -entry[1])
+def pinned_text(path: Path, sha256: str) -> str:
+    """The text of a source file, which must be the very one the repository documents."""
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != sha256:
+        raise ValueError(f"{path}: sha256 {digest}, expected {sha256}")
+    return data.decode("utf-8-sig")
+
+
+def source_counts() -> dict[str, int]:
+    """The words the English source counted, all lower case, and their counts."""
+    rows = (line.split() for line in pinned_text(ENGLISH, ENGLISH_SHA256).splitlines())
+    return {word: int(count) for word, count in rows if int(count) != SOURCE_UNCOUNTED}
+
+
+def vocabulary() -> dict[str, dict[str, float]]:
+    """english_vocabulary.txt by section: each word as the keyboard writes it, and its rate."""
+    sections: dict[str, dict[str, float]] = {}
+    title = ""
+    listed: set[str] = set()
+    for line in VOCABULARY.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            title = line[3:]
+        elif line and not line.startswith("#"):
+            rate, *words = line.split()
+            for word in words:
+                if word.lower() in listed:
+                    raise ValueError(f"{VOCABULARY.name} has {word!r} twice")
+                listed.add(word.lower())
+                sections.setdefault(title, {})[word] = float(rate)
+    return sections
+
+
+def english_words(
+    source: dict[str, int], sections: dict[str, dict[str, float]]
+) -> list[tuple[str, int]]:
+    """Every English word with its count, most frequent first, equal counts by spelling."""
+    counts = {word: round(SOURCE_SHARE * count) for word, count in source.items()}
+    for words in sections.values():
+        for word, rate in words.items():
+            counts.pop(word.lower(), None)
+            counts[word] = round(COUNT_PER_USE * rate)
+    return sorted(counts.items(), key=lambda entry: (-entry[1], entry[0]))
+
+
+def suggested(words: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """The words common enough for English suggestions: letters and apostrophes only, on two keys
+    or more."""
+    return [
+        (text, count)
+        for text, count in words
+        if count >= SUGGESTED_USES * COUNT_PER_USE
+        and ENGLISH_RE.match(text)
+        and stops(text.replace("'", "").lower()) >= 2
+    ]
 
 
 def english_pairs(bigrams: Path) -> list[tuple[str, str, int]]:
-    """The `w1 w2 count` lines, in lower case. The source split its text at apostrophes, so they
-    hold no contraction."""
-    data = bigrams.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != BIGRAMS_SHA256:
-        raise ValueError(f"{bigrams}: sha256 {digest}, expected {BIGRAMS_SHA256}")
-    pairs = []
-    for line in data.decode("utf-8").splitlines():
-        parts = line.split()
-        if len(parts) == 3 and parts[2].isdigit():
-            pairs.append((parts[0].lower(), parts[1].lower(), int(parts[2])))
-    return pairs
+    """The word pairs and their counts, in lower case. The source split its text at apostrophes,
+    so they hold no contraction."""
+    rows = (line.split() for line in pinned_text(bigrams, BIGRAMS_SHA256).splitlines())
+    return [(previous, word, int(count)) for previous, word, count in rows]
 
 
-def english_next_words(bigrams: Path, words: list[str]) -> list[tuple[str, list[str]]]:
-    """The likeliest next words of each English word. Both words must be in `words`, which
-    gives their spelling (`i` -> `I`); ties go by spelling."""
-    spelling = {word.lower(): word for word in words}
-    following: dict[str, list[tuple[int, str]]] = {}
-    for previous, word, count in english_pairs(bigrams):
-        first, second = spelling.get(previous), spelling.get(word)
-        if first is None or second is None:
-            continue
-        following.setdefault(first, []).append((count, second))
-    entries = []
-    for first in sorted(following):
-        ranked = sorted(following[first], key=lambda entry: (-entry[0], entry[1]))
-        nexts: list[str] = []
-        for _, second in ranked:
-            if second not in nexts:
-                nexts.append(second)
-        entries.append((first, nexts[:NEXT_WORDS_PER_WORD]))
-    return entries
+def typed_pairs(
+    pairs: list[tuple[str, str, int]], source: dict[str, int], words: list[tuple[str, int]]
+) -> list[tuple[str, str, float]]:
+    """The pairs as often as they are typed, as far as a word's own count tells: one the web has
+    ten times too often (`site`) is ten times too often after every word (`this site`)."""
+    counts = {text.lower(): count for text, count in words}
+    return [
+        (previous, word, count * counts[word] / (SOURCE_SHARE * source[word]))
+        for previous, word, count in pairs
+        if previous in counts and word in counts
+    ]
 
 
-def write_next_words(path: Path, entries: list[tuple[str, list[str]]]) -> None:
-    body = "".join(f"{word}\t{' '.join(nexts)}\n" for word, nexts in entries)
-    path.write_text(NEXT_WORDS_HEADER + body, encoding="utf-8")
-    print(f"Wrote {path.relative_to(ROOT)}: {len(entries)} words, {path.stat().st_size} bytes")
+def twin_pairs(
+    pairs: list[tuple[str, str, float]], words: list[tuple[str, int]]
+) -> list[tuple[str, str, float]]:
+    """The pairs, and for each word of PAIR_TWINS the pairs of its twin, as many times as often as
+    the word is typed for the twin."""
+    counts = {text.lower(): count for text, count in words}
+    spelled: dict[str, list[tuple[str, float]]] = {}
+    for word, twin in PAIR_TWINS.items():
+        spelled.setdefault(twin, [(twin, 1.0)]).append((word, counts[word] / counts[twin]))
+    return [
+        (first, second, count * first_share * second_share)
+        for previous, word, count in pairs
+        for first, first_share in spelled.get(previous, [(previous, 1.0)])
+        for second, second_share in spelled.get(word, [(word, 1.0)])
+    ]
 
 
-# A word's probability after another one: its share of the pairs there, smoothed with its overall
-# share, which weighs at least GAIN_FLOOR and the more the fewer pairs were seen.
-GAIN_FLOOR = 0.3
-GAIN_COUNT = 2e7
-GAIN_RANGE = (-3.0, 9.0)
+def english_gains(
+    pairs: list[tuple[str, str, float]], words: list[tuple[str, int]]
+) -> dict[str, int]:
+    """ln P(word | previous) - ln P(word) in thousandths, by `previous word`; by `previous ` the
+    gain of every word never seen after it."""
+    total = sum(count for _, count in words)
+    shares = {text.lower(): count / total for text, count in words}
+    pairs = [pair for pair in pairs if pair[0] in shares and pair[1] in shares]
+    after: Counter[str] = Counter()
+    for previous, _, count in pairs:
+        after[previous] += count
+
+    def thousandths(ratio: float) -> int:
+        return round(1000 * min(max(math.log(ratio), GAIN_RANGE[0]), GAIN_RANGE[1]))
+
+    smoothing = {
+        previous: GAIN_FLOOR + (1 - GAIN_FLOOR) * GAIN_COUNT / (count + GAIN_COUNT)
+        for previous, count in after.items()
+    }
+    gains = {f"{previous} ": thousandths(weight) for previous, weight in smoothing.items()}
+    for previous, word, count in pairs:
+        weight, share = smoothing[previous], shares[word]
+        seen = (1 - weight) * count / after[previous] + weight * share
+        gains[f"{previous} {word}"] = thousandths(seen / share)
+    return gains
 
 
 def fnv1a(text: str) -> int:
@@ -289,35 +292,10 @@ def fnv1a(text: str) -> int:
     return value
 
 
-def english_gains(pairs: list[tuple[str, str, int]], entries: list[tuple[str, int]]) -> dict[str, int]:
-    """ln P(word | previous) - ln P(word) in thousandths, keyed by `previous word`; keyed by
-    `previous ` the gain of every word never seen after it."""
-    counts: Counter[str] = Counter()
-    for text, count in entries:
-        counts[text.lower()] += count
-    total = sum(counts.values())
-    pairs = [pair for pair in pairs if pair[0] in counts and pair[1] in counts]
-    pair_totals: Counter[str] = Counter()
-    for previous, _, count in pairs:
-        pair_totals[previous] += count
-
-    def smoothing(previous: str) -> float:
-        return GAIN_FLOOR + (1 - GAIN_FLOOR) * GAIN_COUNT / (pair_totals[previous] + GAIN_COUNT)
-
-    def thousandths(gain: float) -> int:
-        return round(1000 * min(max(gain, GAIN_RANGE[0]), GAIN_RANGE[1]))
-
-    gains = {f"{previous} ": thousandths(math.log(smoothing(previous))) for previous in pair_totals}
-    for previous, word, count in pairs:
-        share = counts[word] / total
-        weight = smoothing(previous)
-        after = (1 - weight) * count / pair_totals[previous] + weight * share
-        gains[f"{previous} {word}"] = thousandths(math.log(after / share))
-    return gains
-
-
 def write_gains(path: Path, gains: dict[str, int]) -> None:
-    """The format `engine/touch/src/english.rs` reads: ascending key hashes, then the gains."""
+    """`TKBG`, the version and the number of keys (u32), the FNV-1a hashes of the keys in
+    ascending order (u32), their gains (i16); little-endian. Of two keys with one hash the gain
+    further from 0 stays."""
     hashed: dict[int, int] = {}
     for key, gain in gains.items():
         slot = fnv1a(key)
@@ -326,14 +304,66 @@ def write_gains(path: Path, gains: dict[str, int]) -> None:
     keys = sorted(hashed)
     path.write_bytes(
         b"TKBG"
-        + struct.pack("<II", 1, len(keys))
-        + struct.pack(f"<{len(keys)}I", *keys)
+        + struct.pack(f"<II{len(keys)}I", 1, len(keys), *keys)
         + struct.pack(f"<{len(keys)}h", *(hashed[key] for key in keys))
     )
     print(
-        f"Wrote {path.relative_to(ROOT)}: {len(keys)} gains, {len(gains) - len(keys)} hash collisions, "
-        f"{path.stat().st_size} bytes"
+        f"Wrote {path.relative_to(ROOT)}: {len(keys)} gains, "
+        f"{len(gains) - len(keys)} hash collisions, {path.stat().st_size} bytes"
     )
+
+
+def next_words_by_hand() -> tuple[dict[str, list[str]], dict[str, set[str]]]:
+    """english_next_words_by_hand.txt: the next words it gives, by word, and those that are not
+    offered after a word (lower case) or after any (`*`)."""
+    given: dict[str, list[str]] = {}
+    refused: dict[str, set[str]] = {"*": set()}
+    for line in NEXT_WORDS_BY_HAND.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            first, *nexts = line.split()
+            if nexts[0] == "-":
+                refused.setdefault(first.lower(), set()).update(word.lower() for word in nexts[1:])
+            else:
+                given[first] = nexts
+    return given, refused
+
+
+def english_next_words(
+    pairs: list[tuple[str, str, float]],
+    words: list[tuple[str, int]],
+    sections: dict[str, dict[str, float]],
+) -> list[tuple[str, list[str]]]:
+    """The likeliest next words of each common word, all written as in `words` (`i` -> `I`);
+    equally likely ones by spelling. Of a word and its twin only the commoner one is offered, and
+    no person's name."""
+    counts = {text.lower(): count for text, count in words}
+    spelling = {text.lower(): text for text, _ in words}
+    given, refused = next_words_by_hand()
+    leaders = {word for word, count in counts.items() if count >= NEXT_WORDS_USES * COUNT_PER_USE}
+    leaders -= ADULT_PAGE_WORDS
+    rarer = {
+        twin if counts.get(word, 0) >= counts.get(twin, 0) else word
+        for word, twin in PAIR_TWINS.items()
+    }
+    people = {word.lower() for word in sections.get(PERSON_SECTION, ())}
+    followers = spelling.keys() - ADULT_PAGE_WORDS - rarer - people - refused["*"]
+    following: dict[str, list[tuple[float, str]]] = {}
+    for previous, word, count in pairs:
+        if previous in leaders and word in followers and word not in refused.get(previous, ()):
+            following.setdefault(spelling[previous], []).append((-count, spelling[word]))
+    entries = {
+        first: [word for _, word in sorted(ranked)[:NEXT_WORDS_PER_WORD]]
+        for first, ranked in following.items()
+    }
+    for title, nexts in SECTION_NEXT_WORDS.items():
+        entries |= {word: nexts for word in sections.get(title, ()) if word.lower() in leaders}
+    return sorted((entries | given).items())
+
+
+def write_next_words(path: Path, entries: list[tuple[str, list[str]]]) -> None:
+    body = "".join(f"{word}\t{' '.join(nexts)}\n" for word, nexts in entries)
+    path.write_text(NEXT_WORDS_HEADER + body, encoding="utf-8")
+    print(f"Wrote {path.relative_to(ROOT)}: {len(entries)} words, {path.stat().st_size} bytes")
 
 
 def bigrams_path(argv: list[str]) -> Path:
@@ -349,13 +379,16 @@ def main() -> int:
     bigrams = bigrams_path(sys.argv[1:])
     # A fresh checkout may have no folder yet: it can hold only these generated lists.
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    english = english_entries()
-    write_list(OUT_DIR / "swipe_words_english.txt", ENGLISH_HEADER, english)
-    words = [text for text, _ in english] + list(ENGLISH_ONE_LETTER_WORDS)
-    write_next_words(OUT_DIR / "english_next_words.txt", english_next_words(bigrams, words))
-    vocabulary = english_entries(limit=None)
-    write_list(OUT_DIR / "english_words.txt", ENGLISH_HEADER, vocabulary)
-    write_gains(OUT_DIR / "english_bigrams.bin", english_gains(english_pairs(bigrams), vocabulary))
+    source, sections = source_counts(), vocabulary()
+    words = english_words(source, sections)
+    write_list(OUT_DIR / "english_words.txt", ENGLISH_HEADER, words)
+    write_list(OUT_DIR / "swipe_words_english.txt", ENGLISH_HEADER, suggested(words))
+
+    coarse = sections[COARSE_SECTION].keys()
+    pairs = [pair for pair in english_pairs(bigrams) if coarse.isdisjoint(pair[:2])]
+    pairs = twin_pairs(typed_pairs(pairs, source, words), words)
+    write_gains(OUT_DIR / "english_bigrams.bin", english_gains(pairs, words))
+    write_next_words(OUT_DIR / "english_next_words.txt", english_next_words(pairs, words, sections))
     return 0
 
 

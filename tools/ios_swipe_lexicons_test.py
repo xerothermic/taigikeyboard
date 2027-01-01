@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Unit tests for ios/tools/build_swipe_lexicons.py (the iOS word lists)."""
+"""Unit tests for ios/tools/build_swipe_lexicons.py (the iOS keyboard's English word data)."""
 
 from __future__ import annotations
 
 import importlib.util
 import math
+import re
+import struct
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
@@ -20,6 +23,44 @@ lexicons = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = lexicons
 _SPEC.loader.exec_module(lexicons)
 
+# The sections of english_vocabulary.txt whose words may hold a capital, and why: a contraction of
+# `I` or a name with an apostrophe (`I'm`, `McDonald's`), or a word that is always a name.
+APOSTROPHE_SECTION = "Contractions, possessives and names with an apostrophe"
+CAPITAL_SECTIONS = (
+    "Days and months",
+    "Peoples, languages, faiths and their feasts",
+    "Places",
+    "Companies, products, works and clubs",
+    "Planets, stars and myths",
+    "Given names and surnames",
+    "I, titles, abbreviations and initials",
+)
+
+
+def build(directory: Path) -> dict[str, bytes]:
+    with (
+        mock.patch.object(lexicons, "OUT_DIR", directory),
+        mock.patch.object(lexicons, "ROOT", directory),
+        mock.patch.object(sys, "argv", ["build_swipe_lexicons.py"]),
+        mock.patch("builtins.print"),
+    ):
+        assert lexicons.main() == 0
+    return {path.name: path.read_bytes() for path in sorted(directory.iterdir())}
+
+
+def rows(data: bytes) -> list[list[str]]:
+    lines = data.decode("utf-8").splitlines()
+    return [line.split("\t") for line in lines if not line.startswith("#")]
+
+
+def read_gains(data: bytes) -> dict[int, int]:
+    """The gains by hash, read as the engine reads them (engine/touch/src/english.rs)."""
+    magic, version, count = struct.unpack_from("<4sII", data)
+    assert (magic, version, len(data)) == (b"TKBG", 1, 12 + 6 * count)
+    keys = struct.unpack_from(f"<{count}I", data, 12)
+    assert all(a < b for a, b in zip(keys, keys[1:]))
+    return dict(zip(keys, struct.unpack_from(f"<{count}h", data, 12 + 4 * count)))
+
 
 class WordTests(unittest.TestCase):
     def test_stops_count_a_doubled_letter_once(self) -> None:
@@ -27,72 +68,302 @@ class WordTests(unittest.TestCase):
         self.assertEqual(lexicons.stops("hello"), 4)
         self.assertEqual(lexicons.stops("a"), 1)
 
-
-class RepositoryListTests(unittest.TestCase):
-    """The lists as built from the sources in the repository."""
-
-    def test_english_entries_hold_capitals_contractions_and_chat_words(self) -> None:
-        entries = lexicons.english_entries()
-        words = [text for text, _ in entries]
-        self.assertEqual(len(words), len(set(words)))
-        counts = [count for _, count in entries]
-        self.assertEqual(counts, sorted(counts, reverse=True))
-        expected = (
-            lexicons.ENGLISH_TOP_N
-            + len(lexicons.ENGLISH_CONTRACTIONS_MILLIONS)
-            + len(lexicons.ENGLISH_CHAT_WORDS_MILLIONS)
+    def test_rated_words_take_their_rate_and_the_others_their_source_count(self) -> None:
+        source = {"monday": 9_000_000, "the": 50, "zig": 1_000, "zag": 1_000}
+        sections = {"Days": {"Monday": 2}, "Words": {"the": 30_000, "ok": 0.5}}
+        self.assertEqual(
+            lexicons.english_words(source, sections),
+            [
+                ("the", 9_000_000_000),
+                ("Monday", 600_000),
+                ("ok", 150_000),
+                ("zag", 300),
+                ("zig", 300),
+            ],
         )
-        self.assertEqual(len(words), expected)
-        listed = set(words)
-        for word in ("the", "Monday", "English", "don't", "it's", "ok"):
-            self.assertIn(word, listed)
-        self.assertNotIn("monday", listed)
-        # A swipe needs two keys: one-stop words are left to taps.
-        self.assertFalse([word for word in words if lexicons.stops(word.replace("'", "").lower()) < 2])
 
-    def test_english_next_words_hold_listed_words_likeliest_first(self) -> None:
-        nexts = dict(lexicons.english_next_words(lexicons.BIGRAMS, ["of", "the", "course", "I", "am"]))
-        self.assertEqual(nexts["of"][:2], ["the", "course"])
-        self.assertIn("am", nexts["I"], "`i` is written as the list spells it")
-        for followers in nexts.values():
-            self.assertLessEqual(len(followers), lexicons.NEXT_WORDS_PER_WORD)
+    def test_suggested_words_are_common_and_take_two_keys(self) -> None:
+        enough = lexicons.SUGGESTED_USES * lexicons.COUNT_PER_USE
+        words = [("I", 9 * enough), ("T-shirt", enough), ("I'm", enough), ("rare", enough - 1)]
+        self.assertEqual(lexicons.suggested(words), [("I'm", enough)])
 
-    def test_english_next_words_reject_another_dictionary(self) -> None:
+    def test_vocabulary_holds_a_word_once_whatever_its_case(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "bigrams.txt"
-            path.write_text("of the 1\n", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                lexicons.english_next_words(path, ["of", "the"])
+            path = Path(tmp) / "vocabulary.txt"
+            with mock.patch.object(lexicons, "VOCABULARY", path):
+                path.write_text("# note\n\n## Names\n20 Ann\n0.5 Bo\n\n## Words\n900 will\n")
+                self.assertEqual(
+                    lexicons.vocabulary(), {"Names": {"Ann": 20, "Bo": 0.5}, "Words": {"will": 900}}
+                )
+                path.write_text("## Names\n20 Ann Will\n\n## Words\n900 will\n")
+                with self.assertRaisesRegex(ValueError, "'will' twice"):
+                    lexicons.vocabulary()
 
-    def test_english_gains_weigh_a_word_by_the_one_before_it(self) -> None:
-        entries = [("of", 50), ("course", 10), ("the", 40)]
+    def test_a_source_must_match_its_hash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "source.txt"
+            path.write_text("of the 1\n")
+            with self.assertRaisesRegex(ValueError, lexicons.BIGRAMS_SHA256):
+                lexicons.english_pairs(path)
+            with (
+                mock.patch.object(lexicons, "ENGLISH", path),
+                self.assertRaisesRegex(ValueError, lexicons.ENGLISH_SHA256),
+            ):
+                lexicons.source_counts()
+
+
+class PairTests(unittest.TestCase):
+    def test_gains_weigh_a_word_by_the_one_before_it(self) -> None:
+        words = [("of", 50), ("course", 10), ("the", 40)]
         pairs = [("of", "course", 30_000_000), ("of", "the", 10_000_000), ("of", "nowhere", 9)]
-        gains = lexicons.english_gains(pairs, entries)
+        gains = lexicons.english_gains(pairs, words)
         self.assertEqual(sorted(gains), ["of ", "of course", "of the"])
         # 40 million pairs after `of`: the overall share weighs .3 + .7 * 2e7 / 6e7 = .5333.
         self.assertEqual(gains["of "], -629)
-        self.assertEqual(gains["of course"], round(1000 * math.log((0.466667 * 0.75 + 0.533333 * 0.1) / 0.1)))
-        self.assertEqual(gains["of the"], round(1000 * math.log((0.466667 * 0.25 + 0.533333 * 0.4) / 0.4)))
+        course = (0.466667 * 0.75 + 0.533333 * 0.1) / 0.1
+        the = (0.466667 * 0.25 + 0.533333 * 0.4) / 0.4
+        self.assertEqual(gains["of course"], round(1000 * math.log(course)))
+        self.assertEqual(gains["of the"], round(1000 * math.log(the)))
+
+    def test_gains_stay_in_range(self) -> None:
+        words = [("merry", 10**9), ("Christmas", 1)]
+        gains = lexicons.english_gains([("merry", "christmas", 10**12)], words)
+        self.assertEqual(gains["merry christmas"], 9000)
+
+    def test_typed_pairs_follow_the_counts_of_their_words(self) -> None:
+        # The web has `site` ten times as often as a phone, so also after `this`.
+        source = {"this": 1_000, "site": 1_000, "one": 1_000}
+        words = [("this", 300), ("one", 300), ("site", 30)]
+        pairs = [("this", "site", 500), ("this", "one", 100), ("this", "nowhere", 9)]
+        scaled = lexicons.typed_pairs(pairs, source, words)
+        self.assertEqual([pair[:2] for pair in scaled], [("this", "site"), ("this", "one")])
+        self.assertAlmostEqual(scaled[0][2], 50)
+        self.assertAlmostEqual(scaled[1][2], 100)
+
+    def test_twins_share_their_pairs(self) -> None:
+        words = [("the", 90), ("of", 90), ("color", 40), ("colour", 10)]
+        pairs = [("the", "colour", 100), ("colour", "of", 50), ("of", "the", 7)]
+        with mock.patch.object(lexicons, "PAIR_TWINS", {"color": "colour"}):
+            both = lexicons.twin_pairs(pairs, words)
+        self.assertEqual(
+            sorted(both),
+            [
+                ("color", "of", 200),
+                ("colour", "of", 50),
+                ("of", "the", 7),
+                ("the", "color", 400),
+                ("the", "colour", 100),
+            ],
+        )
 
     def test_fnv1a_vectors(self) -> None:
-        # From the reference at http://www.isthe.com/chongo/tech/comp/fnv/; the Rust reader tests the same.
+        # From the reference at http://www.isthe.com/chongo/tech/comp/fnv/; the Rust reader
+        # (engine/touch/src/english.rs) tests the same.
         self.assertEqual(lexicons.fnv1a(""), 0x811C9DC5)
         self.assertEqual(lexicons.fnv1a("a"), 0xE40C292C)
         self.assertEqual(lexicons.fnv1a("foobar"), 0xBF9CF968)
 
-    def test_main_is_deterministic(self) -> None:
-        def build(directory: str) -> dict[str, bytes]:
-            with mock.patch.object(lexicons, "OUT_DIR", Path(directory)), mock.patch.object(
-                lexicons, "ROOT", Path(directory)
-            ), mock.patch.object(sys, "argv", ["build_swipe_lexicons.py"]), mock.patch("builtins.print"):
-                self.assertEqual(lexicons.main(), 0)
-            return {path.name: path.read_bytes() for path in sorted(Path(directory).iterdir())}
+    def test_gains_are_written_by_ascending_hash(self) -> None:
+        gains = {"of ": -629, "of course": 1398, "of the": -108}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(lexicons, "ROOT", Path(tmp)),
+            mock.patch("builtins.print"),
+        ):
+            path = Path(tmp) / "gains.bin"
+            lexicons.write_gains(path, gains)
+            hashed = {lexicons.fnv1a(key): gain for key, gain in gains.items()}
+            self.assertEqual(read_gains(path.read_bytes()), hashed)
+            # Of two keys with one hash the gain further from 0 stays.
+            with mock.patch.object(lexicons, "fnv1a", len):
+                lexicons.write_gains(path, {"of ": -629, "the": 20, "a": 1, "I": -2})
+            self.assertEqual(read_gains(path.read_bytes()), {3: -629, 1: -2})
 
-        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
-            built = build(first)
-            self.assertEqual(built, build(second))
+    def next_words(
+        self,
+        by_hand: str,
+        pairs: list[tuple[str, str, float]],
+        words: list[tuple[str, int]],
+        sections: dict[str, dict[str, float]] | None = None,
+    ) -> dict[str, list[str]]:
+        """The next words where every count of 5 or more is common."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "by_hand.txt"
+            path.write_text(by_hand, encoding="utf-8")
+            with (
+                mock.patch.object(lexicons, "NEXT_WORDS_BY_HAND", path),
+                mock.patch.object(lexicons, "COUNT_PER_USE", 5),
+                mock.patch.object(lexicons, "NEXT_WORDS_USES", 1),
+            ):
+                return dict(lexicons.english_next_words(pairs, words, sections or {}))
+
+    def test_next_words_are_the_likeliest_in_the_spelling_of_the_list(self) -> None:
+        words = [("I", 9), ("am", 8), ("the", 6), ("color", 7), ("colour", 5), ("rare", 1)]
+        pairs = [("i", "the", 5), ("i", "am", 5), ("i", "rare", 7), ("i", "nowhere", 99)]
+        pairs += [("i", "colour", 30), ("i", "color", 20), ("the", "i", 1), ("rare", "i", 9)]
+        with mock.patch.object(lexicons, "PAIR_TWINS", {"color": "colour"}):
+            nexts = self.next_words("", pairs, words)
+        self.assertEqual(nexts, {"I": ["color", "rare", "am", "the"], "the": ["I"]})
+
+    def test_next_words_by_hand_replace_or_refuse_those_of_the_pairs(self) -> None:
+        words = [(word, 9) for word in ("I", "am", "the", "blow", "job", "up", "breaking", "teen")]
+        pairs = [("i", "the", 5), ("am", "the", 5), ("am", "breaking", 9), ("am", "teen", 9)]
+        pairs += [("blow", "job", 9), ("blow", "up", 2), ("teen", "up", 1)]
+        by_hand = "# note\n\n## Title\nI'm so not\nI am\nBlow - job\n* - breaking\n"
         self.assertEqual(
-            sorted(built),
+            self.next_words(by_hand, pairs, words),
+            {"I": ["am"], "I'm": ["so", "not"], "am": ["the"], "blow": ["up"]},
+        )
+
+    def test_next_words_after_a_name_are_not_those_of_the_famous(self) -> None:
+        words = [("Kate", 9), ("Bush", 9), ("Athens", 9), ("Austria", 1), ("the", 9), ("aunt", 9)]
+        pairs = [("kate", "bush", 9), ("athens", "austria", 9)]
+        pairs += [("aunt", "kate", 9), ("aunt", "the", 1)]
+        sections = {"Given names and surnames": {"Kate": 1}, "Places": {"Athens": 1, "Austria": 1}}
+        self.assertEqual(
+            self.next_words("", pairs, words, sections),
+            {
+                "Athens": lexicons.SECTION_NEXT_WORDS["Places"],
+                "Kate": lexicons.SECTION_NEXT_WORDS["Given names and surnames"],
+                "aunt": ["the"],
+            },
+        )
+
+
+class RepositoryListTests(unittest.TestCase):
+    """The files as built from the sources in the repository."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.sections = lexicons.vocabulary()
+        cls.source = lexicons.source_counts()
+        with tempfile.TemporaryDirectory() as directory:
+            cls.built = build(Path(directory))
+        cls.words = [(text, int(count)) for text, count in rows(cls.built["english_words.txt"])]
+        cls.counts = dict(cls.words)
+        cls.listed = {text.lower() for text in cls.counts}
+        cls.common = {text: int(n) for text, n in rows(cls.built["swipe_words_english.txt"])}
+        cls.next_words = {
+            first: nexts.split(" ") for first, nexts in rows(cls.built["english_next_words.txt"])
+        }
+
+    def test_a_word_list_is_sorted_and_holds_a_word_once(self) -> None:
+        for entries in (self.words, list(self.common.items())):
+            self.assertEqual(entries, sorted(entries, key=lambda entry: (-entry[1], entry[0])))
+            self.assertGreater(entries[-1][1], 0)
+            spellings = Counter(text.lower() for text, _ in entries)
+            self.assertEqual([text for text, times in spellings.items() if times > 1], [])
+        word = re.compile(r"'?[A-Za-z]+(['-][A-Za-z]+)*'?")
+        self.assertEqual([text for text in self.counts if not word.fullmatch(text)], [])
+
+    def test_the_source_is_complete(self) -> None:
+        text = lexicons.pinned_text(lexicons.ENGLISH, lexicons.ENGLISH_SHA256)
+        words = {line.split()[0] for line in text.splitlines()}
+        self.assertEqual(len(words), 82_834)
+        # `you'v` is a typing error of the source.
+        self.assertEqual(words - self.listed, {"you'v"})
+        # Web tokens are counted down, not left out: typed in full they are still words.
+        for word in ("com", "org", "vol", "var", "de", "al"):
+            counted = lexicons.SOURCE_SHARE * self.source[word]
+            self.assertLess(self.counts[word], counted / 20, word)
+
+    def test_a_capital_has_a_reason(self) -> None:
+        for title, words in self.sections.items():
+            for word in words:
+                if title in CAPITAL_SECTIONS:
+                    self.assertNotEqual(word, word.lower(), title)
+                elif title != APOSTROPHE_SECTION:
+                    self.assertEqual(word, word.lower(), title)
+        reasons = (*CAPITAL_SECTIONS, APOSTROPHE_SECTION)
+        justified = {word for title in reasons for word in self.sections[title]}
+        capitalized = {word for word in self.counts if word != word.lower()}
+        self.assertEqual(capitalized - justified, set())
+        names = "I Monday January English Taiwanese Taipei Hokkien London John iPhone YouTube"
+        self.assertEqual(set(names.split()) - capitalized, set())
+
+    def test_a_name_that_is_an_everyday_word_stays_lower_case(self) -> None:
+        words = (
+            "a may march august china polish turkey apple windows jersey mark jack bill brown rose "
+            "will grace hunter amber angel art ash bath buffalo chase cliff dawn dean drew faith "
+            "frank gene grant holly hope jade joy lily mobile nice olive pat penny ray reading rob "
+            "robin ruby sandy stone sue summer wade young"
+        )
+        self.assertEqual([word for word in words.split() if word not in self.counts], [])
+
+    def test_of_two_words_on_the_same_keys_the_one_typed_more_counts_more(self) -> None:
+        pairs = (
+            "it's>its let's>lets I'll>ill I'd>id can't>cant won't>wont we'd>wed she'd>shed "
+            "were>we're well>we'll hell>he'll shell>she'll of>if or>our to>too is>us in>on me>my "
+            "good>god see>set think>thing for>four you>tou"
+        )
+        for pair in pairs.split():
+            more, less = pair.split(">")
+            self.assertGreater(self.counts[more], self.counts.get(less, 0), pair)
+
+    def test_a_slip_to_correct_is_no_word(self) -> None:
+        slips = "dont im ive youre yall aint cmon alot everytime noone teh"
+        self.assertEqual(self.listed.intersection(slips.split()), set())
+
+    def test_the_common_words_are_the_head_of_the_whole_list(self) -> None:
+        self.assertEqual(self.common.items() - self.counts.items(), set())
+        words = "the Monday English don't it's I'm ok gonna mom favorite favourite covid emoji wifi"
+        self.assertEqual([word for word in words.split() if word not in self.common], [])
+
+    def test_a_twin_lends_its_pairs_to_a_word_without_any(self) -> None:
+        pairs = lexicons.english_pairs(lexicons.BIGRAMS)
+        self.assertEqual(len(pairs), 242_342)
+        paired = {word for pair in pairs for word in pair[:2]}
+        self.assertEqual(paired.intersection(lexicons.PAIR_TWINS), set())
+        self.assertEqual(set(lexicons.PAIR_TWINS.values()) - paired, set())
+        self.assertEqual(lexicons.PAIR_TWINS.keys() - self.listed, set())
+
+    def test_gains_hold_the_pairs_and_a_default_for_the_rest(self) -> None:
+        gains = read_gains(self.built["english_bigrams.bin"])
+        self.assertTrue(all(-3000 <= gain <= 9000 for gain in gains.values()))
+        for key in ("thank you", "of course", "my mom", "go to"):
+            self.assertGreater(gains[lexicons.fnv1a(key)], 1000, key)
+        self.assertLess(gains[lexicons.fnv1a("thank ")], 0)
+        self.assertNotIn(lexicons.fnv1a("thank thank"), gains)
+
+    def test_next_words_are_listed_and_harmless(self) -> None:
+        coarse = {word.lower() for word in self.sections[lexicons.COARSE_SECTION]}
+        unwanted = coarse | lexicons.ADULT_PAGE_WORDS
+        self.assertEqual(lexicons.ADULT_PAGE_WORDS - self.listed, set())
+        given, _ = lexicons.next_words_by_hand()
+        for first, nexts in self.next_words.items():
+            self.assertEqual({first, *nexts} - self.counts.keys(), set())
+            self.assertEqual(unwanted.intersection(word.lower() for word in nexts), set(), first)
+            self.assertTrue(first in given or first.lower() not in unwanted, first)
+            self.assertEqual(len(nexts), len(set(nexts)), first)
+            self.assertLessEqual(len(nexts), lexicons.NEXT_WORDS_PER_WORD, first)
+        self.assertEqual(self.next_words["thank"][0], "you")
+        self.assertEqual(self.next_words["happy"][0], "birthday")
+        self.assertIn("want", self.next_words["don't"])
+        self.assertIn("is", self.next_words["Taipei"])
+
+    def test_next_words_by_hand_name_a_word_once_and_only_words_of_the_list(self) -> None:
+        lines = lexicons.NEXT_WORDS_BY_HAND.read_text(encoding="utf-8").splitlines()
+        entries = [line.split() for line in lines if line and not line.startswith("#")]
+        given, refused = lexicons.next_words_by_hand()
+        self.assertEqual(len(given) + len(refused), len(entries), "a word is there twice")
+        named = {word for entry in entries for word in entry}
+        self.assertEqual(named - self.counts.keys(), {"*", "-"})
+
+    def test_sizes(self) -> None:
+        # The app carries the files; the suggestions go through the common words at every key.
+        sizes = {name: len(data) for name, data in self.built.items()}
+        self.assertLess(sizes["english_words.txt"], 1_500_000)
+        self.assertLess(sizes["english_bigrams.bin"], 1_700_000)
+        self.assertLess(sizes["english_next_words.txt"], 300_000)
+        self.assertLess(sizes["swipe_words_english.txt"], 250_000)
+        self.assertGreater(len(self.common), 10_000)
+        self.assertLess(len(self.common), 15_000)
+
+    def test_main_is_deterministic(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.built, build(Path(directory)))
+        self.assertEqual(
+            sorted(self.built),
             [
                 "english_bigrams.bin",
                 "english_next_words.txt",
@@ -100,9 +371,9 @@ class RepositoryListTests(unittest.TestCase):
                 "swipe_words_english.txt",
             ],
         )
-        for name, data in built.items():
-            start = b"TKBG" if name.endswith(".bin") else b"# Generated by ios/tools/build_swipe_lexicons.py"
-            self.assertTrue(data.startswith(start), name)
+        for name, data in self.built.items():
+            generated = b"# Generated by ios/tools/build_swipe_lexicons.py"
+            self.assertTrue(data.startswith(b"TKBG" if name.endswith(".bin") else generated), name)
 
 
 if __name__ == "__main__":

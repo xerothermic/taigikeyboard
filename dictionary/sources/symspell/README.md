@@ -16,7 +16,10 @@ counted on text split at apostrophes:
   pair of English words, 242,342 lines (the number in its name is not theirs).
 
 `ios/tools/build_swipe_lexicons.py` (`make ios-lexicons`) makes the iOS
-keyboard's English word data out of them at build time.
+keyboard's English word data out of them at build time, after checking their
+SHA-256: the words its engine reads swipes and taps with, the corrections and
+the next-word suggestions. What the word list lacks or counts badly for a phone
+is corrected in `ios/tools/english_vocabulary.txt`, never here.
 
 - **Upstream**: <https://github.com/wolfgarbe/SymSpell>, folder `SymSpell/` on
   `master`
@@ -33,4 +36,5 @@ Android's `android/app/src/main/assets/english_freq.txt` is the head of the same
 word list, 30,000 words, made by `android/tools/build_english_freq.py`.
 
 To refresh: download a file again and compare its SHA-256; when it changed,
-update the values above together with those in `build_swipe_lexicons.py`.
+update the values above together with `ENGLISH_SHA256` or `BIGRAMS_SHA256` in
+`build_swipe_lexicons.py`.

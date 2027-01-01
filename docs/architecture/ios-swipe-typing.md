@@ -62,9 +62,21 @@ All in `ios/Sources/TaigiKeyboard/Input/SwipeTyping/`, a synchronized group of t
 | File | From | Committed |
 | --- | --- | --- |
 | `swipe_network.kvsw` | KeyVox's swipe encoder (MIT, `THIRD_PARTY_LICENSES.md`) | yes, with its licence beside it |
-| `english_words.txt`, `english_bigrams.bin` | SymSpell's English lists (MIT), by `ios/tools/build_swipe_lexicons.py`, which adds what they lack: contractions, chat words and capitals, with estimated counts | no: `make ios-lexicons` |
+| `english_words.txt`, `english_bigrams.bin` | SymSpell's English words and word pairs (MIT), by `ios/tools/build_swipe_lexicons.py` (below) | no: `make ios-lexicons` |
+| `swipe_words_english.txt`, `english_next_words.txt` | The same: the common words and their likeliest next words, for the English strip (`EnglishWordFrequencies`, `EnglishNextWords`) | no: `make ios-lexicons` |
 
 The Taigi words are those of the bundled dictionary under the user's dictionary switches. `make ios-libs` runs `make ios-lexicons` first; the script is deterministic and needs no network (`tools/ios_swipe_lexicons_test.py`).
+
+### English word data
+
+SymSpell's lists were counted on books and web pages from before smartphones, in lower case and split at apostrophes. The script corrects that for a phone:
+
+- **Words.** `ios/tools/english_vocabulary.txt` holds some 25,000 words with the rate each is typed at, as the keyboard writes them: contractions, chat words, American spellings and newer words, which the source lacks; names, with their capital; and the words the source counts badly. Every other word of the source keeps its count, scaled. The rates are estimates from general knowledge: what counts is the order among words on the same path. Web tokens and rare abbreviations (`com`, `org`, `al`) are rated down, not taken out: typed or swiped clearly they are still words.
+- **Capitals.** A word is listed with a capital only when it is always written so. `may`, `mark` or `apple` is an everyday word as well, and stays in lower case.
+- **Word pairs.** What the word before adds to a word (`english_gains`) comes from SymSpell's pairs, each scaled as the counts of its two words were: a word the web has ten times too often is there ten times too often after every word. A word without pairs takes those of its twin (`color` of `colour`, `mom` of `mother`; `PAIR_TWINS`). Coarse words take part in no pair.
+- **Next words.** The likeliest of these pairs. `ios/tools/english_next_words_by_hand.txt` gives those after a contraction and after the commonest words, and lists the pairs of adult pages and shops that are not offered; after a person or a place the same few words follow (`SECTION_NEXT_WORDS`).
+
+To add a word, or to have one win over another, edit `english_vocabulary.txt`, never a count in the script or the source.
 
 ## Known limits
 

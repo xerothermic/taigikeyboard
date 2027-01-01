@@ -55,22 +55,22 @@ Simulated typing (the word pairs of typed sentences, where fingers really come d
 
 | | Typed right | With this reader | With the corrections before it (edit distance, until 2027-01) |
 |---|---|---|---|
-| Ordinary typing | 59 | 96 | 81 |
-| Sloppy typing (spread × 1.3) | 43 | 92 | 70 |
-| Common misspellings | 0 | 85 | 34 |
+| Ordinary typing | 59 | 97 | 81 |
+| Sloppy typing (spread × 1.3) | 43 | 93 | 70 |
+| Common misspellings | 0 | 80 | 34 |
 
-About 1 ms a word, 5–7 ms for letters that are no word, on one core of a server.
+About 1 ms a word, 7–14 ms for letters that are no word, on one core of a server.
 
 ## Words
 
 | Mode | Words | Word before |
 |---|---|---|
-| English | `english_words.txt` (the words of SymSpell's list with capitals and contractions; `text<TAB>count`) and the user's own (`SetOwnWords`) | `previous_word` of the request, by `english_bigrams.bin` |
+| English | `english_words.txt` (86,000 words: SymSpell's list, with the words, capitals and counts of a phone; `text<TAB>count`) and the user's own (`SetOwnWords`) | `previous_word` of the request, by `english_bigrams.bin` |
 | TL / POJ | `lexicon::for_each_reading`: every toneless reading of the words a sentence may use under the user's dictionary switches (the switched-on dictionaries and `SENTENCE_SOURCES`), and every syllable | `composing::Engine::preceding`: the last pending word, else the last nailed or committed one; `lexicon::gains_after` by the walker's bigram |
 
 A reading's probability is that of all its words together. An open previous reading counts as the words it may be, by their share. A hyphen at the end of the pending text means the swipe goes on with that word: no word before.
 
-`english_bigrams.bin` — little-endian: `TKBG`, version `1` u32, count u32, `count` ascending u32 keys, `count` i16 gains in thousandths of a nat. A pair's key is FNV-1a-32 of `previous next` in lower case; the key of `previous ` holds the gain of every word never seen after it. `ios/tools/build_swipe_lexicons.py` writes both English files.
+`english_bigrams.bin` — little-endian: `TKBG`, version `1` u32, count u32, `count` ascending u32 keys, `count` i16 gains in thousandths of a nat. A pair's key is FNV-1a-32 of `previous next` in lower case; the key of `previous ` holds the gain of every word never seen after it. `ios/tools/build_swipe_lexicons.py` writes both English files (`../architecture/ios-swipe-typing.md` § English word data).
 
 ## The network
 
@@ -84,10 +84,10 @@ Share of recorded English swipes whose word comes first / among the first four, 
 
 | Swipes | This decoder | Template matching (`SwipeDecoder`, until 2027-01) |
 |---|---|---|
-| How We Swipe, sentences people typed, 3,642 | 93.6 / 96.8 % | 80.4 / 89.3 % |
-| How We Swipe, random sample of its words, 10,000 | 82.8 / 88.5 % | 70.8 / 80.1 % |
-| FUTO, 966 swipes of words in the list | 91.1 / 93.8 % | 73.5 / 81.7 % |
+| How We Swipe, sentences people typed, 3,642 | 93.7 / 97.1 % | 80.4 / 89.3 % |
+| How We Swipe, random sample of its words, 10,000 | 83.5 / 88.8 % | 70.8 / 80.1 % |
+| FUTO, 966 swipes | 90.8 / 94.3 % | 73.5 / 81.7 % |
 
-Seven in a hundred of the random sample's words are not in the list (company names, mostly) and cannot be found.
+Of the random sample's words 7.5 % are not in the list (company names, mostly), of FUTO's 5 %; those cannot be found.
 
 There are no recordings of Taigi swipes. On swipes put together from pieces of the English recordings the right reading comes first for 91.6 % (TL) and 92.2 % (POJ), and is among the first four for 99 %; template matching has 72 and 73 %. Real Taigi swipes will do worse than these.
