@@ -58,7 +58,7 @@ Simulated typing (the word pairs of typed sentences, where fingers really come d
 | | Typed right | With this reader | With the corrections before it (edit distance, until 2027-01) |
 |---|---|---|---|
 | Ordinary typing | 59 | 97 | 81 |
-| Sloppy typing (spread × 1.3) | 43 | 95 | 70 |
+| Sloppy typing (spread × 1.3) | 43 | 94 | 70 |
 | Common misspellings | 0 | 82 | 34 |
 
 `may_finish` changes these by less than one in 100. A space as soon as it writes the right word saves 18 % of the letters of ordinary typing.
