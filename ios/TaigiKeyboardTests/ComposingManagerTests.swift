@@ -135,6 +135,27 @@ final class ComposingManagerTests: XCTestCase {
         ])
     }
 
+    // MARK: - bumpGeneration
+
+    /// A field switch: the engine drops the composition with the next request, the mirror goes at once, so the
+    /// key that makes that request finds nothing composing. The new field gets none of the old one's text.
+    func testBumpGeneration_whenComposing_emptiesTheMirrorAtOnce() {
+        manager.startComposing(with: "tai")
+        spy.effects.removeAll()
+
+        // One more than `setUp` made, so the next test starts behind it.
+        Self.generationSeed += 1
+        manager.bumpGeneration()
+
+        XCTAssertFalse(manager.isComposing)
+        XCTAssertEqual(manager.rawInput, "")
+        XCTAssertEqual(manager.composingText, "")
+        XCTAssertEqual(spy.effects, [])
+
+        manager.appendCharacter("g")
+        XCTAssertEqual(manager.rawInput, "g")
+    }
+
     // MARK: - tpsKey
 
     func testTpsKey_fromIdle_startsComposing() {

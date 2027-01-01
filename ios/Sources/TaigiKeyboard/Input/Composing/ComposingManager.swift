@@ -91,9 +91,13 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
 
     /// Called by `KeyboardViewController` lifecycle hooks (per plan §4.2)
     /// when a NEW input context is detected. Subsequent bridge calls carry
-    /// the bumped generation; engine drops stale state silently.
+    /// the bumped generation; engine drops stale state silently. The mirror
+    /// goes at once, so the next key does not act on a composition the engine
+    /// will have dropped by then.
+    // CROSS-PLATFORM INVARIANT — mirrors Android `ComposingManager.bumpGeneration`.
     public func bumpGeneration() {
         currentGeneration &+= 1
+        apply(.noop)
     }
 
     // MARK: - Composing Operations
@@ -436,7 +440,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             rawInput = transition.rawInput
             lastEditMs = currentTimeMs()
         }
-        if !transition.effects.isEmpty, composingText != transition.displayText {
+        if !transition.effects.isEmpty || !transition.isComposing, composingText != transition.displayText {
             composingText = transition.displayText
         }
 
