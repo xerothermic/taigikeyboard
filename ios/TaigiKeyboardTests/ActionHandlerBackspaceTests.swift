@@ -194,6 +194,15 @@ final class ActionHandlerBackspaceTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "hel")
     }
 
+    /// The touch goes with the keyboard, and KeyboardKit does not report it: the key repeats on.
+    func testBackspaceHold_keyboardGone_deletesNothing() {
+        startEnglish(with: "hello world")
+        press(.backspace)
+        controller.viewWillDisappear(false)
+        hold(.backspace, since: time, until: time + 3)
+        XCTAssertEqual(proxy.fullDocument, "hello worl")
+    }
+
     /// The English strip follows the text once the key is let go.
     func testBackspaceHold_lift_refreshesTheEnglishStrip() {
         startEnglish(with: "hello there")

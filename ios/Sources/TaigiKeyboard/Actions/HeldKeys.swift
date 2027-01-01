@@ -45,9 +45,9 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         var lastHeard: TimeInterval
     }
 
-    /// A key silent for longer than this may have no finger on it any more, in seconds: KeyboardKit
-    /// says nothing when the system cancels a touch, and reports one that stays down after half a
-    /// second (the long press) and then ten times a second.
+    /// A key is taken for held only for this long, in seconds, after its touch-down, its long press (half a
+    /// second later) or a move of its finger. KeyboardKit does not report a touch that the system cancels,
+    /// and goes on repeating the key as if it were held (9.9, its last open-source version).
     static var silenceLimit: TimeInterval {
         0.7
     }
@@ -88,7 +88,7 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         return overtaken
     }
 
-    /// KeyboardKit reported `key` as still down: a long press, a repeat.
+    /// The finger on `key` is still there: a long press, a move. Not a repeat (`silenceLimit`).
     mutating func hear(_ key: Key, at time: TimeInterval) {
         guard let index = keys.firstIndex(where: { $0.key == key }) else { return }
         keys[index].lastHeard = time

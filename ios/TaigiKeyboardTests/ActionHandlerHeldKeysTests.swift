@@ -170,6 +170,33 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "a b")
     }
 
+    // MARK: - Touches the system cancels
+
+    /// A swipe up from the space bar opens Control Center on an iPhone with a Home button. KeyboardKit does
+    /// not report that the touch is gone and goes on repeating the key: its text does not turn up in front of
+    /// what is typed afterwards.
+    func testHeldKeys_cancelledTouch_isNotWrittenForALaterKey() {
+        startEnglish(with: "hel")
+        for cancelled in [KeyboardAction.space, .character("b")] {
+            press(cancelled)
+            hold(cancelled, since: time, until: time + 2)
+            tap(.character("l"))
+        }
+        XCTAssertEqual(proxy.fullDocument, "helll")
+    }
+
+    /// A finger that moves is there, however long it has been down.
+    func testHeldKeys_fingerRestingOnAKey_isWrittenBeforeALaterKey() {
+        startEnglish()
+        press(.character("b"))
+        hold(.character("b"), since: time, until: time + 2)
+        drag(.character("b"), left: 1)
+        tap(.character("y"))
+        XCTAssertEqual(proxy.fullDocument, "by")
+        lift(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "by")
+    }
+
     // MARK: - Long press
 
     func testHeldKeys_openCallout_leavesItsKeyAlone() {

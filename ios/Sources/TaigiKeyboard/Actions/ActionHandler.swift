@@ -453,9 +453,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
             longPressedKey = action
             heldKeys.hear(action, at: uptime())
             super.handle(gesture, on: action)
-        case .repeatPress:
-            heldKeys.hear(action, at: uptime())
-            super.handle(gesture, on: action)
         case .end:
             heldKeys.end(action)
             super.handle(gesture, on: action)
@@ -567,13 +564,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The finger that went down on `action`'s key at `startLocation` is at `currentLocation`. Only the way
     /// between the two counts, whatever coordinates they are in. KeyboardKit's last open-source version (9.9)
     /// reports it on every move, for every key. That 11.3.2, a binary, still does is to be verified on a device:
-    /// without it Backspace has no slide.
+    /// without it Backspace has no slide, and a letter held for long types on its lift.
     override public func handleDrag(
         on action: KeyboardAction,
         from startLocation: CGPoint,
         to currentLocation: CGPoint,
     ) {
         guard action == .backspace else {
+            heldKeys.hear(action, at: uptime())
             super.handleDrag(on: action, from: startLocation, to: currentLocation)
             return
         }
