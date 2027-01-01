@@ -561,7 +561,8 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
     }
 }
 
-private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
+/// A document in memory. `deleteBackward()` takes one user-perceived character, as a text view does.
+final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
     private var beforeMarked = ""
     private var markedText = ""
     private var markedCaretUTF16 = 0
@@ -611,8 +612,11 @@ private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
         return (String(markedText[..<idx]), String(markedText[idx...]))
     }
 
+    /// Set while the host is late: what it still reports before the caret.
+    var lateContextBeforeInput: String?
+
     var documentContextBeforeInput: String? {
-        markedText.isEmpty ? beforeMarked : beforeMarked + splitMarked().prefix
+        lateContextBeforeInput ?? (markedText.isEmpty ? beforeMarked : beforeMarked + splitMarked().prefix)
     }
 
     var documentContextAfterInput: String? {

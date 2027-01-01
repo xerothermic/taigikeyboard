@@ -29,5 +29,4 @@ keyboard_popup_hide_dismisses_preview_window  # real PopupWindow — device only
 keyboard_press_starts_only_on_down  # MotionEvent state machine
 keyboard_register_input_view_main_thread_setup  # InputMethodService lifecycle — androidTest only
 keyboard_body_layout_published_before_compose_mount  # Compose setContent ordering — androidTest only
-keypress_feedback_app_toggle_gate  # iOS feedback is KeyboardKit's (device); Android gate inline in KeyPressVibrator
 nextword_rescheduling_leaks_no_timer  # needs a timer hook (iOS) / RustEngineBridge seam (Android)

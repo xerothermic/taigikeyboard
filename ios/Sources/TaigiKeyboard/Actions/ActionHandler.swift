@@ -5,7 +5,8 @@ import UIKit
 /// TaigiKeyboard action handler — dispatches keyboard gestures to per-action handlers.
 ///
 /// **Action flow** (gesture → output):
-/// 1. `handle(_:on:)` — KeyboardKit entry point, filters gesture type
+/// 1. `handle(_:on:)` — KeyboardKit entry point: a key acts on its release, Backspace on touch-down
+///    and on repeats (`handleBackspace`)
 /// 2. `handleTaigiSpecificAction` — dispatches by action type
 /// 3. Per-action handlers (in extension files):
 ///    - `handleCharacterInput` → composing / direct output  (KeyActions)
@@ -75,6 +76,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Space-bar flick: KeyboardKit still tracks a flick as a press of the space bar, so the
     /// release it sends is held back while the touch may be a flick (`SpaceFlickController`).
     private var spaceFlickGate = SpaceFlickReleaseGate()
+
+    /// The Backspace key while a finger holds it (`ActionHandler+Backspace`).
+    var backspaceHold = BackspaceHold()
+
+    /// The clock key gestures are timed on; tests set their own.
+    var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
     /// English auto-correction: the service that answers what Space writes in place of a typo
     /// (`applyEnglishAutocorrection`). Set while the English service is the active one.
@@ -388,9 +395,17 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     // MARK: - KeyboardKit Override
 
-    // KeyboardKit gesture entry: spacebar drag-end first, then release / repeatPress are dispatched to the
-    // Taigi handler; anything unhandled falls through to super.
+    // KeyboardKit gesture entry: Backspace and the spacebar drag-end first, then a release is dispatched to
+    // the Taigi handler; anything unhandled falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
+        if action == .backspace {
+            handleBackspace(gesture)
+            return
+        }
+        if gesture == .press {
+            backspaceHold.interrupt()
+        }
+
         if action == .space, isSpacebarDragGestureEnding(gesture) {
             // A spacebar long-press moves the cursor instead of typing, so this gesture
             // must not emit a space — hand the teardown to KeyboardKit.
@@ -406,18 +421,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
 
         guard gesture == .release else {
-            if action == .backspace {
-                // Allow backspace repeat-press gesture
-                if gesture == .repeatPress {
-                    TraceContext.with(TraceId.next()) {
-                        logger.debug("[INPUT] fn=handle gesture=repeatPress action=\(String(describing: action))")
-                        performInputEvent { _ = handleBackspaceAction() }
-                        syncEnglishKeyboardCase()
-                    }
-                }
-                return
-            }
-
             super.handle(gesture, on: action)
             // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
             // finger, so a release on `ABC` may belong to `123`.
@@ -446,7 +449,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         super.tryTriggerFeedback(for: gesture, on: action.isGoodTaigiSwitch ? .keyboardType(.alphabetic) : action)
     }
 
-    /// One key release: the Taigi handler first, KeyboardKit for anything it leaves.
+    /// What a key does on its release (Backspace: on touch-down): the Taigi handler first,
+    /// KeyboardKit for anything it leaves.
     func performRelease(of action: KeyboardAction) {
         var handled = false
         // A key that writes moves the text on from the last swipe; the swipe paths set their
@@ -977,7 +981,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return ".!?".contains(end)
     }
 
+    /// An action with no touch of its own on a key, such as those of the GoodTaigi grid.
     override public func handle(_ action: KeyboardAction) {
+        if action == .backspace {
+            performRelease(of: action)
+            return
+        }
         handle(.release, on: action)
     }
 

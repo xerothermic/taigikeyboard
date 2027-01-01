@@ -480,7 +480,9 @@ extension ActionHandler {
 
     // MARK: - Backspace
 
-    func handleBackspaceAction() -> Bool {
+    /// One delete. `deletesWord`: a step of a Backspace held for long (`BackspaceHold`), which takes
+    /// a whole word from the document; a composition loses one character either way.
+    func handleBackspaceAction(deletesWord: Bool = false) -> Bool {
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 
@@ -493,14 +495,7 @@ extension ActionHandler {
         // English mode: take back the auto-correction just made, or delete directly
         if settings.inputMode == .english {
             if !revertEnglishAutocorrection() {
-                let proxy = controllerContext.textDocumentProxy
-                let textBeforeCaret = proxy.documentContextBeforeInput
-                // A selection is deleted whole and leaves the text before it as it was.
-                let deleteCount = (proxy.selectedText ?? "").isEmpty ? 1 : 0
-                hostText.deleteBackward()
-                if let textBeforeCaret {
-                    noteEnglishBackspaceEdit(EnglishBackspaceEdit(deleting: deleteCount, from: textBeforeCaret))
-                }
+                deleteInDocument(wholeWord: deletesWord)
             }
             let caseAfter = String(describing: keyboardContext.keyboardCase)
             logger.debug("[AUTOCAP][BACKSPACE] AFTER delete: \(caseAfter)")
@@ -511,7 +506,7 @@ extension ActionHandler {
         if composingManager.isComposing {
             composingManager.deleteBackward()
         } else {
-            hostText.deleteBackward()
+            deleteInDocument(wholeWord: deletesWord)
             handleBackspaceForNextWord()
         }
 
@@ -520,10 +515,29 @@ extension ActionHandler {
         return true
     }
 
+    /// Deletes the selection, else the character before the caret, or with `wholeWord` the word
+    /// there (`BackspaceWord`). A host that reports no text loses one character.
+    private func deleteInDocument(wholeWord: Bool) {
+        let proxy = controllerContext.textDocumentProxy
+        let textBeforeCaret = backspaceHold.textBeforeCaret(reported: proxy.documentContextBeforeInput)
+        // A selection is deleted whole and leaves the text before it as it was.
+        let hasSelection = !(proxy.selectedText ?? "").isEmpty
+        let wordLength = wholeWord && !hasSelection ? BackspaceWord.length(atEndOf: textBeforeCaret ?? "") : 0
+        let deleteCount = max(wordLength, 1)
+        for _ in 0 ..< deleteCount {
+            hostText.deleteBackward()
+        }
+        guard let textBeforeCaret else { return }
+        let edit = EnglishBackspaceEdit(deleting: hasSelection ? 0 : deleteCount, from: textBeforeCaret)
+        backspaceHold.noteDelete(before: edit.before, after: edit.after)
+        noteEnglishBackspaceEdit(edit)
+    }
+
     /// Re-predict NextWord after backspace based on last remaining character.
     /// Extracts context from text proxy, then delegates to NextWordController.
     private func handleBackspaceForNextWord() {
-        let textBeforeCursor = controllerContext.textDocumentProxy.documentContextBeforeInput ?? ""
+        let reported = controllerContext.textDocumentProxy.documentContextBeforeInput
+        let textBeforeCursor = backspaceHold.textBeforeCaret(reported: reported) ?? ""
         let trimmedText = textBeforeCursor.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if trimmedText.isEmpty {
