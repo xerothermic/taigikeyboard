@@ -1,154 +1,130 @@
-// Swipe typing: decides whether one touch is a tap or a swipe across the letter keys, and which
-// keys the swipe passed through. Pure value logic — no UIKit, no clock: the recogniser feeds it
-// key names, points and timestamps (`SwipeTypingRecognizer`).
+// Swipe typing: decides whether a touch is a tap or a swipe across the letter keys. Pure value
+// logic — no UIKit, no clock: the recogniser feeds it keys, points and timestamps
+// (`SwipeTypingRecognizer`).
 
-import CoreGraphics
 import Foundation
 
-/// Activation state machine of one touch.
+/// The newest touch on the keyboard: a tap until it proves a swipe.
 ///
-/// A touch may become a swipe only when it starts on a letter key while swiping is allowed (a
-/// Tâi-lô / Pe̍h-ōe-jī / English letter page, no panel open, no other finger down). It becomes one when the
-/// finger enters a second letter key, far enough from where it went down, before the long-press
-/// delay; after that delay the touch belongs to the long-press callout. A second finger cancels.
+/// A touch may become a swipe when it goes down on a letter key while swiping is allowed (a
+/// Tâi-lô / Pe̍h-ōe-jī / English letter page, no panel open). It is one as soon as the finger is on
+/// another letter key and far enough from where it went down (`requiredTravel(at:)`), however long
+/// it rested before. While a long-press callout is open the finger picks in it, and the touch
+/// stays the callout's.
 struct SwipeTypingTracker: Equatable {
     enum Phase: Equatable {
-        /// No touch is tracked.
+        /// No touch that may become a swipe, or may still become one.
         case idle
-        /// A touch went down on a letter key and may still turn out to be a tap or a long press.
+        /// A touch on a letter key that is a tap so far.
         case pending
-        /// The touch is a swipe: the start key must not be typed, callouts stay away.
+        /// The touch is a swipe: its start key is not typed, callouts stay away.
         case swiping
-        /// The touch is tracked no further (long press, second finger, cancelled by the system).
-        case cancelled
     }
 
-    /// What a move did to the phase.
-    enum Transition: Equatable {
-        case none
-        case becameSwipe
-        case cancelled
+    /// What a touch turned out to be.
+    enum Outcome: Equatable {
+        /// No swipe: the keyboard handles the touch as always.
+        case notSwiped
+        /// The finger brushed the next key and was gone: a hurried tap of the key it went down on,
+        /// which is named by its letter. KeyboardKit's release for it is swallowed like a swipe's.
+        case brushed(letter: String)
+        case swiped
     }
 
-    /// A touch still on its start key after this long is KeyboardKit's long press (callout); it
-    /// can no longer become a swipe. Deliberately shorter than KeyboardKit's own long-press delay
-    /// (0.5 s in the open-source 9.x `GestureButtonDefaults`; unverifiable in the binary 11.x), so
-    /// a swipe never starts once a callout may already be on screen.
-    static let longPressDelay: TimeInterval = 0.3
+    // All distances are in widths of the start key. Of 607 recorded swipes between two neighbouring
+    // keys one in fifty stays under 0.75 and one in a hundred is over within 72 ms; the middle one
+    // goes 1.45 in 257 ms (`docs/architecture/ios-swipe-typing.md` § Tap or swipe).
 
-    /// Share of the start key's width the finger must travel before a second key counts, so a tap
-    /// that rolls over a key edge stays a tap.
-    static let activationTravelFraction: CGFloat = 0.5
+    /// How far the finger goes before the touch is a swipe.
+    static let activationTravel: CGFloat = 0.75
+    /// The same the moment after a letter was typed by a tap: in fast typing a finger slides, and
+    /// nobody swipes that soon. It eases back to `activationTravel` over `typingInfluence` seconds.
+    static let activationTravelWhileTyping: CGFloat = 2
+    static let typingInfluence: TimeInterval = 0.4
+
+    /// A swipe no farther than this and over this soon, in seconds, was no swipe (`Outcome.brushed`).
+    static let brushTravel: CGFloat = 1.2
+    static let brushDuration: TimeInterval = 0.07
 
     private(set) var phase: Phase = .idle
-    /// The letter keys the swipe passed through, in order, consecutive repeats collapsed.
-    private(set) var keys: [String] = []
-
+    private var startLetter = ""
     private var startPoint: CGPoint = .zero
     private var startTime: TimeInterval = 0
-    private var activationTravel: CGFloat = 0
+    private var keyWidth: CGFloat = 1
+    private var farthestTravel: CGFloat = 0
+    /// When a tap last typed a letter.
+    private var lastLetterTime = -TimeInterval.infinity
 
-    /// A touch went down. `key` is the letter key under it (nil: any other key or no key),
-    /// `isAllowed` whether swiping may start at all right now, `startKeyWidth` the width of `key`.
-    /// Returns whether the touch is now tracked.
-    @discardableResult
-    mutating func begin(
-        key: String?,
-        isAllowed: Bool,
-        at point: CGPoint,
-        time: TimeInterval,
-        startKeyWidth: CGFloat,
-    ) -> Bool {
-        keys = []
-        guard isAllowed, let key else {
+    /// A finger went down on `key`, or on nothing a swipe starts from (nil). The touch before it is
+    /// forgotten: `end(at:)` says what it was.
+    mutating func begin(on key: SwipePath.Key?, at point: CGPoint, time: TimeInterval) {
+        phase = .idle
+        guard let key, key.frame.size.width > 0 else { return }
+        phase = .pending
+        startLetter = key.letter
+        startPoint = point
+        startTime = time
+        keyWidth = key.frame.size.width
+        farthestTravel = 0
+    }
+
+    /// The finger moved to `point`, where the letter key `letter` is (nil for none). Returns whether
+    /// the touch became a swipe by it.
+    mutating func move(to letter: String?, at point: CGPoint, time: TimeInterval, isCalloutOpen: Bool) -> Bool {
+        let (x, y) = (point.x - startPoint.x, point.y - startPoint.y)
+        let travel = (x * x + y * y).squareRoot() / keyWidth
+        farthestTravel = max(farthestTravel, travel)
+        guard phase == .pending else { return false }
+        guard !isCalloutOpen else {
             phase = .idle
             return false
         }
-        phase = .pending
-        keys = [key]
-        startPoint = point
-        startTime = time
-        activationTravel = startKeyWidth * Self.activationTravelFraction
+        guard let letter, letter != startLetter, travel >= requiredTravel(at: time) else { return false }
+        phase = .swiping
         return true
     }
 
-    /// The tracked touch moved; `key` is the letter key under it now (nil between or off keys).
-    mutating func move(key: String?, at point: CGPoint, time: TimeInterval) -> Transition {
+    /// The touch is over: its finger lifted, or another one went down.
+    mutating func end(at time: TimeInterval) -> Outcome {
+        defer { phase = .idle }
         switch phase {
-        case .idle, .cancelled:
-            return .none
+        case .idle:
+            return .notSwiped
         case .pending:
-            if time - startTime >= Self.longPressDelay {
-                phase = .cancelled
-                keys = []
-                return .cancelled
-            }
-            guard let key, key != keys.last else { return .none }
-            let travel = hypot(point.x - startPoint.x, point.y - startPoint.y)
-            guard travel >= activationTravel else { return .none }
-            phase = .swiping
-            keys.append(key)
-            return .becameSwipe
+            lastLetterTime = time
+            return .notSwiped
         case .swiping:
-            if let key, key != keys.last {
-                keys.append(key)
-            }
-            return .none
+            guard farthestTravel <= Self.brushTravel, time - startTime <= Self.brushDuration else { return .swiped }
+            lastLetterTime = time
+            return .brushed(letter: startLetter)
         }
     }
 
-    /// A second finger went down, or the system cancelled the touch. Returns whether a swipe was
-    /// under way (its start key must still not be typed).
-    @discardableResult
-    mutating func cancel() -> Bool {
-        let wasSwiping = phase == .swiping
-        phase = phase == .idle ? .idle : .cancelled
-        keys = []
-        return wasSwiping
+    /// The system took the touch, or the keyboard goes away.
+    mutating func cancel() {
+        phase = .idle
     }
 
-    /// The tracked touch lifted. Returns the keys of the swipe, or nil when the touch was a tap,
-    /// a long press or cancelled — then the keyboard handles it as always.
-    mutating func end() -> [String]? {
-        defer {
-            phase = .idle
-            keys = []
-        }
-        guard phase == .swiping else { return nil }
-        return Self.collapsingConsecutiveDuplicates(keys)
-    }
-
-    /// `["a", "a", "s", "a"]` → `["a", "s", "a"]`: a key the path stays on, or re-enters without
-    /// another key in between, counts once.
-    static func collapsingConsecutiveDuplicates(_ keys: [String]) -> [String] {
-        var result: [String] = []
-        for key in keys where key != result.last {
-            result.append(key)
-        }
-        return result
+    private func requiredTravel(at time: TimeInterval) -> CGFloat {
+        let share = max(0, 1 - (time - lastLetterTime) / Self.typingInfluence)
+        return Self.activationTravel + CGFloat(share) * (Self.activationTravelWhileTyping - Self.activationTravel)
     }
 }
 
-/// Which keys a swipe can pass through, and where they are.
+/// Which keys a swipe can pass through, and when one may start.
 enum SwipeTypingKeys {
-    /// The name of a swipeable key: one basic Latin letter, lower-cased; nil for every other key
-    /// (digits, punctuation, `o͘`, TPS symbols, function keys, the split keyboard's gap).
+    /// The letter of a swipeable key, in lower case: a basic Latin letter, or `o͘` of the
+    /// Pe̍h-ōe-jī layouts. Nil for every other key (digits, punctuation, TPS symbols, keys of more
+    /// than one letter, function keys, the split keyboard's gap).
     static func letter(forCharacter character: String) -> String? {
-        guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first else { return nil }
-        switch scalar.value {
-        case 0x61 ... 0x7A: return character
-        case 0x41 ... 0x5A: return character.lowercased()
-        default: return nil
+        let letter = character.lowercased()
+        if letter == "o\u{0358}" {
+            return letter
         }
-    }
-
-    /// The letter key containing `point`. Frames are the keys' touch areas, which tile a row, so
-    /// at most one contains a point (an edge shared by two keys goes to the first in key order).
-    static func key(at point: CGPoint, in frames: [String: CGRect]) -> String? {
-        frames
-            .filter { $0.value.contains(point) }
-            .min { $0.key < $1.key }?
-            .key
+        guard letter.unicodeScalars.count == 1, let scalar = letter.unicodeScalars.first,
+              ("a" ... "z").contains(scalar)
+        else { return nil }
+        return letter
     }
 
     /// Whether swiping may start: on a letter page whose keys are Latin letters (Taigi

@@ -131,10 +131,23 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     private struct SwipeTakeBack {
         let text: SwipedText
+        /// The word, as the engine read it.
+        let word: String
         /// Whether the space the swipe was written after was the keyboard's own: taking the
         /// swipe back leaves that space before the caret, armed as it was.
         let wasArmedBefore: Bool
+        /// The words taken back at this place before it was swiped.
+        let takenBackBefore: [String]
     }
+
+    /// Swipe typing: the swiped words Backspace has just taken back, one after the other at the
+    /// same place. Who swipes there again means another word (`RustEngineBridge.readSwipe`).
+    /// Event-scoped like the above.
+    private(set) var takenBackSwipes: [String] = []
+    private var takenBackSwipesAtEventStart: [String] = []
+
+    /// Swipe typing: ends the swipe under way, writing its word or not; nil while there is none.
+    private var endOpenSwipe: ((_ writes: Bool) -> Void)?
 
     /// Swipe typing: swallows a character release that no key claims (`HeldKeys`) while a touch is
     /// a swipe, which KeyboardKit still tracks as a press of its start key (`SwipeTypingController`).
@@ -168,6 +181,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         englishBackspaceEdit = nil
         swipeTakeBackAtEventStart = swipeTakeBack
         swipeTakeBack = nil
+        takenBackSwipesAtEventStart = takenBackSwipes
+        takenBackSwipes = []
         hostText.beginEvent()
         defer {
             if !composingManager.isComposing {
@@ -350,6 +365,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceWasOwnNbsp = false
         englishAutocorrection = nil
         swipeTakeBack = nil
+        takenBackSwipes = []
         hostText.cancelDeferredWrite()
         composingManager.disarmAutoSpace()
     }
@@ -452,6 +468,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// typed now: behind the click of a key that types on its release, ahead of anything a key does on press.
     private func handlePress(of action: KeyboardAction) {
         backspaceHold.interrupt()
+        if !heldKeys.isSwipeKeyMissing {
+            endOpenSwipe?(true)
+        }
         let isText = Self.isTextKey(action)
         let overtakenKeys = pressKey(action, isText: isText)
         if isText {
@@ -519,16 +538,22 @@ public class ActionHandler: StandardKeyboardActionHandler {
         )
     }
 
-    /// Backspace went down while another finger still holds a letter or a space. Returns whether it takes that
-    /// one back, which is not in the text yet: it is left out. To write and delete it in one event is no option:
-    /// a host may get the writes of one main-thread turn merged, text first (`HostTextWriter`).
+    /// Backspace went down while another finger still holds a letter or a space, or is swiping. Returns whether
+    /// it takes that one back, which is not in the text yet: it is left out. To write and delete it in one event
+    /// is no option: a host may get the writes of one main-thread turn merged, text first (`HostTextWriter`).
     func takeBackHeldKey() -> Bool {
         var overtakenKeys = pressKey(.backspace, isText: false)
-        let takenBack = overtakenKeys.popLast()
+        let takesBack: Bool
+        if let endOpenSwipe {
+            endOpenSwipe(false)
+            takesBack = true
+        } else {
+            takesBack = overtakenKeys.popLast() != nil
+        }
         for key in overtakenKeys {
             performRelease(of: key)
         }
-        return takenBack != nil
+        return takesBack
     }
 
     /// Whether `action` is a key whose release writes text at once: these type in the order they go down.
@@ -631,11 +656,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// The newest touch became a swipe across the letter keys: its start key types nothing
     /// (`HeldKeys`), and until `endSwipeTyping(_:)` no long-press callout opens
-    /// (`TaigiCallouts.isSwipeTypingActive`). A key another finger presses meanwhile types as always.
+    /// (`TaigiCallouts.isSwipeTypingActive`). A key another finger presses meanwhile ends the swipe
+    /// through `end`, which is told whether to have the word written, and then types as always.
     ///
     /// The start key's preview goes: it says what the key would type, and it lies over the keys the
     /// finger is on its way to. KeyboardKit shows a preview on touch-down only, so none comes back.
-    func beginSwipeTyping() {
+    func beginSwipeTyping(end: @escaping (_ writes: Bool) -> Void) {
+        endOpenSwipe = end
         swipeReleaseGate.begin()
         heldKeys.beginSwipe()
         TaigiCallouts.isSwipeTypingActive = true
@@ -645,22 +672,19 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// The swipe's finger lifted (or the swipe was abandoned, `.nothing`). Decoded words are
-    /// written by `writeSwipedWords`; where the word list is missing from the bundle the
-    /// letters of the keys passed are typed one by one, so the missing list shows.
-    func endSwipeTyping(_ result: SwipeTypingResult) {
+    /// The swipe is over (`SwipeTypingController`): its word is written, or what the end says.
+    func endSwipeTyping(_ end: SwipeTypingEnd) {
+        endOpenSwipe = nil
         swipeReleaseGate.end(at: uptime())
         heldKeys.endSwipe()
         TaigiCallouts.isSwipeTypingActive = false
-        switch result {
-        case .nothing:
+        switch end {
+        case .abandoned:
             break
-        case let .letters(letters):
-            for letter in letters {
-                performRelease(of: .character(letter))
-            }
-        case let .words(words):
-            writeSwipedWords(words)
+        case let .tap(letter):
+            performRelease(of: .character(letter))
+        case let .path(path):
+            writeSwipe(path)
         }
     }
 
@@ -669,13 +693,18 @@ public class ActionHandler: StandardKeyboardActionHandler {
         swipeReleaseGate.clearLateRelease()
     }
 
-    /// Remembers what the swipe that is ending wrote, for the Backspace that may come next.
-    /// Called inside the swipe's own event (English) or after its last one (Taigi).
+    /// Remembers what the swipe that is ending wrote for `word`, for the Backspace that may come
+    /// next. Called inside the swipe's own event.
     /// `keepsArmBefore`: the swipe wrote straight after the text that was there, so taking it
     /// back leaves that text's own space, if it had one, armed as it was.
-    func noteSwipedText(_ text: SwipedText?, keepsArmBefore: Bool) {
+    func noteSwipedText(_ text: SwipedText?, of word: String, keepsArmBefore: Bool) {
         swipeTakeBack = text.map { text in
-            SwipeTakeBack(text: text, wasArmedBefore: keepsArmBefore && wasEnglishAutoSpaceArmedAtEventStart)
+            SwipeTakeBack(
+                text: text,
+                word: word,
+                wasArmedBefore: keepsArmBefore && wasEnglishAutoSpaceArmedAtEventStart,
+                takenBackBefore: takenBackSwipesAtEventStart,
+            )
         }
     }
 
@@ -712,6 +741,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 composingManager.deleteBackward()
             }
         }
+        takenBackSwipes = swiped.takenBackBefore + [swiped.word]
         logger.debug("[SWIPE] backspace took the swiped text back")
         return true
     }

@@ -12,6 +12,8 @@ struct SwipeAlternatives: Equatable {
     static let infoKey = "swipeAlternative"
     /// The best word and up to this many more are kept.
     static let maxCount = 4
+    /// A reading less likely than this is not worth a place in the strip.
+    static let minimumProbability = 0.05
 
     /// The word the swipe wrote.
     let word: String
@@ -22,8 +24,16 @@ struct SwipeAlternatives: Equatable {
     /// that text is still there.
     let anchor: String
 
-    /// The alternatives of a swipe that decoded to `words`, best first; nil when it decoded to
-    /// one word only.
+    /// The words of a swipe's `readings`, likeliest first: the best, those likely enough to offer
+    /// next to it, and as many less likely ones as make up `minimumCount`.
+    static func words(of readings: [RustEngineBridge.SwipeReading], minimumCount: Int) -> [String] {
+        readings.prefix(1 + maxCount).enumerated()
+            .filter { index, reading in index < minimumCount || reading.probability >= minimumProbability }
+            .map { _, reading in reading.word }
+    }
+
+    /// The alternatives of a swipe that may mean `words`, best first; nil when that is one word
+    /// only.
     init?(words: [String], anchor: String) {
         guard let word = words.first, words.count > 1 else { return nil }
         self.init(word: word, alternatives: Array(words.dropFirst().prefix(Self.maxCount)), anchor: anchor)
@@ -38,6 +48,13 @@ struct SwipeAlternatives: Equatable {
     /// The alternatives to offer while the text is `current`; none once it has moved on.
     func alternatives(at current: String) -> [String] {
         current == anchor ? alternatives : []
+    }
+
+    /// Whether `word`, the one before the caret, is the swiped one still, on its own or joined to
+    /// what stood there (`known` in `well-known`).
+    func isEnd(of word: String) -> Bool {
+        guard word.hasSuffix(anchor) else { return false }
+        return word.dropLast(anchor.count).last.map { !$0.isLetter && !$0.isNumber } ?? true
     }
 
     /// The state after `pick` took the word's place and the text became `anchor`: the word is
@@ -137,6 +154,17 @@ enum SwipeTypingText {
     static func needsLeadingSpace(textBeforeCaret: String?) -> Bool {
         guard let last = textBeforeCaret?.last, !last.isWhitespace, !last.isEastAsian else { return false }
         return !"([{<\"'\u{201C}\u{2018}-/@#".contains(last)
+    }
+
+    /// The word a swipe written now comes after, which makes some words likelier than others; empty
+    /// where none does: at the start of a text, after a mark, and where the swiped word joins on to
+    /// the text before the caret (`well-`).
+    static func previousWord(textBeforeCaret: String?) -> String {
+        let fragment = EnglishWordEdit.fragment(before: textBeforeCaret ?? "")
+        let isApart = fragment.tail.isEmpty
+            ? needsLeadingSpace(textBeforeCaret: textBeforeCaret)
+            : EnglishWordEdit.takesNextWords(fragment)
+        return isApart ? fragment.word : ""
     }
 
     /// Whether a swiped word gets the keyboard's own space after it: not when the text after

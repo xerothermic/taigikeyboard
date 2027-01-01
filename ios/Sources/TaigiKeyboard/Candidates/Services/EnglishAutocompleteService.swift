@@ -14,6 +14,8 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
     private static let maxSuggestions = 3
+    /// The cells of the strip right after a swipe (`swipeStrip`).
+    private static let swipeCellCount = 4
     /// How many words the frequency list is asked for; the checker then drops its misspellings.
     private static let maxListedWords = 8
     /// How many two-word readings of a word typed without its space are offered.
@@ -102,9 +104,8 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         let word = fragment.word
         guard !word.isEmpty else { return [] }
 
-        let swiped = swipeAlternatives?.alternatives(at: word) ?? []
-        if !swiped.isEmpty {
-            return Self.swipeStrip(word: word, alternatives: swiped)
+        if let swiped = swipeAlternatives?.current, swiped.isEnd(of: word) {
+            return Self.swipeStrip(swiped, nextWords: nextWordSuggestions(after: fragment))
         }
 
         let lexicon = currentLexicon()
@@ -156,12 +157,16 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         }
         // Nothing to correct in a finished word (a known word never has anything:
         // `EnglishTypoModel.suggestions`): the strip offers the words likely to come next.
-        return Self.nextWordStrip(
+        return nextWordSuggestions(after: fragment)
+    }
+
+    private func nextWordSuggestions(after fragment: EnglishWordEdit.Fragment) -> [AutocompleteSuggestion] {
+        Self.nextWordStrip(
             after: fragment,
             isEnabled: isNextWordEnabled(),
             startsCapitalized: currentNextWordStartsCapitalized(),
             nextWords: .bundled,
-        ).map { Self.nextWordSuggestion($0, after: word) }
+        ).map { Self.nextWordSuggestion($0, after: fragment.word) }
     }
 
     /// The strip after a finished word and its space (`EnglishWordEdit.takesNextWords`): the
@@ -251,19 +256,24 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     /// The strip while a swiped word is still the one before the caret: the word itself first,
     /// so the strip shows which word was kept (the system keyboard does the same), then the
-    /// other words the swipe could have meant, in the decoder's order. Each cell names its
-    /// word under `SwipeAlternatives.infoKey`, so a tap replaces the swiped word
+    /// other words the swipe could have meant, likeliest first, and in the cells these leave the
+    /// next words (`nextWordStrip`): a swipe read with certainty leaves most of them. A cell of the
+    /// swipe names its word under `SwipeAlternatives.infoKey`, so a tap replaces the swiped word
     /// (`ActionHandler.pickEnglishSwipeAlternative`).
-    static func swipeStrip(word: String, alternatives: [String]) -> [AutocompleteSuggestion] {
-        let cells = [word] + alternatives.filter { $0 != word }.prefix(SwipeAlternatives.maxCount - 1)
-        return cells.map { cell in
+    static func swipeStrip(
+        _ swiped: SwipeAlternatives,
+        nextWords: [AutocompleteSuggestion],
+    ) -> [AutocompleteSuggestion] {
+        let words = ([swiped.word] + swiped.alternatives).prefix(swipeCellCount)
+        let others = nextWords.filter { !words.contains($0.text) }.prefix(swipeCellCount - words.count)
+        return words.map { word in
             AutocompleteSuggestion(
-                text: cell,
-                title: cell,
+                text: word,
+                title: word,
                 subtitle: nil,
-                additionalInfo: [SwipeAlternatives.infoKey: cell],
+                additionalInfo: [SwipeAlternatives.infoKey: word],
             )
-        }
+        } + others
     }
 
     private func currentLexicon() -> EnglishUserLexicon {

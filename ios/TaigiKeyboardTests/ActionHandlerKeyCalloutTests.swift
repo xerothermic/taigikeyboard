@@ -12,9 +12,9 @@ final class ActionHandlerKeyCalloutTests: KeyGestureTestCase {
         callouts.updateInputAction(.character("h"), in: GestureButtonGeometry())
         XCTAssertEqual(callouts.inputAction, .character("h"))
 
-        handler.beginSwipeTyping()
+        handler.beginSwipeTyping { _ in }
         XCTAssertNil(callouts.inputAction)
-        handler.endSwipeTyping(.nothing)
+        handler.endSwipeTyping(.abandoned)
     }
 
     func testLongPressCallout_touchBecomesSwipe_closesAndNoneOpens() {
@@ -32,10 +32,10 @@ final class ActionHandlerKeyCalloutTests: KeyGestureTestCase {
         )
         XCTAssertFalse(callouts.secondaryActions.isEmpty)
 
-        handler.beginSwipeTyping()
+        handler.beginSwipeTyping { _ in }
         XCTAssertTrue(callouts.secondaryActions.isEmpty)
         XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, true)
-        handler.endSwipeTyping(.nothing)
+        handler.endSwipeTyping(.abandoned)
         XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, false)
     }
 }

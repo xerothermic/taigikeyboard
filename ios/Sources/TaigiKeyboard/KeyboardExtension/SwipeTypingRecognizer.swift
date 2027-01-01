@@ -5,14 +5,13 @@
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// Receives the one touch a swipe may come from.
+/// Receives the touch a swipe may come from: always the newest one. Two thumbs take turns, so
+/// what an older finger still does after the next one went down is no part of any swipe.
 protocol SwipeTypingTouchObserver: AnyObject {
-    /// The only finger on the keyboard went down.
+    /// A finger went down. An older one still on the keyboard is reported no further.
     func swipeTouchBegan(_ touch: UITouch)
     /// It moved; `touches` are the coalesced samples in order.
     func swipeTouchMoved(_ touches: [UITouch])
-    /// Another finger went down while it is still on the keyboard.
-    func swipeTouchInterrupted()
     /// It lifted, or the system cancelled it.
     func swipeTouchFinished(_ touch: UITouch, cancelled: Bool)
 }
@@ -22,7 +21,7 @@ protocol SwipeTypingTouchObserver: AnyObject {
 final class SwipeTypingRecognizer: UIGestureRecognizer {
     weak var observer: SwipeTypingTouchObserver?
 
-    /// The first finger down while no other was; nil for every later finger of a multi-touch.
+    /// The newest finger; nil once it lifted, also while an older one is still down.
     private var trackedTouch: UITouch?
 
     override init(target: Any?, action: Selector?) {
@@ -32,12 +31,10 @@ final class SwipeTypingRecognizer: UIGestureRecognizer {
         delaysTouchesEnded = false
     }
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        if trackedTouch == nil, touches.count == 1, Self.activeTouchCount(in: event) == 1, let touch = touches.first {
+    override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
+        for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             trackedTouch = touch
             observer?.swipeTouchBegan(touch)
-        } else if trackedTouch != nil {
-            observer?.swipeTouchInterrupted()
         }
     }
 
@@ -74,14 +71,9 @@ final class SwipeTypingRecognizer: UIGestureRecognizer {
             trackedTouch = nil
             observer?.swipeTouchFinished(touch, cancelled: cancelled)
         }
-        if Self.activeTouchCount(in: event) == 0 {
+        let isAnyFingerDown = (event.allTouches ?? []).contains { $0.phase != .ended && $0.phase != .cancelled }
+        if !isAnyFingerDown {
             state = .failed
         }
-    }
-
-    /// Fingers still on the keyboard, the ones of the current callback included while they begin
-    /// or move, excluded once they end.
-    private static func activeTouchCount(in event: UIEvent) -> Int {
-        (event.allTouches ?? []).filter { $0.phase != .ended && $0.phase != .cancelled }.count
     }
 }

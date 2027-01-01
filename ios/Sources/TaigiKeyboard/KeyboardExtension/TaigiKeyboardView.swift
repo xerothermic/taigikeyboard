@@ -444,7 +444,7 @@ struct TaigiKeyboardView: View {
                     isSpaceBar: activeFlickSurface != nil && params.item.action == .space,
                 )
                 // Likewise, so the letter keys tile each row.
-                let swipeFrames = SwipeTypingKeyFrameReporter(
+                let swipeKey = SwipeTypingLetterKey(
                     letter: activeSwipeSurface == nil ? nil : Self.swipeLetter(for: params.item.action),
                 )
                 if areKeyRowsCovered {
@@ -462,11 +462,11 @@ struct TaigiKeyboardView: View {
                             .padding(params.item.edgeInsets),
                     )
                     .modifier(spaceBarFrame)
-                    .modifier(swipeFrames)
+                    .modifier(swipeKey)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
-                        .modifier(swipeFrames)
+                        .modifier(swipeKey)
                 }
             },
             collapsedView: { $0.view },
@@ -616,7 +616,7 @@ struct TaigiKeyboardView: View {
         }
     }
 
-    /// The letter a key contributes to a swipe; nil for every key that is not a basic Latin letter.
+    /// The letter a key contributes to a swipe; nil for every key that is none (`SwipeTypingKeys`).
     private static func swipeLetter(for action: KeyboardAction) -> String? {
         guard case let .character(character) = action else { return nil }
         return SwipeTypingKeys.letter(forCharacter: character)

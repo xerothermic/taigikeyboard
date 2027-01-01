@@ -1,28 +1,51 @@
-// ActionHandler extension: writes the words a swipe decoded to (`SwipeDecoder`) and swaps in
-// one of its alternatives from the candidate strip.
+// ActionHandler extension: has the engine read a swipe, writes the word it likely means and swaps
+// in one of its alternatives from the candidate strip.
 
 import Foundation
 import KeyboardKit
 import UIKit
 
 extension ActionHandler {
-    /// Writes the best word of a swipe and keeps the others as alternatives. `words` are
-    /// lower-case, best first, never empty when this is reached with a decoded swipe.
-    func writeSwipedWords(_ words: [String]) {
-        guard let best = words.first else { return }
-        if settings.inputMode == .english {
-            writeSwipedEnglishWords(words)
-        } else {
-            writeSwipedTaigiWord(best, alternatives: words)
+    /// Writes the word `path` likely means, given the word before it; nothing when it means none.
+    func writeSwipe(_ path: SwipePath) {
+        let isEnglish = settings.inputMode == .english
+        writeSwipedWords(RustEngineBridge.readSwipe(
+            path,
+            previousWord: isEnglish
+                ? SwipeTypingText.previousWord(
+                    textBeforeCaret: controllerContext.textDocumentProxy.documentContextBeforeInput,
+                )
+                : "",
+            takenBack: takenBackSwipes,
+            limit: 1 + SwipeAlternatives.maxCount,
+            nowMs: Int64(Date().timeIntervalSince1970 * 1000),
+            settings: settings,
+            generation: composingManager.currentGeneration,
+        ))
+    }
+
+    /// Writes the likeliest word of a swipe and keeps the others worth offering as alternatives.
+    /// `readings` are likeliest first.
+    func writeSwipedWords(_ readings: [RustEngineBridge.SwipeReading]) {
+        guard let best = readings.first else {
+            logger.debug("[SWIPE] no word")
+            return
         }
-        logger.debug("[SWIPE] wrote wordLength=\(best.count) wordCount=\(words.count)")
+        if settings.inputMode == .english {
+            // The strip has room for the next best word, however unlikely.
+            writeSwipedEnglishWord(best.word, words: SwipeAlternatives.words(of: readings, minimumCount: 2))
+        } else {
+            // Here it would push a Hanji candidate aside.
+            writeSwipedTaigiWord(best.word, words: SwipeAlternatives.words(of: readings, minimumCount: 1))
+        }
+        logger.debug("[SWIPE] wrote wordLength=\(best.word.count) readingCount=\(readings.count)")
     }
 
     /// Taigi: the word goes into the pre-edit under the keyboard's case as one event, which leaves
     /// the engine as typing its letters one by one would. The alternatives hold while the pre-edit
     /// stays as the swipe left it, and a Backspace pressed next takes the swiped letters out of it
     /// (`takeBackSwipedText`).
-    private func writeSwipedTaigiWord(_ best: String, alternatives words: [String]) {
+    private func writeSwipedTaigiWord(_ best: String, words: [String]) {
         let letters = SwipeTypingText.cased(best, as: keyboardContext.keyboardCase.asLetterCase)
         TraceContext.with(TraceId.next()) {
             performInputEvent {
@@ -39,6 +62,7 @@ extension ActionHandler {
                     composingManager.isComposing
                         ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
                         : nil,
+                    of: best,
                     keepsArmBefore: false,
                 )
             }
@@ -61,10 +85,9 @@ extension ActionHandler {
     /// spaces it. The alternatives hold while the word is still the one before the caret
     /// (`EnglishAutocompleteService`). A Backspace pressed next takes the word and the spaces
     /// written with it back (`takeBackSwipedText`).
-    private func writeSwipedEnglishWords(_ words: [String]) {
+    private func writeSwipedEnglishWord(_ word: String, words: [String]) {
         let letterCase = keyboardContext.keyboardCase.asLetterCase
-        let cased = words.map { SwipeTypingText.cased($0, as: letterCase) }
-        guard let best = cased.first else { return }
+        let best = SwipeTypingText.cased(word, as: letterCase)
         TraceContext.with(TraceId.next()) {
             performInputEvent {
                 let proxy = controllerContext.textDocumentProxy
@@ -79,13 +102,16 @@ extension ActionHandler {
                     over: 0,
                     appendsSpace: hasTrailingSpace,
                 )
-                noteSwipedText(.document(written), keepsArmBefore: !written.hasPrefix(" "))
+                noteSwipedText(.document(written), of: word, keepsArmBefore: !written.hasPrefix(" "))
             }
         }
         // Then the case follows the text.
         resetSingleShift()
         syncEnglishKeyboardCase()
-        swipeAlternatives.current = SwipeAlternatives(words: cased, anchor: best)
+        swipeAlternatives.current = SwipeAlternatives(
+            words: words.map { SwipeTypingText.cased($0, as: letterCase) },
+            anchor: best,
+        )
         keyboardController?.performAutocomplete()
     }
 

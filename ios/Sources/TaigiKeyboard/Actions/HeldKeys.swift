@@ -53,8 +53,8 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
     }
 
     private var keys: [Held] = []
-    /// A swipe is under way whose start key KeyboardKit has not reported yet.
-    private var isSwipeKeyMissing = false
+    /// A swipe is under way whose start key KeyboardKit has not reported yet: the next key is that one.
+    private(set) var isSwipeKeyMissing = false
 
     /// The keys still held whose text is typed already.
     var typedKeys: [Key] {

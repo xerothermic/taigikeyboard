@@ -262,12 +262,12 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
     func testHeldKeys_swipe_startKeyIsNotWritten() {
         startEnglish()
         press(.character("h"))
-        handler.beginSwipeTyping()
+        handler.beginSwipeTyping { _ in }
         press(.character("x"))
         XCTAssertEqual(proxy.fullDocument, "")
         lift(.character("x"))
         XCTAssertEqual(proxy.fullDocument, "x", "a second finger's letter is not the swipe's")
-        handler.endSwipeTyping(.nothing)
+        handler.endSwipeTyping(.abandoned)
         time += 1
         lift(.character("h"))
         XCTAssertEqual(proxy.fullDocument, "x")
@@ -278,8 +278,9 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         press(.character("I"))
         press(.character("h"))
         lift(.character("I"))
-        handler.beginSwipeTyping()
-        handler.endSwipeTyping(.words(["hello"]))
+        handler.beginSwipeTyping { _ in }
+        handler.endSwipeTyping(.abandoned)
+        handler.writeSwipedWords([RustEngineBridge.SwipeReading(word: "hello", probability: 1)])
         lift(.character("h"))
         XCTAssertEqual(proxy.fullDocument.lowercased(), "i hello ")
         tap(.backspace)

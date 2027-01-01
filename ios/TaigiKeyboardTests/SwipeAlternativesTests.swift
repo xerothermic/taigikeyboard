@@ -2,15 +2,32 @@ import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
-/// Pins what happens to the words of a decoded swipe: which are kept as alternatives and for
-/// how long (`SwipeAlternatives`), what a Backspace right after the swipe takes back
-/// (`SwipedText`), how an English word is written and swapped (`SwipeTypingText`), which word
-/// list an input mode swipes from (`SwipeLexiconStore.Kind`), and where the alternatives sit in
-/// the English and Taigi candidate strips.
-///
-/// The bundled-list tests read the lists `make ios-lexicons` generates (`docs/BUILDING.md` § 4).
+/// Pins what happens to the words a swipe may mean: which are kept as alternatives and for how
+/// long (`SwipeAlternatives`), what a Backspace right after the swipe takes back (`SwipedText`),
+/// how an English word is written and swapped (`SwipeTypingText`), and where the alternatives sit
+/// in the English and Taigi candidate strips.
 final class SwipeAlternativesTests: XCTestCase {
     // MARK: - SwipeAlternatives
+
+    private static func readings(_ words: KeyValuePairs<String, Double>) -> [RustEngineBridge.SwipeReading] {
+        words.map { RustEngineBridge.SwipeReading(word: $0.key, probability: $0.value) }
+    }
+
+    func testSwipeAlternatives_words_leavesOutTheUnlikely() {
+        let readings = Self.readings(["tai": 0.8, "tau": 0.15, "thai": 0.04, "ai": 0.01])
+
+        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 1), ["tai", "tau"])
+        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 3), ["tai", "tau", "thai"])
+    }
+
+    /// A swipe read with certainty: Taigi offers nothing else, English the runner-up.
+    func testSwipeAlternatives_words_ofASureSwipe() {
+        let readings = Self.readings(["hello": 0.99, "hells": 0.01])
+
+        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 1), ["hello"])
+        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 2), ["hello", "hells"])
+        XCTAssertEqual(SwipeAlternatives.words(of: [], minimumCount: 2), [])
+    }
 
     func testSwipeAlternatives_init_keepsTheWordAndTheNextBest() {
         let alternatives = SwipeAlternatives(words: ["tai", "tao", "thai"], anchor: "tai")
@@ -40,6 +57,17 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertEqual(alternatives?.alternatives(at: "guatai"), ["tao"])
         XCTAssertEqual(alternatives?.alternatives(at: "guatais"), [])
         XCTAssertEqual(alternatives?.alternatives(at: "tai"), [])
+    }
+
+    /// The word before the caret is the swiped one, or ends in it behind a hyphen it was joined to.
+    func testSwipeAlternatives_isEnd_ofTheWordBeforeTheCaret() {
+        let alternatives = SwipeAlternatives(words: ["known", "knows"], anchor: "known")
+
+        XCTAssertEqual(alternatives?.isEnd(of: "known"), true)
+        XCTAssertEqual(alternatives?.isEnd(of: "well-known"), true)
+        XCTAssertEqual(alternatives?.isEnd(of: "unknown"), false, "the tail of another word")
+        XCTAssertEqual(alternatives?.isEnd(of: "knowns"), false)
+        XCTAssertEqual(alternatives?.isEnd(of: ""), false)
     }
 
     func testSwipeAlternatives_picking_swapsTheWordAndThePick() {
@@ -75,25 +103,40 @@ final class SwipeAlternativesTests: XCTestCase {
 
     // MARK: - English strip
 
-    /// `the best` swiped: the strip leads with `best`, not with `breast` as if correcting it,
-    /// and keeps the cell count of a swipe's alternatives. Every cell names its word, so a tap
-    /// replaces the swiped word (`ActionHandler.pickEnglishSwipeAlternative`).
-    func testEnglishSwipeStrip_theSwipedWordLeadsItsAlternatives() {
-        let swipe = SwipeAlternatives(words: ["best", "breast", "beat", "beast", "vest"], anchor: "best")
-        let alternatives = swipe?.alternatives(at: "best") ?? []
+    private func englishStrip(_ words: [String], nextWords: [String] = []) throws -> [AutocompleteSuggestion] {
+        let swiped = try XCTUnwrap(SwipeAlternatives(words: words, anchor: words[0]))
+        return EnglishAutocompleteService.swipeStrip(
+            swiped,
+            nextWords: nextWords.map { EnglishAutocompleteService.nextWordSuggestion($0, after: words[0]) },
+        )
+    }
 
-        let strip = EnglishAutocompleteService.swipeStrip(word: "best", alternatives: alternatives)
+    /// `the best` swiped: the strip leads with `best`, not with `breast` as if correcting it.
+    /// Every cell names its word, so a tap replaces the swiped word
+    /// (`ActionHandler.pickEnglishSwipeAlternative`).
+    func testEnglishSwipeStrip_theSwipedWordLeadsItsAlternatives() throws {
+        let strip = try englishStrip(["best", "breast", "beat", "beast", "vest"], nextWords: ["of"])
 
         XCTAssertEqual(strip.map(\.text), ["best", "breast", "beat", "beast"])
-        XCTAssertEqual(strip.count, SwipeAlternatives.maxCount)
         XCTAssertEqual(strip.map { $0.additionalInfo[SwipeAlternatives.infoKey] }, ["best", "breast", "beat", "beast"])
     }
 
-    /// The word kept is never offered twice.
-    func testEnglishSwipeStrip_neverRepeatsTheWord() {
+    /// A swipe read with certainty has one alternative: the words likely to come next have room.
+    func testEnglishSwipeStrip_nextWordsFillTheFreeCells() throws {
+        let strip = try englishStrip(["good", "hood"], nextWords: ["morning", "luck", "for"])
+
+        XCTAssertEqual(strip.map(\.text), ["good", "hood", "morning", "luck"])
+        XCTAssertEqual(strip.map { $0.additionalInfo[SwipeAlternatives.infoKey] }, ["good", "hood", nil, nil])
         XCTAssertEqual(
-            EnglishAutocompleteService.swipeStrip(word: "beat", alternatives: ["best", "beat"]).map(\.text),
-            ["beat", "best"],
+            strip.map { $0.additionalInfo[EnglishWordEdit.previousWordInfoKey] }, [nil, nil, "good", "good"],
+        )
+    }
+
+    /// A word is never offered twice: the swipe's cell stays.
+    func testEnglishSwipeStrip_neverRepeatsAWord() throws {
+        XCTAssertEqual(
+            try englishStrip(["so", "do"], nextWords: ["do", "much", "so", "far"]).map(\.text),
+            ["so", "do", "much", "far"],
         )
     }
 
@@ -199,6 +242,19 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertTrue(SwipeTypingText.needsLeadingSpace(textBeforeCaret: "tâi"))
     }
 
+    /// The word before counts when the swiped one comes right after it, a space apart.
+    func testSwipeTypingText_previousWord() {
+        for (before, word) in [
+            ("say", "say"), ("say ", "say"), ("say\u{00A0}", "say"), ("I don't ", "don't"), ("(say ", "say"),
+        ] {
+            XCTAssertEqual(SwipeTypingText.previousWord(textBeforeCaret: before), word, before)
+        }
+        for before in ["", "say. ", "say, ", "say\n", "well-", "say (", "\u{201C}", "(say) ", "我", "@"] {
+            XCTAssertEqual(SwipeTypingText.previousWord(textBeforeCaret: before), "", before)
+        }
+        XCTAssertEqual(SwipeTypingText.previousWord(textBeforeCaret: nil), "")
+    }
+
     func testSwipeTypingText_needsTrailingSpace_atTheEndOfTheTextALineOrBeforeAWord() {
         XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: nil))
         XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: ""))
@@ -242,77 +298,6 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertNil(SwipeTypingText.swap(of: "world", textBeforeCaret: ""))
         XCTAssertNil(SwipeTypingText.swap(of: "world", textBeforeCaret: nil))
         XCTAssertNil(SwipeTypingText.swap(of: "", textBeforeCaret: "hello "))
-    }
-
-    // MARK: - SwipeLexiconStore
-
-    func testSwipeLexiconStoreKind_followsTheInputMode() {
-        XCTAssertEqual(SwipeLexiconStore.Kind(inputMode: .tl), .taigiTL)
-        XCTAssertEqual(SwipeLexiconStore.Kind(inputMode: .poj), .taigiPOJ)
-        XCTAssertEqual(SwipeLexiconStore.Kind(inputMode: .english), .english)
-        XCTAssertNil(SwipeLexiconStore.Kind(inputMode: .tps))
-    }
-
-    func testSwipeLexiconStore_missingList_isNil() {
-        let store = SwipeLexiconStore(bundle: Bundle(for: SwipeAlternativesTests.self))
-
-        XCTAssertNil(store.lexicon(for: .english))
-    }
-
-    /// The lists are resources of the app the tests are hosted in: a list that stops being
-    /// bundled would silently turn swipes back into the letters of the keys passed.
-    func testSwipeLexiconStore_readsEveryBundledList() {
-        let store = SwipeLexiconStore()
-
-        for kind in SwipeLexiconStore.Kind.allCases {
-            let lexicon = store.lexicon(for: kind)
-            XCTAssertNotNil(lexicon, kind.rawValue)
-            XCTAssertGreaterThan(lexicon?.count ?? 0, 5000, kind.rawValue)
-        }
-    }
-
-    /// The English list writes its contractions with the apostrophe and swipes them without
-    /// it; the source frequency list holds none, so a list built without them writes `dont`
-    /// as some other word and `its` for `it's`.
-    func testSwipeLexiconStore_englishListHoldsTheContractions() throws {
-        let lexicon = try XCTUnwrap(SwipeLexiconStore().lexicon(for: .english))
-        let words = Array(lexicon.wordsByFirstKey.joined())
-        let priors = Dictionary(words.map { ($0.text, $0.logPrior) }, uniquingKeysWith: { max($0, $1) })
-
-        for text in ["don't", "it's", "let's", "I'm", "I'll", "I'd", "I've", "you're", "can't", "won't",
-                     "isn't", "doesn't", "didn't", "that's", "what's", "they're", "we've", "we're", "we'll"]
-        {
-            XCTAssertNotNil(priors[text], text)
-        }
-        XCTAssertNil(priors["i'm"], "I is written as a capital")
-        XCTAssertEqual(words.first { $0.text == "don't" }?.keys, SwipeWord(text: "dont", logPrior: 0)?.keys)
-
-        // The word a swipe writes when two share their keys; the other is offered next to it.
-        let likelier = [("it's", "its"), ("let's", "lets"), ("I'll", "ill"), ("I'd", "id"), ("can't", "cant"),
-                        ("won't", "wont"), ("were", "we're"), ("well", "we'll"), ("hell", "he'll"),
-                        ("shell", "she'll")]
-        for (written, offered) in likelier {
-            let first = try XCTUnwrap(priors[written], written)
-            let second = try XCTUnwrap(priors[offered], offered)
-            XCTAssertGreaterThan(first, second, "\(written) over \(offered)")
-        }
-    }
-
-    /// A swipe writes a proper noun with its capital, mid-sentence too (the keyboard in lower
-    /// case); words that are also ordinary words stay in lower case.
-    func testSwipeLexiconStore_englishListWritesProperNounsWithACapital() throws {
-        let lexicon = try XCTUnwrap(SwipeLexiconStore().lexicon(for: .english))
-        let texts = Set(lexicon.wordsByFirstKey.joined().map(\.text))
-
-        for text in ["English", "Arizona", "Monday", "January", "America", "London", "John"] {
-            XCTAssertTrue(texts.contains(text), text)
-            XCTAssertFalse(texts.contains(text.lowercased()), text)
-            XCTAssertEqual(SwipeTypingText.cased(text, as: .lowercased), text)
-        }
-        for text in ["may", "march", "apple", "the"] {
-            XCTAssertTrue(texts.contains(text), text)
-        }
-        XCTAssertEqual(SwipeWord(text: "Arizona", logPrior: 0)?.keys, SwipeWord(text: "arizona", logPrior: 0)?.keys)
     }
 
     // MARK: - Taigi candidate strip

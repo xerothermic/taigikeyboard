@@ -1,64 +1,72 @@
 # iOS swipe typing — design
 
 > **Type**: Reference
-> **Keywords**: `swipe typing`, `gesture typing`, `SHARK2`, `SwipeDecoder`, `ios-lexicons`, `experimental`
+> **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `SwipeReadingData`, `ios-lexicons`, `experimental`
 > **Status**: Experimental, off by default (Settings: Swipe Typing). English is the more mature mode; Tâi-lô and Pe̍h-ōe-jī are alpha.
-> **Related**: ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), build-artifacts.md, ../BUILDING.md §4–5
+> **Related**: ../engine/touch.md (how the path is read), ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), ../BUILDING.md §4–5
 
 ---
 
 ## Summary
 
-- With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word its path matches best. TPS (Bopomofo keys) has no swipe.
-- With the setting off nothing is installed: no gesture recogniser, no trail view, no key-frame measuring.
-- The decoder is rule-based template matching (SHARK2, Kristensson & Zhai 2004). No model, no network, nothing leaves the device and no swipe is stored.
-- Word lists are generated at build time from sources already in the repository (`make ios-lexicons`) and are not committed.
+- With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
+- With the setting off nothing is installed or loaded: no gesture recogniser, no trail view, no key-frame measuring, no word data.
+- iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
 ## Capture
 
 | Piece | File | Role |
 | --- | --- | --- |
-| `SwipeTypingRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before |
-| `SwipeTypingSurface` | same | What the SwiftUI keyboard reports to UIKit: the frame of every letter key as drawn, and whether a panel is open |
-| `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: a touch that starts on a letter key becomes a swipe when it enters a second letter key, far enough from where it went down, before the long-press delay |
-| `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's, and a key another finger presses meanwhile types as always |
-| `SwipeTypingController` | `KeyboardExtension/` | Owns the recogniser and the trail, decodes on touch-up, hands the result to `ActionHandler.endSwipeTyping(_:)` |
+| `SwipeTypingRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before. It reports the newest finger |
+| `SwipeTypingSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, and whether a panel is open |
+| `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
+| `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
+| `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |
+| `SwipeTypingController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; hands the end of a swipe to `ActionHandler.endSwipeTyping(_:)` |
 | `SwipeTypingTrailView` | same | The line that follows the finger |
 
-Key frames are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom QWERTY layouts are decoded as drawn; there is no fixed QWERTY table. When a touch becomes a swipe its key preview goes (`ActionHandler.beginSwipeTyping()`), and while the swipe is open long-press callouts stay closed (`TaigiCallouts.isSwipeTypingActive`).
+Keys are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom layouts are read as drawn; there is no fixed QWERTY table. A letter the split keyboard draws in both halves is the one the finger came nearer to. `o͘` is a key of its own.
 
-## Decoding
+## Tap or swipe
 
-`SwipeLexicon` and `SwipeDecoder` (`Input/SwipeTyping/`, CoreGraphics value types only, no UIKit, no clock):
+Of 607 recorded English swipes between two neighbouring keys (How We Swipe) the finger goes 1.45 key widths in 257 ms at the median; two in a hundred stay under 0.75 key widths, one in a hundred is over within 72 ms. From these (`SwipeTypingTracker`):
 
-1. **Lexicon.** Each `SwipeWord` has its text, its key stops (letters `a`–`z`; a doubled letter is one stop; apostrophes and hyphens are skipped) and a log prior from its count. Words are grouped by first key.
-2. **Template.** A word's ideal path is the polyline through the centres of its keys on the frames measured at touch-down, resampled to a fixed number of evenly spaced points.
-3. **Pruning.** A word is dropped when its first key is not near where the finger went down, its last key not near where it lifted, or its polyline is much longer or shorter than the path.
-4. **Score.** Two channels over the resampled points: *location* (mean distance in key widths, the two ends weighted up) and *shape* (the same after both are centred and scaled). Cost = location term + shape term − weight × log prior; the lowest cost wins. A key the finger only grazes costs nothing.
-5. **Output.** The best few words, best first (`SwipeTypingResult.words`). A loaded list with no match writes nothing; a missing list types the letters of the keys passed, so a build without the lists shows.
+- A touch that went down on a letter key is a swipe as soon as the finger is on another letter key, 0.75 key widths or more from where it went down.
+- Right after a letter was tapped it has to go 2 key widths, easing back to 0.75 over 0.4 s: in fast typing fingers slide, and nobody swipes that soon.
+- A swipe that stayed within 1.2 key widths and was over in 70 ms was a hurried tap, and types its first key.
+- There is no time limit for the start. In one recorded swipe of twenty the finger takes more than 0.3 s over the first half key, and the long-press callout opens at 0.5 s only under a finger that has moved 10 points at most (`SwipeTypingLetterKey`, KeyboardKit's `longPressMaxDragDistance`). While a callout is open the finger picks in it, and the touch is no swipe.
+
+When a touch becomes a swipe its key preview goes, and until it ends no callout opens (`ActionHandler.beginSwipeTyping(end:)`, `TaigiCallouts.isSwipeTypingActive`).
+
+**Two fingers.** Thumbs take turns, so a swipe ends when another finger goes down, and its word is written before what that finger types; when that finger is on Backspace the swipe is dropped instead. Whether the recogniser or KeyboardKit hears of a finger first is not documented, so both ways lead to the same text (`SwipeTypingControllerTests`).
+
+## Reading
+
+`SwipeReadingData.load(for:)` has the engine load the network and the words of the input mode, off the main thread, whenever the settings are synced; once loaded that costs next to nothing. `ActionHandler.writeSwipe(_:)` sends the path with the word before it (`RustEngineBridge.readSwipe`) and gets up to five words with their probabilities:
+
+- English: the word before the caret, when only spaces part it from the swipe (`SwipeTypingText.previousWord`).
+- Taigi: the engine takes it from the pre-edit, or from the last word committed.
+- Words just taken back with Backspace go along, so that the same swipe drawn again writes the next likely word.
 
 ## Writing the word
 
-- **Taigi.** The best word's letters go into the pre-edit through the key-tap path (`ActionHandler.performRelease`), so the pre-edit, Shift and the engine's candidates behave as if it had been tapped. The swipe's other words follow the engine's top candidate in the strip; a tap swaps the swiped letters for the alternative.
-- **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there, and the keyboard's own space after it under the rule of an English pick (Auto-Space on; with Auto-Space off the next swipe writes the space before its own word). The strip shows the word kept and the swipe's other words; a tap replaces the word.
+- **Taigi.** The letters go into the pre-edit as one event, with the result of typing them one by one, so Shift and the engine's candidates behave as if they had been tapped. The swipe's other readings of 5 % or more follow the engine's top candidate in the strip; a tap swaps the swiped letters for the alternative, in the case they stand in.
+- **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there, and the keyboard's own space after it as after an English pick. The strip shows the word kept, the likeliest other word and any of 5 % or more, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
 - **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the swiped letters of the pre-edit. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always.
 
-## Word lists
+## Bundled data
 
-Three text files, `text<TAB>count`, most frequent first, about 12 000 words each, written by `ios/tools/build_swipe_lexicons.py` into `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` (a synchronized group of the app and the keyboard target, so they are bundled with no project edit). `SwipeLexiconStore` reads the list of the current input mode off the main thread and keeps one list in memory at a time.
+All in `ios/Sources/TaigiKeyboard/Input/SwipeTyping/`, a synchronized group of the app and the keyboard target, so the files are bundled with no project edit. Formats: `../engine/touch.md`.
 
-| List | Source | Notes |
+| File | From | Committed |
 | --- | --- | --- |
-| `swipe_words_taigi_tl.txt`, `swipe_words_taigi_poj.txt` | `dictionary/shared/data/word_unigrams.tsv` | Toneless key strings (tone marks stripped, hyphens dropped, POJ respelled per syllable); readings that share a key string are added up, and each syllable of a longer word counts at half weight |
-| `swipe_words_english.txt` | `android/app/src/main/assets/english_freq.txt` (SymSpell, MIT) | The source holds no contraction, no chat word and no capital: the script adds them (`ENGLISH_CONTRACTIONS_MILLIONS`, `ENGLISH_CHAT_WORDS_MILLIONS`, `ENGLISH_CAPITALIZED`; estimated counts) |
+| `swipe_network.kvsw` | KeyVox's swipe encoder (MIT, `THIRD_PARTY_LICENSES.md`) | yes, with its licence beside it |
+| `english_words.txt`, `english_bigrams.bin` | SymSpell's English lists (MIT), by `ios/tools/build_swipe_lexicons.py`, which adds what they lack: contractions, chat words and capitals, with estimated counts | no: `make ios-lexicons` |
 
-The script is deterministic and needs no network; `tools/ios_swipe_lexicons_test.py` tests it. `make ios-libs` runs `make ios-lexicons` first.
+The Taigi words are those of the bundled dictionary under the user's dictionary switches. `make ios-libs` runs `make ios-lexicons` first; the script is deterministic and needs no network (`tools/ios_swipe_lexicons_test.py`).
 
 ## Known limits
 
-- The decoder constants are tuned on synthetic paths (`SwipeDecoderTests`), not on recorded swipes.
-- The Taigi lists are cut from corpus counts; their coverage and ranking have had little real use.
-- English with Auto-Space off (the default): a swiped word gets no space after it, so a letter tapped right after a swipe joins the word; the next swipe spaces itself.
-- A Taigi alternative picked from the strip is typed under the Shift state at the tap, so a capital the swiped word had is not carried over.
-- Split keyboard: key frames are kept by letter, so a letter drawn on both halves is measured once (the copy reported last), and paths across the gap have had little testing.
-- iOS only. The decoder is Swift; when Android follows it moves to the engine so both platforms rank the same words.
+- There are no recorded Taigi swipes: how well Taigi is read is measured on swipes put together from English ones (`../engine/touch.md` § Measured).
+- Swiped Taigi words run together in the pre-edit, where the engine parts them again by the dictionary.
+- iOS only. Android can send the same requests.

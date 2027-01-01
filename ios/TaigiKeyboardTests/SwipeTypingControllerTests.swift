@@ -1,0 +1,303 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import UIKit
+import XCTest
+
+/// Fingers on the keys, from the touch to the text: `SwipeTypingRecognizer` with its controller and
+/// `ActionHandler`, fed the way UIKit and KeyboardKit feed them. Which of the two hears of a finger
+/// first is not documented, so what two fingers do is tested in both orders.
+@MainActor
+final class SwipeTypingControllerTests: KeyGestureTestCase {
+    private final class Finger: UITouch {
+        var point = CGPoint.zero
+        var time: TimeInterval = 0
+
+        override var timestamp: TimeInterval {
+            time
+        }
+
+        override func location(in _: UIView?) -> CGPoint {
+            point
+        }
+    }
+
+    private var window: UIWindow!
+    private var anchor: UIView!
+    private var surface: SwipeTypingSurface!
+    private var swipes: SwipeTypingController!
+    private var recognizer: SwipeTypingRecognizer!
+    private var isAllowed = true
+    private var isCalloutOpen = false
+
+    override func setUp() async throws {
+        try await super.setUp()
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        anchor = UIView(frame: CGRect(x: 0, y: 0, width: 393, height: 216))
+        window.addSubview(anchor)
+        surface = SwipeTypingSurface()
+        surface.anchorView = anchor
+        surface.keys = DrawnSwipe.qwerty
+        isAllowed = true
+        isCalloutOpen = false
+        swipes = SwipeTypingController(
+            surface: surface,
+            dependencies: SwipeTypingController.Dependencies(
+                isAllowed: { [unowned self] in isAllowed },
+                isCalloutOpen: { [unowned self] in isCalloutOpen },
+                actionHandler: { [weak self] in self?.handler },
+                trailColor: { .black },
+            ),
+        )
+        swipes.install(in: window)
+        recognizer = try XCTUnwrap(window.gestureRecognizers?.compactMap { $0 as? SwipeTypingRecognizer }.first)
+        startEnglish()
+    }
+
+    override func tearDown() async throws {
+        swipes?.uninstall()
+        recognizer = nil
+        swipes = nil
+        surface = nil
+        anchor = nil
+        window = nil
+        try await super.tearDown()
+    }
+
+    // MARK: - Fingers
+
+    private enum Order: CaseIterable {
+        /// The recogniser hears of a finger before KeyboardKit reports its key.
+        case touchFirst
+        case keyFirst
+    }
+
+    /// Puts a finger down in the middle of `key`, which KeyboardKit reports.
+    private func down(on key: Character, order: Order = .touchFirst) -> Finger {
+        down(at: DrawnSwipe.center(of: key), on: .character(String(key)), order: order)
+    }
+
+    /// Puts a finger down at `point`, where KeyboardKit has the key `action`, or none.
+    private func down(at point: CGPoint, on action: KeyboardAction?, order: Order = .touchFirst) -> Finger {
+        let finger = Finger()
+        finger.point = point
+        finger.time = time
+        if order == .keyFirst, let action {
+            press(action)
+        }
+        recognizer.touchesBegan([finger], with: UIEvent())
+        if order == .touchFirst, let action {
+            press(action)
+        }
+        return finger
+    }
+
+    /// Draws `finger`, which is on the first key of `letters`, over the others.
+    private func draw(_ finger: Finger, over letters: String) {
+        let start = finger.time
+        for sample in DrawnSwipe.samples(letters).dropFirst() {
+            finger.point = sample.point
+            finger.time = start + sample.time
+            recognizer.touchesMoved([finger], with: UIEvent())
+        }
+        time = finger.time
+    }
+
+    /// Lifts `finger`, which went down on `action`.
+    private func up(_ finger: Finger, from action: KeyboardAction?) {
+        recognizer.touchesEnded([finger], with: UIEvent())
+        if let action {
+            lift(action)
+        }
+    }
+
+    private func up(_ finger: Finger, from key: Character) {
+        up(finger, from: .character(String(key)))
+    }
+
+    /// Lifts `finger` far from the key `action` it went down on, which KeyboardKit then does not release.
+    private func upFarAway(_ finger: Finger, from action: KeyboardAction) {
+        recognizer.touchesEnded([finger], with: UIEvent())
+        handler.handle(.end, on: action)
+    }
+
+    private func settle() {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+    }
+
+    // MARK: - One finger
+
+    func testSwipe_writesItsWordAndNotItsStartKey() {
+        let finger = down(on: "h")
+        draw(finger, over: "hello")
+        XCTAssertEqual(proxy.fullDocument, "", "the word goes in when the finger lifts")
+        up(finger, from: "h")
+        XCTAssertEqual(proxy.fullDocument, "hello ")
+    }
+
+    func testTap_isTheKeyboards() {
+        let finger = down(on: "h")
+        up(finger, from: "h")
+        XCTAssertEqual(proxy.fullDocument, "h")
+    }
+
+    func testBrushedKey_isTypedOnce() {
+        let finger = down(on: "h")
+        finger.point.x += DrawnSwipe.keySize.width
+        finger.time += 0.05
+        recognizer.touchesMoved([finger], with: UIEvent())
+        finger.time += 0.01
+        up(finger, from: "h")
+        XCTAssertEqual(proxy.fullDocument, "h")
+    }
+
+    func testSwipe_offTheLetterPageOrBehindAPanel_isNone() {
+        for reason in ["page", "panel"] {
+            isAllowed = reason != "page"
+            surface.isPanelOpen = reason == "panel"
+            let finger = down(on: "h")
+            draw(finger, over: "hello")
+            upFarAway(finger, from: .character("h"))
+            XCTAssertEqual(proxy.fullDocument, "", reason)
+        }
+    }
+
+    func testCalloutOpen_theFingerPicksInIt() {
+        let finger = down(on: "h")
+        isCalloutOpen = true
+        draw(finger, over: "hello")
+        upFarAway(finger, from: .character("h"))
+        XCTAssertEqual(proxy.fullDocument, "")
+        XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+    }
+
+    func testSwipe_cancelledByTheSystem_writesNothing() {
+        let finger = down(on: "h")
+        draw(finger, over: "hello")
+        XCTAssertTrue(TaigiCallouts.isSwipeTypingActive)
+        recognizer.touchesCancelled([finger], with: UIEvent())
+        XCTAssertEqual(proxy.fullDocument, "")
+        XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+    }
+
+    func testUninstall_duringASwipe_writesNothing() {
+        let finger = down(on: "h")
+        draw(finger, over: "hello")
+        swipes.uninstall()
+        XCTAssertEqual(proxy.fullDocument, "")
+        XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+    }
+
+    // MARK: - Two fingers
+
+    func testSecondFingerOnAKey_wordGoesInFirst() {
+        for order in Order.allCases {
+            startEnglish()
+            let first = down(on: "h")
+            draw(first, over: "hello")
+            let second = down(on: "x", order: order)
+            XCTAssertEqual(proxy.fullDocument, "hello ", "\(order)")
+            up(first, from: "h")
+            up(second, from: "x")
+            settle()
+            XCTAssertEqual(proxy.fullDocument, "hello x", "\(order)")
+        }
+    }
+
+    /// Two thumbs in turns: the second starts its word before the first has lifted.
+    func testSecondFingerSwipes_bothWordsInOrder() {
+        for order in Order.allCases {
+            startEnglish()
+            let first = down(on: "h")
+            draw(first, over: "hello")
+            let second = down(on: "h", order: order)
+            recognizer.touchesEnded([first], with: UIEvent())
+            draw(second, over: "hello")
+            up(second, from: "h")
+            settle()
+            XCTAssertEqual(proxy.fullDocument, "hello hello ", "\(order)")
+        }
+    }
+
+    func testBackspaceDuringASwipe_writesNothingAndDeletesNothing() {
+        for order in Order.allCases {
+            startEnglish(with: "say ")
+            let first = down(on: "h")
+            draw(first, over: "hello")
+            let second = down(at: CGPoint(x: 380, y: 135), on: .backspace, order: order)
+            up(second, from: .backspace)
+            up(first, from: "h")
+            settle()
+            XCTAssertEqual(proxy.fullDocument, "say ", "\(order)")
+        }
+    }
+
+    /// The toolbar, the gap of the split keyboard: no key reports that finger, and the word is not lost.
+    func testSecondFingerOnNoKey_wordGoesInByItself() {
+        for isLiftedAtOnce in [false, true] {
+            startEnglish()
+            let first = down(on: "h")
+            draw(first, over: "hello")
+            let second = down(at: CGPoint(x: 200, y: -20), on: nil)
+            XCTAssertEqual(proxy.fullDocument, "")
+            if isLiftedAtOnce {
+                up(second, from: nil)
+            } else {
+                settle()
+            }
+            XCTAssertEqual(proxy.fullDocument, "hello ", "lifted at once: \(isLiftedAtOnce)")
+            up(first, from: "h")
+            settle()
+            XCTAssertEqual(proxy.fullDocument, "hello ", "lifted at once: \(isLiftedAtOnce)")
+        }
+    }
+
+    // MARK: - Recogniser
+
+    private final class Observer: SwipeTypingTouchObserver {
+        var events: [String] = []
+        private var names: [ObjectIdentifier: String] = [:]
+
+        func name(_ touch: UITouch, _ name: String) {
+            names[ObjectIdentifier(touch)] = name
+        }
+
+        func swipeTouchBegan(_ touch: UITouch) {
+            events.append("began \(names[ObjectIdentifier(touch)] ?? "?")")
+        }
+
+        func swipeTouchMoved(_ touches: [UITouch]) {
+            events.append("moved \(names[ObjectIdentifier(touches[0])] ?? "?")")
+        }
+
+        func swipeTouchFinished(_ touch: UITouch, cancelled: Bool) {
+            events.append("\(cancelled ? "cancelled" : "ended") \(names[ObjectIdentifier(touch)] ?? "?")")
+        }
+    }
+
+    /// The newest finger is the one that may swipe; an older one is heard of no more.
+    func testRecognizer_followsTheNewestFinger() {
+        let recognizer = SwipeTypingRecognizer(target: nil, action: nil)
+        let observer = Observer()
+        recognizer.observer = observer
+        let (first, second, third) = (Finger(), Finger(), Finger())
+        for (finger, name) in [(first, "1"), (second, "2"), (third, "3")] {
+            observer.name(finger, name)
+        }
+        (first.time, second.time, third.time) = (1, 2, 3)
+        let event = UIEvent()
+
+        recognizer.touchesBegan([first], with: event)
+        recognizer.touchesMoved([first], with: event)
+        // Both in one event: in the order they went down.
+        recognizer.touchesBegan([third, second], with: event)
+        recognizer.touchesMoved([first, second], with: event)
+        recognizer.touchesMoved([third], with: event)
+        recognizer.touchesEnded([first, second], with: event)
+        recognizer.touchesCancelled([third], with: event)
+        recognizer.touchesEnded([first], with: event)
+
+        XCTAssertEqual(observer.events, [
+            "began 1", "moved 1", "began 2", "began 3", "moved 3", "cancelled 3",
+        ])
+    }
+}
