@@ -2,23 +2,29 @@
 import UIKit
 import XCTest
 
-/// Pins that the one-handed callout's four cells (Dismiss / Split / Left / Right) fit the docked key
-/// area without truncating a label, on the narrowest keyboard that shows Split: 80% of a 424 pt
-/// keyboard is 339.2 pt (`OneHandedMode.keyAreaSpan`, `SplitKeyboardTrigger.canOfferSplit`).
+/// Pins that no label of the one-handed callout is truncated in the docked key area, where its cells are narrowest:
+/// 80% of the keyboard (`OneHandedMode.keyAreaSpan`), on the narrowest one that shows Split
+/// (`SplitKeyboardTrigger.canOfferSplit`) and on a small iPhone.
 final class OneHandedCalloutMetricsTests: XCTestCase {
     private typealias Metrics = OneHandedModeCallout.Metrics
 
     private let narrowestSplitKeyboard: CGFloat = 424
+    private let smallestPhone: CGFloat = 375
     private let labelKeys: [StringKey] = [
         .keyboardDismissKeyboard, .keyboardSplitKeyboard, .keyboardOneHandedLeft, .keyboardOneHandedRight,
     ]
 
-    private func labelWidths(_ language: DisplayLanguage, _ fontType: FontType) -> [CGFloat] {
+    private func labels(_ language: DisplayLanguage) -> [String] {
         let resolver = StringResolver(language)
-        let font = KeyboardFonts.uiFont(for: fontType, size: Metrics.labelFontSize)
-        return labelKeys.map { key in
-            ceil((resolver.resolve(key) as NSString).size(withAttributes: [.font: font]).width)
-        }
+        return labelKeys.map { resolver.resolve($0) } + ErgonomicShapeChoice.keyboardChoices.map(\.name)
+    }
+
+    /// The room for a label in the callout of `cellCount` cells over the docked keys.
+    private func labelRoom(cellCount: Int, keyboardWidth: CGFloat) -> CGFloat {
+        let grid = OneHandedMode.left.keyAreaSpan(inWidth: keyboardWidth).width
+            - 2 * (Metrics.edgeInset + Metrics.calloutPadding)
+        let columns = CGFloat(OneHandedModeCallout.gridShape(cellCount: cellCount, availableWidth: grid).columns)
+        return (grid - (columns - 1) * Metrics.cellSpacing) / columns - 2 * Metrics.cellHorizontalPadding
     }
 
     func testOneHandedCallout_splitShowsFrom424Points() {
@@ -26,19 +32,24 @@ final class OneHandedCalloutMetricsTests: XCTestCase {
         XCTAssertNil(SplitKeyboardLayout.manualGeometry(keyboardWidth: narrowestSplitKeyboard - 1))
     }
 
-    func testOneHandedCallout_fourCellsFitTheDockedAreaWithEveryLanguageAndFont() {
-        let docked = OneHandedMode.left.keyAreaSpan(inWidth: narrowestSplitKeyboard).width
-        for language in DisplayLanguage.productionLanguages {
-            for fontType in FontType.allCases {
-                let width = Metrics.minimumWidth(labelWidths: labelWidths(language, fontType))
-                XCTAssertLessThanOrEqual(width, docked, "\(language) in \(fontType) needs \(width) pt")
+    func testOneHandedCallout_labelsFitOverTheDockedKeysInEveryLanguageAndFont() {
+        // With Split and without it; over an arc's keys the callout has the shapes and Dismiss alone.
+        for (cellCount, keyboardWidth) in [
+            (9, narrowestSplitKeyboard), (8, smallestPhone), (6, narrowestSplitKeyboard), (6, smallestPhone),
+        ] {
+            let room = labelRoom(cellCount: cellCount, keyboardWidth: keyboardWidth)
+            for language in DisplayLanguage.productionLanguages {
+                for fontType in FontType.allCases {
+                    let font = KeyboardFonts.uiFont(for: fontType, size: Metrics.labelFontSize)
+                    for label in labels(language) {
+                        let width = ceil((label as NSString).size(withAttributes: [.font: font]).width)
+                        XCTAssertLessThanOrEqual(
+                            width * Metrics.minimumLabelScale, room,
+                            "\(label) in \(fontType) in one of \(cellCount) cells over \(keyboardWidth) pt",
+                        )
+                    }
+                }
             }
         }
-    }
-
-    func testOneHandedCallout_minimumWidthCountsEdgeInsetsAndMinimumCells() {
-        // Four short labels: four 56 pt cells with 4 pt padding a side, three 4 pt gaps, 6 pt
-        // callout padding and 8 pt edge insets a side.
-        XCTAssertEqual(Metrics.minimumWidth(labelWidths: [10, 10, 10, 10]), 4 * 64 + 12 + 12 + 16, accuracy: 0.001)
     }
 }

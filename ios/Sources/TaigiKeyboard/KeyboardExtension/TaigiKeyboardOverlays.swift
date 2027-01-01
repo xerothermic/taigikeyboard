@@ -32,11 +32,13 @@ extension View {
         isSplitEligible: Bool,
         canSplitCurrentPage: Bool,
         isSplitActive: Bool,
+        ergonomicShape: ErgonomicLayout.Shape?,
         effectiveOneHandedMode: OneHandedMode,
         oneHandedCalloutStyle: KeyboardCalloutStyle,
         onSelectOneHandedMode: @escaping (OneHandedMode) -> Void,
         onToggleSplitKeyboard: @escaping () -> Void,
         onSelectDismissKeyboard: @escaping () -> Void,
+        onSelectErgonomicShape: @escaping (ErgonomicShapeChoice) -> Void,
     ) -> some View {
         overlay(
             Group {
@@ -113,17 +115,19 @@ extension View {
                         .onTapGesture { panels.wrappedValue.isOneHandedMenuExpanded = false }
                     // Under the toolbar keyboard button, which sits near the bar's trailing end.
                     // Inset on both sides inside the docked key area: in Left-hand mode the area
-                    // starts at the screen edge, and a callout wider than it (four cells on a
-                    // 424–440 pt iPhone) shrinks its labels rather than run past that edge.
+                    // starts at the screen edge, and a callout that would be wider shrinks its labels
+                    // rather than run past that edge.
                     OneHandedDockLayout(mode: effectiveOneHandedMode) {
                         OneHandedModeCallout(
                             currentMode: oneHandedMode,
                             showsSplit: canSplitCurrentPage,
                             isSplitActive: isSplitActive,
+                            ergonomicShape: ergonomicShape,
                             style: oneHandedCalloutStyle,
                             onSelectMode: onSelectOneHandedMode,
                             onToggleSplit: onToggleSplitKeyboard,
                             onSelectDismiss: onSelectDismissKeyboard,
+                            onSelectShape: onSelectErgonomicShape,
                         )
                         .padding(.top, candidateTheme.height)
                         .padding(.horizontal, OneHandedModeCallout.Metrics.edgeInset)

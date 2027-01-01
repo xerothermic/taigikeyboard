@@ -42,6 +42,15 @@ struct TaigiKeyboardView: View {
     let onToggleSplitKeyboard: () -> Void
     /// The GoodTaigi grid's held emoji key (`advanceToNextInputMode()`); nothing in the theme preview.
     let onNextKeyboard: () -> Void
+    /// Ergonomic layouts (iOS only, not for upstream): how the settings have the keys on a keyboard of this size; nil:
+    /// straight, as on the normal keyboard.
+    var ergonomicForm: ErgonomicForm?
+    /// Ergonomic layouts: the keys on their way from one form to another.
+    @ObservedObject var ergonomicShapeSession: ErgonomicShapeSession
+    /// Ergonomic layouts: a shape was picked in the keyboard button's callout.
+    let onSelectErgonomicShape: (ErgonomicShapeChoice) -> Void
+    /// Ergonomic layouts: KeyboardKit's callouts, which the bent keys open like its own.
+    var calloutContext: KeyboardCalloutContext?
 
     @StateObject private var expandState = CandidateExpandState()
     @AppStorage("goodTaigi", store: SharedSettings.sharedUserDefaults) private var isGoodTaigiOn = false
@@ -78,6 +87,10 @@ struct TaigiKeyboardView: View {
         isSplit: Bool = false,
         onToggleSplitKeyboard: @escaping () -> Void = {},
         onNextKeyboard: @escaping () -> Void = {},
+        ergonomicForm: ErgonomicForm? = nil,
+        ergonomicShapeSession: ErgonomicShapeSession = ErgonomicShapeSession(),
+        onSelectErgonomicShape: @escaping (ErgonomicShapeChoice) -> Void = { _ in },
+        calloutContext: KeyboardCalloutContext? = nil,
     ) {
         self.settings = settings
         self.services = services
@@ -100,6 +113,10 @@ struct TaigiKeyboardView: View {
         self.isSplit = isSplit
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
         self.onNextKeyboard = onNextKeyboard
+        self.ergonomicForm = ergonomicForm
+        self.ergonomicShapeSession = ergonomicShapeSession
+        self.onSelectErgonomicShape = onSelectErgonomicShape
+        self.calloutContext = calloutContext
         _currentInputMode = State(initialValue: settings.inputMode)
     }
 
@@ -126,11 +143,11 @@ struct TaigiKeyboardView: View {
     }
 
     /// The side the candidate bar, the expanded candidates, the one-handed callout and the side
-    /// panel dock to right now (`settings.oneHandedMode` is the side the key rows dock to): full
+    /// panel dock to right now (`dockedSide` is the side the key rows dock to): full
     /// width under the emoji keyboard and the settings / layout / symbol panels, which are never
     /// docked, so no bar sits beside an empty corner above a full-width surface.
     private var effectiveOneHandedMode: OneHandedMode {
-        settings.oneHandedMode.effective(
+        dockedSide.effective(
             isFullWidthSurfaceUp: keyboardContext.keyboardType == .emojis || panels.isFullWidthPanelOpen,
         )
     }
@@ -275,6 +292,33 @@ struct TaigiKeyboardView: View {
         isGoodTaigiGridUp || keyboardContext.keyboardType == .emojis
     }
 
+    /// This page is one whose rows can be split or bent, and nothing covers them.
+    private var canBendCurrentPage: Bool {
+        !areKeyRowsCovered && CustomLayoutService.isSplittable(keyboardContext.keyboardType)
+    }
+
+    /// The keys of this page stand in the shape of the settings, not in KeyboardKit's rows.
+    private var showsErgonomicKeys: Bool {
+        ergonomicForm != nil && canBendCurrentPage
+    }
+
+    /// Where the keys of this page belong; nil where they cannot bend from or to.
+    private var keyForm: ErgonomicForm? {
+        guard canBendCurrentPage else { return nil }
+        return ergonomicForm ?? (isSplit || settings.oneHandedMode != .off ? nil : .straight)
+    }
+
+    /// The side the keys of this page dock to: an arc is on the side of its hand, and the other shapes take the whole
+    /// width whatever the one-handed mode.
+    private var dockedSide: OneHandedMode {
+        guard showsErgonomicKeys else { return settings.oneHandedMode }
+        return switch ergonomicForm?.arcSide {
+        case .left: .left
+        case .right: .right
+        case nil: .off
+        }
+    }
+
     /// Writes the input mode and moves the view with it, so no frame shows the old one.
     func switchInputMode(to mode: InputMode) {
         // The theme editor's preview shows the Taigi keyboards only; its switch between them stands in the Taigi candidate row.
@@ -344,10 +388,12 @@ struct TaigiKeyboardView: View {
             },
             // One-handed mode takes precedence over the split keyboard: the layout is whole while
             // a side is docked (`SplitKeyboardTrigger.resolve`).
-            oneHandedMode: settings.oneHandedMode,
+            oneHandedMode: dockedSide,
             isSplitEligible: isSplitEligible,
             canSplitCurrentPage: canSplitCurrentPage,
             isSplitActive: canSplitCurrentPage && isSplit,
+            // The grid does not bend, and docks to either hand whatever shape the letter keys have.
+            ergonomicShape: isGoodTaigiGridUp ? nil : ergonomicForm?.shape,
             effectiveOneHandedMode: effectiveOneHandedMode,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
@@ -363,6 +409,10 @@ struct TaigiKeyboardView: View {
                 panels.closeAll()
                 keyboardContext.selectDismissToolbarAction()
                 services.actionHandler.handle(.dismissKeyboard)
+            },
+            onSelectErgonomicShape: { [onSelectErgonomicShape] choice in
+                panels.isOneHandedMenuExpanded = false
+                onSelectErgonomicShape(choice)
             },
         )
         // The highlight and what Return commits both read `gridChoice`; a new list starts over.
@@ -417,33 +467,15 @@ struct TaigiKeyboardView: View {
                 isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,
                 isPanelOpen: false,
             )
+        // Keys that are on their way are drawn over these, which go on taking the touches (`ErgonomicDrawingView`): at
+        // no opacity at all they would take none.
+        let keyOpacity = ergonomicShapeSession.phase == .still ? 1 : 0.001
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
-            layout: layout,
+            layout: showsErgonomicKeys ? Self.layoutOfOneCell(insteadOf: layout) : layout,
             services: services,
             buttonContent: { params in
-                TaigiButtonContent(
-                    action: params.item.action,
-                    keyboardContext: keyboardContext,
-                    standardContent: params.view,
-                    textProvider: p.text,
-                    imageProvider: p.image,
-                    fontProvider: p.font,
-                    keyTextColor: p.keyTextColor,
-                    inputMode: p.settings.inputMode,
-                )
-                // The emoji-switch key renders KeyboardKit's `keyboardEmoji` TEMPLATE
-                // asset, which ships a dark-luminosity variant selected by `\.colorScheme`.
-                // Under a themed keyboard the variant must follow the THEME palette, not the
-                // system appearance: a light theme in dark mode would otherwise pick the dark
-                // (filled) variant and the dark keyText tint renders it as a black blob. Force
-                // only this key's content scheme to the palette-matched value; every other key
-                // keeps the system colorScheme (the keyboard-root environment, line ~172).
-                .environment(
-                    \.colorScheme,
-                    Self.emojiAssetColorScheme(for: params.item.action, colors: p.settings.colorSettings)
-                        ?? keyboardContext.colorScheme,
-                )
+                keyContent(for: params.item.action, standardContent: params.view, p: p)
             },
             buttonView: { params in
                 let borderWidth = p.settings.keyBorderWidth
@@ -456,7 +488,17 @@ struct TaigiKeyboardView: View {
                     action: isTouchPage ? params.item.action : nil,
                     isSwiped: isSwipeTypingEnabled,
                 )
-                if areKeyRowsCovered {
+                if let ergonomicForm, showsErgonomicKeys, params.item.action == .none {
+                    ergonomicKeys(
+                        in: ergonomicForm,
+                        watchers: ErgonomicKeyWatchers()
+                            .union(isTouchPage ? .touches : [])
+                            .union(isTouchPage && isSwipeTypingEnabled ? .swipes : [])
+                            .union(activeFlickSurface != nil ? .spaceFlick : []),
+                        p: p,
+                    )
+                    .opacity(keyOpacity)
+                } else if areKeyRowsCovered {
                     // The rows hold their height and draw no key, because a key that is only transparent
                     // keeps its whole view tree in the extension's memory.
                     Color.clear.frame(height: params.item.size.height)
@@ -472,10 +514,12 @@ struct TaigiKeyboardView: View {
                     )
                     .modifier(spaceBarFrame)
                     .modifier(touchedKey)
+                    .opacity(keyOpacity)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
                         .modifier(touchedKey)
+                        .opacity(keyOpacity)
                 }
             },
             collapsedView: { $0.view },
@@ -521,9 +565,7 @@ struct TaigiKeyboardView: View {
                         keyboardToolbarAction: keyboardContext.keyboardToolbarAction,
                         onKeyboardButtonTap: {
                             panels.closeAll()
-                            if keyboardContext.performKeyboardToolbarAction() {
-                                services.actionHandler.handle(.dismissKeyboard)
-                            }
+                            performToolbarButtonAction()
                         },
                         onKeyboardButtonLongPress: {
                             panels.closeAll()
@@ -543,6 +585,13 @@ struct TaigiKeyboardView: View {
                 }
             },
         )
+        .overlay(alignment: .bottom) {
+            if ergonomicShapeSession.phase != .still {
+                ErgonomicDrawingView(drawing: ergonomicShapeSession.drawing) { form in
+                    ergonomicKeys(in: form, watchers: [], p: p)
+                }
+            }
+        }
         .keyboardButtonStyle { params in
             // Empty room keeps KeyboardKit's invisible style, or the theme's shadow below would draw a
             // key there.
@@ -592,21 +641,110 @@ struct TaigiKeyboardView: View {
         // KeyboardKit docking narrows only the key rows to 80% and aligns them to the edge; the
         // toolbar slot stays full width, so `OneHandedDockLayout` docks the candidate bar inside it.
         // API: View.keyboardDockEdge(_:).
-        .keyboardDockEdge(settings.oneHandedMode.dockEdge)
+        .keyboardDockEdge(showsErgonomicKeys ? nil : settings.oneHandedMode.dockEdge)
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,
             // The grid covers the space bar too, and its bottom row takes sideways drags itself.
-            isPanelOpen: panels.isAnyOpen || expandState.isExpanded || isGoodTaigiGridUp,
+            isPanelOpen: areKeysOutOfReach || isGoodTaigiGridUp,
         ))
-        .modifier(KeyTouchSurfaceHost(
-            surface: keyTouchSurface,
-            isPanelOpen: panels.isAnyOpen || expandState.isExpanded || isGoodTaigiGridUp,
-        ))
+        .modifier(KeyTouchSurfaceHost(surface: keyTouchSurface, isPanelOpen: areKeysOutOfReach || isGoodTaigiGridUp))
         .overlay {
-            if effectiveOneHandedMode != .off {
+            // The keys an arc leaves room beside may be anywhere while two fingers have them.
+            if effectiveOneHandedMode != .off, ergonomicShapeSession.phase != .held {
                 oneHandedSidePanel(mode: effectiveOneHandedMode)
             }
+        }
+        .onChange(of: keyForm, initial: true) { _, form in
+            ergonomicShapeSession.settle(in: form)
+        }
+    }
+
+    /// A panel or the expanded candidates are over the keys, or two fingers shape them.
+    private var areKeysOutOfReach: Bool {
+        panels.isAnyOpen || expandState.isExpanded || ergonomicShapeSession.phase == .held
+    }
+
+    /// What a key shows, in KeyboardKit's rows or bent.
+    private func keyContent(
+        for action: KeyboardAction,
+        standardContent: Keyboard.ButtonContent,
+        p: RenderProviders,
+    ) -> some View {
+        TaigiButtonContent(
+            action: action,
+            keyboardContext: keyboardContext,
+            standardContent: standardContent,
+            textProvider: p.text,
+            imageProvider: p.image,
+            fontProvider: p.font,
+            keyTextColor: p.keyTextColor,
+            inputMode: p.settings.inputMode,
+        )
+        // The emoji-switch key renders KeyboardKit's `keyboardEmoji` TEMPLATE
+        // asset, which ships a dark-luminosity variant selected by `\.colorScheme`.
+        // Under a themed keyboard the variant must follow the THEME palette, not the
+        // system appearance: a light theme in dark mode would otherwise pick the dark
+        // (filled) variant and the dark keyText tint renders it as a black blob. Force
+        // only this key's content scheme to the palette-matched value; every other key
+        // keeps the system colorScheme (the keyboard-root environment, line ~172).
+        .environment(
+            \.colorScheme,
+            Self.emojiAssetColorScheme(for: action, colors: p.settings.colorSettings) ?? keyboardContext.colorScheme,
+        )
+    }
+
+    // MARK: - Ergonomic Keys (iOS only, not for upstream)
+
+    /// The keys of the layout where `form` has them.
+    private func ergonomicKeys(
+        in form: ErgonomicForm,
+        watchers: ErgonomicKeyWatchers,
+        p: RenderProviders,
+    ) -> some View {
+        ErgonomicKeyboardView(
+            page: ErgonomicPage(layout.itemRows),
+            form: form,
+            watchers: watchers,
+            services: services,
+            keyboardContext: keyboardContext,
+            calloutContext: calloutContext,
+            outline: p.settings.keyBorderWidth > 0
+                ? ErgonomicKeyOutline(
+                    color: p.keyTextColor,
+                    width: p.settings.keyBorderWidth,
+                    cornerRadius: p.settings.keyCornerRadius,
+                )
+                : nil,
+            content: { action in
+                keyContent(for: action, standardContent: Keyboard.ButtonContent(action: action), p: p)
+            },
+        )
+        .frame(height: layout.totalHeight)
+    }
+
+    /// A layout of one empty cell, as large as the rows of `layout` together, in which the bent keys stand: KeyboardKit
+    /// then puts its callouts above them as above its own keys. Made anew, because a copy of `layout` with other rows may
+    /// still have the widths worked out for the old ones.
+    private static func layoutOfOneCell(insteadOf layout: KeyboardLayout) -> KeyboardLayout {
+        let size = KeyboardLayoutItem.Size(width: .available, height: layout.totalHeight)
+        return KeyboardLayout(
+            itemRows: [[KeyboardLayoutItem(action: .none, size: size)]],
+            configuration: layout.configuration,
+        )
+    }
+
+    /// A tap on the toolbar's keyboard button (`KeyboardContext.performKeyboardToolbarAction()`). Where it docks the keys
+    /// to a hand, an arc goes over to that hand; out of any other shape, and off the hand that the arc is on already, it
+    /// brings the normal keyboard.
+    private func performToolbarButtonAction() {
+        if showsErgonomicKeys, let side = keyboardContext.keyboardToolbarAction.tapResult(current: dockedSide) {
+            if side == .off || dockedSide == .off {
+                SharedSettings.shared.selectErgonomicShape(.normal)
+            }
+            keyboardContext.selectOneHandedMode(side)
+        } else if keyboardContext.performKeyboardToolbarAction() {
+            services.actionHandler.handle(.dismissKeyboard)
         }
     }
 
@@ -617,7 +755,12 @@ struct TaigiKeyboardView: View {
             OneHandedSidePanel(
                 mode: mode,
                 onSwapSide: { keyboardContext.selectOneHandedMode(mode.flipped) },
-                onRestore: { keyboardContext.selectOneHandedMode(.off) },
+                onRestore: {
+                    if showsErgonomicKeys {
+                        SharedSettings.shared.selectErgonomicShape(.normal)
+                    }
+                    keyboardContext.selectOneHandedMode(.off)
+                },
             )
             .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: layout.totalHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mode == .left ? .bottomTrailing : .bottomLeading)

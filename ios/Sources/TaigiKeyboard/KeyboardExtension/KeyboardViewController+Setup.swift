@@ -123,6 +123,7 @@ extension KeyboardViewController {
             .resolvedAppearance(for: state.keyboardContext.colorScheme).keyHeightScale
         lastCandidateDisplayMode = state.keyboardContext.candidateDisplayMode
         lastSplitKeyboardState = resolveSplitKeyboardState()
+        lastErgonomicForm = resolveErgonomicForm()
     }
 
     /// Called at initial setup and from syncSettings() when input mode changes.
@@ -277,6 +278,8 @@ extension KeyboardViewController {
         refreshSpaceFlickIfNeeded()
         // The experimental Swipe Typing switch, likewise.
         refreshKeyTouchesIfNeeded()
+        // Ergonomic layouts: the two fingers that shape the keys.
+        refreshErgonomicShapeTriggerIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.

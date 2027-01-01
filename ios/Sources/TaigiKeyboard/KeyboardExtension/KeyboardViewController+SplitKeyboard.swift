@@ -30,20 +30,36 @@ extension KeyboardViewController {
     func resolveSplitKeyboardState() -> SplitKeyboardTrigger.State {
         let metrics = splitKeyboardMetrics
         let oneHandedMode = keyboardSettings.oneHandedMode
-        manualSplitKeyboard = SplitKeyboardTrigger.keptManualSplit(
+        // Ergonomic layouts (iOS only, not for upstream): a shape takes the place of the split, as a docked side does.
+        let isBent = resolveErgonomicForm() != nil
+        manualSplitKeyboard = isBent ? nil : SplitKeyboardTrigger.keptManualSplit(
             manualSplitKeyboard,
             metrics: metrics,
             oneHandedMode: oneHandedMode,
         )
-        return SplitKeyboardTrigger.resolve(
+        var split = SplitKeyboardTrigger.resolve(
             metrics: metrics,
             isEnabled: keyboardSettings.isSplitKeyboardEnabled,
             manualSplit: manualSplitKeyboard,
             oneHandedMode: oneHandedMode,
         )
+        if isBent {
+            split.geometry = nil
+        }
+        return split
     }
 
-    /// Re-renders the keys when the split state changed since the layout was last built. Same
+    /// Ergonomic layouts (iOS only, not for upstream): a shape was chosen, Normal among them, which is the keyboard with
+    /// whole keys. The split ends, whether forced or by the setting.
+    func endSplitKeyboard() {
+        manualSplitKeyboard = nil
+        let settings = SharedSettings.shared
+        if settings.isSplitKeyboardEnabled, SplitKeyboardTrigger.isEligible(splitKeyboardMetrics) {
+            settings.isSplitKeyboardEnabled = false
+        }
+    }
+
+    /// Re-renders the keys when the split state, or the ergonomic shape, changed since the layout was last built. Same
     /// path as a custom-layout switch (`KeyboardContext.notifyDisplayChange()`): the layout is
     /// rebuilt in place, so the keyboard stays up and the composing text and candidates are kept.
     /// Called on every layout pass (fold / unfold and rotation resize the view) and on a settings
@@ -51,9 +67,11 @@ extension KeyboardViewController {
     func refreshSplitKeyboardIfNeeded() {
         guard !isCleanedUp else { return }
         let split = resolveSplitKeyboardState()
-        guard lastSplitKeyboardState != split else { return }
+        let ergonomicForm = resolveErgonomicForm()
+        guard lastSplitKeyboardState != split || lastErgonomicForm != ergonomicForm else { return }
         splitLogger.debug("[SPLIT] eligible=\(split.isEligible) manual=\(manualSplitKeyboard != nil) gap=\(split.geometry.map { "\($0.gapWidth)" } ?? "none") width=\(view.bounds.width)")
         lastSplitKeyboardState = split
+        lastErgonomicForm = ergonomicForm
         state.keyboardContext.notifyDisplayChange()
     }
 

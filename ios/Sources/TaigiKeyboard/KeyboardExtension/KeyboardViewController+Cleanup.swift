@@ -31,6 +31,7 @@ extension KeyboardViewController {
         tearDownSpaceFlick()
         // Before the action handler goes: an open swipe ends through it.
         tearDownKeyTouches()
+        tearDownErgonomicShapeTrigger()
         cleanupInputState()
         cleanupServices()
 
@@ -63,6 +64,7 @@ extension KeyboardViewController {
     func cleanupInputState() {
         if let handler = actionHandler {
             handler.heldKeys = HeldKeys()
+            handler.shapingPair = ShapingPair()
             // The touch goes with the keyboard, but KeyboardKit can go on repeating the key.
             handler.backspaceHold = BackspaceHold()
             handler.composingManager.reset()

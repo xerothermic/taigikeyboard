@@ -48,6 +48,9 @@ protocol KeyboardEnvironment: AnyObject {
     var isSplitKeyboardEnabled: Bool { get }
     // Live read: the English service asks it for every strip it builds after a finished word.
     var isEnglishNextWordEnabled: Bool { get }
+    // Live read: the ergonomic layout experiment; the controller and the view re-evaluate it on
+    // every settings sync.
+    var ergonomicLayoutMode: ErgonomicLayoutMode { get }
 
     /// App Group `UserDefaults` used as the notification filter for
     /// `UserDefaults.didChangeNotification` (this process's writes) and observed by key for

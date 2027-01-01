@@ -72,6 +72,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         false
     }
 
+    /// Nor bends its keys (the ergonomic layout experiment).
+    var ergonomicLayoutMode: ErgonomicLayoutMode {
+        .off
+    }
+
     var keyboardLayoutType: KeyboardLayoutType {
         base.keyboardLayoutType
     }

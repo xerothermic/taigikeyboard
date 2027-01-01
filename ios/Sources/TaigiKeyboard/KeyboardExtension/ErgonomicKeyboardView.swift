@@ -1,0 +1,266 @@
+// Ergonomic layouts (iOS only, not for upstream): the keys of a page where `ErgonomicForm` has them, bowed, turned
+// and some of them drawn twice, in place of KeyboardKit's straight rows. Each one is a key of KeyboardKit's all the
+// same, with its look, its gestures and its callouts (`View.keyboardButton(for:style:actionHandler:…)`, KeyboardKit
+// 11.3.2); only where it stands is worked out here (`ErgonomicLayout`).
+
+import KeyboardKit
+import SwiftUI
+
+/// Who else hears of the touches on the keys, and so has to know where these are.
+struct ErgonomicKeyWatchers: OptionSet {
+    let rawValue: Int
+
+    /// Where a finger comes down is noted (`KeyTouchSurface`).
+    static let touches = ErgonomicKeyWatchers(rawValue: 1)
+    /// Words are swiped, so a finger has to rest for a long press (`TouchedKey`).
+    static let swipes = ErgonomicKeyWatchers(rawValue: 2)
+    /// The space bar is flicked (`SpaceFlickSurface`).
+    static let spaceFlick = ErgonomicKeyWatchers(rawValue: 4)
+}
+
+struct ErgonomicKeyboardView<Content: View>: View {
+    let page: ErgonomicPage
+    let form: ErgonomicForm
+    let watchers: ErgonomicKeyWatchers
+    let services: KeyboardServices
+    let keyboardContext: KeyboardContext
+    let calloutContext: KeyboardCalloutContext?
+    let outline: ErgonomicKeyOutline?
+    @ViewBuilder let content: (KeyboardAction) -> Content
+
+    @State private var places = ErgonomicPlaces()
+
+    var body: some View {
+        GeometryReader { proxy in
+            let keys = places.keys(of: page, in: form, size: proxy.size)
+            ZStack(alignment: .topLeading) {
+                ForEach(keys.placements, id: \.id) { placement in
+                    if let item = page.item(of: placement.keyID) {
+                        ErgonomicKey(
+                            item: item,
+                            placement: placement,
+                            reach: keys.reaches[placement.id] ?? ErgonomicLayout.Reach(),
+                            isSwiped: watchers.contains(.swipes) && Self.typesCharacter(item.action),
+                            services: services,
+                            calloutContext: calloutContext,
+                            outline: outline,
+                            content: content(item.action),
+                            keyboardContext: keyboardContext,
+                        )
+                    }
+                }
+            }
+            .preference(
+                key: TouchedKeyFrames.self,
+                value: touchedKeys(keys, at: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)).origin),
+            )
+            .preference(
+                key: SpaceBarFrames.self,
+                value: spaceBars(keys, at: proxy.frame(in: .named(SpaceFlickSurface.coordinateSpaceName)).origin),
+            )
+        }
+        // As KeyboardKit has its rows.
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private static func typesCharacter(_ action: KeyboardAction) -> Bool {
+        TouchedKey.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue
+    }
+
+    /// The keys as those who read touches take them: on the straight keyboard, and the way there from where they are
+    /// drawn.
+    private func touchedKeys(_ keys: ErgonomicPlaces.Keys, at origin: CGPoint) -> TouchedKeyFrames.Value {
+        guard watchers.contains(.touches) else { return TouchedKeyFrames.defaultValue }
+        let bend = keys.bend.moved(to: origin)
+        var value = TouchedKeyFrames.Value(bend: bend)
+        // Of a key that is drawn twice there is one.
+        var ids: Set<String> = []
+        for key in bend.rows.joined() where ids.insert(key.id).inserted {
+            guard let item = page.item(of: key.id) else { continue }
+            let frames = TouchedKey.frames(of: item.action, in: key.straight)
+            value.letters += frames.letters
+            value.others += frames.others
+        }
+        return value
+    }
+
+    private func spaceBars(_ keys: ErgonomicPlaces.Keys, at origin: CGPoint) -> [CGRect] {
+        guard watchers.contains(.spaceFlick) else { return [] }
+        return keys.placements
+            .filter { page.item(of: $0.keyID)?.action == .space }
+            .flatMap(ErgonomicLayout.slices(of:))
+            .map { $0.offsetBy(dx: origin.x, dy: origin.y) }
+    }
+}
+
+/// The line around each key of a theme that has one.
+struct ErgonomicKeyOutline {
+    let color: Color
+    let width: CGFloat
+    let cornerRadius: CGFloat
+}
+
+/// Where the keys are, worked out once for a page, a form and a size: the keyboard is drawn anew with every key press.
+private final class ErgonomicPlaces {
+    struct Keys {
+        let placements: [ErgonomicLayout.Placement]
+        /// By `Placement.id`.
+        let reaches: [String: ErgonomicLayout.Reach]
+        let bend: BentKeys
+    }
+
+    private var last: (rows: [[ErgonomicLayout.Key]], letters: Set<String>, form: ErgonomicForm, size: CGSize, keys: Keys)?
+
+    func keys(of page: ErgonomicPage, in form: ErgonomicForm, size: CGSize) -> Keys {
+        if let last, last.size == size, last.form == form, last.letters == page.letters, last.rows == page.rows {
+            return last.keys
+        }
+        let placements = form.placements(of: page.rows, in: size)
+        // On the way from one form to another nobody touches them.
+        let isAtRest = form.shape != nil
+        let keys = Keys(
+            placements: placements,
+            reaches: isAtRest ? ErgonomicLayout.reaches(of: placements, in: size) : [:],
+            bend: isAtRest
+                ? ErgonomicLayout.bentKeys(placements, rows: page.rows, size: size, letters: page.letters)
+                : BentKeys(rows: []),
+        )
+        last = (page.rows, page.letters, form, size, keys)
+        return keys
+    }
+}
+
+private struct ErgonomicKey<Content: View>: View {
+    let item: KeyboardLayoutItem
+    let placement: ErgonomicLayout.Placement
+    /// How far beside the key a touch counts for it.
+    let reach: ErgonomicLayout.Reach
+    let isSwiped: Bool
+    let services: KeyboardServices
+    let calloutContext: KeyboardCalloutContext?
+    let outline: ErgonomicKeyOutline?
+    let content: Content
+    @ObservedObject var keyboardContext: KeyboardContext
+
+    @Environment(\.keyboardButtonStyleBuilder) private var style
+    @State private var isPressed = false
+
+    /// How far the cap is within the touch area. A key's place leaves `keyGap` to the next one, a cell of
+    /// KeyboardKit's rows, whose insets these are, leaves none.
+    private var insets: EdgeInsets {
+        let gap = ErgonomicLayout.keyGap / 2
+        return EdgeInsets(
+            top: item.edgeInsets.top + reach.top - gap,
+            leading: item.edgeInsets.leading + reach.left - gap,
+            bottom: item.edgeInsets.bottom + reach.bottom - gap,
+            trailing: item.edgeInsets.trailing + reach.right - gap,
+        )
+    }
+
+    /// The middle of the touch area, which reaches farther on one side than on another.
+    private var middle: CGPoint {
+        let (x, y) = ((reach.right - reach.left) / 2, (reach.bottom - reach.top) / 2)
+        let (cosine, sine) = (cos(placement.angle), sin(placement.angle))
+        return CGPoint(
+            x: placement.center.x + x * cosine - y * sine,
+            y: placement.center.y + x * sine + y * cosine,
+        )
+    }
+
+    var body: some View {
+        Group {
+            if isSwiped {
+                key.keyboardGestureConfiguration(TouchedKey.gestures)
+            } else {
+                key
+            }
+        }
+        .frame(
+            width: placement.size.width + reach.left + reach.right,
+            height: placement.size.height + reach.top + reach.bottom,
+        )
+        .rotationEffect(.radians(placement.angle))
+        .position(middle)
+        .onChange(of: isPressed) { _, isPressed in
+            if isPressed {
+                fitCallout()
+            }
+        }
+    }
+
+    private var key: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.alignment)
+            // The caps are blank while the space bar moves the cursor, as KeyboardKit has them.
+            .opacity(keyboardContext.isSpacebarDragGestureActive ? 0 : 1)
+            .animation(.default, value: keyboardContext.isSpacebarDragGestureActive)
+            .keyboardButton(
+                for: item.action,
+                style: item.action.isSpacer
+                    ? .spacer
+                    : style(.init(action: item.action, context: keyboardContext, isPressed: isPressed)),
+                actionHandler: services.actionHandler,
+                repeatTimer: services.repeatGestureTimer,
+                keyboardContext: keyboardContext,
+                calloutContext: calloutContext,
+                edgeInsets: insets,
+                isPressed: $isPressed,
+                isGestureAutoCancellable: placement.row == 0,
+            )
+            .overlay {
+                if let outline, !item.action.isCharacterMarginAction {
+                    RoundedRectangle(cornerRadius: outline.cornerRadius)
+                        .strokeBorder(outline.color, lineWidth: outline.width)
+                        .padding(insets)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+
+    /// The pop-up of a key stands upright on the rectangle that KeyboardKit takes the key for. Around a turned key with
+    /// its touch area that is a much larger one than the key: its middle is that of the touch area.
+    private func fitCallout() {
+        guard let calloutContext, calloutContext.inputAction == item.action else { return }
+        let size = CGSize(
+            width: placement.size.width + ErgonomicLayout.keyGap,
+            height: placement.size.height + ErgonomicLayout.keyGap,
+        )
+        let around = calloutContext.buttonFrame
+        let origin = CGPoint(
+            x: around.midX + placement.center.x - middle.x - size.width / 2,
+            y: around.midY + placement.center.y - middle.y - size.height / 2,
+        )
+        calloutContext.updateInputAction(
+            item.action,
+            in: GestureButtonGeometry(size: size, frame: CGRect(origin: origin, size: size)),
+        )
+    }
+}
+
+/// The keys while they go from one form to another, drawn over those that take the touches (`ErgonomicShapeSession`).
+struct ErgonomicDrawingView<Keys: View>: View {
+    @ObservedObject var drawing: ErgonomicDrawing
+    @ViewBuilder let keys: (ErgonomicForm) -> Keys
+
+    var body: some View {
+        if let form = drawing.form {
+            keys(form)
+                .overlay(alignment: .top) {
+                    if let badge = drawing.badge {
+                        Text(verbatim: badge)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(.black.opacity(0.7), in: Capsule())
+                            .padding(.top, 6)
+                    }
+                }
+                .onAppear {
+                    drawing.settle()
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}

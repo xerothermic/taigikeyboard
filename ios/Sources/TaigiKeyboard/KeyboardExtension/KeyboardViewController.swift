@@ -81,6 +81,15 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// only, for the screen size it was made on (`SplitKeyboardTrigger.ManualSplit`).
     var manualSplitKeyboard: SplitKeyboardTrigger.ManualSplit?
 
+    /// Ergonomic layouts (iOS only, not for upstream): how the keys stood when the view was built last; nil: in straight
+    /// rows. `refreshSplitKeyboardIfNeeded()` re-renders when it changes (`KeyboardViewController+ErgonomicShape.swift`).
+    var lastErgonomicForm: ErgonomicForm?
+
+    /// Ergonomic layouts: the keys on their way from one form to another, and the watcher of the two fingers that
+    /// shape them.
+    let ergonomicShapeSession = ErgonomicShapeSession()
+    var ergonomicShapeTrigger: ErgonomicShapeTrigger?
+
     /// Size and orientation the keyboard was last laid out for; `nil` after cleanup, so a
     /// re-shown controller lays out again (`KeyboardViewController+Geometry.swift`).
     var lastKeyboardGeometry: KeyboardGeometry?
@@ -238,6 +247,9 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             for: state.keyboardContext,
             splitGapFraction: split.geometry?.gapFraction,
         )
+        let ergonomicForm = resolveErgonomicForm()
+        lastErgonomicForm = ergonomicForm
+        noteErgonomicKeys(of: layout, in: ergonomicForm)
 
         return TaigiKeyboardView(
             settings: keyboardSettings,
@@ -275,6 +287,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             onNextKeyboard: { [weak self] in
                 self?.advanceToNextInputMode()
             },
+            ergonomicForm: ergonomicForm,
+            ergonomicShapeSession: ergonomicShapeSession,
+            onSelectErgonomicShape: { [weak self] choice in
+                self?.selectErgonomicShape(choice)
+            },
+            calloutContext: state.calloutContext,
         )
     }
 

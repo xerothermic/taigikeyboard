@@ -115,6 +115,11 @@ final class SharedSettings {
     private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: false)
     /// Off until the user turns it on. iOS only so far.
     private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: false)
+    /// Ergonomic layout experiment (iOS only, not for upstream): off until the user picks a shape.
+    private static let ergonomicLayoutModeKey: SettingsKey<ErgonomicLayoutMode> = .rawRep("ergonomicLayoutMode", default: .off)
+    /// Ergonomic layout experiment: how deep the smile bows (`ErgonomicShaping`), set by the
+    /// D + J gesture (both fingers up / down); 1 is the smile as first designed.
+    private static let ergonomicSmileCurvatureKey: SettingsKey<CGFloat> = .cgFloat("ergonomicSmileCurvature", default: 1.0)
 
     /// Globe key has a device-dependent default (`DeviceCapabilities.prefersGlobeKeyByDefault`)
     /// so the getter is hand-written; the descriptor is reused for writes
@@ -900,6 +905,23 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSplitKeyboardEnabledKey) }
     }
 
+    // MARK: - Ergonomic layout (experiment)
+
+    /// Ergonomic layout experiment (iOS only, not for upstream): the letter page's keys bent into a
+    /// smile, a fan split or a one-hand arc (`ErgonomicLayout`). While on it takes precedence over
+    /// the split keyboard and one-handed mode on the letter page, without clearing either.
+    var ergonomicLayoutMode: ErgonomicLayoutMode {
+        get { userDefaults.value(for: Self.ergonomicLayoutModeKey) }
+        set { userDefaults.set(newValue, for: Self.ergonomicLayoutModeKey) }
+    }
+
+    /// Ergonomic layout experiment: the smile's depth, a multiple of its designed lift
+    /// (`ErgonomicShaping.minimumCurvature` … `maximumCurvature`).
+    var ergonomicSmileCurvature: CGFloat {
+        get { userDefaults.value(for: Self.ergonomicSmileCurvatureKey) }
+        set { userDefaults.set(newValue, for: Self.ergonomicSmileCurvatureKey) }
+    }
+
     // MARK: - English auto-correction
 
     /// In English, Space, a mark or Return replaces a mistyped word with the one that was meant, and a
@@ -1369,6 +1391,8 @@ final class SharedSettings {
         isSplitKeyboardEnabled = false
         isEnglishAutocorrectEnabled = false
         isEnglishNextWordEnabled = false
+        ergonomicLayoutMode = .off
+        ergonomicSmileCurvature = 1
         // Globe key: remove stored value so device-based default takes effect
         userDefaults.remove(Self.isGlobeKeyEnabledKey)
         // TPS

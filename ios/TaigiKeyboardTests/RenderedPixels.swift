@@ -39,7 +39,7 @@ struct RenderedPixels {
         try self.init(XCTUnwrap(image.cgImage))
     }
 
-    private init(_ image: CGImage) throws {
+    init(_ image: CGImage) throws {
         width = image.width
         height = image.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
