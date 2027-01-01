@@ -21,6 +21,9 @@ on:
       - '!engine/build-helpers/fst-builder/**'
       - 'assets/dictionaries/**'
       - 'assets/fonts/font/**'
+      - 'android/app/src/main/assets/english_freq.txt'
+      - 'dictionary/shared/data/word_unigrams.tsv'
+      - 'dictionary/sources/symspell/data/raw/**'
       - 'emoji/dist/emoji.json'
       - 'i18n/**'
       - 'tools/i18n/**'
@@ -41,6 +44,9 @@ on:
       - '!engine/build-helpers/fst-builder/**'
       - 'assets/dictionaries/**'
       - 'assets/fonts/font/**'
+      - 'android/app/src/main/assets/english_freq.txt'
+      - 'dictionary/shared/data/word_unigrams.tsv'
+      - 'dictionary/sources/symspell/data/raw/**'
       - 'emoji/dist/emoji.json'
       - 'i18n/**'
       - 'tools/i18n/**'
@@ -98,6 +104,10 @@ jobs:
           workspaces: engine
           key: ios-sim-dev
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Not committed (ios/.gitignore); `make ios-libs` runs this first on a Mac.
+      - name: Generate the iOS word lists
+        run: make ios-lexicons
 
       - name: Build dev iOS simulator xcframework
         run: bash engine/scripts/build-xcframework.sh --dev
