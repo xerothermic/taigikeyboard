@@ -46,7 +46,7 @@ use protos::engine::AppConfig;
 use protos::engine::{
     AutoSpaceArmKind, ClearCandidates, ClearPreeditWithoutCommit, CommitOutcome,
     CommitTextReplacingPreedit, ComposingResponse, Effect, HostCursorContext, RefreshCandidates,
-    ResetCandidateContext, UpdatePreedit,
+    ResetCandidateContext, SyllableSeparator, UpdatePreedit,
 };
 
 mod payloads;
@@ -1592,10 +1592,15 @@ fn confirm_composition_then_insert(
         (noop(state, config).into(), false)
     };
     let suppress_trailing = crate::auto_space::char_after_suppresses_trailing(host_cursor);
+    // The khinsiann dot joins the syllable before it to the next one, here as where it takes the
+    // place of a space already written (`resolve_idle_auto_space`).
+    let joins = phonetics::api::is_joiner_punctuation(text)
+        && config.syllable_separator() != SyllableSeparator::Space;
     if matches!(state.phase, Phase::Continuous { .. }) {
         let committed = phase_preedit(&state.phase, config).display_text;
         let effective_auto = config.effective_auto_space();
         let gate_active = effective_auto
+            && !joins
             && phonetics::api::trailing_script(&committed) == phonetics::api::BoundaryScript::Latin;
         let insert = crate::external_insert::augment_insert_with_after(
             text,
@@ -1657,6 +1662,7 @@ fn confirm_composition_then_insert(
             } else {
                 (config.effective_auto_space() || config.effective_bracket_spacing())
                     && resolution.earns_auto_space
+                    && !joins
             };
             for effect in &mut applied.response.effect {
                 if let Some(effect::Kind::CommitTextReplacingPreedit(committed)) =

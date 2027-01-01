@@ -881,6 +881,44 @@ fn non_latin_tail_and_bracket_only_roman_pick_follow_commit_rules() {
     );
 }
 
+// INVARIANT_AUTO_SPACE_PUNCTUATION_SWAP (behavioral-invariants.md §23), its joiner.
+#[test]
+fn khinsiann_dot_joins_the_syllable_before_it() {
+    use protos::engine::SyllableSeparator;
+
+    for (separator, expected) in [
+        (SyllableSeparator::Hyphen, "tâi\u{00b7}"),
+        (SyllableSeparator::None, "tâi\u{00b7}"),
+        (SyllableSeparator::Space, "tâi \u{00b7}"),
+    ] {
+        let config = AppConfig {
+            auto_space_enabled: true,
+            syllable_separator: separator as i32,
+            ..config_tl()
+        };
+        // Behind a pick, and behind letters that stay as typed.
+        for candidate in [Some(pick(3)), None] {
+            let mut engine = Engine::new();
+            let raw = if candidate.is_some() { "tai" } else { "tai5" };
+            start(&mut engine, raw, &config);
+            let applied = insert(&mut engine, candidate, "\u{00b7}", &config);
+            assert_one_write(&applied.response, expected);
+            assert!(!applied.response.commit.unwrap().leaves_trailing_auto_space);
+        }
+    }
+
+    // Behind a bracketed candidate it stands apart, as it does after the candidate's own space.
+    let brackets = AppConfig {
+        output_both_scripts: true,
+        is_hanji_first: true,
+        ..config_tl()
+    };
+    let mut engine = Engine::new();
+    start(&mut engine, "tai", &brackets);
+    let applied = insert(&mut engine, Some(pick(3)), "\u{00b7}", &brackets);
+    assert_one_write(&applied.response, "台 (tâi) \u{00b7}");
+}
+
 #[test]
 fn han_lo_confirm_then_insert_spaces_hanji_and_digit_boundaries() {
     use protos::engine::{AutoSpaceArmKind, HostContextAvailability, HostCursorContext};
