@@ -298,9 +298,10 @@ class RepositoryListTests(unittest.TestCase):
             "it's>its let's>lets I'll>ill I'd>id can't>cant won't>wont we'd>wed she'd>shed "
             "were>we're well>we'll hell>he'll she'll>shell of>if or>our to>too is>us in>on me>my "
             "good>god see>set think>thing for>four you>tou God's>goods goods>gods Mike's>mikes "
-            "nature's>natures bachelor's>bachelors cuter>cutter smoother>smother eerie>Erie MIT>mitt "
-            "brass>bras scraping>scrapping fillings>filings enroll>enrol retires>retirees rly>rlly "
-            "com>comm slop>sloop Hillary>Hilary Greenville>grenville Kwanzaa>kwanza rapping>raping"
+            "nature's>natures bachelor's>bachelors cuter>cutter smoother>smother eerie>Erie "
+            "MIT>mitt brass>bras scraping>scrapping fillings>filings enroll>enrol "
+            "retires>retirees rly>rlly com>comm slop>sloop Hillary>Hilary Greenville>grenville "
+            "Kwanzaa>kwanza rapping>raping"
         )
         for pair in pairs.split():
             more, less = pair.split(">")
@@ -309,6 +310,18 @@ class RepositoryListTests(unittest.TestCase):
     def test_a_slip_to_correct_is_no_word(self) -> None:
         slips = "dont im ive youre yall aint cmon alot everytime noone teh"
         self.assertEqual(self.listed.intersection(slips.split()), set())
+
+    def test_coarse_words_stand_in_their_section_behind_the_others_on_their_path(self) -> None:
+        coarse = {word.lower() for word in self.sections[lexicons.COARSE_SECTION]}
+        stem = re.compile("fuck|cunt|bullshit|shithead|asshole|masturbat|wanker|^nigg(a|er)s?$")
+        self.assertEqual({word for word in self.listed if stem.search(word)} - coarse, set())
+        by_path: dict[str, list[str]] = {}
+        for text, count in self.words:
+            letters = re.sub("[^a-z]", "", text.lower())
+            if text.lower() in coarse or count >= lexicons.COUNT_PER_USE:
+                by_path.setdefault(re.sub(r"(.)\1+", r"\1", letters), []).append(text.lower())
+        for words in by_path.values():
+            self.assertEqual(words, sorted(words, key=lambda word: word in coarse))
 
     def test_a_listed_misspelling_is_corrected(self) -> None:
         slips = (

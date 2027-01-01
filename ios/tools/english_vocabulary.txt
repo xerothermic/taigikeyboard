@@ -70,11 +70,11 @@
 1.5 anyone's bachelor's cousin's daddy's game's how're John's master's Mike's mine's money's
 1.5 weather's where've
 1.2 aunt's grandpa's Joe's other's uncle's
-1 food's lady's love's mama's mommy's Sam's when'd
+1 food's lady's love's mama's mommy's Sam's when'd who're
 0.9 Macy's Wendy's
 0.8 Alzheimer's country's Domino's Lowe's nature's O'Brien parent's student's
 0.6 anybody's city's devil's Kohl's Levi's nana's O'Connor
-0.5 anything's boss's g'night house's Nando's niece's Patrick's there're Victoria's who're
+0.5 anything's boss's g'night house's Nando's niece's Patrick's there're Victoria's
 0.4 bird's Chili's Denny's Dick's farmer's Friday's nephew's O'Neill O'Reilly Parkinson's Reese's
 0.4 roommate's s'mores Sainsbury's Saturday's state's Sunday's
 0.3 Applebee's Chris's g'day Jerry's landlord's may've mightn't Monday's O'Neal there've Thursday's
@@ -153,19 +153,18 @@
 10 bf brb ew fav hmmm hr idc ik jk kk luv mates nan nvm omw wyd
 9 hon
 8 ad af awww bday bruh cus em eww granny hbu heh imo kay moms tryna tummy txt vid xx yrs
-7 babes bbq dudes fuckin lmfao mamma nana peeps phew quid ttyl yuck
+7 babes bbq dudes lmfao mamma nana peeps phew quid ttyl yuck
 6 ahh appt bestie fb gn gran hahah howdy hw ig imma mm nite soooo tha tmrw wbu woohoo
 5 aw bros doin eg er erm ft fyi grandad gtg gud heyy hm hubby ie ily insta kg mam mmm momma mums ol
 5 secs soo telly uhh vids wassup woah wth wut ye yw
 4 abt ahhh bloke damnit dem dis doggy dw gal gals gm goin hehehe hella ikr innit km lowkey ma mhm
 4 ofc oi ooh probs ta tbf tf ummm yr
 3 ahaha argh awwww bae bah bbl bff cya doh esp ffs gg hahahahaha hmu hola ic kiddo lmaooo nevermind
-3 nooo noooo ohh ohhh omfg ooo oooh otw ow pops prolly rly sheesh shh shoulda smth sry stfu sth sus
-3 tmr uhm wdym wk wot wya xo xoxo yer yk
+3 nooo noooo ohh ohhh omfg ooo oooh otw ow pops prolly rly sheesh shh shoulda smth sry sth sus tmr
+3 uhm wdym wk wot wya xo xoxo yer yk
 2.5 cm cuppa sooooo welp
 2 alr asf awh ay besties chillin coulda da defo freakin gd heyyy hiii idek imho istg lah lb lmaoo
-2 ly mo msgs nanna naw nm nothin okie oz pa pjs rlly rofl shite tmw tysm wen wks woulda yas yessir
-2 yesss
+2 ly mo msgs nanna naw nm nothin okie oz pa pjs rlly rofl tmw tysm wen wks woulda yas yessir yesss
 1.5 ahhhh aight betcha catchup comin deffo finna fml gettin gracias grandkids ho hru ima irl kms
 1.5 kno lovin ml mornin okey pov sayin soz srsly tonite yah
 1.2 bruv inshallah lookin rizz vacay wifey
@@ -178,18 +177,17 @@
 0.7 mashallah muah perf
 0.6 alhamdulillah appts ayyy blokes cig darlin friggin gnight goodnite havin lool oy pfp playin
 0.6 recs sesh smol ss thnx uwu yeet
-0.5 aah afaik bball bffs bonjour brekkie brekky byee byeee cigs cringey cringy cu delish dipshit
-0.5 dnt fiver frfr frickin gj gnite goddamnit grats gurl hai hav hehehehe ick iirc ilu jammies jks
-0.5 judgy lolz mi mkay mmk nuh obvi obvs ohk okayy okk omgg oop oopsie pedi pleaseee plss roomies
-0.5 sike sm smdh sux tenner tnx tomoz ttys ughh uh-huh vino wa wknd wooo yaar yday yeahh yeahhh
-0.5 yous yumm
+0.5 aah afaik bball bffs bonjour brekkie brekky byee byeee cigs cringey cringy cu delish dnt fiver
+0.5 frfr frickin gj gnite goddamnit grats gurl hai hav hehehehe ick iirc ilu jammies jks judgy lolz
+0.5 mi mkay mmk nuh obvi obvs ohk okayy okk omgg oop oopsie pedi pleaseee plss roomies sike sm smdh
+0.5 sux tenner tnx tomoz ttys ughh uh-huh vino wa wknd wooo yaar yday yeahh yeahhh yous yumm
 0.4 boop brt footie fwiw nsfw ootd preg rotfl tyvm workin yada
 0.3 aaah altho bbg becos becuz biochem boujee brah bussin delulu ello gbu geesh goated gorg gratz
 0.3 highkey idts iykyk janky jeeze leh lo luvs mgmt mtgs nans oopsies pfft poppin ppt preggers
 0.3 preggo qt roflmao tbt thang tldr tsk tyia uncomfy whatev whatevs wid wtaf yee yummm
-0.2 awks besos bevvy brainrot brolly congratz fangirl fuckboy fuckery heckin lel looool lordy
-0.2 moreso nuthin okies okkk oughta precalc pressie prezzie psst pupper rando rawr reso rockin
-0.2 runnin salut simps situationship skibidi stinkin turnt vaca watcha whoopsie woot yeehaw yeeted
+0.2 awks besos bevvy brainrot brolly congratz fangirl heckin lel looool lordy moreso nuthin okies
+0.2 okkk oughta precalc pressie prezzie psst pupper rando rawr reso rockin runnin salut simps
+0.2 situationship skibidi stinkin turnt vaca watcha whoopsie woot yeehaw yeeted
 0.1 adorbs ain amiright blankie buncha dontcha glowup gyatt hafta halfsies hundo icks musta nocap
 0.1 periodt prek pshh samesies sarnie shoppin simping slomo stickin tatts twinsies vibin wakey
 0.1 yappin
@@ -769,8 +767,8 @@
 5 expanded experiments expire explicit expressions extensions extras eyed fam farewell filthy
 5 fitting flexibility floating flows fluffy fluids footy fox frog fruits frustration gardening
 5 gates geography gladly goofy greedy greeting guessed hacker hammer handful hangover happier
-5 harmless headset herbs highlight hints hobby hoe holders honorable hoodie hooray hormones
-5 humidity hybrid hype hyper icons identifying ignorant imperial implications implies incorporate
+5 harmless headset herbs highlight hints hobby holders honorable hoodie hooray hormones humidity
+5 hybrid hype hyper icons identifying ignorant imperial implications implies incorporate
 5 individually infant infected informal insider inspire inspired inspiring intensity invites ironic
 5 irritating jet jolly jurisdiction juvenile kinky knickers lakes lamps latter laughs lectures
 5 legally lending lenses liable licked lipstick literary locally logistics lottery lousy madame
@@ -794,37 +792,37 @@
 4 abandoned abortion accidents ace ache acknowledge actress acute adore advances affects alien
 4 allied allowance announce annoy annually apologise arch arctic arthritis assurance atomic
 4 attachments aye babysitter balanced balloon barn barrel bathrooms beneath bicycle biscuit biz
-4 boiling bollocks boner booze bothers boulevard bracelet brakes burden cafeteria caffeine cage
-4 canal cancellation canvas captured carrots cathedral cattle chains chats cheesy circles
-4 circulation classmates cleaners clearing clicks cloth coaches colder collar comeback commute
-4 comparable compete complained completing compliment composer compromise concerts concluded
-4 confidential confuse conscious constitutional contests cookbook cooperative coordinate copying
-4 cork corrected cosmetic costumes counted courtesy crops crucial cuddles customs dairy dame dash
-4 deadly decade decades declined defeat delivering demanding demands demonstrated demonstration
-4 denial dept desperately diapers difficulties digging disable discretion dispute distant distinct
-4 distracted distribute ditch divine dizzy documented dork dreamed dried dumped eagles educated
-4 elderly emerald engage enrolled equally ethical evident examined expanding expires extends
-4 extract faced fame fears festivals fiance fighter finances fixes flavor flirt floors floral flush
-4 focuses fog forehead forests freaky frequent frightened functioning fur garlic gently geometry
-4 giants graduates grave greetings guards guru habits handles hardest hears heated heel herb
-4 holocaust homeland horn hostel hotter hottie hourly humanity imagination immune implied
-4 importantly incentive indigenous initiated ink inquire intensive interference intersection intro
-4 invitations irritated jealousy jog jogging jungle justify karma lad ladder lamb lasting leaking
-4 led liars lid lip loo lotus louder lunchtime lung marking matched maternity meaningful med medal
-4 medieval meditation memes mentor microwave mighty mil mineral mixer mixing mod modification mph
-4 murderer nailed naval negotiation neutral nomination numb occasionally olive operates outfits
-4 oven overwhelmed packets pairs panels passwords paths paycheck performs periodically plains
-4 planes pointless politicians pond pope popped possibilities precisely presenting privilege prizes
-4 produces projection projector prompt pros proved pumped pup pursue puzzles races rage railroad
-4 railway ranked rats recovering redo referral rehab reject relay religions remembers repeated
-4 repeating reputation requesting resistant resting retrieve reveal rod routes rug rushing sailing
-4 salmon sausage saves scholar scientist scratching screamed screams screenshots screwing seafood
-4 seating sender sensitivity shelter sheriff shipment shuttle siblings significance simultaneously
-4 sip sixth skipping smelly smokes sneak sneaky sodium softball sonic sorts spaghetti span
-4 specifics spectacular spice spirits spreading spy stat sticker stockings strictly stripped struck
-4 stylish sucker supervision surfaces surrounded suspended tackle tacos takeaway temperatures
-4 tender tension terrified thoughtful threatened threats tidy timeline toddler tomato transparent
-4 trauma travelling tray treasury triangle tricky tuna tunes underlying undo unnecessary urgently
+4 boiling booze bothers boulevard bracelet brakes burden cafeteria caffeine cage canal cancellation
+4 canvas captured carrots cathedral cattle chains chats cheesy circles circulation classmates
+4 cleaners clearing clicks cloth coaches colder collar comeback commute comparable compete
+4 complained completing compliment composer compromise concerts concluded confidential confuse
+4 conscious constitutional contests cookbook cooperative coordinate copying cork corrected cosmetic
+4 costumes counted courtesy crops crucial cuddles customs dairy dame dash deadly decade decades
+4 declined defeat delivering demanding demands demonstrated demonstration denial dept desperately
+4 diapers difficulties digging disable discretion dispute distant distinct distracted distribute
+4 ditch divine dizzy documented dork dreamed dried dumped eagles educated elderly emerald engage
+4 enrolled equally ethical evident examined expanding expires extends extract faced fame fears
+4 festivals fiance fighter finances fixes flavor flirt floors floral flush focuses fog forehead
+4 forests freaky frequent frightened functioning fur garlic gently geometry giants graduates grave
+4 greetings guards guru habits handles hardest hears heated heel herb holocaust homeland horn
+4 hostel hotter hottie hourly humanity imagination immune implied importantly incentive indigenous
+4 initiated ink inquire intensive interference intersection intro invitations irritated jealousy
+4 jog jogging jungle justify karma lad ladder lamb lasting leaking led liars lid lip loo lotus
+4 louder lunchtime lung marking matched maternity meaningful med medal medieval meditation memes
+4 mentor microwave mighty mil mineral mixer mixing mod modification mph murderer nailed naval
+4 negotiation neutral nomination numb occasionally olive operates outfits oven overwhelmed packets
+4 pairs panels passwords paths paycheck performs periodically plains planes pointless politicians
+4 pond pope popped possibilities precisely presenting privilege prizes produces projection
+4 projector prompt pros proved pumped pup pursue puzzles races rage railroad railway ranked rats
+4 recovering redo referral rehab reject relay religions remembers repeated repeating reputation
+4 requesting resistant resting retrieve reveal rod routes rug rushing sailing salmon sausage saves
+4 scholar scientist scratching screamed screams screenshots screwing seafood seating sender
+4 sensitivity shelter sheriff shipment shuttle siblings significance simultaneously sip sixth
+4 skipping smelly smokes sneak sneaky sodium softball sonic sorts spaghetti span specifics
+4 spectacular spice spirits spreading spy stat sticker stockings strictly stripped struck stylish
+4 sucker supervision surfaces surrounded suspended tackle tacos takeaway temperatures tender
+4 tension terrified thoughtful threatened threats tidy timeline toddler tomato transparent trauma
+4 travelling tray treasury triangle tricky tuna tunes underlying undo unnecessary urgently
 4 vegetable verse vessels vibes vocabulary vodka vulnerable waitress warming warrior warriors
 4 waterproof watts wax wears weights whale whew willy wink wipes wool worlds wound yelled
 3.5 brass
@@ -863,11 +861,11 @@
 3 menus merge microphone mileage misunderstanding misunderstood mixture moaned moaning monetary
 3 monkeys morons mortality muffin musician myth namely naming nationals nearer necklaces needy
 3 nephews nest newbie nicest nightmares ninja nods non notable notion nuggets nuke obesity
-3 obnoxious observe occasional occurring offend oof opponents opt orthodox outs paintball par
-3 paragraphs pardon particles passive payroll peas penguin pentagon permanently pervert pest petite
-3 phoned phrases picky pirate pirates planets playboy playground plumber plumbing plush pms poets
-3 poke politically polo pony posh postcards postpone practise prairie preach predicted presume
-3 prick primitive programmer promo promptly prophet proposition prototype providence puke purely
+3 obnoxious observe occasional occurring offend oof opponents opt orthodox outs paintball panties
+3 par paragraphs pardon particles passive payroll peas penguin pentagon permanently pervert pest
+3 petite phoned phrases picky pirate pirates planets playboy playground plumber plumbing plush pms
+3 poets poke politically polo pony posh postcards postpone practise prairie preach predicted
+3 presume primitive programmer promo promptly prophet proposition prototype providence puke purely
 3 quad qualifying quantities quarterback queue quizzes racks radios raid rails raises reactions
 3 readings rebel receptionist recognised recycled redemption redhead ref refill reflecting
 3 reflection refrigerator refugee refugees reggae registering rehearsal rejection relevance remedy
@@ -875,7 +873,7 @@
 3 robbed roller roommates rover rows sadness salty sandals sarcasm sassy satisfactory sauna
 3 sausages scanning scares scholars sci scoop scratched scripture selective servant sew sewing
 3 sexually shades shadows shallow shapes shelves shipments shouted shove showcase shutting sim
-3 skate skating skins skipped skull slack slapped slutty smack smashed smelled smelling smoothie
+3 skate skating skins skipped skull slack slapped smack smashed smelled smelling smoothie
 3 snowboarding sob sociology soy specially spilled spine spiral spit spoil spoiled sponsorship
 3 sprint squares stake stalking standings steaks stinks stitch strengths strikes stupidity
 3 subjective suicidal suitcase sunscreen supervisors surge suspense swearing sweaty sword taco tad
@@ -884,8 +882,8 @@
 3 tiring tissues tomatoes toothbrush tore tourists tournaments towers traditions tragedy tribal
 3 trivia trophy trout trusts tweet typo unauthorized undercover understandable upgraded upsetting
 3 utilize vampires varies veggies violations violin vocals vomit vomiting vouchers wade waiter
-3 waiver wanking warnings washer weakness weaknesses webpage welcomed whining wines wiped wires
-3 wiring wit withdrawal withdrawn woodland worm worthless wrecked yearly yucky zombies
+3 waiver warnings washer weakness weaknesses webpage welcomed whining wines wiped wires wiring wit
+3 withdrawal withdrawn woodland worm worthless wrecked yearly yucky zombies
 2.5 accompanying accounted achievements adaptation advertised affirmative alarms align almighty
 2.5 anthropology apologized arbitrary argues ash aspen attaching auburn auditor baths betrayed
 2.5 biking bloom bowls brownies bubba bugger burrito calculus careless carnival celebrated
@@ -893,16 +891,16 @@
 2.5 complains compliant conception confidentiality consistency consisting contaminated contracted
 2.5 conventions coordinated corners correspondent cosmic crab cracks crafted cramps crashes
 2.5 credited critique cube cult cupboard curtain cuter dam dashboard daylight debts declare
-2.5 decorations delegate derby desires devastated dickhead digit digits dignity ding dino
-2.5 discontinued dissertation distances distinctive dodgy doggie donor dots dozens dread drown
-2.5 drowned dues dumplings edits educate emailing emergencies endorsement ensemble enthusiasm
-2.5 examining exec exemption exploded failures fatigue fiancee fiesta fighters flames flyers
-2.5 fortnight foxy fundraising governors gravy greet grub handwriting harassment harmful homeowners
-2.5 hum humanitarian humour hwy icing identities idle immigrant inability indication inland
-2.5 inspections instrumental insulting internationally interpreted introduces itchy jackass joker
-2.5 journalist jumper junkie knights lanes leftover lender liaison liberation lifts lime lithium
-2.5 loyalty lumber lunches manages marital markers marvel maxim medicines merit mesa metres midday
-2.5 mold muffins mutant negotiate nirvana noises offender offenders onsite ops organizer outgoing
+2.5 decorations delegate derby desires devastated digit digits dignity ding dino discontinued
+2.5 dissertation distances distinctive dodgy doggie donor dots dozens dread drown drowned dues
+2.5 dumplings edits educate emailing emergencies endorsement ensemble enthusiasm examining exec
+2.5 exemption exploded failures fatigue fiancee fiesta fighters flames flyers fortnight foxy
+2.5 fundraising governors gravy greet grub handwriting harassment harmful homeowners hum
+2.5 humanitarian humour hwy icing identities idle immigrant inability indication inland inspections
+2.5 instrumental insulting internationally interpreted introduces itchy jackass joker journalist
+2.5 jumper junkie knights lanes leftover lender liaison liberation lifts lime lithium loyalty
+2.5 lumber lunches manages marital markers marvel maxim medicines merit mesa metres midday mold
+2.5 muffins mutant negotiate nirvana noises offender offenders onsite ops organizer outgoing
 2.5 overdue overhead oversight packaged padded peaches pedestrian peel perceived perfection pho
 2.5 policeman pools popping positioned postcard postcode pots prediction premiums prisoner
 2.5 prisoners promotes prosperity proximity pupil qualification racer racism ramen rangers rays rec
@@ -916,7 +914,7 @@
 2.5 wagon watermelon welding whisky willingness wounded zzz
 2 aboard acc accelerated accumulated adjusting advert al ale aligned allergies aloud alphabet amid
 2 amp assorted atoms attacking authorised avail averages awaiting bacterial balancing bark bats
-2 battles beginners belonging benchmark beneficiary blades bon boobies booklet bore bouquet boxer
+2 battles beginners belonging benchmark beneficiary blades bon booklet bore bouquet boxer
 2 breastfeeding bullets bury calf caller capitalism caramel cashier celebrations cert characterized
 2 chocolates chopped chord cigar citrus cod coil col collateral communist concord conditional
 2 conscience constructive consumed consuming cont contamination continuously coordinating corpus
@@ -986,25 +984,24 @@
 1.5 repeats repetitive replacements rescheduled restraint rib ridiculously rim riot robbery roofing
 1.5 rooftop rookie rotate rowing ruins runners salons salsa sanitary satellites scaling scandal
 1.5 scaring scenery schooling secular semantics sensory sentiment servicing settlements sewage
-1.5 sexiest shady shagging shareholder sharks sheikh shook shorty showered siege sightseeing
-1.5 similarities simplest singers sizing skateboard skeleton slavery smartphone smelt smiley
-1.5 smokers sneezing sniff snoop snooze snuggles softly solicitor solidarity sorority soulmate
-1.5 southeastern southwestern spacecraft specializes spoiler sponge spurs stabbed stall starve
-1.5 starved steep steroids stimulate stoked stove straighten straightforward straps strippers
-1.5 styling succeeded superstar supervised sustain swag sweats sweeter sweeties sweetness swept
-1.5 swimsuit swinging swings swipe symmetry sympathetic systemic taps tattoos teachings tel tents
-1.5 terminator terrifying testify theatrical thieves threatens tightly timed titty titus toddlers
-1.5 tome torque tosser transitions transplant trendy tripped tubing turquoise tutoring tutors uncut
-1.5 underestimate underway unfinished unlawful unload unlocked unlucky unread unresolved unsafe
-1.5 uploading usable utter vacancy vanity vase vending venting verb viola virginity volatile
-1.5 volcano waffles wannabe warmth weaver webs weeds weep weighs weirdest whack whales wherein
-1.5 whine wigs winks wolves woody woven wretch yawn
+1.5 sexiest shady shareholder sharks sheikh shook shorty showered siege sightseeing similarities
+1.5 simplest singers sizing skateboard skeleton slavery smartphone smelt smiley smokers sneezing
+1.5 sniff snoop snooze snuggles softly solicitor solidarity sorority soulmate southeastern
+1.5 southwestern spacecraft specializes spoiler sponge spurs stabbed stall starve starved steep
+1.5 steroids stimulate stoked stove straighten straightforward straps styling succeeded superstar
+1.5 supervised sustain swag sweats sweeter sweeties sweetness swept swimsuit swinging swings swipe
+1.5 symmetry sympathetic systemic taps tattoos teachings tel tents terminator terrifying testify
+1.5 theatrical thieves threatens tightly timed titus toddlers tome torque transitions transplant
+1.5 trendy tripped tubing turquoise tutoring tutors uncut underestimate underway unfinished
+1.5 unlawful unload unlocked unlucky unread unresolved unsafe uploading usable utter vacancy vanity
+1.5 vase vending venting verb viola virginity volatile volcano waffles wannabe warmth weaver webs
+1.5 weeds weep weighs weirdest whack whales wherein whine wigs winks wolves woody woven wretch yawn
 1.2 altar ape bagel bipolar bowel bunnies casserole categorized checkup chew coworkers cringe
-1.2 criticized cumming cupcake cushion cuties dividing dove duo firefighter flop frosting goddammit
-1.2 hickey hog honours jars jigsaw kayak lashes loft margaritas mascara meatballs menopause
-1.2 miscarriage mow murders nip oath obese pavement pea peed peg pickles pts pyjamas rad rapping
-1.2 recruiter rests retires rig rota runny seizures sidewalk slang sleepover smoothies squirrel
-1.2 stain stray stroller troll tuck twitch woken workday yen zebra
+1.2 criticized cupcake cushion cuties dividing dove duo firefighter flop frosting goddammit hickey
+1.2 hog honours jars jigsaw kayak lashes loft margaritas mascara meatballs menopause miscarriage
+1.2 mow murders nip oath obese pavement pea peed peg pickles pts pyjamas rad rapping recruiter
+1.2 rests retires rig rota runny seizures sidewalk slang sleepover smoothies squirrel stain stray
+1.2 stroller troll tuck twitch woken workday yen zebra
 1 absorb acknowledgement admired afro ageing anus apologizing aspire attracting audible aunties
 1 autonomy backpacking bailed batting behold bile billings bistro bluff bodily bohemian bots
 1 brethren browning buckle calorie capitalist cardiology carpets censorship cervical chemist
@@ -1013,36 +1010,36 @@
 1 discouraged diver dominance drone dumpster dun dusty eddy eleventh elves engraved enlightenment
 1 enquire entitlement este evacuation exes exits explosives fantasies femme fillings flap flashes
 1 flatmate foreman foremost forged fraudulent frisbee fro fulfil fuse garments garrison geeks
-1 ghosted giveaway goosebumps granddad grandmas greyhound hamster hiccups hikes hoops hopper housed
-1 housekeeping hulk humane hydrated impacted implant importing incorrectly infamous informing
-1 injected injections inmate interacting jab jackpot jays jewels jinx judgments jug juices kart
-1 kayaking keystone knackered knot labelled lama leased linden luncheon mariners matte maverick
-1 mindless misconduct moly mont mtg naan nachos nappies nexus nifty nob nostalgia nun obligated
-1 offs overload paced panicking pans penguins personalised piles pistons plaster polk prelude
-1 procrastinating protesters psychopath pug quieter raspberry recalled refrain refunded
+1 ghosted giveaway goosebumps granddad grandmas greyhound hamster hiccups hikes hoe hoops hopper
+1 housed housekeeping hulk humane hydrated impacted implant importing incorrectly infamous
+1 informing injected injections inmate interacting jab jackpot jays jewels jinx judgments jug
+1 juices kart kayaking keystone knackered knot labelled lama leased linden luncheon mariners matte
+1 maverick mindless misconduct moly mont mtg naan nachos nappies nexus nifty nob nostalgia nun
+1 obligated offs overload paced panicking pans penguins personalised piles pistons plaster polk
+1 prelude procrastinating protesters psychopath pug quieter raspberry recalled refrain refunded
 1 rescheduling restrictive rupee sandbox scarce shire showtime sidebar simp sketches snail soaps
 1 specialty spoons spouses spreadsheets spruce stacks stair stalls stamped stepdad stepmom stresses
 1 striped suffers summarized surfers surreal swallowing tampons tariffs teas testosterone tights
 1 tongues topped translating travelled triggers tug tyre ungrateful uptown urgency vaccinated
 1 vaccination validated vicious webinar withheld
 0.9 accusations adios armchair aron arvo attends avocados backseat bathe beagle bender betray
-0.9 bitchy bloated bouncy boxers brag bragging braids bridesmaids broth bruised bullied
-0.9 bullshitting bummed bums burritos cheered cheeseburger chemo cheques chopsticks chuckle chum
-0.9 classmate claws combos cones considerate crikey crisps criticize crows crutches curled cursing
-0.9 cuss dahlia darlings debs deduct dehydrated delusional deodorant devi dipped disastrous
-0.9 dissolve doorbell drool drooling drunken dumber enlighten exploding eyelashes fancied farting
-0.9 farts fascinated fearful flattering frowned fussy gasped gawd geese geezer giggling git glee
-0.9 godfather goings golly gramps grandchild grannies grinning gulp hallelujah harassing
-0.9 harmonization hater homesick hooters hops hormonal horrid humiliating humping hurrah hurray
-0.9 hurtful idiotic infinitely insanely insecurity insomnia insulted interrogation interrupting
-0.9 irritates jammed jock joked judgmental kama kiddies kidnap kidnapping lolly lorry madly maids
-0.9 mastered mattered meditate memorize milkshake mince moans muttered nagging naps nerdy nowt
-0.9 oblivious obsessive outsiders overpriced pang paranoia pauses peachy pita pizzas pleases poked
-0.9 porridge pretended prettier puking purposely puss robbing rolf salami sanitizer sexist shocker
-0.9 sipping sixties slapping slit smirk smug sneaking sneeze snob snore snowstorm sobbing
-0.9 speechless spoilt stares strangely stuffs stuffy sunburn swam swapped sweatpants swell tame
-0.9 tampon tbsp teaser timings toot touchy trashed tricked turd twists tyres underrated upsets
-0.9 upstate voila wack walkers whatnot wiggle wimp wiz wrinkles yank yells yoghurt
+0.9 bitchy bloated bouncy boxers brag bragging braids bridesmaids broth bruised bullied bummed bums
+0.9 burritos cheered cheeseburger chemo cheques chopsticks chuckle chum classmate claws combos
+0.9 cones considerate crikey crisps criticize crows crutches curled cursing cuss dahlia darlings
+0.9 debs deduct dehydrated delusional deodorant devi dipped disastrous dissolve doorbell drool
+0.9 drooling drunken dumber enlighten exploding eyelashes fancied farting farts fascinated fearful
+0.9 flattering frowned fussy gasped gawd geese geezer giggling git glee godfather goings golly
+0.9 gramps grandchild grannies grinning gulp hallelujah harassing harmonization hater homesick hops
+0.9 hormonal horrid humiliating hurrah hurray hurtful idiotic infinitely insanely insecurity
+0.9 insomnia insulted interrogation interrupting irritates jammed jock joked judgmental kama
+0.9 kiddies kidnap kidnapping lolly lorry madly maids mastered mattered meditate memorize milkshake
+0.9 mince moans muttered nagging naps nerdy nowt oblivious obsessive outsiders overpriced pang
+0.9 paranoia pauses peachy pita pizzas pleases poked porridge pretended prettier puking purposely
+0.9 puss robbing rolf salami sanitizer sexist shocker sipping sixties slapping slit smirk smug
+0.9 sneaking sneeze snob snore snowstorm sobbing speechless spoilt stares strangely stuffs stuffy
+0.9 sunburn swam swapped sweatpants swell tame tampon tbsp teaser timings toot touchy trashed
+0.9 tricked turd twists tyres underrated upsets upstate voila wack walkers whatnot wiggle wimp wiz
+0.9 wrinkles yank yells yoghurt
 0.8 alter amigo analogy asparagus blowout browns canine carton cello communism concussion copilot
 0.8 creme dialysis dolce doughnuts enchanted evidently exceptionally eyeliner faked freshly gummy
 0.8 honoured hoo housewarming icky jag kindle marquis memoir metaphor moat modernization motley
@@ -1073,7 +1070,7 @@
 0.5 euphoria exclaimed extrovert eyeshadow fades farted favoured fifties fila fink flatmates fluke
 0.5 fright frown gab gall gaslight gestures giggled gist goner goof groin grouchy gullible haircuts
 0.5 hairdryer hangouts harmed heartbreak heartburn heats heir heist hesitation highlighter
-0.5 hindsight holiness homeschool hosp howl howling hugely hunky hurried hutch hypocrisy imam
+0.5 hindsight hoes holiness homeschool hosp howl howling hugely hunky hurried hutch hypocrisy imam
 0.5 impeachment implying insecurities irritate itches jazzy jeepers judo juggling kebabs kimchi
 0.5 kisser koala lasagne lattes lice livid loner lonesome loom loon loophole loudest lullaby
 0.5 marshmallows marvellous mayonnaise meatloaf milking mimosas minivan misunderstand mitt mittens
@@ -1083,20 +1080,20 @@
 0.5 plastered pleading poisonous ponder ponytail pooch pooling pooped pooping pouting powerless
 0.5 pretends proctor progressing promos puddle puked pushy raincoat raisins rascal rattle realising
 0.5 reassuring rehearsals rendezvous repent restarted rips rovers ruff rumour ruthless saddest sank
-0.5 scoot scrape seaweed shabby shameful shithead shopped sinful skillful slapper slime slimy
-0.5 sluggish smarts smear smog smooches smother snot snowball sociopath soggy sous specialises
-0.5 spiked squats stale steamer stepper stepson stingy stirred strut stumbling stupidest stupidly
-0.5 subsidized sugary superstitious suspicions swiftly tackled talkative tangled tantrum tapioca
-0.5 thirdly ticks toasted tonne tortilla tossing treasured trembling troubling tumour tut tutti tux
-0.5 twelfth typos ugliest ulcer undecided underdog undone unfit unnoticed uptight vacuumed
-0.5 vacuuming wager warmed warmly weakest weasel wetting wham whistles whiteboard wildest willingly
-0.5 witnessing wok workaholic wren wrongly wrongs zed zoomed zucchini
+0.5 scoot scrape seaweed shabby shameful shopped sinful skillful slapper slime slimy sluggish
+0.5 smarts smear smog smooches smother snot snowball sociopath soggy sous specialises spiked squats
+0.5 stale steamer stepper stepson stingy stirred strut stumbling stupidest stupidly subsidized
+0.5 sugary superstitious suspicions swiftly tackled talkative tangled tantrum tapioca thirdly ticks
+0.5 toasted tonne tortilla tossing treasured trembling troubling tumour tut tutti tux twelfth typos
+0.5 ugliest ulcer undecided underdog undone unfit unnoticed uptight vacuumed vacuuming wager warmed
+0.5 warmly weakest weasel wetting wham whistles whiteboard wildest willingly witnessing wok
+0.5 workaholic wren wrongly wrongs zed zoomed zucchini
 0.4 ameba appetizer boon boosters bounces categorised chitchat climbs commercialization cooped
 0.4 cosplay cray criticised criticizing disrespected drat epiphany fajitas faxed fico finalised
 0.4 flashcards flavoured flexing foodie gnocchi grandpas homosexuals hotties housemates knockout
 0.4 lunges microwaved misinformation modernizing moulding neighbourhoods odour optimise parlour
-0.4 payslip piercings pram prenup pyramids reinstall remission rut sanitize scumbag shitload
-0.4 stepdaughter symbolism tito tum undead vapour wad warmup
+0.4 payslip piercings pram prenup pyramids reinstall remission rut sanitize scumbag stepdaughter
+0.4 symbolism tito tum undead vapour wad warmup
 0.3 accuses admirable admiring adored afterlife agnostic amazement amnesia amuse anaesthesia
 0.3 angrily annoyance annoyingly anxiously apologised appalled argo ashore astonished astray
 0.3 atheists babysat bandana bane basing beak beggar beggars begs bewitched billionaire blindly
@@ -1117,55 +1114,55 @@
 0.3 intellectually intolerant intros introverts jiffy kava kcal kinks kneeling knuckle knuckles
 0.3 labia lactose ladybug lanai lavish lawless layoffs leaky lentils lifeguard lifeless lightening
 0.3 likeness lina livery loaned lobsters locket logins lumps magically mane mangoes mani maniacs
-0.3 merciful mischievous miserably mislead misled miso misogyny misspelled mistakenly
-0.3 misunderstandings mockery moles molest monogamous monstrous mopped mugged mullet munchies mush
-0.3 mysteriously nannies neglecting nervousness neurotic newborns nigh nonexistent nosy nuns
-0.3 nutcase nutritious obedient opposites orphanage outburst overdraft paediatric painkiller
-0.3 paprika pars partake payee pecans peeping peeved pessimistic physicist plough pondering possum
-0.3 pothole potion praising pretentious prosciutto pud puffs punishing puzzling quarrel queasy
-0.3 quinoa raffles rah raisin ramble raspberries rasta reassured rectum redness refresher restrooms
-0.3 reunite rework rhubarb riddles ringgit robber rook rotting roundtrip rowdy ruskin sadder saggy
-0.3 saks samosa samosas scallions scandalous scissor scorpions scrapped scrubbing seduced
-0.3 selfishness shag sharpen shiver shrinks shudder sidelines siesta sisterhood skit slacker slacks
-0.3 sledge sloth slum smooch snag snappy snatched sneaks snell sniffle snuggling sobbed sobriety
-0.3 sped spilling spoils spooning sprouts squeaky squirts stapler startups steamy stinging
-0.3 strapless streamed streamer stricter stroking strung sulk sulking summarised superheroes
-0.3 supermodel suspiciously swimsuits swiped tasteless tattooed taupe teacup teddies tempt tempura
-0.3 throats timid tingling tiramisu tolerable tombstone touchscreen triplets triumphant trot
-0.3 truffles tuff tumbling tumours turkeys uncanny undeniable understandably unfairly unforeseen
-0.3 unholy unimportant unintentional uninvited unusable upbringing usernames utilised utilising
-0.3 uttered valuables vegetarians visualisation vividly waite waiters warlock wasteful watercolour
-0.3 weirdos wetter whiskers whistling whopping wobble wondrous worsening wreckage wrecks wretched
-0.3 wristband wuss yawned yawns yonder
+0.3 merciful midget midgets mischievous miserably mislead misled miso misogyny misspelled
+0.3 mistakenly misunderstandings mockery moles molest monogamous monstrous mopped mugged mullet
+0.3 munchies mush mysteriously nannies neglecting nervousness neurotic newborns nigh nonexistent
+0.3 nosy nuns nutcase nutritious obedient opposites orphanage outburst overdraft paediatric
+0.3 painkiller paprika pars partake payee pecans peeping peeved pessimistic physicist plough
+0.3 pondering possum pothole potion praising pretentious prosciutto pud puffs punishing puzzling
+0.3 quarrel queasy quinoa raffles rah raisin ramble raspberries rasta reassured rectum redness
+0.3 refresher restrooms reunite rework rhubarb riddles ringgit robber rook rotting roundtrip rowdy
+0.3 ruskin sadder saggy saks samosa samosas scallions scandalous scissor scorpions scrapped
+0.3 scrubbing seduced selfishness shag sharpen shiver shrinks shudder sidelines siesta sisterhood
+0.3 skit slacker slacks sledge sloth slum smooch snag snappy snatched sneaks snell sniffle
+0.3 snuggling sobbed sobriety sped spilling spoils spooning sprouts squeaky squirts stapler
+0.3 startups steamy stinging strapless streamed streamer stricter stroking strung sulk sulking
+0.3 summarised superheroes supermodel suspiciously swimsuits swiped tasteless tattooed taupe teacup
+0.3 teddies tempt tempura throats timid tingling tiramisu tolerable tombstone touchscreen triplets
+0.3 triumphant trot truffles tuff tumbling tumours turkeys uncanny undeniable understandably
+0.3 unfairly unforeseen unholy unimportant unintentional uninvited unusable upbringing usernames
+0.3 utilised utilising uttered valuables vegetarians visualisation vividly waite waiters warlock
+0.3 wasteful watercolour weirdos wetter whiskers whistling whopping wobble wondrous worsening
+0.3 wreckage wrecks wretched wristband wuss yawned yawns yonder
 0.25 centralised defences generalised immobilizer personalise randomised sceptical specialisation
 0.25 synchronisation visualizer
 0.2 affections alonzo anaemia armoured bens bingeing bleeds blindfold bluntly bonny burying calzone
 0.2 caveman cheeseburgers chipmunk clot clutching computerised courgette cowardly crazed crybaby
 0.2 cud dialling dined divorces dozed dozing durian ember emphasises enraged exaggeration
 0.2 experimented fatso flattery fondly freelancing gaby gibberish gifting gino gobble goddaughter
-0.2 godson greased hams harmonised hearsay hilarity hippies hookups horseshit immunisation
-0.2 impatience instalment leer leukaemia loathe loveseat lumpy lychee maggot mammogram mannered
-0.2 meanie mermaids milkshakes mimosa minimising misconception moet momentarily moped morin murmur
-0.2 nippy optimising outcast picnics pomegranate pugs pukes puny puri pyjama queers quesadillas
-0.2 racists racy radish rebooted rebooting reruns riesling rightfully romanization scribble sear
-0.2 seducing shins shoddy sigmund skydive slackers slayed sleaze slush smurf snorting speculating
-0.2 spoonful sriracha stench stinker stormed stubble subletting sultry swells swum tiresome
-0.2 toothbrushes toothpick totalled tremble tripled truffle turnip uncontrollable underweight
-0.2 ungodly untouchable unwelcome weeps whooping wily woozy worrisome zippy
+0.2 godson greased hams harmonised hearsay hilarity hippies hookups immunisation impatience
+0.2 instalment leer leukaemia loathe loveseat lumpy lychee maggot mammogram mannered meanie
+0.2 mermaids milkshakes mimosa minimising misconception moet momentarily moped morin murmur nippy
+0.2 optimising outcast picnics pomegranate pugs pukes puny puri pyjama queers quesadillas racists
+0.2 racy radish rebooted rebooting reruns riesling rightfully romanization scribble sear seducing
+0.2 shins shoddy sigmund skydive slackers slayed sleaze slush smurf snorting speculating spoonful
+0.2 sriracha stench stinker stormed stubble subletting sultry swells swum tiresome toothbrushes
+0.2 toothpick totalled tremble tripled truffle turnip uncontrollable underweight ungodly
+0.2 untouchable unwelcome weeps whooping wily woozy worrisome zippy
 0.15 amoeba caesarean cashless centimetres chickenpox civilised customisation edamame godparents
 0.15 instalments paediatrics popsicle privatised quarantining rationalisation reinstalled
 0.15 reorganisation savour skilful stabilisation stepbrother stepsister subsidised
 0.12 characterise criticising feminized jeweller levelled levelling modernising odours oestrogen
 0.12 ploughed scepticism stabilised synchronised unfavourable utilises valour vigour watercolours
 0.1 amiss armoury baffling balding bathrobe bawl bitched blather blurted boudoir butterscotch
-0.1 capitalisation carne checkups cheesiest chickenshit childless clumsily cookouts cornrows damsel
-0.1 dimwit disagreeable disapproving disinfect distasteful doer dreads drooled dweeb faeces
-0.1 favouring flirts gassy godless groomsman heave hellen hickeys hillbillies hitchhike instal
-0.1 issac jami jittery kerbside leet loath lupe macaroons meany minimised mockingly moping nett
-0.1 noddy pawned peered peeves pelicans ploughing poltergeist poon preschooler punctual rollerblade
-0.1 romanized rots rumoured sext shanty shittiest sleepovers slouch slurred smothering snobs
-0.1 snoozing snored snuggled sodding soph spewing spooned stans sulky taunting teary teds tummies
-0.1 tutored unnerving wallow washcloth wisest yeahs zits
+0.1 capitalisation carne checkups cheesiest childless clumsily cookouts cornrows damsel dimwit
+0.1 disagreeable disapproving disinfect distasteful doer dreads drooled dweeb faeces favouring
+0.1 flirts gassy godless groomsman heave hellen hickeys hillbillies hitchhike instal issac jami
+0.1 jittery kerbside leet loath lupe macaroons meany minimised mockingly moping nett noddy pawned
+0.1 peered peeves pelicans ploughing poltergeist poon preschooler punctual rollerblade romanized
+0.1 rots rumoured sext shanty sleepovers slouch slurred smothering snobs snoozing snored snuggled
+0.1 sodding soph spewing spooned stans sulky taunting teary teds tummies tutored unnerving wallow
+0.1 washcloth wisest yeahs zits
 0.09 finalisation fuelling globalised hospitalisation immobiliser normalised sombre synchronise
 0.08 globalize haemoglobin haemorrhage initialise marginalisation millimetres polarised pretence
 0.08 rigour stabilise visualiser
@@ -1254,8 +1251,8 @@
 0.3 Anglican Aztec Britons Catalan Ecclesiastes Farsi Finns Frenchman Friendsgiving Gaelic
 0.3 Guatemalan Gujarati Hmong Icelandic Inuit Jesuit Juneteenth Khmer Kurds Kuwaiti Lakota Libyan
 0.3 Londoner Malayalam Maoist Mayan Mazu Navajo Norse Norwegians Oktoberfest Philippians Quaker
-0.3 Scientology Serb Serbs Shabbat Sicilian Sikhs Slavic Spaniard Spartan Spartans Sunni Swedes
-0.3 Taoist Tudor Tuscan Ugandan Uzbek Wesleyan Yemeni Yiddish
+0.3 Scientology Serb Serbs Shabbat Shiite Sicilian Sikhs Slavic Spaniard Spartan Spartans Sunni
+0.3 Swedes Taoist Tudor Tuscan Ugandan Uzbek Wesleyan Yemeni Yiddish
 0.2 Andean Antichrist Ashkenazi Aztecs Bavarian Bosnian Briton Celt Colossians Coptic Cree Cypriot
 0.2 Dalai Eskimo Fijian Flemish Hashanah Hausa Hezbollah Himalayan Hoklo Inca Jain Judaic Kashmiri
 0.2 Kazakh Kippur Laotian Macedonian Mahdi Marathi Marxist Meiji Minnan Mughal Nubian Pawnee
@@ -2214,7 +2211,7 @@
 1 pharmaceuticals pharmacies pharmacology physiology planners playback plugin podcasts poles
 1 polling poly polyester portals portraits postings practitioner prerequisite preserved preventive
 1 probing procedural profound programmers prominent prone propaganda proprietary prosecution
-1 prostate purchaser quake quantitative quotations rationale raven readable readily recalls
+1 prostate purchaser quake quantitative quotations rapped rationale raven readable readily recalls
 1 recipients recognizes reconstruction reductions referenced refinance refined refuge refusal
 1 regents regression renaissance renal reproduced residue respondent respondents restructuring
 1 rhapsody riviera rods rotary saga sampler sanctions sands sans savers savvy scoreboard seekers
@@ -2328,13 +2325,13 @@
 0.4 accountancy acoustics aesthetics airs airways alarming allowable amortization appraiser
 0.4 appropriation appropriations argus armada aromatherapy attn authoritative beavers bestsellers
 0.4 bidders biographical bono bouquets breadth briefings brightly brute canton captions carcinoma
-0.4 characterize clitoris coatings coll colts commencing configurations configuring consortium
-0.4 consumables coordinators coupling couture crate cultivation culturally deletion demise denotes
-0.4 dermatology diazepam dictate digestion diluted discriminate distorted duff earthly ecosystems
-0.4 eczema emoticons encoded enrolment equatorial erosion ethic exemplary exiting facilitated
-0.4 facilitator falcons familiarity favourable federally florists followup foregoing garages gasket
-0.4 gastric geisha gill grange grille guidebook handlers handouts hardback heightened homeschooling
-0.4 hoses illicit immaculate inaugural indexes infantry inhibition interdisciplinary interpersonal
+0.4 characterize coatings coll colts commencing configurations configuring consortium consumables
+0.4 coordinators coupling couture crate cultivation culturally deletion demise denotes dermatology
+0.4 diazepam dictate digestion diluted discriminate distorted duff earthly ecosystems eczema
+0.4 emoticons encoded enrolment equatorial erosion ethic exemplary exiting facilitated facilitator
+0.4 falcons familiarity favourable federally florists followup foregoing garages gasket gastric
+0.4 geisha gill grange grille guidebook handlers handouts hardback heightened homeschooling hoses
+0.4 illicit immaculate inaugural indexes infantry inhibition interdisciplinary interpersonal
 0.4 intestinal invitational juno kinetic laminated laurel leaflet lemma magistrate mailer maize
 0.4 malware manifold mediator memos menstrual mobilization nemesis noteworthy oblique observers
 0.4 opus organisers outerwear outputs overlapping payoff periodicals pewter phishing photographed
@@ -2359,7 +2356,7 @@
 0.3 computational compute computed conceal conduit confinement conformity congenital consequential
 0.3 constituency constituent constituted constructs consultancy contested contiguous contraception
 0.3 conversely converters coped copyrighted copyrights corgi correlated councilman countess
-0.3 countrywide crates craven crosswords cuckold cultivated customise cyan cyberspace decomposition
+0.3 countrywide crates craven crosswords cultivated customise cyan cyberspace decomposition
 0.3 deficient degrading deity denote depended dependencies deploying deprivation detrimental deus
 0.3 deviations diem diffs digger diligence diocese directorate disagreed discharges disclosures
 0.3 discontinue discretionary disruptive dissemination dist distinguishing divinity documenting
@@ -2485,14 +2482,14 @@
 0.1 environ envoy epsilon equipments equivalence eradicate ergonomics erupt esprit essen estranged
 0.1 estuary etna etta evaluates evaporation evidenced excelsior exch excl exclusivity exploiting
 0.1 extender facet facilitation factions faithless fallacy fantasia faro fastened fasteners fates
-0.1 feats federico fibres filmography finalists flak flattened flatware fledgling flickering
-0.1 fluorescence fluoride flutter fondling foolproof foreclosed foreseen foreword forfeiture forgo
-0.1 frag franchising frantically frauen frey friendliness fume furs garb garters gateways
-0.1 genealogical genet genomics gere germantown girdle glycol gnats gong gonzo goya grabber graf
-0.1 grasped grating gravitational grenville greys grids grizzlies grocer grotesque guerra gulch
-0.1 haas hails hairpin hakim hallucinations handbooks handhelds hanged harlequin hast hasten
-0.1 hatching haves hawthorn headboard heartily heiress heirs hereditary hereinafter hereof herewith
-0.1 heroism herr hindered homely homemaker homogeneous honky hopelessness horizontally hosiery
+0.1 feats federico fetishes fibres filmography finalists flak flattened flatware fledgling
+0.1 flickering fluorescence fluoride flutter fondling foolproof foreclosed foreseen foreword
+0.1 forfeiture forgo frag franchising frantically frauen frey friendliness fume furs garb garters
+0.1 gateways genealogical genet genomics gere germantown girdle glycol gnats gong gonzo goya
+0.1 grabber graf grasped grating gravitational grenville greys grids grizzlies grocer grotesque
+0.1 guerra gulch haas hails hairpin hakim hallucinations handbooks handhelds hanged harlequin hast
+0.1 hasten hatching haves hawthorn headboard heartily heiress heirs hereditary hereinafter hereof
+0.1 herewith heroism herr hindered homely homemaker homogeneous hopelessness horizontally hosiery
 0.1 householder housewares huddled hygienic hypotheses ibid identifiers illegitimate ills
 0.1 imaginations immorality impart impedance imperialism impersonal implicated imposes imposition
 0.1 impossibility impotent inactivity inadvertently incontinence incubation incubator indore
@@ -2596,16 +2593,16 @@
 0.05 receivables redirection redux reedy refereed referrer registrant regulates reinstatement
 0.05 reiterated repose repro resultant retinal rheumatic rial ricks riel rockingham roper
 0.05 rotational rote sabre saith salina salinity samos sask sate saxophonist scala scalability
-0.05 schumann schweiz scourge scrip seep segundo servo shang shearing shiite shul sills simeon
-0.05 simplex sita slaughtering smalltalk soared sociological sola solano solarium solder
-0.05 solicitations solver somme sorghum sousa southland spacer spawning sperry spitz sputtering
-0.05 stang stipulated structuring subcategories subclass subsistence suitably sunburst
-0.05 superannuation surya sylvan synchronous synod sysadmin tabla tabular tacit taka tala tana
-0.05 tanto teat telnet tenn tern thane thar thence therapeutics therewith therm thrombosis thurber
-0.05 tigre timeshares toasters toile tooled topographic toppled tors tosca tracts transmitters
-0.05 transverse tribunals trough truncated tupelo typographical undated unregulated ural usenet
-0.05 utilisation validating veda velez venezia venn vertices vesta vigo viscosity volta wabash
-0.05 warez weimar wicklow wining winton woodrow woollen writ yong yugo zirconia zloty zola
+0.05 schumann schweiz scourge scrip seep segundo servo shang shearing shul sills simeon simplex
+0.05 sita slaughtering smalltalk soared sociological sola solano solarium solder solicitations
+0.05 solver somme sorghum sousa southland spacer spawning sperry spitz sputtering stang stipulated
+0.05 structuring subcategories subclass subsistence suitably sunburst superannuation surya sylvan
+0.05 synchronous synod sysadmin tabla tabular tacit taka tala tana tanto teat telnet tenn tern
+0.05 thane thar thence therapeutics therewith therm thrombosis thurber tigre timeshares toasters
+0.05 toile tooled topographic toppled tors tosca tracts transmitters transverse tribunals trough
+0.05 truncated tupelo typographical undated unregulated ural usenet utilisation validating veda
+0.05 velez venezia venn vertices vesta vigo viscosity volta wabash warez weimar wicklow wining
+0.05 winton woodrow woollen writ yong yugo zirconia zloty zola
 0.04 fervour hybridisation initialised panelled spectre synthesised
 0.03 abatement accel adenosine adjudication aggregated aggregates alford allocating alumina alva
 0.03 amenity amortised anaerobic anil annuities anode aortic aqueous aquifer assays asti atty
@@ -2743,8 +2740,8 @@
 0.03 fut gds gtd gur hgt hie hor hts hus hyp ido ila jct jpn kor kwa kyd lar lbw lir lis mks mun
 0.03 neb neh nev nus oka oks oms pes phr ppr pye rcd riv rwy shr sld sra stg syr tob tyr ufa ukr
 0.03 usu uts vel vil vul xxi zug
-0.02 abl aet afr agr ard avn awn azo cwm cwt diu dux dwt enl erk frt fug ivs jap jat jud kef lii
-0.02 lxi mfd mys ptg pul rya xxv
+0.02 abl aet afr agr ard avn awn azo cwm cwt diu dux dwt enl erk frt fug ivs jat jud kef lii lxi
+0.02 mfd mys ptg pul rya xxv
 0.01 kab pya uru xor
 0.003 voe
 
@@ -2752,7 +2749,8 @@
 # Written when they are typed or swiped clearly. Rated far below their real use, so that a slip
 # for a harmless word next to them on the keys (duck, shot, sick, cook, count) is not read as one
 # of them; the word pairs leave them out for the same reason, so none is ever offered as a next
-# word. Slurs come last.
+# word. Slurs come last, so rare that a slip or a swipe for the word next to one (`bigger`,
+# `Niger`) hardly ever gives it.
 21 sex
 20 shit
 17 sexy
@@ -2762,31 +2760,37 @@
 10 bullshit pissed
 8 fuck
 5 bastard fucked
-4 asshole bastards
+4 asshole bastards fuckin
 3 arse horny shitty
-2.5 bitches dick penis piss pissing whore
-2 erotic rape sperm
-1.5 boobs dumbass fucks hooker prostitute pussy
+2.5 bitches dick penis piss pissing
+2 bollocks erotic rape sperm
+1.5 boobs dumbass fucks hooker prostitute pussy stfu
 1.2 assholes fucker nude porn tits vagina
-1 asses cock dicks douche fetish motherfucker pussies shitting titties vibrator
+1 asses cock dickhead douche fetish motherfucker pussies shitting titties vibrator
 0.9 bondage nudes retarded
-0.8 arsehole
-0.7 boob cunt fuckers hardcore orgy slut tit twat wanker
+0.8 arsehole prick slutty
+0.7 cunt fuckers hardcore orgy slut tit twat wanker
 0.6 erection masturbation porno retard
-0.5 bitching cum escort orgasm prostitutes
-0.4 voyeur
-0.3 cripple escorts homo interracial masturbate motherfuckers pantyhose rapist shits thongs
-0.3 threesome transsexual wank
+0.5 bitching boner bullshitting cum escort orgasm prostitutes raped shithead stripper whore
+0.4 dicks shitload strippers tosser voyeur
+0.3 cripple cumming escorts hooters interracial masturbate motherfuckers pantyhose rapist shagging
+0.3 shits thongs threesome titty transsexual wank wanking
 0.25 anal cocks cunts douchebag erotica masturbating motherfucking orgasms sluts
-0.2 ejaculation nudist whores
+0.2 boob boobies dipshit ejaculation fuckboy fuckery horseshit humping nudist shite whores
 0.15 clit hookers lolita vibrators
 0.12 blowjob incest milf shithole twink
-0.1 blowjobs bullshitter dildo dyke sexting shitshow smut threesomes twinks
+0.1 arses blowjobs bullshitter chickenshit clitoral clitoris cocksucker cuckold dildo dyke
+0.1 erections homo masturbated nudism nudists orgasmic penises pricks pubes raping rapists retards
+0.1 sexting shitshow shittiest smut threesomes twats twinks voyeurism voyeurs wankers
 0.07 batshit busty clusterfuck douchebags negro
 0.06 rapes transsexuals vaginas
-0.05 bestiality bullcrap butthole chink chinks clits coon dildos faggot faggots handjob hogtied
-0.05 negroes nigga niggas nympho sexts shitton squaw
-0.03 cockblock fag fags milfs nigger niggers orgies queef shitless shittier wiseass zoophilia
-0.02 boobie dago darkie fatass gook kike niggaz pornstar shitpost shitposting shitstorm spic wop
-0.02 yid
+0.05 bestiality bullcrap butthole clits cocksuckers coolie coolies cums cunnilingus dildos dykes
+0.05 fellatio handjob hogtied masturbates masturbator masturbators naturist naturists negroes
+0.05 nympho peepshow sexts shitton spankings spastic unshaved
+0.03 cockblock milfs orgies queef shitless shittier wiseass zoophilia
+0.02 arseholes boobed boobie bullshitted clitorises dickheads dildoes fatass fuckhead homos
+0.02 masturbatory pornstar shitfaced shitheads shitpost shitposting shitstorm wanked wanks
 0.01 gangbang shitposts
+0.001 chink chinks coon coons dago darkie darkies darky fag faggot faggots fags gook gooks honky
+0.001 injun jap japs kaffir kike kraut krauts mongoloid mulatto negress negroid nigga niggas niggaz
+0.001 nigger niggers polack redskin spic squaw squaws whitey wog wogs wop yid
