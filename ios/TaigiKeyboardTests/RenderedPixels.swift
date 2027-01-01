@@ -56,4 +56,30 @@ struct RenderedPixels {
         let i = (y * width + x) * 4
         return (rgba[i], rgba[i + 1], rgba[i + 2])
     }
+
+    /// The smallest rectangle around every pixel that is not as it was in `before`, a picture of the same size; nil when
+    /// none changed.
+    func changes(since before: RenderedPixels) -> CGRect? {
+        precondition(width == before.width && height == before.height)
+        let bytesPerRow = width * 4
+        var (left, right, top, bottom) = (width, -1, height, -1)
+        rgba.withUnsafeBytes { new in
+            before.rgba.withUnsafeBytes { old in
+                for y in 0 ..< height {
+                    let row = y * bytesPerRow
+                    guard let newRow = new.baseAddress, let oldRow = old.baseAddress,
+                          memcmp(newRow + row, oldRow + row, bytesPerRow) != 0
+                    else { continue }
+                    func isChanged(_ x: Int) -> Bool {
+                        memcmp(newRow + row + x * 4, oldRow + row + x * 4, 4) != 0
+                    }
+                    (top, bottom) = (min(top, y), y)
+                    left = min(left, (0 ..< width).first(where: isChanged) ?? left)
+                    right = max(right, (0 ..< width).last(where: isChanged) ?? right)
+                }
+            }
+        }
+        guard right >= 0 else { return nil }
+        return CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+    }
 }

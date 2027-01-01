@@ -81,6 +81,7 @@ final class KeyTouchSurfaceTests: XCTestCase {
         XCTAssertEqual(letters(count: 26), Self.alphabet)
         // KeyboardKit picks the page itself while the keyboard appears.
         wait { controller.keyTouches != nil }
+        XCTAssertNotNil(controller.keyTouches)
         controller.state.keyboardContext.keyboardType = .numeric
         XCTAssertEqual(letters(count: 0), "", "on the page \(controller.state.keyboardContext.keyboardType)")
         controller.state.keyboardContext.keyboardType = .alphabetic
