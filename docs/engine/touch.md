@@ -89,9 +89,9 @@ Share of recorded English swipes whose word comes first / among the first four, 
 | Swipes | This decoder | Template matching (`SwipeDecoder`, until 2027-01) |
 |---|---|---|
 | How We Swipe, sentences people typed, 3,642 | 93.7 / 97.1 % | 80.4 / 89.3 % |
-| How We Swipe, random sample of its words, 10,000 | 83.5 / 88.8 % | 70.8 / 80.1 % |
-| FUTO, 966 swipes | 90.8 / 94.3 % | 73.5 / 81.7 % |
+| How We Swipe, random sample of its words, 10,000 | 83.5 / 89.0 % | 70.8 / 80.1 % |
+| FUTO, 966 swipes | 91.1 / 94.7 % | 73.5 / 81.7 % |
 
-Of the random sample's words 7.5 % are not in the list (company names, mostly), of FUTO's 5 %; those cannot be found.
+Of the random sample's words 7.4 % are not in the list (company names, mostly), of FUTO's 5 %; those cannot be found.
 
 There are no recordings of Taigi swipes. On swipes put together from pieces of the English recordings the right reading comes first for 91.6 % (TL) and 92.2 % (POJ), and is among the first four for 99 %; template matching has 72 and 73 %. Real Taigi swipes will do worse than these.
