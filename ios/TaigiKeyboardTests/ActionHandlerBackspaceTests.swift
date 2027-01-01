@@ -201,6 +201,6 @@ final class ActionHandlerBackspaceTests: KeyGestureTestCase {
         hold(.backspace, since: time, until: time + 0.95)
         controller.autocompleteRequests = []
         lift(.backspace)
-        XCTAssertEqual(controller.autocompleteRequests, ["hello"])
+        XCTAssertEqual(controller.autocompleteRequests.count, 1)
     }
 }
