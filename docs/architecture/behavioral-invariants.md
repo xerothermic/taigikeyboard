@@ -1526,11 +1526,11 @@ Words typed one after another with a space between them, as a swiped word is add
 - **It abbreviates nothing** (§46).
 - **Between two picks it keeps them two words**, whatever the dictionary writes as one: who picks 台 and then 語 over `tai gi`, not the 台語 listed there, commits and learns `tâi gí` (`nailed::typed_word_space_between`). It is no explicit separator for the §50 write gate, so that pair still counts for the dictionary's 台語.
 
-**Scope**: shared Rust engine (`phonetics`, `lexicon`, `composing`); a platform types the space through `Append`. Needs `make build`, not `make dict`.
+**Scope**: shared Rust engine (`phonetics`, `lexicon`, `composing`); a platform types the space through `Append`. iOS types it around a swiped word (`ComposingManager.appendSwipedWord`, `appendCharacter`, `SwipedTail`), and a Backspace on the first letter of a word takes it along (`deleteBackward`); its Space key ends the composition or picks a candidate. Needs `make build`, not `make dict`.
 
 **Engine sites**: `composing/src/shadow/mod.rs` (`separator_layers`, `build_separator_shadow`), `composing/src/shadow/lattice.rs` (`lattice_from_canonical_with_barriers`), `composing/src/shadow/keys.rs` (`span_tone_pin`, `ends_in_word_space`), `composing/src/syllabifier/mod.rs` (`one_syllable_segments`), `lexicon/src/continuous/tone_pin.rs` (`TonePin::TypedWords`, `words_run_together`), `phonetics/src/syllable.rs` (`tl_syllable_hyphen_flags`), `phonetics/src/tone_render.rs` (`literal_learning_text`), `composing/src/lattice/cost.rs` (`WORD_SPACE_COST`), `composing/src/continuous/{assemble,listing,recase,walk}.rs`, `composing/src/derived.rs` (`space_ends_a_word`, `trim_word_spaces`), `composing/src/{nailed,commit_text,telex,transition}.rs`.
 
-**Tests**: `composing/tests/continuous_word_space.rs` (the list, picks, Enter, backspace, tones, capitals, hyphens, user rows, learning, and every buffer of up to four pieces), `composing/tests/word_space_prod.rs` (production dictionary), `composing/tests/continuous_keys_tl_lattice.rs` (`tl_poj_space_ends_the_word_before_it`, `a_word_space_closes_the_dead_end_before_it`), `composing/src/shadow/{mod,lattice,keys}.rs`, `composing/src/nailed.rs` (`typed_word_space_parts_a_compound_run`, `tps_space_parts_no_compound_run`, `a_tail_opening_with_a_space_keeps_the_one_typed`), `composing/src/continuous/{listing,recase}.rs`, `composing/src/derived.rs` (`only_a_tl_or_poj_space_ends_a_word`, `display_caret_word_space_is_one_step_and_no_fold`), `lexicon/src/continuous/tone_pin.rs` (`a_typed_word_space_*`), `composing/src/lattice/cost.rs` (`a_word_pays_the_same_for_each_typed_space_it_runs_over`), `phonetics/src/syllable.rs`, `phonetics/src/tone_render.rs`.
+**Tests**: `composing/tests/continuous_word_space.rs` (the list, picks, Enter, backspace, tones, capitals, hyphens, user rows, learning, and every buffer of up to four pieces), `composing/tests/word_space_prod.rs` (production dictionary), `composing/tests/continuous_keys_tl_lattice.rs` (`tl_poj_space_ends_the_word_before_it`, `a_word_space_closes_the_dead_end_before_it`), `composing/src/shadow/{mod,lattice,keys}.rs`, `composing/src/nailed.rs` (`typed_word_space_parts_a_compound_run`, `tps_space_parts_no_compound_run`, `a_tail_opening_with_a_space_keeps_the_one_typed`), `composing/src/continuous/{listing,recase}.rs`, `composing/src/derived.rs` (`only_a_tl_or_poj_space_ends_a_word`, `display_caret_word_space_is_one_step_and_no_fold`), `lexicon/src/continuous/tone_pin.rs` (`a_typed_word_space_*`), `composing/src/lattice/cost.rs` (`a_word_pays_the_same_for_each_typed_space_it_runs_over`), `phonetics/src/syllable.rs`, `phonetics/src/tone_render.rs`; iOS `ComposingManagerSwipeTests`, `SwipedTailTests`, `ActionHandlerSwipeTypingTests.testTaigiSwipes_composeAWordEach`, `ActionHandlerSpacePickTests.testSpace_afterSwipedWords_writesTheSentence`, `SwipeReadingTests.testTaigi_writesASentence`.
 
 ---
 
@@ -1549,11 +1549,11 @@ One swipe can spell several words. The client keeps the likeliest in the pending
 - **Seven entries are read**, 512 bytes of them in all, for the time a reading takes grows with the tail. One that no keyboard of the mode types (§69), one equal to the tail or to an earlier entry, one in another input mode, and every entry under a Hanji conversion or over Hanji lists nothing; the numbers of the others stay.
 - **The fetch stays read-only.** The abbreviation rows it remembers for a pick are the tail's. A pick of another reading's row brings the string it reads (§69).
 
-**Scope**: shared Rust engine (`composing`, `dispatch`). A keyboard that reads swipes sends the readings; every other fetch names none.
+**Scope**: shared Rust engine (`composing`, `dispatch`). iOS sends the readings of a Taigi swipe while its word ends the text (`ComposingManager.fetchContinuousCandidates`, `SwipedTail.otherRawInputs`); every other fetch names none.
 
 **Engine sites**: `composing/src/continuous/alternatives.rs` (`alternative_buffers`, `with_alternatives`, `merge`), `composing/src/continuous/assemble.rs` (`ListShape::Alternative`), `composing/src/continuous/edge.rs` (`WalkedEdges`, the edges the walks of one fetch share), `composing/src/requests.rs` (`handle_fetch_at_pos`, `walker_edge_keys`, `walker_edge_words`), `dispatch/src/fetch.rs`.
 
-**Tests**: `composing/src/continuous/alternatives.rs` (the order, the cells, the entries read), `composing/tests/continuous_alternatives.rs`, `composing/tests/alternatives_prod.rs` (production dictionary, every display), `dispatch/tests/user_data_alternatives.rs` (the open stores).
+**Tests**: `composing/src/continuous/alternatives.rs` (the order, the cells, the entries read), `composing/tests/continuous_alternatives.rs`, `composing/tests/alternatives_prod.rs` (production dictionary, every display), `dispatch/tests/user_data_alternatives.rs` (the open stores); iOS `ActionHandlerSwipeTypingTests.testTaigiSwipe_listsTheWordsOfWhatItMayMeanBesides`, `ActionHandlerSpacePickTests.testSpace_onAnotherReadingOfASwipe_writesItsWord`, `TaigiAutocompleteServiceContinuousTests.testPendingRawSidechannel_onlyOnRowsOfAnotherReading`.
 
 ---
 
@@ -1568,11 +1568,11 @@ A swipe keyboard gives the word just swiped another of its readings. Deleted let
 - **Only a tail typing could have made.** 1 to 1024 bytes, every character one the request's input mode types into a composition: a digit, `-` or a space, and under TPS the Bopomofo symbols and tone marks, otherwise Latin letters, toned or not. Any other string fails the request with `FAIL_INVARIANT`, before it touches anything: the composition is what it was. The key settings (`c_types_affricate`, `f_types_hyphen`, the TPS auto-correct) act on keys, not on the string.
 - **Nothing composed, nothing to swap.** When idle, `ReplacePending` does nothing and the pick is ignored: a reading of a word that is gone never starts a composition.
 
-**Scope**: shared Rust engine (`composing`). A keyboard that reads swipes sends both.
+**Scope**: shared Rust engine (`composing`). iOS sends the string with the pick (`ContinuousPick.pendingRaw`) and itself ignores a pick of a reading the text has moved on from (`ComposingManager.isCurrent`); no keyboard sends `ReplacePending` yet.
 
 **Engine sites**: `composing/src/transition.rs` (`replace_pending`, `replace_tail`, `commit_pick`), `composing/src/pending.rs` (`check_pending_raw`), `composing/src/requests.rs` (`checked_intent`).
 
-**Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire).
+**Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire); iOS `ActionHandlerContinuousPickTests.testCellOfAnotherReading_sendsTheTextItReads`, `ComposingManagerSwipeTests` (`testPickOfAnotherReading_*`).
 
 ---
 

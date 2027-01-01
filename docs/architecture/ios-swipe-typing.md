@@ -1,7 +1,7 @@
 # iOS swipe typing — design
 
 > **Type**: Reference
-> **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `TouchReadingData`, `ios-lexicons`, `experimental`
+> **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `SwipedTail`, `TouchReadingData`, `ios-lexicons`, `experimental`
 > **Status**: Experimental, off by default (Settings: Swipe Typing). English is the more mature mode; Tâi-lô and Pe̍h-ōe-jī are alpha.
 > **Related**: ../engine/touch.md (how the path is read), ios-english-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), ../BUILDING.md §4–5
 
@@ -51,9 +51,10 @@ When a touch becomes a swipe its key preview goes, and until it ends no callout 
 
 ## Writing the word
 
-- **Taigi.** The letters go into the pre-edit as one event, with the result of typing them one by one, so Shift and the engine's candidates behave as if they had been tapped. The swipe's other readings follow the engine's top candidate in the strip; a tap swaps the swiped letters for the alternative, in the case they stand in.
+- **Taigi.** The word goes into the pre-edit as one event, in the case Shift or Caps Lock asks for, and stays a word of its own (`ComposingManager.appendSwipedWord`): a space parts it from the text in front of it, and from the next letter tapped behind it, which begins the next word. The engine reads the words as they were swiped (`behavioral-invariants.md` §67), so with Space Picks First Candidate on, one Space writes the whole sentence (`gua beh tsiah png` → 我欲食飯). A tone digit or the nasal mark behind the word belongs to it, and a hyphen joins it to the next one.
+- **What else a Taigi swipe may mean** goes to the engine with the request for candidates, each reading as the whole text it would make (`SwipedTail`, `FetchAtPos.alternative_raws`, §68). Their likeliest words stand among those of the swiped one in the strip, and a tap on one writes it with the text it reads (`CommitContinuous.pending_raw`, §69). They are offered while the swiped word ends the text, also once a Backspace has taken back what came behind it. A tap on a cell of theirs drawn before the last key writes nothing.
 - **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there (which ends a typed word as Space does, ios-english-typing.md § What Space writes), and the keyboard's own space after it as after an English pick. The strip shows the word kept, the other readings, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
-- **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the swiped letters of the pre-edit. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always.
+- **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the word with the space in front of it. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always; in the pre-edit the first letter of a word takes the space in front of it along (`ComposingManager.deleteBackward`).
 
 ## Bundled data
 
@@ -83,5 +84,6 @@ To add a word, or to have one win over another, edit `english_vocabulary.txt`; a
 ## Known limits
 
 - There are no recorded Taigi swipes: how well Taigi is read is measured on swipes put together from English ones (`../engine/touch.md` § Measured).
-- Swiped Taigi words run together in the pre-edit, where the engine parts them again by the dictionary.
+- A letter tapped behind a swiped Taigi word begins the next word, as in English, also where it would complete the syllable: `h` behind `tsia` gives `tsia h`, not `tsiah`. The other readings in the strip and a Backspace for the whole word are the way there.
+- A swiped Taigi word that a pick settled and a Backspace brought back comes without its other readings.
 - iOS only. Android can send the same requests.
