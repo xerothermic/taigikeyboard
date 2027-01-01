@@ -209,4 +209,48 @@ public interface CommitContinuousOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRomanBytes();
+
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @return Whether the pendingRaw field is set.
+   */
+  boolean hasPendingRaw();
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @return The pendingRaw.
+   */
+  java.lang.String getPendingRaw();
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @return The bytes for pendingRaw.
+   */
+  com.google.protobuf.ByteString
+      getPendingRawBytes();
 }

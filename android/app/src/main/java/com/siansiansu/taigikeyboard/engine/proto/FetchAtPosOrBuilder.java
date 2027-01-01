@@ -21,4 +21,29 @@ public interface FetchAtPosOrBuilder extends
    * @return The literalRomanCandidateDisabled.
    */
   boolean getLiteralRomanCandidateDisabled();
+
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @return A list containing the alternativeRaws.
+   */
+  java.util.List<java.lang.String>
+      getAlternativeRawsList();
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @return The count of alternativeRaws.
+   */
+  int getAlternativeRawsCount();
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param index The index of the element to return.
+   * @return The alternativeRaws at the given index.
+   */
+  java.lang.String getAlternativeRaws(int index);
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param index The index of the element to return.
+   * @return The alternativeRaws at the given index.
+   */
+  com.google.protobuf.ByteString
+      getAlternativeRawsBytes(int index);
 }

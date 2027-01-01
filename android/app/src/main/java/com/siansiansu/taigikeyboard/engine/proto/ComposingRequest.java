@@ -31,6 +31,7 @@ public  final class ComposingRequest extends
     FETCH_AT_POS(31),
     COMMIT_CONTINUOUS(32),
     COMMIT_PREDICTION(34),
+    REPLACE_PENDING(35),
     TELEX_KEY(40),
     MOVE_CARET(41),
     TPS_KEY(42),
@@ -67,6 +68,7 @@ public  final class ComposingRequest extends
         case 31: return FETCH_AT_POS;
         case 32: return COMMIT_CONTINUOUS;
         case 34: return COMMIT_PREDICTION;
+        case 35: return REPLACE_PENDING;
         case 40: return TELEX_KEY;
         case 41: return MOVE_CARET;
         case 42: return TPS_KEY;
@@ -614,6 +616,56 @@ public  final class ComposingRequest extends
    */
   private void clearCommitPrediction() {
     if (methodCase_ == 34) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int REPLACE_PENDING_FIELD_NUMBER = 35;
+  /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   */
+  @java.lang.Override
+  public boolean hasReplacePending() {
+    return methodCase_ == 35;
+  }
+  /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.ReplacePending getReplacePending() {
+    if (methodCase_ == 35) {
+       return (com.siansiansu.taigikeyboard.engine.proto.ReplacePending) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.ReplacePending.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   */
+  private void setReplacePending(com.siansiansu.taigikeyboard.engine.proto.ReplacePending value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 35;
+  }
+  /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   */
+  private void mergeReplacePending(com.siansiansu.taigikeyboard.engine.proto.ReplacePending value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 35 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.ReplacePending.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.ReplacePending.newBuilder((com.siansiansu.taigikeyboard.engine.proto.ReplacePending) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 35;
+  }
+  /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   */
+  private void clearReplacePending() {
+    if (methodCase_ == 35) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -2032,6 +2084,54 @@ public  final class ComposingRequest extends
     }
 
     /**
+     * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+     */
+    @java.lang.Override
+    public boolean hasReplacePending() {
+      return instance.hasReplacePending();
+    }
+    /**
+     * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.ReplacePending getReplacePending() {
+      return instance.getReplacePending();
+    }
+    /**
+     * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+     */
+    public Builder setReplacePending(com.siansiansu.taigikeyboard.engine.proto.ReplacePending value) {
+      copyOnWrite();
+      instance.setReplacePending(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+     */
+    public Builder setReplacePending(
+        com.siansiansu.taigikeyboard.engine.proto.ReplacePending.Builder builderForValue) {
+      copyOnWrite();
+      instance.setReplacePending(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+     */
+    public Builder mergeReplacePending(com.siansiansu.taigikeyboard.engine.proto.ReplacePending value) {
+      copyOnWrite();
+      instance.mergeReplacePending(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+     */
+    public Builder clearReplacePending() {
+      copyOnWrite();
+      instance.clearReplacePending();
+      return this;
+    }
+
+    /**
      * <pre>
      * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
      * commits of a Hanji conversion); every platform sends `tps_key`, the
@@ -2868,6 +2968,7 @@ public  final class ComposingRequest extends
             com.siansiansu.taigikeyboard.engine.proto.FetchAtPos.class,
             com.siansiansu.taigikeyboard.engine.proto.CommitContinuous.class,
             com.siansiansu.taigikeyboard.engine.proto.CommitPrediction.class,
+            com.siansiansu.taigikeyboard.engine.proto.ReplacePending.class,
             com.siansiansu.taigikeyboard.engine.proto.TelexKey.class,
             com.siansiansu.taigikeyboard.engine.proto.MoveCaret.class,
             com.siansiansu.taigikeyboard.engine.proto.TpsKey.class,
@@ -2883,10 +2984,10 @@ public  final class ComposingRequest extends
             com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.class,
           };
           java.lang.String info =
-              "\u0000\u0017\u0001\u0001\n4\u0017\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
+              "\u0000\u0018\u0001\u0001\n4\u0018\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
               "\u000e<\u0000\u0010<\u0000\u0012<\u0000\u0013<\u0000\u001f<\u0000 <\u0000\"<\u0000" +
-              "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u0000" +
-              "2\u1009\u00003\u1009\u00014<\u0000";
+              "#<\u0000(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u0000" +
+              "1<\u00002\u1009\u00003\u1009\u00014<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

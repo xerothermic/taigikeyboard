@@ -399,6 +399,14 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
     set {method = .commitPrediction(newValue)}
   }
 
+  public var replacePending: Taigi_Engine_ReplacePending {
+    get {
+      if case .replacePending(let v)? = method {return v}
+      return Taigi_Engine_ReplacePending()
+    }
+    set {method = .replacePending(newValue)}
+  }
+
   /// --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
   /// commits of a Hanji conversion); every platform sends `tps_key`, the
   /// phones `tps_cycle` ---
@@ -532,6 +540,7 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
     case commitContinuous(Taigi_Engine_CommitContinuous)
     /// A NextWord prediction tap (D1): stateless, beside the Continuous pick.
     case commitPrediction(Taigi_Engine_CommitPrediction)
+    case replacePending(Taigi_Engine_ReplacePending)
     /// --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
     /// commits of a Hanji conversion); every platform sends `tps_key`, the
     /// phones `tps_cycle` ---
@@ -622,6 +631,31 @@ public nonisolated struct Taigi_Engine_DeleteBackward: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Swap the pending tail — everything not yet nailed — for `raw` in one step,
+/// as if the tail were deleted and `raw` typed in its place without the
+/// composition ending in between: the nailed segments stay, the caret goes to
+/// the end of `raw`, and the answer is a typed key's (`UpdatePreedit`,
+/// `RefreshCandidates`). A swipe keyboard sends it when the user takes another
+/// reading of the word just swiped.
+///
+/// `raw` is a pending tail as `Preedit.raw_input` answers one. It is taken as it
+/// is: no key setting (`c_types_affricate`, `f_types_hyphen`, the TPS
+/// auto-correct) rewrites it. One that typing could not have made — empty,
+/// longer than 1024 bytes, or with a character the request's input mode does
+/// not type — fails the request (`FAIL_INVARIANT`) and changes nothing.
+/// Idle → no-op with no effects: there is no tail to swap.
+public nonisolated struct Taigi_Engine_ReplacePending: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var raw: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -745,6 +779,18 @@ public nonisolated struct Taigi_Engine_Reset: Sendable {
 /// Windows); the platform sets `disabled = !enabled` — mobile in
 /// `ComposingManager`, desktop in the engine bridge.
 ///
+/// `alternative_raws` asks for one list over several readings of the pending
+/// input. Each entry is the whole pending tail with its last word read
+/// otherwise, likeliest first: the other spellings a swipe decoder offers for
+/// the word just swiped. The tail's own list is answered as without them, and
+/// the likeliest whole-input rows of each alternative are set into it, the
+/// first one near the top, no word twice
+/// (`composing::continuous::alternatives`). A pick of such a row sends its
+/// entry back as `CommitContinuous.pending_raw`. The engine reads the first 7
+/// entries, 512 bytes of them in all. One that typing could not have made, one
+/// equal to the tail or to an earlier entry, and every entry under a Hanji
+/// conversion lists nothing.
+///
 /// Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
 /// a TPS composition) the list is the word before the caret's, never the whole
 /// tail's: the engine resolves its start from its own words — the word ending
@@ -760,6 +806,8 @@ public nonisolated struct Taigi_Engine_FetchAtPos: Sendable {
   public var nowMs: Int64 = 0
 
   public var literalRomanCandidateDisabled: Bool = false
+
+  public var alternativeRaws: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -855,11 +903,27 @@ public nonisolated struct Taigi_Engine_CommitContinuous: Sendable {
   /// canonical TL).
   public var roman: String = String()
 
+  /// The string the pick reads when it is not the pending tail: the entry of
+  /// `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+  /// It takes the tail's place as `ReplacePending.raw` does and the pick is
+  /// nailed from it, in one step; `consumed_bytes` is an offset in it. An
+  /// ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+  /// fails this request the same way. Absent: the pick reads the pending tail.
+  public var pendingRaw: String {
+    get {_pendingRaw ?? String()}
+    set {_pendingRaw = newValue}
+  }
+  /// Returns true if `pendingRaw` has been explicitly set.
+  public var hasPendingRaw: Bool {self._pendingRaw != nil}
+  /// Clears the value of `pendingRaw`. Subsequent reads from it will return its default value.
+  public mutating func clearPendingRaw() {self._pendingRaw = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _hanji: String? = nil
+  fileprivate var _pendingRaw: String? = nil
 }
 
 /// A tap on a NextWord prediction (`nextword.proto` `EnginePrediction`),
@@ -931,7 +995,7 @@ public nonisolated struct Taigi_Engine_CommitResolution: Sendable {
   public var wroteRomanization: Bool = false
 
   /// Descriptive legacy verdict: FINALIZED && wrote_romanization &&
-  /// `document_text` does not end in `-`. Platforms follow
+  /// `document_text` does not end in `-` or a typed space. Platforms follow
   /// `appends_trailing_space` (and `next_arm`), resolved by the engine from
   /// `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
   public var earnsAutoSpace: Bool = false
@@ -1430,6 +1494,12 @@ public nonisolated struct Taigi_Engine_CandidateMessage: Sendable {
   /// identity field; the cell index is the row index.
   public var cellScript: Taigi_Engine_CellScript = .paired
 
+  /// The string the row reads, which `consumed_span_end` is an offset in: 0 is
+  /// the pending tail (or the text a Hanji conversion lists), i the i-th entry
+  /// of the request's `alternative_raws`, counted from 1, which a pick of the
+  /// row sends back as `CommitContinuous.pending_raw`.
+  public var bufferIndex: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1697,7 +1767,7 @@ nonisolated extension Taigi_Engine_CaretDirection: SwiftProtobuf._ProtoNameProvi
 
 nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ComposingRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{3}tps_manual_convert\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{3}replace_pending\0\u{4}\u{5}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{3}tps_manual_convert\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1833,6 +1903,19 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
         if let v = v {
           if hadOneofValue {try decoder.handleConflictingOneOf()}
           self.method = .commitPrediction(v)
+        }
+      }()
+      case 35: try {
+        var v: Taigi_Engine_ReplacePending?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .replacePending(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .replacePending(v)
         }
       }()
       case 40: try {
@@ -2031,6 +2114,10 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
       guard case .commitPrediction(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
     }()
+    case .replacePending?: try {
+      guard case .replacePending(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 35)
+    }()
     case .telexKey?: try {
       guard case .telexKey(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 40)
@@ -2227,6 +2314,36 @@ nonisolated extension Taigi_Engine_DeleteBackward: SwiftProtobuf.Message, SwiftP
   }
 }
 
+nonisolated extension Taigi_Engine_ReplacePending: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ReplacePending"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}raw\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.raw) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.raw.isEmpty {
+      try visitor.visitSingularStringField(value: self.raw, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_ReplacePending, rhs: Taigi_Engine_ReplacePending) -> Bool {
+    if lhs.raw != rhs.raw {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Taigi_Engine_CommitRaw: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CommitRaw"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
@@ -2336,7 +2453,7 @@ nonisolated extension Taigi_Engine_Reset: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".FetchAtPos"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{3}now_ms\0\u{4}\u{3}literal_roman_candidate_disabled\0\u{b}position\0\u{b}frequency_entries\0\u{b}custom_entries\0\u{b}learned_entries\0\u{b}enabled_sources_bitmask\0\u{b}custom_dictionary_disabled\0\u{b}toggles\0\u{c}\u{1}\u{1}\u{c}\u{2}\u{1}\u{c}\u{4}\u{1}\u{c}\u{7}\u{1}\u{c}\u{5}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{3}now_ms\0\u{4}\u{3}literal_roman_candidate_disabled\0\u{4}\u{4}alternative_raws\0\u{b}position\0\u{b}frequency_entries\0\u{b}custom_entries\0\u{b}learned_entries\0\u{b}enabled_sources_bitmask\0\u{b}custom_dictionary_disabled\0\u{b}toggles\0\u{c}\u{1}\u{1}\u{c}\u{2}\u{1}\u{c}\u{4}\u{1}\u{c}\u{7}\u{1}\u{c}\u{5}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2346,6 +2463,7 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
       switch fieldNumber {
       case 3: try { try decoder.decodeSingularInt64Field(value: &self.nowMs) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.literalRomanCandidateDisabled) }()
+      case 10: try { try decoder.decodeRepeatedStringField(value: &self.alternativeRaws) }()
       default: break
       }
     }
@@ -2358,12 +2476,16 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
     if self.literalRomanCandidateDisabled != false {
       try visitor.visitSingularBoolField(value: self.literalRomanCandidateDisabled, fieldNumber: 6)
     }
+    if !self.alternativeRaws.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.alternativeRaws, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_FetchAtPos, rhs: Taigi_Engine_FetchAtPos) -> Bool {
     if lhs.nowMs != rhs.nowMs {return false}
     if lhs.literalRomanCandidateDisabled != rhs.literalRomanCandidateDisabled {return false}
+    if lhs.alternativeRaws != rhs.alternativeRaws {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2371,7 +2493,7 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CommitContinuous"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}consumed_bytes\0\u{3}syllable_count\0\u{3}canonical_text\0\u{3}association_tl\0\u{1}hanji\0\u{1}script\0\u{1}roman\0\u{b}display_text\0\u{c}\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}consumed_bytes\0\u{3}syllable_count\0\u{3}canonical_text\0\u{3}association_tl\0\u{1}hanji\0\u{1}script\0\u{1}roman\0\u{3}pending_raw\0\u{b}display_text\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2386,6 +2508,7 @@ nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, Swif
       case 6: try { try decoder.decodeSingularStringField(value: &self._hanji) }()
       case 7: try { try decoder.decodeSingularEnumField(value: &self.script) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.roman) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self._pendingRaw) }()
       default: break
       }
     }
@@ -2417,6 +2540,9 @@ nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, Swif
     if !self.roman.isEmpty {
       try visitor.visitSingularStringField(value: self.roman, fieldNumber: 8)
     }
+    try { if let v = self._pendingRaw {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 9)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2428,6 +2554,7 @@ nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, Swif
     if lhs._hanji != rhs._hanji {return false}
     if lhs.script != rhs.script {return false}
     if lhs.roman != rhs.roman {return false}
+    if lhs._pendingRaw != rhs._pendingRaw {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3132,7 +3259,7 @@ nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, Sw
 
 nonisolated extension Taigi_Engine_CandidateMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CandidateMessage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}consumed_span_end\0\u{3}syllable_count\0\u{3}display_text\0\u{2}\u{4}roman\0\u{1}hanji\0\u{3}canonical_tl\0\u{3}tps_text\0\u{3}cell_script\0\u{b}consumed_span_start\0\u{b}score\0\u{b}form\0\u{b}script_kind\0\u{c}\u{1}\u{1}\u{c}\u{5}\u{1}\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}consumed_span_end\0\u{3}syllable_count\0\u{3}display_text\0\u{2}\u{4}roman\0\u{1}hanji\0\u{3}canonical_tl\0\u{3}tps_text\0\u{3}cell_script\0\u{3}buffer_index\0\u{b}consumed_span_start\0\u{b}score\0\u{b}form\0\u{b}script_kind\0\u{c}\u{1}\u{1}\u{c}\u{5}\u{1}\u{c}\u{6}\u{1}\u{c}\u{7}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3148,6 +3275,7 @@ nonisolated extension Taigi_Engine_CandidateMessage: SwiftProtobuf.Message, Swif
       case 10: try { try decoder.decodeSingularStringField(value: &self.canonicalTl) }()
       case 11: try { try decoder.decodeSingularStringField(value: &self.tpsText) }()
       case 12: try { try decoder.decodeSingularEnumField(value: &self.cellScript) }()
+      case 13: try { try decoder.decodeSingularUInt32Field(value: &self.bufferIndex) }()
       default: break
       }
     }
@@ -3182,6 +3310,9 @@ nonisolated extension Taigi_Engine_CandidateMessage: SwiftProtobuf.Message, Swif
     if self.cellScript != .paired {
       try visitor.visitSingularEnumField(value: self.cellScript, fieldNumber: 12)
     }
+    if self.bufferIndex != 0 {
+      try visitor.visitSingularUInt32Field(value: self.bufferIndex, fieldNumber: 13)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3194,6 +3325,7 @@ nonisolated extension Taigi_Engine_CandidateMessage: SwiftProtobuf.Message, Swif
     if lhs.canonicalTl != rhs.canonicalTl {return false}
     if lhs.tpsText != rhs.tpsText {return false}
     if lhs.cellScript != rhs.cellScript {return false}
+    if lhs.bufferIndex != rhs.bufferIndex {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

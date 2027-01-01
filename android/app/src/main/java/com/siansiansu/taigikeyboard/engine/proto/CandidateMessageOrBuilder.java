@@ -161,4 +161,17 @@ public interface CandidateMessageOrBuilder extends
    * @return The cellScript.
    */
   com.siansiansu.taigikeyboard.engine.proto.CellScript getCellScript();
+
+  /**
+   * <pre>
+   * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+   * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+   * of the request's `alternative_raws`, counted from 1, which a pick of the
+   * row sends back as `CommitContinuous.pending_raw`.
+   * </pre>
+   *
+   * <code>uint32 buffer_index = 13;</code>
+   * @return The bufferIndex.
+   */
+  int getBufferIndex();
 }

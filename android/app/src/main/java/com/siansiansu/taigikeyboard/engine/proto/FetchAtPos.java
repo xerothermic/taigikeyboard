@@ -52,6 +52,18 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * Windows); the platform sets `disabled = !enabled` — mobile in
  * `ComposingManager`, desktop in the engine bridge.
  *
+ * `alternative_raws` asks for one list over several readings of the pending
+ * input. Each entry is the whole pending tail with its last word read
+ * otherwise, likeliest first: the other spellings a swipe decoder offers for
+ * the word just swiped. The tail's own list is answered as without them, and
+ * the likeliest whole-input rows of each alternative are set into it, the
+ * first one near the top, no word twice
+ * (`composing::continuous::alternatives`). A pick of such a row sends its
+ * entry back as `CommitContinuous.pending_raw`. The engine reads the first 7
+ * entries, 512 bytes of them in all. One that typing could not have made, one
+ * equal to the tail or to an earlier entry, and every entry under a Hanji
+ * conversion lists nothing.
+ *
  * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
  * a TPS composition) the list is the word before the caret's, never the whole
  * tail's: the engine resolves its start from its own words — the word ending
@@ -70,6 +82,7 @@ public  final class FetchAtPos extends
     // @@protoc_insertion_point(message_implements:taigi.engine.FetchAtPos)
     FetchAtPosOrBuilder {
   private FetchAtPos() {
+    alternativeRaws_ = emptyProtobufList();
   }
   public static final int NOW_MS_FIELD_NUMBER = 3;
   private long nowMs_;
@@ -121,6 +134,99 @@ public  final class FetchAtPos extends
   private void clearLiteralRomanCandidateDisabled() {
 
     literalRomanCandidateDisabled_ = false;
+  }
+
+  public static final int ALTERNATIVE_RAWS_FIELD_NUMBER = 10;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> alternativeRaws_;
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @return A list containing the alternativeRaws.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getAlternativeRawsList() {
+    return alternativeRaws_;
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @return The count of alternativeRaws.
+   */
+  @java.lang.Override
+  public int getAlternativeRawsCount() {
+    return alternativeRaws_.size();
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param index The index of the element to return.
+   * @return The alternativeRaws at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getAlternativeRaws(int index) {
+    return alternativeRaws_.get(index);
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the alternativeRaws at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAlternativeRawsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        alternativeRaws_.get(index));
+  }
+  private void ensureAlternativeRawsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        alternativeRaws_;  if (!tmp.isModifiable()) {
+      alternativeRaws_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param index The index to set the value at.
+   * @param value The alternativeRaws to set.
+   */
+  private void setAlternativeRaws(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAlternativeRawsIsMutable();
+    alternativeRaws_.set(index, value);
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param value The alternativeRaws to add.
+   */
+  private void addAlternativeRaws(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAlternativeRawsIsMutable();
+    alternativeRaws_.add(value);
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param values The alternativeRaws to add.
+   */
+  private void addAllAlternativeRaws(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureAlternativeRawsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, alternativeRaws_);
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   */
+  private void clearAlternativeRaws() {
+    alternativeRaws_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated string alternative_raws = 10;</code>
+   * @param value The bytes of the alternativeRaws to add.
+   */
+  private void addAlternativeRawsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureAlternativeRawsIsMutable();
+    alternativeRaws_.add(value.toStringUtf8());
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.FetchAtPos parseFrom(
@@ -253,6 +359,18 @@ public  final class FetchAtPos extends
    * Windows); the platform sets `disabled = !enabled` — mobile in
    * `ComposingManager`, desktop in the engine bridge.
    *
+   * `alternative_raws` asks for one list over several readings of the pending
+   * input. Each entry is the whole pending tail with its last word read
+   * otherwise, likeliest first: the other spellings a swipe decoder offers for
+   * the word just swiped. The tail's own list is answered as without them, and
+   * the likeliest whole-input rows of each alternative are set into it, the
+   * first one near the top, no word twice
+   * (`composing::continuous::alternatives`). A pick of such a row sends its
+   * entry back as `CommitContinuous.pending_raw`. The engine reads the first 7
+   * entries, 512 bytes of them in all. One that typing could not have made, one
+   * equal to the tail or to an earlier entry, and every entry under a Hanji
+   * conversion lists nothing.
+   *
    * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
    * a TPS composition) the list is the word before the caret's, never the whole
    * tail's: the engine resolves its start from its own words — the word ending
@@ -331,6 +449,98 @@ public  final class FetchAtPos extends
       return this;
     }
 
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @return A list containing the alternativeRaws.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getAlternativeRawsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAlternativeRawsList());
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @return The count of alternativeRaws.
+     */
+    @java.lang.Override
+    public int getAlternativeRawsCount() {
+      return instance.getAlternativeRawsCount();
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @param index The index of the element to return.
+     * @return The alternativeRaws at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getAlternativeRaws(int index) {
+      return instance.getAlternativeRaws(index);
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the alternativeRaws at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAlternativeRawsBytes(int index) {
+      return instance.getAlternativeRawsBytes(index);
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @param index The index to set the value at.
+     * @param value The alternativeRaws to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAlternativeRaws(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setAlternativeRaws(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @param value The alternativeRaws to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAlternativeRaws(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addAlternativeRaws(value);
+      return this;
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @param values The alternativeRaws to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllAlternativeRaws(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllAlternativeRaws(values);
+      return this;
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAlternativeRaws() {
+      copyOnWrite();
+      instance.clearAlternativeRaws();
+      return this;
+    }
+    /**
+     * <code>repeated string alternative_raws = 10;</code>
+     * @param value The bytes of the alternativeRaws to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAlternativeRawsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addAlternativeRawsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.FetchAtPos)
   }
   @java.lang.Override
@@ -349,10 +559,11 @@ public  final class FetchAtPos extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "nowMs_",
             "literalRomanCandidateDisabled_",
+            "alternativeRaws_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0003\u0006\u0002\u0000\u0000\u0000\u0003\u0002\u0006\u0007" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0003\n\u0003\u0000\u0001\u0000\u0003\u0002\u0006\u0007" +
+              "\n\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

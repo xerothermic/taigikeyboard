@@ -129,6 +129,17 @@ public interface ComposingRequestOrBuilder extends
   com.siansiansu.taigikeyboard.engine.proto.CommitPrediction getCommitPrediction();
 
   /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   * @return Whether the replacePending field is set.
+   */
+  boolean hasReplacePending();
+  /**
+   * <code>.taigi.engine.ReplacePending replace_pending = 35;</code>
+   * @return The replacePending.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.ReplacePending getReplacePending();
+
+  /**
    * <pre>
    * --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
    * commits of a Hanji conversion); every platform sends `tps_key`, the

@@ -558,6 +558,53 @@ public  final class CandidateMessage extends
     cellScript_ = 0;
   }
 
+  public static final int BUFFER_INDEX_FIELD_NUMBER = 13;
+  private int bufferIndex_;
+  /**
+   * <pre>
+   * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+   * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+   * of the request's `alternative_raws`, counted from 1, which a pick of the
+   * row sends back as `CommitContinuous.pending_raw`.
+   * </pre>
+   *
+   * <code>uint32 buffer_index = 13;</code>
+   * @return The bufferIndex.
+   */
+  @java.lang.Override
+  public int getBufferIndex() {
+    return bufferIndex_;
+  }
+  /**
+   * <pre>
+   * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+   * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+   * of the request's `alternative_raws`, counted from 1, which a pick of the
+   * row sends back as `CommitContinuous.pending_raw`.
+   * </pre>
+   *
+   * <code>uint32 buffer_index = 13;</code>
+   * @param value The bufferIndex to set.
+   */
+  private void setBufferIndex(int value) {
+
+    bufferIndex_ = value;
+  }
+  /**
+   * <pre>
+   * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+   * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+   * of the request's `alternative_raws`, counted from 1, which a pick of the
+   * row sends back as `CommitContinuous.pending_raw`.
+   * </pre>
+   *
+   * <code>uint32 buffer_index = 13;</code>
+   */
+  private void clearBufferIndex() {
+
+    bufferIndex_ = 0;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.CandidateMessage parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1209,6 +1256,55 @@ public  final class CandidateMessage extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+     * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+     * of the request's `alternative_raws`, counted from 1, which a pick of the
+     * row sends back as `CommitContinuous.pending_raw`.
+     * </pre>
+     *
+     * <code>uint32 buffer_index = 13;</code>
+     * @return The bufferIndex.
+     */
+    @java.lang.Override
+    public int getBufferIndex() {
+      return instance.getBufferIndex();
+    }
+    /**
+     * <pre>
+     * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+     * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+     * of the request's `alternative_raws`, counted from 1, which a pick of the
+     * row sends back as `CommitContinuous.pending_raw`.
+     * </pre>
+     *
+     * <code>uint32 buffer_index = 13;</code>
+     * @param value The bufferIndex to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBufferIndex(int value) {
+      copyOnWrite();
+      instance.setBufferIndex(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The string the row reads, which `consumed_span_end` is an offset in: 0 is
+     * the pending tail (or the text a Hanji conversion lists), i the i-th entry
+     * of the request's `alternative_raws`, counted from 1, which a pick of the
+     * row sends back as `CommitContinuous.pending_raw`.
+     * </pre>
+     *
+     * <code>uint32 buffer_index = 13;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBufferIndex() {
+      copyOnWrite();
+      instance.clearBufferIndex();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.CandidateMessage)
   }
   @java.lang.Override
@@ -1234,10 +1330,11 @@ public  final class CandidateMessage extends
             "canonicalTl_",
             "tpsText_",
             "cellScript_",
+            "bufferIndex_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0002\f\b\u0000\u0000\u0000\u0002\u000b\u0003\u000b\u0004\u0208" +
-              "\b\u0208\t\u1208\u0000\n\u0208\u000b\u0208\f\f";
+              "\u0000\t\u0000\u0001\u0002\r\t\u0000\u0000\u0000\u0002\u000b\u0003\u000b\u0004\u0208" +
+              "\b\u0208\t\u1208\u0000\n\u0208\u000b\u0208\f\f\r\u000b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

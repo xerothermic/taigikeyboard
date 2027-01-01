@@ -46,6 +46,7 @@ public  final class CommitContinuous extends
     associationTl_ = "";
     hanji_ = "";
     roman_ = "";
+    pendingRaw_ = "";
   }
   private int bitField0_;
   public static final int CONSUMED_BYTES_FIELD_NUMBER = 2;
@@ -623,6 +624,115 @@ public  final class CommitContinuous extends
     checkByteStringIsUtf8(value);
     roman_ = value.toStringUtf8();
 
+  }
+
+  public static final int PENDING_RAW_FIELD_NUMBER = 9;
+  private java.lang.String pendingRaw_;
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @return Whether the pendingRaw field is set.
+   */
+  @java.lang.Override
+  public boolean hasPendingRaw() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @return The pendingRaw.
+   */
+  @java.lang.Override
+  public java.lang.String getPendingRaw() {
+    return pendingRaw_;
+  }
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @return The bytes for pendingRaw.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPendingRawBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pendingRaw_);
+  }
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @param value The pendingRaw to set.
+   */
+  private void setPendingRaw(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    bitField0_ |= 0x00000002;
+    pendingRaw_ = value;
+  }
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   */
+  private void clearPendingRaw() {
+    bitField0_ = (bitField0_ & ~0x00000002);
+    pendingRaw_ = getDefaultInstance().getPendingRaw();
+  }
+  /**
+   * <pre>
+   * The string the pick reads when it is not the pending tail: the entry of
+   * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+   * It takes the tail's place as `ReplacePending.raw` does and the pick is
+   * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+   * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+   * fails this request the same way. Absent: the pick reads the pending tail.
+   * </pre>
+   *
+   * <code>optional string pending_raw = 9;</code>
+   * @param value The bytes for pendingRaw to set.
+   */
+  private void setPendingRawBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pendingRaw_ = value.toStringUtf8();
+    bitField0_ |= 0x00000002;
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.CommitContinuous parseFrom(
@@ -1342,6 +1452,117 @@ public  final class CommitContinuous extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The string the pick reads when it is not the pending tail: the entry of
+     * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+     * It takes the tail's place as `ReplacePending.raw` does and the pick is
+     * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+     * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+     * fails this request the same way. Absent: the pick reads the pending tail.
+     * </pre>
+     *
+     * <code>optional string pending_raw = 9;</code>
+     * @return Whether the pendingRaw field is set.
+     */
+    @java.lang.Override
+    public boolean hasPendingRaw() {
+      return instance.hasPendingRaw();
+    }
+    /**
+     * <pre>
+     * The string the pick reads when it is not the pending tail: the entry of
+     * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+     * It takes the tail's place as `ReplacePending.raw` does and the pick is
+     * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+     * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+     * fails this request the same way. Absent: the pick reads the pending tail.
+     * </pre>
+     *
+     * <code>optional string pending_raw = 9;</code>
+     * @return The pendingRaw.
+     */
+    @java.lang.Override
+    public java.lang.String getPendingRaw() {
+      return instance.getPendingRaw();
+    }
+    /**
+     * <pre>
+     * The string the pick reads when it is not the pending tail: the entry of
+     * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+     * It takes the tail's place as `ReplacePending.raw` does and the pick is
+     * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+     * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+     * fails this request the same way. Absent: the pick reads the pending tail.
+     * </pre>
+     *
+     * <code>optional string pending_raw = 9;</code>
+     * @return The bytes for pendingRaw.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPendingRawBytes() {
+      return instance.getPendingRawBytes();
+    }
+    /**
+     * <pre>
+     * The string the pick reads when it is not the pending tail: the entry of
+     * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+     * It takes the tail's place as `ReplacePending.raw` does and the pick is
+     * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+     * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+     * fails this request the same way. Absent: the pick reads the pending tail.
+     * </pre>
+     *
+     * <code>optional string pending_raw = 9;</code>
+     * @param value The pendingRaw to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPendingRaw(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPendingRaw(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The string the pick reads when it is not the pending tail: the entry of
+     * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+     * It takes the tail's place as `ReplacePending.raw` does and the pick is
+     * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+     * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+     * fails this request the same way. Absent: the pick reads the pending tail.
+     * </pre>
+     *
+     * <code>optional string pending_raw = 9;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPendingRaw() {
+      copyOnWrite();
+      instance.clearPendingRaw();
+      return this;
+    }
+    /**
+     * <pre>
+     * The string the pick reads when it is not the pending tail: the entry of
+     * `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+     * It takes the tail's place as `ReplacePending.raw` does and the pick is
+     * nailed from it, in one step; `consumed_bytes` is an offset in it. An
+     * ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+     * fails this request the same way. Absent: the pick reads the pending tail.
+     * </pre>
+     *
+     * <code>optional string pending_raw = 9;</code>
+     * @param value The bytes for pendingRaw to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPendingRawBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPendingRawBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.CommitContinuous)
   }
   @java.lang.Override
@@ -1366,10 +1587,11 @@ public  final class CommitContinuous extends
             "hanji_",
             "script_",
             "roman_",
+            "pendingRaw_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0002\b\u0007\u0000\u0000\u0000\u0002\u000b\u0003\u000b" +
-              "\u0004\u0208\u0005\u0208\u0006\u1208\u0000\u0007\f\b\u0208";
+              "\u0000\b\u0000\u0001\u0002\t\b\u0000\u0000\u0000\u0002\u000b\u0003\u000b\u0004\u0208" +
+              "\u0005\u0208\u0006\u1208\u0000\u0007\f\b\u0208\t\u1208\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

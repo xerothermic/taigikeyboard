@@ -191,7 +191,7 @@ public  final class CommitResolution extends
   /**
    * <pre>
    * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
-   * `document_text` does not end in `-`. Platforms follow
+   * `document_text` does not end in `-` or a typed space. Platforms follow
    * `appends_trailing_space` (and `next_arm`), resolved by the engine from
    * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
    * </pre>
@@ -206,7 +206,7 @@ public  final class CommitResolution extends
   /**
    * <pre>
    * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
-   * `document_text` does not end in `-`. Platforms follow
+   * `document_text` does not end in `-` or a typed space. Platforms follow
    * `appends_trailing_space` (and `next_arm`), resolved by the engine from
    * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
    * </pre>
@@ -221,7 +221,7 @@ public  final class CommitResolution extends
   /**
    * <pre>
    * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
-   * `document_text` does not end in `-`. Platforms follow
+   * `document_text` does not end in `-` or a typed space. Platforms follow
    * `appends_trailing_space` (and `next_arm`), resolved by the engine from
    * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
    * </pre>
@@ -805,7 +805,7 @@ public  final class CommitResolution extends
     /**
      * <pre>
      * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
-     * `document_text` does not end in `-`. Platforms follow
+     * `document_text` does not end in `-` or a typed space. Platforms follow
      * `appends_trailing_space` (and `next_arm`), resolved by the engine from
      * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
      * </pre>
@@ -820,7 +820,7 @@ public  final class CommitResolution extends
     /**
      * <pre>
      * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
-     * `document_text` does not end in `-`. Platforms follow
+     * `document_text` does not end in `-` or a typed space. Platforms follow
      * `appends_trailing_space` (and `next_arm`), resolved by the engine from
      * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
      * </pre>
@@ -837,7 +837,7 @@ public  final class CommitResolution extends
     /**
      * <pre>
      * Descriptive legacy verdict: FINALIZED &amp;&amp; wrote_romanization &amp;&amp;
-     * `document_text` does not end in `-`. Platforms follow
+     * `document_text` does not end in `-` or a typed space. Platforms follow
      * `appends_trailing_space` (and `next_arm`), resolved by the engine from
      * `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
      * </pre>
