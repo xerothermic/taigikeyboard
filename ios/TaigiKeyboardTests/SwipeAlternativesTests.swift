@@ -101,22 +101,25 @@ final class SwipeAlternativesTests: XCTestCase {
 
     /// `hello ` + swipe → `hello world ` + Backspace → `hello `: the word and its own space.
     func testSwipedText_document_takesBackTheWordAndTheSpacesTheSwipeWrote() {
-        let afterASpace = SwipedText.written(word: "world", hasLeadingSpace: false, hasTrailingSpace: true)
-        XCTAssertEqual(afterASpace, .document("world "))
+        let afterASpace = SwipedText.document("world ")
         XCTAssertEqual(afterASpace.documentDeleteCount(textBeforeCaret: "hello world "), 6)
+        XCTAssertEqual(
+            afterASpace.documentDeleteCount(textBeforeCaret: "hello world\u{00A0}"), 6,
+            "a web editor may turn the space at the end into U+00A0",
+        )
 
         // `hello` + swipe → `hello world `: the space the swipe put before the word goes too.
-        let afterAWord = SwipedText.written(word: "world", hasLeadingSpace: true, hasTrailingSpace: true)
+        let afterAWord = SwipedText.document(" world ")
         XCTAssertEqual(afterAWord.documentDeleteCount(textBeforeCaret: "hello world "), 7)
 
         // `(` + swipe + `)`: no space was written, none is deleted.
-        let closed = SwipedText.written(word: "it's", hasLeadingSpace: false, hasTrailingSpace: false)
+        let closed = SwipedText.document("it's")
         XCTAssertEqual(closed.documentDeleteCount(textBeforeCaret: "(it's"), 4)
     }
 
     /// A caret that moved, or text that changed, leaves Backspace to delete one character.
     func testSwipedText_document_takesNothingBackOnceTheTextMovedOn() {
-        let swiped = SwipedText.written(word: "world", hasLeadingSpace: false, hasTrailingSpace: true)
+        let swiped = SwipedText.document("world ")
 
         XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: "hello world"))
         XCTAssertNil(swiped.documentDeleteCount(textBeforeCaret: "hello world. "))
@@ -187,6 +190,15 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertFalse(SwipeTypingText.needsLeadingSpace(textBeforeCaret: "@"))
     }
 
+    /// Hanji and full-width marks are written without spaces; the Han-Lo spacing setting alone
+    /// puts one there.
+    func testSwipeTypingText_needsLeadingSpace_leavesHanjiToTheSpacingSetting() {
+        for before in ["我", "「", "，", "。", "（", "ㄅ", "\u{20895}"] {
+            XCTAssertFalse(SwipeTypingText.needsLeadingSpace(textBeforeCaret: before), before)
+        }
+        XCTAssertTrue(SwipeTypingText.needsLeadingSpace(textBeforeCaret: "tâi"))
+    }
+
     func testSwipeTypingText_needsTrailingSpace_atTheEndOfTheTextALineOrBeforeAWord() {
         XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: nil))
         XCTAssertTrue(SwipeTypingText.needsTrailingSpace(textAfterCaret: ""))
@@ -201,6 +213,8 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: "."))
         XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: ")"))
         XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: "\u{201D} he said"))
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: "，"))
+        XCTAssertFalse(SwipeTypingText.needsTrailingSpace(textAfterCaret: "}"))
     }
 
     /// `hello world ` + a tap on `word`: the word and the keyboard's space after it go, six
@@ -215,6 +229,7 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertEqual(bare?.hasTrailingSpace, false)
 
         XCTAssertEqual(SwipeTypingText.swap(of: "Hello", textBeforeCaret: "Hello ")?.deleteCount, 6)
+        XCTAssertEqual(SwipeTypingText.swap(of: "Hello", textBeforeCaret: "Hello\u{00A0}")?.hasTrailingSpace, true)
     }
 
     /// A stale strip writes nothing: the caret moved, the text changed, or the word is only

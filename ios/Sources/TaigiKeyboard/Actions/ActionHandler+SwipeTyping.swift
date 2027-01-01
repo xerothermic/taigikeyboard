@@ -18,25 +18,40 @@ extension ActionHandler {
         logger.debug("[SWIPE] wrote wordLength=\(best.count) wordCount=\(words.count)")
     }
 
-    /// Taigi: the word's letters go into the pre-edit through the same path as key taps, so the
-    /// engine's candidates, the shift state and next-word clearing behave as if it had been
-    /// tapped. The alternatives hold while the pre-edit stays as the swipe left it, and a
-    /// Backspace pressed next takes the swiped letters out of it (`takeBackSwipedText`).
+    /// Taigi: the word goes into the pre-edit under the keyboard's case as one event, which leaves
+    /// the engine as typing its letters one by one would. The alternatives hold while the pre-edit
+    /// stays as the swipe left it, and a Backspace pressed next takes the swiped letters out of it
+    /// (`takeBackSwipedText`).
     private func writeSwipedTaigiWord(_ best: String, alternatives words: [String]) {
-        let rawInputBefore = composingManager.rawInput
-        for letter in best {
-            performRelease(of: .character(String(letter)))
+        let letters = SwipeTypingText.cased(best, as: keyboardContext.keyboardCase.asLetterCase)
+        TraceContext.with(TraceId.next()) {
+            performInputEvent {
+                let rawInputBefore = composingManager.rawInput
+                if composingManager.isComposing {
+                    composingManager.appendCharacter(letters)
+                } else {
+                    if nextWordController.isShowing {
+                        nextWordController.clearDisplay()
+                    }
+                    composingManager.startComposing(with: letters)
+                }
+                noteSwipedText(
+                    composingManager.isComposing
+                        ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
+                        : nil,
+                    keepsArmBefore: false,
+                )
+            }
         }
-        // After the last letter's event: the next event is the one that may take the swipe back.
-        noteSwipedText(
-            composingManager.isComposing
-                ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
-                : nil,
-            keepsArmBefore: false,
-        )
+        resetSingleShift()
         swipeAlternatives.current = SwipeAlternatives(words: words, anchor: composingManager.rawInput)
-        if swipeAlternatives.current != nil {
-            keyboardController?.performAutocomplete()
+        keyboardController?.performAutocomplete()
+    }
+
+    /// Reset single-shift (preserve Caps Lock), as a typed letter does.
+    private func resetSingleShift() {
+        if keyboardContext.keyboardCase == .uppercased {
+            keyboardContext.keyboardCase = .lowercased
         }
     }
 
@@ -59,19 +74,16 @@ extension ActionHandler {
                 let hasTrailingSpace = SwipeTypingText.needsTrailingSpace(
                     textAfterCaret: proxy.documentContextAfterInput,
                 )
-                writeEnglishWord((hasLeadingSpace ? " " : "") + best, over: 0, appendsSpace: hasTrailingSpace)
-                let swiped = SwipedText.written(
-                    word: best,
-                    hasLeadingSpace: hasLeadingSpace,
-                    hasTrailingSpace: hasTrailingSpace,
+                let written = writeEnglishWord(
+                    (hasLeadingSpace ? " " : "") + best,
+                    over: 0,
+                    appendsSpace: hasTrailingSpace,
                 )
-                noteSwipedText(swiped, keepsArmBefore: !hasLeadingSpace)
+                noteSwipedText(.document(written), keepsArmBefore: !written.hasPrefix(" "))
             }
         }
-        // Reset single-shift (preserve Caps Lock), as a typed letter does; then the case follows the text.
-        if keyboardContext.keyboardCase == .uppercased {
-            keyboardContext.keyboardCase = .lowercased
-        }
+        // Then the case follows the text.
+        resetSingleShift()
         syncEnglishKeyboardCase()
         swipeAlternatives.current = SwipeAlternatives(words: cased, anchor: best)
         keyboardController?.performAutocomplete()
@@ -104,11 +116,9 @@ extension ActionHandler {
         logger.debug("[SWIPE] picked alternative wordLength=\(pick.count)")
     }
 
-    /// Taigi: a tap on a swipe alternative. The swiped word's letters leave the pre-edit and
-    /// the pick's are typed in their place; the swiped word is then offered where the pick was.
-    /// Nothing happens when the pre-edit is no longer what the swipe left (a stale strip).
-    /// The pick is typed under the keyboard's case now, so a capital the swiped word got from
-    /// Shift is not carried over.
+    /// Taigi: a tap on a swipe alternative. The pick takes the place of the swiped word's letters
+    /// in the pre-edit, in the case they stand in; the swiped word is then offered where the pick
+    /// was. Nothing happens when the pre-edit is no longer what the swipe left (a stale strip).
     func pickTaigiSwipeAlternative(_ pick: String) {
         let rawInput = composingManager.rawInput
         guard let current = swipeAlternatives.current, current.alternatives(at: rawInput).contains(pick) else {
@@ -118,13 +128,15 @@ extension ActionHandler {
         }
         TraceContext.with(TraceId.next()) {
             performInputEvent {
-                // One letter at a time, not `handleBackspaceAction`: right after the swipe that
-                // would take the whole swipe back on the first call.
-                for _ in 0 ..< current.word.count where composingManager.isComposing {
-                    composingManager.deleteBackward()
-                }
-                for letter in pick {
-                    _ = handleCharacterInput(String(letter))
+                let swiped = String(rawInput.suffix(current.word.count))
+                let letters = EnglishWordEdit.matchingCase(pick, typed: swiped)
+                // The pick goes in before the swiped letters leave: a pre-edit emptied and filled
+                // again in one event reaches the host as typed text (`HostTextWriter`).
+                composingManager.appendCharacter(letters)
+                composingManager.editBeforeSuffix(letters) {
+                    for _ in swiped {
+                        composingManager.deleteBackward()
+                    }
                 }
             }
         }

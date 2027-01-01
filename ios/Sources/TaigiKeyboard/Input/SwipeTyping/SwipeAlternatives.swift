@@ -88,11 +88,6 @@ enum SwipedText: Equatable {
     /// typed. Letters typed before the swipe stay.
     case preedit(rawInput: String, letterCount: Int)
 
-    /// The text of an English swipe.
-    static func written(word: String, hasLeadingSpace: Bool, hasTrailingSpace: Bool) -> SwipedText {
-        .document((hasLeadingSpace ? " " : "") + word + (hasTrailingSpace ? " " : ""))
-    }
-
     /// The pre-edit of a Taigi swipe that turned `before` into `after`; nil when it typed
     /// nothing, or the pre-edit is not `before` with letters added (the engine rewrote it).
     static func typed(before: String, after: String) -> SwipedText? {
@@ -101,10 +96,11 @@ enum SwipedText: Equatable {
     }
 
     /// How many backward deletes take an English swipe out of the document, or nil when the
-    /// text before the caret no longer ends in what the swipe wrote.
+    /// text before the caret no longer ends in what the swipe wrote. A host may have turned the
+    /// space at its end into U+00A0.
     func documentDeleteCount(textBeforeCaret: String?) -> Int? {
         guard case let .document(written) = self, !written.isEmpty,
-              let text = textBeforeCaret, text.hasSuffix(written)
+              let text = textBeforeCaret, HostTextWriter.hasSuffixOrOwnTrailingNbsp(text, written)
         else { return nil }
         return written.count
     }
@@ -135,9 +131,11 @@ enum SwipeTypingText {
 
     /// Whether a swiped word needs a space written before it: it would otherwise run into the
     /// text before the caret. Not at the start of the text, after whitespace, or after a mark
-    /// a word attaches to (an opening bracket or quote, a hyphen, a slash, `@`, `#`).
+    /// a word attaches to (an opening bracket or quote, a hyphen, a slash, `@`, `#`). After
+    /// Hanji or a full-width mark that is the Han-Lo spacing setting's to say
+    /// (`ActionHandler.spacedBehindHanji`).
     static func needsLeadingSpace(textBeforeCaret: String?) -> Bool {
-        guard let last = textBeforeCaret?.last, !last.isWhitespace else { return false }
+        guard let last = textBeforeCaret?.last, !last.isWhitespace, !last.isEastAsian else { return false }
         return !"([{<\"'\u{201C}\u{2018}-/@#".contains(last)
     }
 
@@ -149,7 +147,8 @@ enum SwipeTypingText {
         if next.isNewline {
             return true
         }
-        return !next.isWhitespace && !".,!?;:)]}>\"'\u{201D}\u{2019}".contains(next)
+        return !next.isWhitespace && !"}>〉》\"'\u{201D}\u{2019}".contains(next)
+            && !RustEngineBridge.isAttachingPunctuation(String(next))
     }
 
     /// What swapping the swiped `word` for one of its alternatives deletes: the word and the
@@ -158,7 +157,7 @@ enum SwipeTypingText {
     /// one (`cat` in `bobcat`).
     static func swap(of word: String, textBeforeCaret: String?) -> (deleteCount: Int, hasTrailingSpace: Bool)? {
         guard !word.isEmpty, var text = textBeforeCaret else { return nil }
-        let hasTrailingSpace = text.hasSuffix(" ")
+        let hasTrailingSpace = HostTextWriter.isSpaceOrOwnNbsp(text.last)
         if hasTrailingSpace {
             text.removeLast()
         }

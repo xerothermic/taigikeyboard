@@ -711,7 +711,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// before the caret, behind a space where Han-Lo spacing asks for one (`spacedBehindHanji`).
     /// With `appendsSpace` the keyboard's own space follows it. That space is armed: an attaching
     /// mark takes its place (`insertPunctuationOverEnglishSpace`) and a Space press takes it up.
-    func writeEnglishWord(_ word: String, over deleteCount: Int, appendsSpace: Bool) {
+    /// Returns what went into the document.
+    @discardableResult
+    func writeEnglishWord(_ word: String, over deleteCount: Int, appendsSpace: Bool) -> String {
         let proxy = controllerContext.textDocumentProxy
         let textBefore = String((proxy.documentContextBeforeInput ?? "").dropLast(deleteCount))
         let textAfter = proxy.documentContextAfterInput
@@ -731,6 +733,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         } else {
             hostText.clearArmedCaretAnchor()
         }
+        return written
     }
 
     /// Arms the keyboard's own space at the end of `written`, which now stands between
