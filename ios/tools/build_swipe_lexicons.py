@@ -190,9 +190,10 @@ def source_counts() -> dict[str, int]:
     return {word: int(count) for word, count in rows if int(count) != SOURCE_UNCOUNTED}
 
 
-def vocabulary() -> dict[str, dict[str, float]]:
-    """english_vocabulary.txt by section: each word as the keyboard writes it, and its rate."""
-    sections: dict[str, dict[str, float]] = {}
+def vocabulary() -> dict[str, dict[str, float | None]]:
+    """english_vocabulary.txt by section: each word as the keyboard writes it, and its rate, or
+    None where that is as the source counts it (`=`)."""
+    sections: dict[str, dict[str, float | None]] = {}
     title = ""
     listed: set[str] = set()
     for line in VOCABULARY.read_text(encoding="utf-8").splitlines():
@@ -204,7 +205,7 @@ def vocabulary() -> dict[str, dict[str, float]]:
                 if word.lower() in listed:
                     raise ValueError(f"{VOCABULARY.name} has {word!r} twice")
                 listed.add(word.lower())
-                sections.setdefault(title, {})[word] = float(rate)
+                sections.setdefault(title, {})[word] = None if rate == "=" else float(rate)
     return sections
 
 
@@ -219,14 +220,19 @@ def spellings() -> dict[str, str]:
 
 
 def english_words(
-    source: dict[str, int], sections: dict[str, dict[str, float]], american: dict[str, str]
+    source: dict[str, int],
+    sections: dict[str, dict[str, float | None]],
+    american: dict[str, str],
 ) -> list[tuple[str, int]]:
     """Every English word with its count, most frequent first, equal counts by spelling."""
     counts = {word: round(SOURCE_SHARE * count) for word, count in source.items()}
     for words in sections.values():
         for word, rate in words.items():
-            counts.pop(word.lower(), None)
-            counts[word] = round(COUNT_PER_USE * rate)
+            if rate is None:
+                counts[word] = counts.pop(word.lower())
+            else:
+                counts.pop(word.lower(), None)
+                counts[word] = round(COUNT_PER_USE * rate)
     for british, spelled in american.items():
         counts[spelled] = max(counts.get(spelled, 0), counts[british])
         counts[british] = min(counts[british], round(BRITISH_SHARE * counts[spelled]))
@@ -426,7 +432,7 @@ def next_words_by_hand() -> tuple[dict[str, list[str]], dict[str, set[str]]]:
 def english_next_words(
     pairs: list[tuple[str, str, float]],
     words: list[tuple[str, int]],
-    sections: dict[str, dict[str, float]],
+    sections: dict[str, dict[str, float | None]],
     twins: dict[str, str],
 ) -> list[tuple[str, list[str]]]:
     """The likeliest next words of each common word, all written as in `words` (`i` -> `I`);

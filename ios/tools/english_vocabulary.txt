@@ -7,8 +7,9 @@
 # A line is `rate word word ...`, the rate in uses per million words typed. The rates are
 # estimates from general knowledge, not measurements: what counts is the order among words that
 # share a path, or lie next to each other on the keys.
-# A word that is not here keeps SOURCE_SHARE of its source count. Every word stands here once,
-# spelled as the keyboard writes it.
+# A word that is not here keeps SOURCE_SHARE of its source count, and so does one on a line with `=`
+# for the rate: only its spelling is given. Every word stands here once, spelled as the keyboard
+# writes it.
 
 ## Contractions, possessives and names with an apostrophe
 # The source holds none: `its`, `lets`, `ill`, `cant`, `wont` stand alone on their keys there.
@@ -229,9 +230,9 @@
 0.6 airplanes anemia centered councilor crawfish crockpot dialed dialing dropoff facetiming gifs
 0.6 influencers installment keto leukemia lightbulb millennials omelet orthopedics pajama paralyzed
 0.6 pickleball roadmap rockstar shoveling signup snorkeling totaled unrivaled
-0.5 acai afterward agong akong amphitheater analyzed analyzer audiobook bandaid bao behavioral bento
-0.5 bloodwork bootcamp caddy carseat chapstick congee coronavirus creeped cryptocurrency dataset
-0.5 deliverables ebook facepalm facetimed fanfic frappuccino fueled gelato giftcard grande
+0.5 acai afterward agong akong amphitheater analyzed analyzer audiobook bandaid bao behavioral
+0.5 bento bloodwork bootcamp caddy carseat chapstick congee coronavirus creeped cryptocurrency
+0.5 dataset deliverables ebook facepalm facetimed fanfic frappuccino fueled gelato giftcard grande
 0.5 groupchat hanji hashtags honoring installments jetlag karaage kbbq kopi laborers masala merch
 0.5 mochi neighboring nonbinary oden oolong pediatrician pediatrics phony poopy remodeling sashimi
 0.5 savory shabu splendor staycation subreddit sunburnt tikka unagi unfollow unmute wakeup
@@ -851,43 +852,43 @@
 3 errands evolved expiration explicitly expo fatal fax feast fella finals fireplace firing fitted
 3 flame flats flipped flora foam folders folding fooled forensic forgets forgiven fossil
 3 foundations fountain freaked freely frontier funniest furious furnished gaining galaxy gale gaps
-3 gardner gathered gays geek gel gem gen generations giggle girlfriends girly glove glow goody
-3 grading gradually gram grammy gravity greenhouse grinned gypsy hairdresser hairs halls hallway
-3 hamburger handbag hangout happiest hardy harmony hating hay hearings hectic heels helpless
-3 highlighted highs highways homie honour hoover hopeful hub hugged hugging hull humid hungover
-3 hustle hygiene idol immigrants impatient imported incentives incomplete independently indie
-3 infants infinite inflation influenced initiate inn inquiries insecure inspector instances
-3 instructors insure insured intake interact interpret interstate interviewed intimate introducing
-3 invalid invasion invested isolation ivory jerseys joins justification keyboards knitting knives
-3 lace lacrosse lala latte leap leash lecturer leftovers legendary legends lemonade lengths lent
-3 lettuce licking likelihood limiting lined liquor locking logging logs loops losers lotta magnets
-3 magnificent males malls mamas mandate manners manually marker marrying maximize mechanics meme
-3 menus merge microphone mileage misunderstanding misunderstood mixture moaned moaning monetary
-3 monkeys morons mortality muffin musician myth namely naming nationals nearer necklaces needy
-3 nephews nest newbie nicest nightmares ninja nods non notable notion nuggets nuke obesity
-3 obnoxious observe occasional occurring offend oof opponents opt orthodox outs paintball panties
-3 par paragraphs pardon particles passive payroll peas penguin pentagon permanently pervert pest
-3 petite phoned phrases picky pirate pirates planets playboy playground plumber plumbing plush pms
-3 poets poke politically polo pony posh postcards postpone practise prairie preach predicted
-3 presume primitive programmer promo promptly prophet proposition prototype providence puke purely
-3 quad qualifying quantities quarterback queue quizzes racks radios raid rails raises reactions
-3 readings rebel receptionist recognised recycled redemption redhead ref refill reflecting
-3 reflection refrigerator refugee refugees reggae registering rehearsal rejection relevance remedy
-3 reminding renewed repay repeatedly resend respected respiratory restroom retro rhythm rider
-3 robbed roller roommates rover rows sadness salty sandals sarcasm sassy satisfactory sauna
-3 sausages scanning scares scholars sci scoop scratched scripture selective servant sew sewing
-3 sexually shades shadows shallow shapes shelves shipments shouted shove showcase shutting sim
-3 skate skating skins skipped skull slack slapped smack smashed smelled smelling smoothie
-3 snowboarding sob sociology soy specially spilled spine spiral spit spoil spoiled sponsorship
-3 sprint squares stake stalking standings steaks stinks stitch strengths strikes stupidity
-3 subjective suicidal suitcase sunscreen supervisors surge suspense swearing sweaty sword taco tad
-3 tanks tearing technician techno temporarily tempting tends terminated terrain terrorists thanked
-3 thanking thee theology therapist thereafter thorough thoroughly thug thy tide tighter tin tipsy
-3 tiring tissues tomatoes toothbrush tore tourists tournaments towers traditions tragedy tribal
-3 trivia trophy trout trusts tweet typo unauthorized undercover understandable upgraded upsetting
-3 utilize vampires varies veggies violations violin vocals vomit vomiting vouchers wade waiter
-3 waiver warnings washer weakness weaknesses webpage welcomed whining wines wiped wires wiring wit
-3 withdrawal withdrawn woodland worm worthless wrecked yearly yucky zombies
+3 gathered gays geek gel gem gen generations giggle girlfriends girly glove glow goody grading
+3 gradually gram grammy gravity greenhouse grinned gypsy hairdresser hairs halls hallway hamburger
+3 handbag hangout happiest hardy harmony hating hay hearings hectic heels helpless highlighted
+3 highs highways homie honour hoover hopeful hub hugged hugging hull humid hungover hustle hygiene
+3 idol immigrants impatient imported incentives incomplete independently indie infants infinite
+3 inflation influenced initiate inn inquiries insecure inspector instances instructors insure
+3 insured intake interact interpret interstate interviewed intimate introducing invalid invasion
+3 invested isolation ivory jerseys joins justification keyboards knitting knives lace lacrosse lala
+3 latte leap leash lecturer leftovers legendary legends lemonade lengths lent lettuce licking
+3 likelihood limiting lined liquor locking logging logs loops losers lotta magnets magnificent
+3 males malls mamas mandate manners manually marker marrying maximize mechanics meme menus merge
+3 microphone mileage misunderstanding misunderstood mixture moaned moaning monetary monkeys morons
+3 mortality muffin musician myth namely naming nationals nearer necklaces needy nephews nest newbie
+3 nicest nightmares ninja nods non notable notion nuggets nuke obesity obnoxious observe occasional
+3 occurring offend oof opponents opt orthodox outs paintball panties par paragraphs pardon
+3 particles passive payroll peas penguin pentagon permanently pervert pest petite phoned phrases
+3 picky pirate pirates planets playboy playground plumber plumbing plush pms poets poke politically
+3 polo pony posh postcards postpone practise prairie preach predicted presume primitive programmer
+3 promo promptly prophet proposition prototype providence puke purely quad qualifying quantities
+3 quarterback queue quizzes racks radios raid rails raises reactions readings rebel receptionist
+3 recognised recycled redemption redhead ref refill reflecting reflection refrigerator refugee
+3 refugees reggae registering rehearsal rejection relevance remedy reminding renewed repay
+3 repeatedly resend respected respiratory restroom retro rhythm rider robbed roller roommates rover
+3 rows sadness salty sandals sarcasm sassy satisfactory sauna sausages scanning scares scholars sci
+3 scoop scratched scripture selective servant sew sewing sexually shades shadows shallow shapes
+3 shelves shipments shouted shove showcase shutting sim skate skating skins skipped skull slack
+3 slapped smack smashed smelled smelling smoothie snowboarding sob sociology soy specially spilled
+3 spine spiral spit spoil spoiled sponsorship sprint squares stake stalking standings steaks stinks
+3 stitch strengths strikes stupidity subjective suicidal suitcase sunscreen supervisors surge
+3 suspense swearing sweaty sword taco tad tanks tearing technician techno temporarily tempting
+3 tends terminated terrain terrorists thanked thanking thee theology therapist thereafter thorough
+3 thoroughly thug thy tide tighter tin tipsy tiring tissues tomatoes toothbrush tore tourists
+3 tournaments towers traditions tragedy tribal trivia trophy trout trusts tweet typo unauthorized
+3 undercover understandable upgraded upsetting utilize vampires varies veggies violations violin
+3 vocals vomit vomiting vouchers wade waiter waiver warnings washer weakness weaknesses webpage
+3 welcomed whining wines wiped wires wiring wit withdrawal withdrawn woodland worm worthless
+3 wrecked yearly yucky zombies
 2.5 accompanying accounted achievements adaptation advertised affirmative alarms align almighty
 2.5 anthropology apologized arbitrary argues ash aspen attaching auburn auditor baths betrayed
 2.5 biking bloom bowls brownies bubba bugger burrito calculus careless carnival celebrated
@@ -931,38 +932,38 @@
 2 hollow hooks hunters hypothetical impaired influences ingredient insects insufficient internship
 2 jacuzzi jets jewel joints judged justified lateral lawsuits librarian lifelong lining lobster
 2 locals loco malaria malpractice manipulation mare margins marijuana marines masses mating
-2 memorable methodist mob modest momentum morality mosaic moss motherboard motorbike myrtle
-2 mythology nationally navigator negotiated nominated noodle nos numbered nutrients oak oatmeal
-2 obey obsolete occurrence odyssey ole opponent outlets owl pancake panda pant penetration phantom
-2 philosophical pinnacle pix plantation planted planting pod pogo poses positioning potty pre
-2 predictions prefers prescriptions presidents privately privileged probation projections prop
-2 proposes psychiatrist psychic puma pursuing rainfall ram ranger rebound rebuild recognizing
-2 refreshing relaxation releasing relied remark remover rendered renowned reproduce respects rifle
-2 roasted ruining sailor scans scrap secretaries seldom senses sensing severely shells shepherd
-2 shortcut shrink shuffle sideways sights simulator skies sleeves sliding slipknot smoother
-2 socially sod sorrow specializing splitting spontaneous spooky squash standardized stationery
-2 stems stimulation strawberries streak studs superhero survivor swan sweep taboo talents tarot
-2 tasting taxpayer teammates tee telephones tendency tens threaten thriller thugs thunderstorm
-2 tickle tickling tiff tractor tragic transmit trivial troubled typhoon unacceptable underwater
-2 unemployed unprecedented unreliable unwrap upgrading urges valves variant veg vest visually whip
-2 workload workouts worms xxx yacht yields yippee yuk zen
+2 memorable mob modest momentum morality mosaic moss motherboard motorbike myrtle mythology
+2 nationally navigator negotiated nominated noodle nos numbered nutrients oak oatmeal obey obsolete
+2 occurrence odyssey ole opponent outlets owl pancake panda pant penetration phantom philosophical
+2 pinnacle pix plantation planted planting pod pogo poses positioning potty pre predictions prefers
+2 prescriptions presidents privately privileged probation projections prop proposes psychiatrist
+2 psychic puma pursuing rainfall ram ranger rebound rebuild recognizing refreshing relaxation
+2 releasing relied remark remover rendered renowned reproduce respects rifle roasted ruining sailor
+2 scans scrap secretaries seldom senses sensing severely shells shepherd shortcut shrink shuffle
+2 sideways sights simulator skies sleeves sliding slipknot smoother socially sod sorrow
+2 specializing splitting spontaneous spooky squash standardized stationery stems stimulation
+2 strawberries streak studs superhero survivor swan sweep taboo talents tarot tasting taxpayer
+2 teammates tee telephones tendency tens threaten thriller thugs thunderstorm tickle tickling tiff
+2 tractor tragic transmit trivial troubled typhoon unacceptable underwater unemployed unprecedented
+2 unreliable unwrap upgrading urges valves variant veg vest visually whip workload workouts worms
+2 xxx yacht yields yippee yuk zen
 1.5 abdominal abundant accents accumulation accuse aching acknowledgment administer admits adverts
 1.5 advisers aesthetic affinity aftermath albeit almond almonds alterations ample amps annoys anon
 1.5 ans antibiotics ants archery aria attendant auditions audits aunts authorize axe bagels
 1.5 balances bamboo bankers baptism beanie begged behaving beige belated belongings bicycles binge
 1.5 blender blinds blushing bologna bonfire bookshop borderline borne borrower boyfriends brace
-1.5 brainstorm branded brasil brewer bricks brushes brushing bulls burial cal calming campuses
-1.5 cancelling cancels cappuccino carte cerebral cha challenger chartered chateau checker chills
-1.5 chop chords chuckled circa circumstance citing clash co coherent collegiate coloured columnist
-1.5 comb commencement commissioned commits commodore compulsory condoms conflicting conform
-1.5 connects consulted consume continuation conversions coop corny coronary costing cosy councillor
-1.5 crabs credibility creeping creeps crib crisp crispy cubs cuddling curfew currents cypress
-1.5 dancers dared dealership deception decks decreases deli dementia demographics demolition
-1.5 demonstrating denies departing dependency depths diagnose digestive dinosaurs directing
-1.5 disadvantage disadvantages discord disgrace dishonest dishwasher dispose disposed disrespect
-1.5 disrespectful disruption distracting docket dominate doorstep dough drummer duct dumbest duplex
-1.5 eco economical eldest embroidered emergence emphasized energies enforced engineered enlisted
-1.5 enroll environmentally errand espresso establishments estimating eternity exercised exhausting
+1.5 brainstorm branded brewer bricks brushes brushing bulls burial cal calming campuses cancelling
+1.5 cancels cappuccino carte cerebral cha challenger chartered chateau checker chills chop chords
+1.5 chuckled circa circumstance citing clash co coherent collegiate coloured columnist comb
+1.5 commencement commissioned commits commodore compulsory condoms conflicting conform connects
+1.5 consulted consume continuation conversions coop corny coronary costing cosy councillor crabs
+1.5 credibility creeping creeps crib crisp crispy cubs cuddling curfew currents cypress dancers
+1.5 dared dealership deception decks decreases deli dementia demographics demolition demonstrating
+1.5 denies departing dependency depths diagnose digestive dinosaurs directing disadvantage
+1.5 disadvantages discord disgrace dishonest dishwasher dispose disposed disrespect disrespectful
+1.5 disruption distracting docket dominate doorstep dough drummer duct dumbest duplex eco
+1.5 economical eldest embroidered emergence emphasized energies enforced engineered enlisted enroll
+1.5 environmentally errand espresso establishments estimating eternity exercised exhausting
 1.5 explanations explores expressing ext extensively eyebrow faking faulty faux favored fest fiat
 1.5 fierce fig finale firmly fishy flattered flavors flirty flute folded followers foreclosure
 1.5 fragment freezer freezes freshwater friction froze funnier fury fwd gala gamble gamer garment
@@ -995,10 +996,10 @@
 1.5 starve starved steep steroids stimulate stoked stove straighten straightforward straps styling
 1.5 succeeded superstar supervised sustain swag sweats sweeter sweeties sweetness swept swimsuit
 1.5 swinging swings swipe symmetry sympathetic systemic taps tattoos teachings tel tents terminator
-1.5 terrifying testify theatrical thieves threatens tightly timed titus toddlers tome torque
-1.5 transitions transplant trendy tripped tubing turquoise tutoring tutors uncut underestimate
-1.5 underway unfinished unlawful unload unlocked unlucky unread unresolved unsafe uploading usable
-1.5 utter vacancy vanity vase vending venting verb viola virginity volatile volcano waffles wannabe
+1.5 terrifying testify theatrical thieves threatens tightly timed toddlers tome torque transitions
+1.5 transplant trendy tripped tubing turquoise tutoring tutors uncut underestimate underway
+1.5 unfinished unlawful unload unlocked unlucky unread unresolved unsafe uploading usable utter
+1.5 vacancy vanity vase vending venting verb viola virginity volatile volcano waffles wannabe
 1.5 warmth weaver webs weeds weep weighs weirdest whack whales wherein whine wigs winks wolves
 1.5 woody woven wretch yawn
 1.2 altar ape bagel bipolar bowel bunnies casserole categorized checkup chew coworkers cringe
@@ -1031,8 +1032,8 @@
 0.9 bitchy bloated bouncy boxers brag bragging braids bridesmaids broth bruised bullied bummed bums
 0.9 burritos cheered cheeseburger chemo cheques chopsticks chuckle chum classmate claws combos
 0.9 cones considerate crikey crisps criticize crows crutches curled cursing cuss dahlia darlings
-0.9 debs deduct dehydrated delusional deodorant devi dipped disastrous dissolve doorbell drool
-0.9 drooling drunken dumber enlighten exploding eyelashes fancied farting farts fascinated fearful
+0.9 debs deduct dehydrated delusional deodorant dipped disastrous dissolve doorbell drool drooling
+0.9 drunken dumber enlighten exploding eyelashes fancied farting farts fascinated fearful
 0.9 flattering frowned fussy gasped gawd geese geezer giggling git glee godfather goings golly
 0.9 gramps grandchild grannies grinning gulp hallelujah harassing harmonization hater homesick hops
 0.9 hormonal horrid humiliating hurrah hurray hurtful idiotic infinitely insanely insecurity
@@ -1068,22 +1069,22 @@
 0.5 aroused arrogance ashtray awaits awaken baa babble badness bailing bashing bayou blouses
 0.5 blurred blushed blushes boast boasting bobs boils booger boosted booted booties bora bravery
 0.5 bridesmaid burping businessmen calmly capt carefree caretaker cashing cellphones chopping
-0.5 chuffed civilized cockroach coles competed comrade concealer conceited concur coughs coy
-0.5 crayons creamer crepe croissant crore crud cubicle cutey cyst dank darned deceive deceived
-0.5 decency deem dependant dimples disapprove disciple disguised disgust dislikes ditched dodo
-0.5 doings dopamine dorky downright drenched drinkers dumpling dung emery emphasised enchiladas
-0.5 euphoria exclaimed extrovert eyeshadow fades farted favoured fifties fila fink flatmates fluke
-0.5 fright frown gab gall gaslight gestures giggled gist goner goof groin grouchy gullible haircuts
-0.5 hairdryer hangouts harmed heartbreak heartburn heats heir heist hesitation highlighter
-0.5 hindsight hoes holiness homeschool hosp howl howling hugely hunky hurried hutch hypocrisy imam
-0.5 impeachment implying insecurities irritate itches jazzy jeepers judo juggling kebabs kimchi
-0.5 kisser koala lasagne lattes lice livid loner lonesome loom loon loophole loudest lullaby
-0.5 marshmallows marvellous mayonnaise meatloaf milking mimosas minivan misunderstand mitt mittens
-0.5 mohawk motivating mould mourn mowing mumbled munch mushy nab nauseous negatives nestle
-0.5 nicknames nightie nineties nosey oat ola omelette optimised orthodontist overheard oversleep
-0.5 overworked painfully painless pamper papaya paracetamol pebble pepperoni perky phobia pinto
-0.5 plastered pleading poisonous ponder ponytail pooch pooling pooped pooping pouting powerless
-0.5 pretends proctor progressing promos puddle puked pushy raincoat raisins rascal rattle realising
+0.5 chuffed civilized cockroach competed comrade concealer conceited concur coughs coy crayons
+0.5 creamer crepe croissant crore crud cubicle cutey cyst dank darned deceive deceived decency deem
+0.5 dependant dimples disapprove disciple disguised disgust dislikes ditched dodo doings dopamine
+0.5 dorky downright drenched drinkers dumpling dung emery emphasised enchiladas euphoria exclaimed
+0.5 extrovert eyeshadow fades farted favoured fifties fila fink flatmates fluke fright frown gab
+0.5 gall gaslight gestures giggled gist goner goof groin grouchy gullible haircuts hairdryer
+0.5 hangouts harmed heartbreak heartburn heats heir heist hesitation highlighter hindsight hoes
+0.5 holiness homeschool hosp howl howling hugely hunky hurried hutch hypocrisy imam impeachment
+0.5 implying insecurities irritate itches jazzy jeepers judo juggling kebabs kimchi kisser koala
+0.5 lasagne lattes lice livid loner lonesome loom loon loophole loudest lullaby marshmallows
+0.5 marvellous mayonnaise meatloaf milking mimosas minivan misunderstand mitt mittens mohawk
+0.5 motivating mould mourn mowing mumbled munch mushy nab nauseous negatives nestle nicknames
+0.5 nightie nineties nosey oat ola omelette optimised orthodontist overheard oversleep overworked
+0.5 painfully painless pamper papaya paracetamol pebble pepperoni perky phobia pinto plastered
+0.5 pleading poisonous ponder ponytail pooch pooling pooped pooping pouting powerless pretends
+0.5 proctor progressing promos puddle puked pushy raincoat raisins rascal rattle realising
 0.5 reassuring rehearsals rendezvous repent restarted rips rovers ruff rumour ruthless saddest sank
 0.5 scoot scrape seaweed shabby shameful shopped sinful skillful slapper slime slimy sluggish
 0.5 smarts smear smog smooches smother snot snowball sociopath soggy sous specialises spiked squats
@@ -1114,46 +1115,46 @@
 0.3 frustrations fulfilment fumble funnies gangsters giver glancing glaring glitchy godly godmother
 0.3 graciously grandmothers grate greener greets gripe groomed growl gruesome grunge grunt haggard
 0.3 hairdo hairspray handkerchief handshake hardships harmonisation hasty hauled heathen henceforth
-0.3 hesitated hiatus hillbilly hinted hoarder hopelessly horrifying howells humming iguana
-0.3 illiterate imitate impromptu incoherent indebted infidelity inhale injure inquiring
-0.3 intellectually intolerant intros introverts jiffy kava kcal kinks kneeling knuckle knuckles
-0.3 labia lactose ladybug lanai lavish lawless layoffs leaky lentils lifeguard lifeless lightening
-0.3 likeness lina livery loaned lobsters locket logins lumps magically mane mangoes mani maniacs
-0.3 merciful midget midgets mischievous miserably mislead misled miso misogyny misspelled
-0.3 mistakenly misunderstandings mockery moles molest monogamous monstrous mopped mugged mullet
-0.3 munchies mush mysteriously nannies neglecting nervousness neurotic newborns nigh nonexistent
-0.3 nosy nuns nutcase nutritious obedient opposites orphanage outburst overdraft paediatric
-0.3 painkiller paprika pars partake payee pecans peeping peeved pessimistic physicist plough
-0.3 pondering possum pothole potion praising pretentious prosciutto pud puffs punishing puzzling
-0.3 quarrel queasy quinoa raffles rah raisin ramble raspberries rasta reassured rectum redness
-0.3 refresher restrooms reunite rework rhubarb riddles ringgit robber rook rotting roundtrip rowdy
-0.3 ruskin sadder saggy saks samosa samosas scallions scandalous scissor scorpions scrapped
-0.3 scrubbing seduced selfishness shag sharpen shiver shrinks shudder sidelines siesta sisterhood
-0.3 skit slacker slacks sledge sloth slum smooch snag snappy snatched sneaks snell sniffle
-0.3 snuggling sobbed sobriety sped spilling spoils spooning sprouts squeaky squirts stapler
-0.3 startups steamy stinging strapless streamed streamer stricter stroking strung sulk sulking
-0.3 summarised superheroes supermodel suspiciously swimsuits swiped tasteless tattooed taupe teacup
-0.3 teddies tempt tempura throats timid tingling tiramisu tolerable tombstone touchscreen triplets
-0.3 triumphant trot truffles tuff tumbling tumours turkeys uncanny undeniable understandably
-0.3 unfairly unforeseen unholy unimportant unintentional uninvited unusable upbringing usernames
-0.3 utilised utilising uttered valuables vegetarians visualisation vividly waite waiters warlock
-0.3 wasteful watercolour weirdos wetter whiskers whistling whopping wobble wondrous worsening
-0.3 wreckage wrecks wretched wristband wuss yawned yawns yonder
+0.3 hesitated hiatus hillbilly hinted hoarder hopelessly horrifying humming iguana illiterate
+0.3 imitate impromptu incoherent indebted infidelity inhale injure inquiring intellectually
+0.3 intolerant intros introverts jiffy kava kcal kinks kneeling knuckle knuckles labia lactose
+0.3 ladybug lanai lavish lawless layoffs leaky lentils lifeguard lifeless lightening likeness
+0.3 livery loaned lobsters locket logins lumps magically mane mangoes mani maniacs merciful midget
+0.3 midgets mischievous miserably mislead misled miso misogyny misspelled mistakenly
+0.3 misunderstandings mockery moles molest monogamous monstrous mopped mugged mullet munchies mush
+0.3 mysteriously nannies neglecting nervousness neurotic newborns nigh nonexistent nosy nuns
+0.3 nutcase nutritious obedient opposites orphanage outburst overdraft paediatric painkiller
+0.3 paprika pars partake payee pecans peeping peeved pessimistic physicist plough pondering possum
+0.3 pothole potion praising pretentious prosciutto pud puffs punishing puzzling quarrel queasy
+0.3 quinoa raffles rah raisin ramble raspberries rasta reassured rectum redness refresher restrooms
+0.3 reunite rework rhubarb riddles ringgit robber rook rotting roundtrip rowdy sadder saggy saks
+0.3 samosa samosas scallions scandalous scissor scorpions scrapped scrubbing seduced selfishness
+0.3 shag sharpen shiver shrinks shudder sidelines siesta sisterhood skit slacker slacks sledge
+0.3 sloth slum smooch snag snappy snatched sneaks sniffle snuggling sobbed sobriety sped spilling
+0.3 spoils spooning sprouts squeaky squirts stapler startups steamy stinging strapless streamed
+0.3 streamer stricter stroking strung sulk sulking summarised superheroes supermodel suspiciously
+0.3 swimsuits swiped tasteless tattooed taupe teacup teddies tempt tempura throats timid tingling
+0.3 tiramisu tolerable tombstone touchscreen triplets triumphant trot truffles tuff tumbling
+0.3 tumours turkeys uncanny undeniable understandably unfairly unforeseen unholy unimportant
+0.3 unintentional uninvited unusable upbringing usernames utilised utilising uttered valuables
+0.3 vegetarians visualisation vividly waite waiters warlock wasteful watercolour weirdos wetter
+0.3 whiskers whistling whopping wobble wondrous worsening wreckage wrecks wretched wristband wuss
+0.3 yawned yawns yonder
 0.25 centralised defences generalised immobilizer personalise randomised sceptical specialisation
 0.25 synchronisation visualizer
-0.2 affections alonzo anaemia armoured bens bingeing bleeds blindfold bluntly bonny burying calzone
+0.2 affections anaemia armoured bens bingeing bleeds blindfold bluntly bonny burying calzone
 0.2 caveman cheeseburgers chipmunk clot clutching computerised courgette cowardly crazed crybaby
 0.2 cud dialling dined divorces dozed dozing durian ember emphasises enraged exaggeration
-0.2 experimented fatso flattery fondly freelancing gaby gibberish gifting gino gobble goddaughter
-0.2 godson greased hams harmonised hearsay hilarity hippies hookups immunisation impatience
-0.2 instalment leer leukaemia loathe loveseat lumpy lychee maggot mammogram mannered meanie
-0.2 mermaids milkshakes mimosa minimising misconception moet momentarily moped morin murmur nippy
-0.2 optimising outcast picnics pomegranate pugs pukes puny puri pyjama queers quesadillas racists
-0.2 racy radish rebooted rebooting reruns riesling rightfully romanization scribble sear seducing
-0.2 shins shoddy sigmund skydive slackers slayed sleaze slush smurf snorting speculating spoonful
-0.2 sriracha stench stinker stormed stubble subletting sultry swells swum tiresome toothbrushes
-0.2 toothpick totalled tremble tripled truffle turnip uncontrollable underweight ungodly
-0.2 untouchable unwelcome weeps whooping wily woozy worrisome zippy
+0.2 experimented fatso flattery fondly freelancing gibberish gifting gobble goddaughter godson
+0.2 greased hams harmonised hearsay hilarity hippies hookups immunisation impatience instalment
+0.2 leer leukaemia loathe loveseat lumpy lychee maggot mammogram mannered meanie mermaids
+0.2 milkshakes mimosa minimising misconception momentarily moped murmur nippy optimising outcast
+0.2 picnics pomegranate pugs pukes puny puri pyjama queers quesadillas racists racy radish rebooted
+0.2 rebooting reruns riesling rightfully romanization scribble sear seducing shins shoddy skydive
+0.2 slackers slayed sleaze slush smurf snorting speculating spoonful sriracha stench stinker
+0.2 stormed stubble subletting sultry swells swum tiresome toothbrushes toothpick totalled tremble
+0.2 tripled truffle turnip uncontrollable underweight ungodly untouchable unwelcome weeps whooping
+0.2 wily woozy worrisome zippy
 0.15 amoeba caesarean cashless centimetres chickenpox civilised customisation edamame godparents
 0.15 instalments paediatrics popsicle privatised quarantining rationalisation reinstalled
 0.15 reorganisation savour skilful stabilisation stepbrother stepsister subsidised
@@ -1162,10 +1163,10 @@
 0.1 amiss armoury baffling balding bathrobe bawl bitched blather blurted boudoir butterscotch
 0.1 capitalisation carne checkups cheesiest childless clumsily cookouts cornrows damsel dimwit
 0.1 disagreeable disapproving disinfect distasteful doer dreads drooled dweeb faeces favouring
-0.1 flirts gassy godless groomsman heave hellen hickeys hillbillies hitchhike instal issac jami
-0.1 jittery kerbside leet loath lupe macaroons meany minimised mockingly moping nett noddy pawned
-0.1 peered peeves pelicans ploughing poltergeist poon preschooler punctual rollerblade romanized
-0.1 rots rumoured sext shanty sleepovers slouch slurred smothering snobs snoozing snored snuggled
+0.1 flirts gassy godless groomsman heave hellen hickeys hillbillies hitchhike instal jittery
+0.1 kerbside leet loath lupe macaroons meany minimised mockingly moping nett noddy pawned peered
+0.1 peeves pelicans ploughing poltergeist poon preschooler punctual rollerblade romanized rots
+0.1 rumoured sext shanty sleepovers slouch slurred smothering snobs snoozing snored snuggled
 0.1 sodding soph spewing spooned stans sulky taunting teary teds tummies tutored unnerving wallow
 0.1 washcloth wisest yeahs zits
 0.09 finalisation fuelling globalised hospitalisation immobiliser normalised sombre synchronise
@@ -1235,7 +1236,7 @@
 3 Romanian Romans Swedish Swiss Victorian Vikings
 2.5 Brazilian Cantonese Democrat Persian Quran Ramadan Ukrainian
 2 Arabs Aussie Belgian Bulgarian Cherokee Cuban Czech Egyptian Hamas Hawaiian Hokkien Lutheran
-2 Norwegian Pakistani Palestinian Philippine Taliban Tamil Turks Welsh
+2 Methodist Norwegian Pakistani Palestinian Philippine Taliban Tamil Turks Welsh
 1.5 Afghan Albanian Asians Buddha Canadians Catholics Corinthians Croatian Dane Ezekiel Georgian
 1.5 Germans Indonesian Iranian Jehovah Judaism Koreans Krishna Malay Nazis Presbyterian Protestant
 1.5 Serbian Slovak Taigi
@@ -1248,9 +1249,9 @@
 0.7 Afrikaans Balkan Baltic Ethiopian Israelis Lithuanian Moroccan Passover Scotsman Seminole
 0.6 Bangladeshi Egyptians Ephesians Estonian Greeks Haitian Hakka Malachi Nepali Pakistanis Punjabi
 0.6 Sabbath Saxon Shiva Siberian Telugu Torah Zechariah Zulu
-0.5 Amish Basque Cubans Deuteronomy Episcopal Filipina Filipinos Galatians Gras Iranians Kenyan
-0.5 Kurdish Kwanzaa Latinos Latvian Maltese Maori Mardi Nigerians Peruvian Singaporean Sioux Somali
-0.5 Tagalog Texan Venetian Venezuelan
+0.5 Amish Basque Bibles Cubans Deuteronomy Episcopal Filipina Filipinos Galatians Gras Iranians
+0.5 Kenyan Kurdish Kwanzaa Latinos Latvian Maltese Maori Mardi Nigerians Peruvian Singaporean Sioux
+0.5 Somali Tagalog Texan Venetian Venezuelan
 0.4 Algerian Argentine Argentinian Bolivian Californian Chilean Cornish Danes Englishman Ghanaian
 0.4 Jordanian Koran Mongolian Nepalese Parisian Samoan Saudis Scot Slovenian Swahili Syrians
 0.4 Thessalonians
@@ -1329,10 +1330,10 @@
 2 Sarasota Southampton Stafford Stockton Syria Thames Venice Ventura Vermont Wellington Wilmington
 2 Winchester Winnipeg Yilan
 1.5 Aberdeen Adelaide Akron Albania Algeria Atlantis Auckland Azerbaijan Bahrain Bakersfield
-1.5 Bangalore Belarus Belfast Bellevue Berkeley Blackburn Blackpool Bombay Bordeaux Bosnia Brussels
-1.5 Cairns Cairo Cambodia Cameroon Canterbury Capri Cardiff Carlisle Chennai Cheshire Cheyenne
-1.5 Christchurch Clearwater Copenhagen Cornwall Coventry Croatia Cumberland Dakota Dartmouth
-1.5 Davenport Dorset Estonia Everest Fairfax Fairfield Fiji Glendale Gloucester Greenland
+1.5 Bangalore Belarus Belfast Bellevue Berkeley Blackburn Blackpool Bombay Bordeaux Bosnia Brasil
+1.5 Brussels Cairns Cairo Cambodia Cameroon Canterbury Capri Cardiff Carlisle Chennai Cheshire
+1.5 Cheyenne Christchurch Clearwater Copenhagen Cornwall Coventry Croatia Cumberland Dakota
+1.5 Dartmouth Davenport Dorset Estonia Everest Fairfax Fairfield Fiji Glendale Gloucester Greenland
 1.5 Greensboro Guam Halifax Hanover Harrisburg Hayward Huntsville Italia Jakarta Karachi Kashmir
 1.5 Kazakhstan Kiev Kosovo Labrador Latvia Liberia Lithuania Macedonia Madagascar Maldives Mali
 1.5 Maui Monaco Naples Nicaragua Northampton Norwich Odessa Omaha Oman Porto Portsmouth Qatar
@@ -1509,10 +1510,10 @@
 0.6 Halliburton Hermes Maytag Mets Narnia Newsweek Northwestern Oreo Panera Publix Pulitzer Roku
 0.6 Safeway Sephora Skittles Tarzan Toshiba Xanax Yelp YouTuber
 0.5 Adderall Advil Avalon Benadryl Botox Britannica Budweiser Canva Carrefour Cheerios Cheetos
-0.5 Chromebook Corvette Dolby EasyCard FamilyMart Fanta Fitbit Foodpanda Gatorade Godzilla GoPro
-0.5 Heineken Hennessy iMac IMDb Instacart iPads Kellogg KKday Kmart Legos Lidl Macintosh Macmillan
-0.5 Maserati Momo Motown NASCAR Nickelodeon Nordstrom OnlyFans Philips Phillies Pixar Popeyes
-0.5 Primark Seahawks Shopee Skyscanner Spock SpongeBob Taobao Versace Watsons
+0.5 Chromebook Coles Corvette Dolby EasyCard FamilyMart Fanta Fitbit Foodpanda Gatorade Godzilla
+0.5 GoPro Heineken Hennessy iMac IMDb Instacart iPads Kellogg KKday Kmart Legos Lidl Macintosh
+0.5 Macmillan Maserati Momo Motown NASCAR Nickelodeon Nordstrom OnlyFans Philips Phillies Pixar
+0.5 Popeyes Primark Seahawks Shopee Skyscanner Spock SpongeBob Taobao Versace Watsons
 0.4 Amex Astros Asus Barca Casio Citroen Clorox Coldplay Crocs Deliveroo Dunlop Epson Excalibur
 0.4 Expedia Fujitsu Garmin Gogoro Groupon Grubhub Hilfiger Hogwarts Huawei Jedi Kleenex Lenovo
 0.4 Lysol McNuggets Modelo Moderna Monzo Morrisons Nvidia OpenAI Panadol Peloton Pepto Polaris
@@ -1529,11 +1530,11 @@
 0.2 Acer Aetna Ahab Airbnbs Alibaba AstraZeneca Baidu Bilbo Bitmoji Blackhawks Calpol Canucks
 0.2 CeraVe Cessna Claritin Coinbase Crayola Crusoe DayQuil DevOps Ducati Dumbo Evernote Faust
 0.2 Firestone Flickr Foxconn Godiva Grammys Gryffindor Honeywell Hufflepuff Huggies Imodium Jekyll
-0.2 JetBlue Juventus Kevlar Kickstarter KitKat Klingon Mattel MediaTek Minolta Mobil Monde Monsanto
-0.2 Motrin Mozilla Nespresso Netscape NyQuil Oilers OpenTable Oppo Othello Overwatch Picard Pikachu
-0.2 Poshmark Powerade Qantas Qualcomm Schweppes Sinbad Sixers Slytherin Smirnoff Snapple Starburst
-0.2 Stradivarius Swarovski Tabasco Tencent Texaco Timex Toto Twinkies Ubuntu Valhalla Valorant
-0.2 Vassar Velveeta Wayfair Wegovy Whataburger Yahtzee Zorro
+0.2 JetBlue Juventus Kevlar Kickstarter KitKat Klingon Mattel MediaTek Minolta Mobil Moet Monde
+0.2 Monsanto Motrin Mozilla Nespresso Netscape NyQuil Oilers OpenTable Oppo Othello Overwatch
+0.2 Picard Pikachu Poshmark Powerade Qantas Qualcomm Schweppes Sinbad Sixers Slytherin Smirnoff
+0.2 Snapple Starburst Stradivarius Swarovski Tabasco Tencent Texaco Timex Toto Twinkies Ubuntu
+0.2 Valhalla Valorant Vassar Velveeta Wayfair Wegovy Whataburger Yahtzee Zorro
 0.15 AliExpress Depop Dumbledore Gandalf Lipton Napoli Neutrogena QuickBooks Skywalker Voldemort
 0.15 Windex
 0.1 Acura Afterpay Aleve Aragorn Asana Balenciaga Beowulf Binance BitTorrent Bloomingdale Bluesky
@@ -1649,8 +1650,8 @@
 3 Churchill Clifford Clint Colleen Collins Cunningham Damien Damon Dante Daphne Darwin Davidson
 3 Davies Dee Derrick Desiree Dianna Diego Dillon Donny Dora Doyle Drake Edison Edwin Eileen
 3 Elisabeth Elise Elliot Emerson Emilie Everett Felicia Fiona Fisher Franco Franz Fraser Freddy
-3 Gabrielle Gail Garcia Garrett Georgina Gerard Ginny Greene Gus Hailey Hammond Hancock Hansen
-3 Hanson Hart Hawkins Hilary Hoffman Hopkins Hudson Irving Jaime Janice Jayden Jeanne Jensen
+3 Gabrielle Gail Garcia Gardner Garrett Georgina Gerard Ginny Greene Gus Hailey Hammond Hancock
+3 Hansen Hanson Hart Hawkins Hilary Hoffman Hopkins Hudson Irving Jaime Janice Jayden Jeanne Jensen
 3 Jillian Joanne Johnathan Johnston Jonah Jonas Jorge Jude Juliana Juliet Justine Kai Kara Karina
 3 Karla Kathryn Katy Kelli Kellie Kelvin Kendall Kerri Kirsten Klein Kristine Kristy Lacey Lam Lea
 3 Leanne Lei Lenny Leonardo Lillian Lizzy Lynne MacDonald Mackenzie Macy Maddie Malcolm Mann
@@ -1703,25 +1704,26 @@
 1.5 Nicholson Nielsen Nita Olaf Ollie Olson Otis Parkinson Patrice Pei Penelope Percy Perez Peters
 1.5 Philippa Powell Pratt Priya Raphael Raquel Reeves Regina Rene Richardson Richie Rochelle Romero
 1.5 Roxy Rudolph Rupert Samson Sanchez Sanford Shakespeare Shana Sherwood Sid Sonja Stanton Steele
-1.5 Susanne Sylvie Tabitha Teri Terra Tess Thelma Theodore Tobias Tomas Tory Townsend Tricia
+1.5 Susanne Sylvie Tabitha Teri Terra Tess Thelma Theodore Titus Tobias Tomas Tory Townsend Tricia
 1.5 Underwood Ursula Vance Vaughan Vida Vinci Vivienne Wally Watkins Weiss Werner Wes Whitman Wiley
 1.5 Wilkinson Williamsburg Wolfe Wolfgang Wu Zac Zoey
 1.2 Boyd Brayden Camila Chrissy Collin Colton Daniela Daniels Darlene Desmond Dirk Einstein Emilia
 1.2 Faye Felipe Fleming Flores Gomez Holt Jenkins Josiah Katelyn Kaylee Keynes Lila Lu Lyons Mara
 1.2 Mariah Marlene Mei Merlin Minnie Mohammad Morse Mubarak Nicky Oprah Patel Patterson Reynolds
 1.2 Silvia Simmons Tatiana Thea Torres Trisha Walt Yolanda
-1 Alejandro Alton Andres Ari Atkinson Ballard Barack Barnett Barr Bea Bev Briggs Brody Browne
-1 Burgess Byrd Caitlyn Calhoun Callum Catalina Celia Celine Cesar Cherie Christensen Ciara Clancy
-1 Cleo Cora Costello Cummings Darcy Darius Darryl Declan Della Dina Dwayne Elsie Emilio Epstein
-1 Foley Fowler Freya Gabriela Gao Gianna Grayson Harding Harrington Haynes Herrera Hewitt Hitchcock
-1 Hurley Hutchinson Igor Ingrid Ira Jacques Jamal Jaxon Jodie Johannes Joplin Kelley Kristi Krystal
-1 Langley Levin Lex Linus Ludwig Mabel Mach Mai Mallory Marietta Matilda McMahon Mellon Moran
-1 Muller Nadine Nikita Olivier Osborne Pascal Patton Payne Peyton Picasso Plato Poole Prescott
-1 Priscilla Putnam Quentin Rahul Ramirez Reece Regis Reilly Robbins Rodgers Rogers Rowe Ruben
-1 Schultz Selina Shah Shelton Sheri Sienna Skinner Skylar Sloan Stephan Strauss Sven Syd Talbot Tao
-1 Thomson Tran Trey Trish Tsai Vic Vita Viv Wallis Walters Woodward Yates Yoon Yves Zane Zhang
+1 Addison Alejandro Alton Andres Ari Atkinson Ballard Barack Barnett Barr Bea Bev Briggs Brody
+1 Browne Burgess Byrd Caitlyn Calhoun Callum Catalina Celia Celine Cesar Cherie Christensen Ciara
+1 Clancy Cleo Cora Costello Cummings Darcy Darius Darryl Declan Della Dina Dwayne Elsie Emilio
+1 Epstein Foley Fowler Freya Gabriela Gao Gianna Grayson Harding Harrington Haynes Herrera Hewitt
+1 Hitchcock Hurley Hutchinson Igor Ingrid Ira Jacques Jamal Jaxon Jodie Johannes Joplin Kelley
+1 Kristi Krystal Langley Levin Lex Linus Ludwig Mabel Mach Mai Mallory Marietta Matilda McMahon
+1 Mellon Moran Muller Nadine Nikita Olivier Osborne Pascal Patton Payne Peyton Picasso Plato Poole
+1 Prescott Priscilla Putnam Quentin Rahul Ramirez Reece Regis Reilly Robbins Rodgers Rogers Rowe
+1 Ruben Schultz Selina Shah Shelton Sheri Sienna Skinner Skylar Sloan Stephan Strauss Sven Syd
+1 Talbot Tao Thomson Tran Trey Trish Tsai Vic Vita Viv Wallis Walters Woodward Yates Yoon Yves Zane
+1 Zhang
 0.9 Aladdin Amit Antony Arabella Beckett Beryl Brigitte Chavez Cheng Ching Clarice Corrie Darth
-0.9 Dionne Effie Elsa Estella Ferris Freda Georgette Gonzales Halle Helga Horace Ines Ito Judd
+0.9 Devi Dionne Effie Elsa Estella Ferris Freda Georgette Gonzales Halle Helga Horace Ines Ito Judd
 0.9 Kamala Karyn Lauri Laverne Lilith Marti Maude McGee Musk Nettie Rani Reyes Rhea Slater Sweeney
 0.9 Sybil
 0.8 Adler Aguilar Alina Arianna Arlene Arlo Armando Arturo Ashlyn Axel Bernice Bernstein Bertha
@@ -1767,10 +1769,10 @@
 0.5 Hermann Hodges Holley Ike Ina Inez Inge Ismail Jacobson Jasmin Jayla Jeeves Kareem Kayleigh
 0.5 Keegan Kumar Laney Leann LeBron Leilani Lenore Lim Linn Lorena Loyola Lucinda Lukas Lyla
 0.5 MacArthur Madge Maldonado Mandela Mao Marlborough Maryann Mauricio Mavis Mays McIntosh McKinley
-0.5 McPherson Meade Mejia Messi Mina Munoz Nico Niles Oppenheimer Orr Ozzie Pena Poe Rama Rambo
-0.5 Ramos Randal Reba Reginald Rhoda Ringo Roberson Roche Ronaldo Ronan Rowling Rumsfeld Russel
-0.5 Sade Salma Schroeder Serrano Sharpe Solis Stalin Stefanie Stephenson Sumner Thorpe Trujillo
-0.5 Velasquez Verna Wilkes Willa Wilton Xander Yasmine Yoda Yuki Zamora Zimmerman
+0.5 McPherson Meade Mejia Messi Mina Munoz Nelly Nico Niles Oppenheimer Orr Ozzie Pena Poe Rama
+0.5 Rambo Ramos Randal Reba Reginald Rhoda Ringo Roberson Roche Ronaldo Ronan Rowling Rumsfeld
+0.5 Russel Sade Salma Schroeder Serrano Sharpe Solis Stalin Stefanie Stephenson Sumner Thorpe
+0.5 Trujillo Velasquez Verna Wilkes Willa Wilton Xander Yasmine Yoda Yuki Zamora Zimmerman
 0.4 Alfie Alzheimer Amal Andreas Asa Aubree Audra Aurelia Austen Bieber Blythe Bragg Brigham Buffy
 0.4 Calderon Calum Carissa Cathleen Cayden Chiu Chu CJ Clemens Coulter Dali Espinoza Everly
 0.4 Fahrenheit Farrah Figueroa Gillespie Hardin Heller Hsieh Hurst Iain Imani Jace JJ Juarez Kamal
@@ -1783,42 +1785,42 @@
 0.3 Castaneda Castillo Cathryn Chauncey Chien Cho Chua Claiborne Cornelia Croft Culver Daren
 0.3 Deandre Demi DeSantis DiCaprio Dickens Easton Enzo Epcot Eros Eugenia Evie Francesco Frodo Gabi
 0.3 Gallegos Garnett Georgie Giovanna Goddard Grafton Greyson Gutenberg Gutierrez Hadley Hamm Hana
-0.3 Handel Hasan Howie Hoyle Hsiao Hui Hume Hussain Imran Ives Jada Jaxson Jed Jia Jiang Jimenez
-0.3 JoJo Jonathon Judson Julianne Kaden Kao Kardashians Karim Katharine Katlyn Kelce Kelso Kiki
-0.3 Kinsley Kruger Kuo Latoya Lau Lauder Lia Liang Liao Liliana Linh Luz Macias Maeve Magnus
-0.3 Mahomes Maisie Makayla McCartney McQueen Mendoza Meza Miley Minh Montessori Nader Neymar Niamh
-0.3 Orozco Ortiz Pacino Paulette Paxton Pelosi Pham Rahman Rhys Richter Rodrigo Rohan Rosales
-0.3 Rosalind Rowland Ruiz Sachs Sakai Salah Seb Shakira Shaq Sharma Shih Siobhan Su Tilly Viktor
-0.3 Winifred Winona Xiao Xin Xu Yeh Yi Zayn Zelensky Zhao Zhou Zuckerberg
+0.3 Handel Hasan Howells Howie Hoyle Hsiao Hui Hume Hussain Imran Ives Jada Jaxson Jed Jia Jiang
+0.3 Jimenez JoJo Jonathon Judson Julianne Kaden Kao Kardashians Karim Katharine Katlyn Kelce Kelso
+0.3 Kiki Kinsley Kruger Kuo Latoya Lau Lauder Lia Liang Liao Liliana Lina Linh Luz Macias Maeve
+0.3 Magnus Mahomes Maisie Makayla McCartney McQueen Mendoza Meza Miley Minh Montessori Nader Neymar
+0.3 Niamh Orozco Ortiz Pacino Paulette Paxton Pelosi Pham Rahman Rhys Richter Rodrigo Rohan Rosales
+0.3 Rosalind Rowland Ruiz Ruskin Sachs Sakai Salah Seb Shakira Shaq Sharma Shih Siobhan Snell Su
+0.3 Tilly Viktor Winifred Winona Xiao Xin Xu Yeh Yi Zayn Zelensky Zhao Zhou Zuckerberg
 0.2 Abner Aditya Adolf Adolfo Agassi Agustin Aida Akbar Akira Alaina Alastair Alban Alden Aldo
-0.2 Alissa Alistair Alphonse Alston Alvaro Amara Amie Anand Ananya Anh Ankit Anselm Antoinette
-0.2 Aquino Archibald Ariella Armand Artie Arya Astor Ayden Ayla Baez Barbra Barkley Barth Baum
-0.2 Begum Bellamy Bernardo Bernhardt Bette Bettie Bevan Bezos Bilal Blum Bonner Borges Brando Brant
-0.2 Brantley Brice Brogan Brookes Brynn Buford Burris Bushnell Cabot Cabrera Caine Calder Callaghan
-0.2 Camus Carlene Carlin Carmella Carney Caruso Chadwick Chaney Cheung Chuang Claudette Clem
-0.2 Colbert Conley Connery Consuelo Cooley Cordelia Corinna Cosby Cowell Cowley Curtin Daley Darin
-0.2 Darrow Daugherty Dawkins Debby Deepak Dempsey Dermot Dickerson Dinah Divya Dodson Dominick
-0.2 Donaldson Doppler Dorsey Dryden Dua Dunlap Durant Eason Elgar Elia Elisha Elvin Elwood Emile
-0.2 Enrico Erick Ernesto Ervin Esme Eugenio Evita Ewan Fannie Federer Feng Fidel Fido Finlay Finney
-0.2 Fitch Fitzroy Flanagan Fonda Francisca Frazer Frye Gael Gaines Gaspar Genghis Gideon Gilligan
-0.2 Giuliani Goh Gonzalo Gregorio Gretzky Guido Gunnar Gunther Guo Gwyn Halley Halsey Hamill Hamish
-0.2 Hao Haskell Hathaway Hebert Heine Hendrick Hepburn Hermione Herod Hester Hoang Hoff Holman
-0.2 Holst Horst Houdini Huck Huey Humberto Huston Hwang Indira Indra Iqbal Irvin Jaclyn Jacquelyn
-0.2 Jagger Janette Jang Jansen Jayson Jenner Jenson Jethro Jett Joshi Joyner Justina Kaiden Kang
-0.2 Karter Keaton Keenan Killian Kilroy Kinsey Koh Konrad Kristopher Kwan Kwok Kwon Lamont Landau
-0.2 Lanny Layton Lazarus Lerner Leticia Leung Lieberman Lilah Limbaugh Lindy Lockwood Lombardi
-0.2 Lorie Loyd Lucian Lucien Lucio Lucius Macron Madden Magellan Malinda Mamie Marcelo Marcy Marge
-0.2 Mariano Marius Marlowe Maryam Mathias Mathis Maud Mauro Maury Maximus Mbappe McCall McClain
-0.2 McClellan McIntyre McKee McKenna McKnight McNeil Mendel Mercer Micky Mika Milos Mingus Mitra
-0.2 Moriarty Mosley Mullen Munro Mussolini Myrna Nadal Nair Nevaeh Nicolai Nikhil Niko Nikolai
-0.2 Octavio Odell Ohtani Ong Orson Ortega Orville Pauli Pele Peng Pitman Portia Potts Pruitt
-0.2 Quinton Rajesh Ramsay Randi Rao Raoul Remi Remy Reynaldo Rhiannon Rickey Riggs Rivas Riya Rocha
-0.2 Rodolfo Rogelio Rohit Rollo Romney Ronda Ronny Rosalyn Rosanne Roscoe Rushmore Russo Ryker
-0.2 Sabina Sagan Sakura Sallie Salome Sato Schindler Schulz Seamus Sergei Serra Seton Sharif Shay
-0.2 Sheena Sheeran Sherrie Shreya Sian Sinead Sloane Sneha Spence Starmer Streisand Stroud Sunak
-0.2 Sunil Susana Suzette Sykes Tabatha Tanaka Tarantino Tariq Thao Theodora Therese Thorp Travolta
-0.2 Tseng Tu Upton Uriah Vasquez Vern Verne Vijay Vinnie Vito Vlad Vu Waylon Whitfield Whittington
-0.2 Xenia Xie Yao Yeager Zainab Zappa Zayden Zheng Zhu
+0.2 Alissa Alistair Alonzo Alphonse Alston Alvaro Amara Amie Anand Ananya Anh Ankit Anselm
+0.2 Antoinette Aquino Archibald Ariella Armand Artie Arya Astor Ayden Ayla Baez Barbra Barkley
+0.2 Barth Baum Begum Bellamy Bernardo Bernhardt Bette Bettie Bevan Bezos Bilal Blum Bonner Borges
+0.2 Brando Brant Brantley Brice Brogan Brookes Brynn Buford Burris Bushnell Cabot Cabrera Caine
+0.2 Calder Callaghan Camus Carlene Carlin Carmella Carney Caruso Chadwick Chaney Cheung Chuang
+0.2 Claudette Clem Colbert Conley Connery Consuelo Cooley Cordelia Corinna Cosby Cowell Cowley
+0.2 Curtin Daley Darin Darrow Daugherty Dawkins Debby Deepak Dempsey Dermot Dickerson Dinah Divya
+0.2 Dodson Dominick Donaldson Doppler Dorsey Dryden Dua Dunlap Durant Eason Elgar Elia Elisha Elvin
+0.2 Elwood Emile Enrico Erick Ernesto Ervin Esme Eugenio Evita Ewan Fannie Federer Feng Fidel Fido
+0.2 Finlay Finney Fitch Fitzroy Flanagan Fonda Francisca Frazer Frye Gaby Gael Gaines Gaspar
+0.2 Genghis Gideon Gilligan Gino Giuliani Goh Gonzalo Gregorio Gretzky Guido Gunnar Gunther Guo
+0.2 Gwyn Halley Halsey Hamill Hamish Hao Haskell Hathaway Hebert Heine Hendrick Hepburn Hermione
+0.2 Herod Hester Hoang Hoff Holman Holst Horst Houdini Huck Huey Humberto Huston Hwang Indira Indra
+0.2 Iqbal Irvin Jaclyn Jacquelyn Jagger Janette Jang Jansen Jayson Jenner Jenson Jethro Jett Joshi
+0.2 Joyner Justina Kaiden Kang Karter Keaton Keenan Killian Kilroy Kinsey Koh Konrad Kristopher
+0.2 Kwan Kwok Kwon Lamont Landau Lanny Layton Lazarus Lerner Leticia Leung Lieberman Lilah Limbaugh
+0.2 Lindy Lockwood Lombardi Lorie Loyd Lucian Lucien Lucio Lucius Macron Madden Magellan Malinda
+0.2 Mamie Marcelo Marcy Marge Mariano Marius Marlowe Maryam Mathias Mathis Maud Mauro Maury Maximus
+0.2 Mbappe McCall McClain McClellan McIntyre McKee McKenna McKnight McNeil Mendel Mercer Micky Mika
+0.2 Milos Mingus Mitra Moriarty Morin Mosley Mullen Munro Mussolini Myrna Nadal Nair Nevaeh Nicolai
+0.2 Nikhil Niko Nikolai Octavio Odell Ohtani Ong Orson Ortega Orville Pauli Pele Peng Pitman Portia
+0.2 Potts Pruitt Quinton Rajesh Ramsay Randi Rao Raoul Remi Remy Reynaldo Rhiannon Rickey Riggs
+0.2 Rivas Riya Rocha Rodolfo Rogelio Rohit Rollo Romney Ronda Ronny Rosalyn Rosanne Roscoe Rushmore
+0.2 Russo Ryker Sabina Sagan Sakura Sallie Salome Sato Schindler Schulz Seamus Sergei Serra Seton
+0.2 Sharif Shay Sheena Sheeran Sherrie Shreya Sian Sigmund Sinead Sloane Sneha Spence Starmer
+0.2 Streisand Stroud Sunak Sunil Susana Suzette Sykes Tabatha Tanaka Tarantino Tariq Thao Theodora
+0.2 Therese Thorp Travolta Tseng Tu Upton Uriah Vasquez Vern Verne Vijay Vinnie Vito Vlad Vu Waylon
+0.2 Whitfield Whittington Xenia Xie Yao Yeager Zainab Zappa Zayden Zheng Zhu
 0.15 Confucius Djokovic Eilish Hobbes Kafka Kant Michelangelo Newsom Schumer
 0.1 Aarav Absalom Acevedo Adkins Agrippa Aguirre Ahn Aiko Alani Albie Albright Alcott Alighieri
 0.1 Aloysius Alpert Andretti Angelou Annenberg Antonius Aquinas Aristophanes Asimov Astaire
@@ -1846,17 +1848,17 @@
 0.1 Hensley Hermon Herodotus Herschel Heston Heywood Hiawatha Hidalgo Hildebrand Hilliard Himmler
 0.1 Hindenburg Hiram Hockney Hofstadter Hogarth Hogg Holcomb Holm Horatio Horowitz Hsueh Humber
 0.1 Huntley Hurston Huxley Huy Ichabod Ignacio Ignatius Immanuel Imogene Isadora Ishaan Ishmael
-0.1 Iyer Jacobsen Jena Jerrold Jervis Jie Jinping Jonson Kalb Kandinsky Karan Karson Kash Kasparov
-0.1 Kato Kavita Kavya Keats Kenji Kerouac Kevorkian Khanh Khomeini Khrushchev Kian Kinney Kipling
-0.1 Kirkpatrick Klee Knievel Kobayashi Kors Kubrick Lampard Laurier Lavinia Lavonne Leblanc Leonid
-0.1 Leopoldo Letitia Levesque Lewinsky Lichtenstein Lind Lindbergh Lisle Llewellyn Lorenz Lovell
-0.1 Luce Lula Luo Lynnette Lysander Macaulay Machiavelli MacPherson Magdalene Maitland Malinowski
-0.1 Mancini Manley Manuela Marcellus Marciano Marguerite Marne Martel Marvell Matisse Matlock
-0.1 Maximilian McAllen McCarty McCormack McDonnell McEnroe McFadden McFarland McGovern McGowan
-0.1 McLuhan McNaughton McVeigh Meath Mehta Melchizedek Melendez Meng Menon Menzies Mercado Merkel
-0.1 Merrick Mervyn Millicent Minnelli Miro Mishra Mitchel Modigliani Moliere Molnar Molotov
-0.1 Montague Montaigne Montero Montesquieu Montezuma Mordecai Moreau Morita Mortimer Mott Mugabe
-0.1 Mulroney Murillo Nabokov Nakamura Nanette Nasser Natick Nebuchadnezzar Niccolo Nicklaus
+0.1 Issac Iyer Jacobsen Jami Jena Jerrold Jervis Jie Jinping Jonson Kalb Kandinsky Karan Karson
+0.1 Kash Kasparov Kato Kavita Kavya Keats Kenji Kerouac Kevorkian Khanh Khomeini Khrushchev Kian
+0.1 Kinney Kipling Kirkpatrick Klee Knievel Kobayashi Kors Kubrick Lampard Laurier Lavinia Lavonne
+0.1 Leblanc Leonid Leopoldo Letitia Levesque Lewinsky Lichtenstein Lind Lindbergh Lisle Llewellyn
+0.1 Lorenz Lovell Luce Lula Luo Lynnette Lysander Macaulay Machiavelli MacPherson Magdalene
+0.1 Maitland Malinowski Mancini Manley Manuela Marcellus Marciano Marguerite Marne Martel Marvell
+0.1 Matisse Matlock Maximilian McAllen McCarty McCormack McDonnell McEnroe McFadden McFarland
+0.1 McGovern McGowan McLuhan McNaughton McVeigh Meath Mehta Melchizedek Melendez Meng Menon Menzies
+0.1 Mercado Merkel Merrick Mervyn Millicent Minnelli Miro Mishra Mitchel Modigliani Moliere Molnar
+0.1 Molotov Montague Montaigne Montero Montesquieu Montezuma Mordecai Moreau Morita Mortimer Mott
+0.1 Mugabe Mulroney Murillo Nabokov Nakamura Nanette Nasser Natick Nebuchadnezzar Niccolo Nicklaus
 0.1 Nicodemus Nikolaev Nils Noa Noriega Northrup Nostradamus Noyes Oberon Octavius Oisin Oliphant
 0.1 Omari Onassis Orrin Osborn Osceola Osgood Osvaldo Pacheco Paganini Paine Pandey Parkin Parnell
 0.1 Parr Pasternak Pavarotti Peavey Peebles Peirce Penney Pennington Percival Perot Perrin
@@ -1886,6 +1888,460 @@
 0.02 Barabbas Escherichia Fermat Hippocrates Methuselah
 0.01 Torvalds
 
+## Rarer names
+# Peoples, places, persons, works and brands. Hardly anybody types them, but who does wants the
+# capital.
+0.8 Dixie
+0.7 Perl
+0.6 Flagstaff
+0.5 Debian Hama Packard
+0.4 Argus Juno Yorker
+0.3 Airbus Anglia Babel Bahama Frisco Lehman Pentium Rosario Seuss Sinclair
+0.2 Chandra Clio Davy Draco Helene Hove Judi Moab Parton Pyrex Reich Royce Thanh
+0.1 Aggie Alexei Anzac Assad Assam Balboa Bela Benito Bering Bharat Bihar Bonneville Busby Chamonix
+0.1 Cipro Cruces Cyril Dacia Dario Emacs Encarta Enoch Etna Etta Federico Gere Germantown Goya Graf
+0.1 Grenville Haas Hakim Indore Jenifer Landry Lankan Leif Leno Loews Lombard Lourdes Madras Maia
+0.1 Mendocino Mirza Nagpur Newmarket Odeon Omer Pima Pocono Prado Ragnarok Sonora Sora Sosa Sufi
+0.1 Suisse Tatum Wicca
+0.05 Abram Acadia Aden Aesop Algonquin Amon Aquila Arian Arista Arno Arran Aryan Assisi Ayala Baal
+0.05 Baruch Bauhaus Bennet Bloomsbury Boaz Borden Bott Burch Capote Catania Cayuga Celts Chaco
+0.05 Chubb Clovis Cochin Cortland Cotswold Croat Dalhousie Donne Dooley Duma Dunne Emmet Esau
+0.05 Faraday Fisk Franck Gama Gena Gila Gilda Gilead Golan Gresham Hillel Holstein Hopewell Hopi
+0.05 Iliad Jeri Kandy Kenton Kiwanis Kronos Kyrgyz Lapp Leith Leto Linton Liszt Loeb Loewe Lucca
+0.05 Maas Marconi Markov Medici Millard Moog Nehru Nihon Nilsson Oberlin Orissa Osman Pabst Pali
+0.05 Palmerston Paphos Pella Pitts Pugh Rockingham Salina Samos Scala Schumann Schweiz Shang Simeon
+0.05 Sita Solano Somme Sousa Sperry Surya Thurber Tosca Tupelo Ural Usenet Velez Venezia Venn Vesta
+0.05 Vigo Volta Wabash Weimar Wicklow Winton Woodrow Yong Yugo Zola
+0.03 Alford Alva Anil Asti Basie Baskerville Berta Blackfoot Braga Bute Catawba Cavan Conte Cronin
+0.03 Crump Deane Delano Durst Ehrlich Elbe Eldon Eloy Fatah Fermi Grundy Haney Haworth Indus Karol
+0.03 Krebs Lagrange Lazar Leary Leda Lehmann Lela Lewes Manitou Masai Melba Mendelssohn Merrimack
+0.03 Moulin Musharraf Olav Pasteur Pinochet Reeve Sabin Slashdot Spiro Tajik Tatar Thule Tula Varna
+0.03 Vedic Vries Wayland Xhosa
+0.02 Adar Agnew Agni Ahmadinejad Alcoa Allyn Amoco Angell Apia Appel Aral Aram Argonne Arlen Bede
+0.02 Bibb Biel Bodoni Boyne Breda Calumet Candlewood Capra Carman Catt Cluj Comte Cygnus Daman Edda
+0.02 Elam Espoo Euclidean Fahd Foucault Gaius Garamond Goff Golgi Gosse Gower Gwent Haig Hansard
+0.02 Harte Herat Herne Hilbert Hondo Hough Iago Iasi Ibsen Ionia Isolde Jerez Jesu Jewry Judaica
+0.02 Kain Karoo Kean Keck Keogh Koizumi Lecce Lenoir Leven Lomax Lucan Lugo Mecklenburg Meir Minot
+0.02 Moseley Moulton Nairn Navarre Nebo Nome Occam Odom Olin Oran Orin Paton Pekin Piet Pola Praia
+0.02 Redd Reva Rigel Roca Roget Rubinstein Saar Sadr Salk Sandburg Sauk Septuagint Soyuz Spode
+0.02 Sucre Sulla Tecumseh Valera Waal Wald Wycliffe Yazoo Zorn Zuni
+0.01 Aten Auer Caius Dione Dyfed Faure Frith Gigli Gish Goudy Havre Hrvatska Hwan Indic Jacobi Jere
+0.01 Knuth Larne Laski Maroc Mencken Omagh Orff Pharos Ptah Rheims Sarto Speer Stull Suellen Sunda
+0.01 Thun Udall Udine Vidar
+0.005 Menton Radom
+0.004 Siple
+0.003 Chian Romanic
+= Aalto Aarau Aargau Aaronic Abaddon Abbasid Abednego Abelard Abelson Abenaki Abeokuta Abkhazian
+= Abruzzi Abydos Abyssinians Acadians Accenture Achaea Achaean Achaeans Achaemenid Achebe Acheron
+= Aconcagua Actium Acuff Adamic Adan Adana Adderley Adela Adelbert Adenauer Adlerian Adolph Adonai
+= Adrianople Adventist Adventists Aegina Aegisthus Aeneid Aeolus Aeroflot Aeschylus Aesculapius
+= Afghani Afghanis Afghans Africana Africanist Afrikaner Afrikaners Afrocentric Agadir Agamemnon
+= Agana Agassiz Agincourt Agricola Agrigento Agrippina Aguascalientes Aguinaldo Agulhas Ahasuerus
+= Ahmadabad Ahmednagar Ahriman Ahwaz Ainu Airedale Aisne Ajaccio Akhenaton Akhmatova Akihito Akiva
+= Akkad Akkadian Akkerman Aksum Alabamian Alabamians Alamein Alaric Alaskans Albacete Albanians
+= Albee Albertan Alberti Albigensian Alcazar Alceste Alcestis Alcibiades Alcuin Alcyone Aldabra
+= Aldebaran Aldrin Aleichem Alembert Aleppo Alessandria Aleut Aleutian Aleutians Aleuts Alexanders
+= Alexandrian Alfieri Alfonzo Alfreda Algeciras Algerians Algonkian Algonquian Algonquins Aligarh
+= Alkmaar Alleghenies Allenby Allende Allstate Almaty Alpheus Alphonso Alphonsus Alsop Altai Altaic
+= Altamira Altdorf Altdorfer Althea Altoids Altona Alvah Alyce Alyson Amagasaki Amalia Amaru
+= Amaterasu Amati Amazonas Amazonia Amazonian Amenhotep Amerasian Americanism Americanisms
+= Americanist Americanize Americanized Amerindian Amerindians Amersfoort Amhara Amharic Amiens Amoy
+= Amphitrite Amphitryon Amrita Amundsen Amur Amway Anabaptism Anabaptist Anabaptists Anabel
+= Anacreon Ananias Anasazi Anatole Anaxagoras Anaximander Anchises Andaman Anderlecht Andorran
+= Andrewes Andromache Andropov Angara Angeleno Angelia Angelico Angeline Angelita Angelus Angevin
+= Anglian Anglicanism Anglicans Angolans Anhalt Anibal Anjou Annapurna Annetta Annmarie Anouilh
+= Anschluss Anselmo Antaeus Antares Antibes Anticosti Antietam Antiguan Antillean Antipas Antipater
+= Antofagasta Antone Antoninus Antwan Anuradhapura Anzio Apalachicola Apeldoorn Apelles Apennine
+= Apennines Apollinaire Apollonian Apollonius Apollos Apollyon Appalachians Appenzell Aprils
+= Apuleius Apulia Aqaba Aquileia Arabians Arabist Arabists Araby Arachne Aragonese Aramaic Aramco
+= Arawak Arbitron Arbuthnot Archean Archilochus Archimedean Ardell Areopagus Arequipa Arethusa
+= Argenteuil Argentines Argentinians Argolis Arhus Arianism Ariosto Aristarchus Aristides
+= Aristotelian Aristotelianism Arius Arizonan Arizonans Arjuna Arkansans Arkhangelsk Arkwright
+= Arlberg Arleen Arlin Arline Armenians Arminius Armonk Arnulfo Arras Artaxerxes Arthurian Artois
+= Aryans Asclepius Asgard Ashikaga Ashkenazic Ashkenazim Ashkhabad Ashmolean Ashur Asiago Asiatic
+= Asiatics Asmodeus Aspasia Asperger Aspinwall Asquith Assamese Assiniboine Assyrians Astana
+= Astarte Astyanax Aswan Atacama Atahualpa Atalanta Atchafalaya Athabaskan Athanasian Athanasius
+= Athelstan Athene Athenians Athos Atlantean Atreus Atropos Attila Attlee Attu Auden Augean
+= Augustan Augustinian Augustinians Aurangzeb Aurelian Auriga Aussies Austerlitz Austrians
+= Austronesian Autolycus Auvergne Avebury Avellaneda Aventine Averroes Avesta Avestan Aveyron
+= Avogadro Axminster Ayacucho Ayesha Aymara Ayurveda Azania Azazel Azerbaijanis Azikiwe Azrael
+= Aztecan Baalbek Baathist Babbage Babette Babylonian Babylonians Bacall Bacchae Backus Bacolod
+= Bactria Bactrian Badajoz Baedeker Baeyer Baffin Bagehot Baguio Bahamians Bahrainis Baikal Bakst
+= Bakunin Balaam Balakirev Balaklava Balanchine Balaton Balbo Balearic Balikpapan Balkh Balliol
+= Ballycastle Ballymena Ballymoney Balmoral Baluchi Baluchistan Bambara Banach Banaras Bandaranaike
+= Bangladeshis Bangui Banjarmasin Banjul Banneker Bannockburn Baotou Baptists Barbadian Barbarossa
+= Barbera Barbirolli Bardeen Bareilly Barents Barilla Barnabas Barnaby Barnardo Barnaul Barneys
+= Baroda Barquisimeto Barranquilla Barrera Barret Barros Barthes Bartholdi Bartok Bashkir Basho
+= Basilicata Basques Basseterre Basutoland Bataan Batangas Bathsheba Baudelaire Baudouin
+= Baudrillard Bautzen Bayamon Bayard Bayeux Bayle Bayonne Bayreuth Beardmore Beardsley Beatlemania
+= Beauharnais Beaujolais Beaumarchais Beauregard Beauvais Beauvoir Beaverbrook Bebel Bechtel
+= Bechuanaland Becket Beckford Beckmann Becks Becquerel Bedouins Beecham Beelzebub Beerbohm
+= Beersheba Beiderbecke Beira Belau Belem Belfort Belgians Belgorod Belgravia Belial Belisarius
+= Belizean Bellarmine Bellatrix Bellay Belleek Bellerophon Bellini Bellinzona Bellona Belorussian
+= Belsen Belshazzar Beltane Bemba Benacerraf Benares Benchley Bendix Benedictine Benedictines Benet
+= Benevento Bengalis Benghazi Benita Benjamins Bennets Benoni Bentham Bentinck Benue Berbera
+= Berchtesgaden Bercy Berenson Bergerac Berkshires Berle Berliner Berliners Berlins Berlitz Bermejo
+= Bermudan Bermudas Bermudians Bernadine Bernadotte Bernardine Bernese Berra Bertelsmann Berzelius
+= Bessarabia Bessel Bessemer Betelgeuse Bethsaida Bethune Betjeman Bettye Bevin Beyrouth Bhopal
+= Bhutto Biafran Bialystok Biddle Biedermeier Bielefeld Bierce Bihari Biscay Bisquick Bithynia
+= Bizerte Bizet Blackbeard Blackett Blackmun Blankenship Blavatsky Blevins Bligh Blucher Bluebeard
+= Boadicea Bobbitt Boccherini Boccioni Bochum Bodhidharma Bodleian Boeotia Boethius Bogart Bohol
+= Bojangles Bokhara Boleyn Bolingbroke Bolivians Bolsheviks Bolshevism Boltzmann Bonaventure
+= Bonhoeffer Bonnard Boreas Borghese Borgia Borlaug Bornean Bornholm Borobudur Borodino Boru
+= Bosanquet Bosporus Bosquet Bossuet Bostonian Bothnia Botvinnik Boulanger Boulez Boult Bourgogne
+= Bourguiba Bovary Bowditch Bowell Bowyer Braddock Bradly Bradstreet Brahe Brahmaputra Brahmi
+= Brancusi Branden Brantford Braque Brasov Brazilians Brazos Brecht Brechtian Brede Bregenz
+= Bremerhaven Breslau Bretagne Bretons Breuer Breyer Brezhnev Briand Bridgman Brigadoon Brigid
+= Brillo Brindisi Brinkley Briony Britannic Britishers Britishness Britten Brobdingnagian Broca
+= Brocken Broglie Bromberg Brownian Broz Brubeck Bruegel Brumaire Brummel Brummell Brunelleschi
+= Brunhilde Bryansk Brynner Bryon Brythonic Brzezinski Bucaramanga Buchan Buchenwald Buchner
+= Buchwald Buckner Buddhas Buddhists Buenaventura Buffon Bujumbura Bukavu Bukhara Bukharin Bukovina
+= Bulfinch Bulgarians Bullwinkle Buncombe Bundesrat Bunuel Buonaparte Buonarroti Burbage Burgas
+= Burgenland Burghley Burgundian Burkes Burleigh Burman Burney Burundian Burundians Buryat Busoni
+= Buxtehude Bydgoszcz Byelorussian Byng Byronic Byzantines Cabinda Cabral Caedmon Caerleon
+= Caernarvon Caernarvonshire Caerphilly Caesarea Caesars Cagliari Cagliostro Caguas Cahokia
+= Caiaphas Caird Caithness Cajuns Calabar Calabrian Caledonian Caliban Calicut Californians Callao
+= Callimachus Caltanissetta Calvinism Calvinist Calvinistic Calvinists Camaguey Cambodians Cambrai
+= Cambrian Cambyses Camembert Cameroonian Cameroonians Cameroons Campagna Campanella Campeche
+= Campinas Campobello Campos Canaanite Canaanites Canaletto Canara Candia Canopus Canova Canuck
+= Capablanca Capek Capernaum Capitoline Caplin Cappadocian Capricorns Capua Capulet Caracalla
+= Caravelle Carcassonne Cardiganshire Carducci Carew Carib Caribbeans Caribs Carinthia Caritas
+= Carline Carling Carlist Carlota Carmelite Carmelites Carnap Carnatic Carniola Carnot Carolinas
+= Carolingian Carolinian Carolinians Carolus Carpathian Carpathians Carpentaria Carracci Carranza
+= Carrara Carreras Carteret Cartesian Carthaginian Carthaginians Carthusian Caryl Casals Casaubon
+= Caspar Cassel Cassiodorus Cassirer Castalia Castiglione Castile Castilla Castlereagh Castries
+= Catalans Catalonian Catanzaro Cather Cathie Catholicism Catiline Catskill Caucasia Caucasians
+= Cauchy Cauvery Cavell Cavite Cavour Caxton Ceausescu Cebuano Cecily Celanese Cenozoic Centaurus
+= Cephalonia Cepheus Cesena Ceuta Chablis Chadian Chadic Chaitanya Chaldea Chaldean Champollion
+= Chancellorsville Chandon Chandragupta Chandrasekhar Chantilly Chappaquiddick Chapultepec
+= Charleroi Charlottenburg Charolais Charon Charpentier Chartres Charybdis Chassidic Chassidim
+= Chassidism Chateaubriand Chattahoochee Chatterley Chaumont Chautauqua Cheboksary Cheever Cheju
+= Chelyabinsk Chemnitz Chenab Cheops Cherbourg Cherenkov Chernenko Chernomyrdin Cherokees
+= Chesterton Chetumal Cheviot Cheyennes Chianti Chicagoan Chicana Chickamauga Chickasaws Chiclayo
+= Chifley Chileans Chimborazo Chios Chipewyan Chippendale Chippewas Chiquita Chirico Chita Chivas
+= Choctaws Choiseul Cholula Chopra Christadelphian Christendom Christiania Christianism
+= Christianize Christmases Christmastime Christology Christs Chrysostom Chrystal Chumash
+= Churchillian Chuvash Cicely Cienfuegos Cilicia Cimabue Cimmerian Cincinnatus Cinderellas Cinerama
+= Circassian Circe Cistercian Cistercians Clackmannan Claddagh Clairol Claud Claudel Claudine
+= Clausewitz Clausius Clearasil Clemenceau Clementina Clements Cleon Cliburn Clouseau Clydebank
+= Clydesdale Clydesdales Clytemnestra Coahuila Cobain Cobbett Cobden Coburg Cochise Cockayne
+= Cockcroft Cocteau Cohan Coimbra Colchis Coleen Coleraine Colet Coligny Colima Colmar Colombes
+= Colombians Coloradans Coloradoan Columbian Comanches Comenius Comintern Comoro CompuServe Comsat
+= Concetta Condorcet Conestoga Confucianism Congregationalism Congregationalist Congregationalists
+= Congreve Connacht Connaught Connors Constanta Constantia Copernican Corbusier Corcovado Corcyra
+= Corday Corelli Corina Corine Corinthian Coriolanus Coriolis Corleone Cormack Corneille Cornett
+= Cornwallis Correggio Corrientes Corrine Cortes Corunna Corvettes Corydon Cosenza Cosgrave Cossack
+= Cossacks Costner Cotopaxi Cotswolds Cottbus Couperin Courbet Coverdale Cowper Craigavon Craigie
+= Craiova Cranach Cranwell Crassus Crees Cremona Creon Cressida Cretan Cretans Crimean Crisco
+= Crispi Crispin Croatians Croats Croesus Crompton Cromwellian Cronkite Cronus Crouse Csonka
+= Ctesiphon Cuchulain Cuernavaca Culiacan Cumbrian Cunard Cuneo Curtiss Curzon Cuvier Cuxhaven
+= Cwmbran Cybele Cyclades Cymbeline Cyprian Cypriots Cyrano Cyrenaica Cythera Cyzicus Czechia
+= Czechoslovakian Czechs Czestochowa Dachau Dacian Dacron Daedalus Dagmar Dagon Daguerre Dagwood
+= Dahomey Daimler Dakotan Dakotas Dalmatian Dalmatians Damaraland Damietta Damocles Dampier Danae
+= Danaus Danial Dannie Danton Danubian Dardanelles Darjeeling Darnell Darnley Darold Darrel Darrin
+= Darvon Darwinian Darwinism Darwinist Daudet Daugava Daumier Davids Dayak Dayan Deana Deann Deanne
+= Debora Debrecen Decalogue Deccan Decembers Dedekind Deena Defoe Deidre Dekker Delaunay Delawares
+= Delbert Delian Delius Delmarva Delmer Delmonico Deloris Delorme Delos Delphic Demerol Democritus
+= Demosthenes Denbighshire Deneb Deon Derick Derwent Dessalines Dessau Deucalion Deutschmark
+= Devanagari Devonian Dexedrine Dhahran Dhammapada Dhaulagiri Diaghilev Dianetics Diann Dickensian
+= Diderot Diefenbaker Dieppe Dijkstra Dilantin Dinka Diocletian Diomedes Dionysian Dionysos
+= Diophantine Dirichlet Diyarbakir Djerba Dmitri Dnepr Dnepropetrovsk Dniester Dnipropetrovsk
+= Doberman Dobermans Dodecanese Dodona Dominicans Donatus Donizetti Donnell Donnybrook Doolittle
+= Doonesbury Dorcas Dorians Doric Dorsetshire Dorthy Dostoevski Douai Douala Douma Dowie
+= Downpatrick Drakensberg Dramamine Drambuie Drano Dravidian Dreiser Drenthe Drin Druse Dubcek
+= Dubliner Dubliners Dubonnet Dubuffet Duchamp Dufy Duhamel Dulcinea Dunant Dunbarton Dunkirk
+= Dunsany Dunstan Durante Durex Durkheim Durocher Durrell Dustbuster Dutchman Dutchmen Eakins
+= Earhart Earlene Eban Ebeneezer Ebro Eccles Ecclesiasticus Eckhart Ecuadoran Ecuadorean Ecuadorian
+= Ecuadorians Eddington Edenic Edessa Edgeworth Edirne Edomite Edwardians Edwardo Edwina Edythe
+= Eeyore Efren Egbert Eggo Egmont Egyptology Ehrenberg Einsteins Eisenach Ekaterinburg Elamite
+= Elanor Elbert Elbrus Elea Eleanore Eleazar Eleusis Eliseo Elizabethans Elizabethville Ellice
+= Ellwood Elnora Elroy Elsinore Elul Elva Elvia Elvish Elway Elysian Embarcadero Emden Emmen
+= Empedocles Empson Enceladus Engadine Englishes Englishmen Englishwoman Eniwetok Enkidu Enschede
+= Ensor Enugu Eocene Epaminondas Ephesian Ephesus Epictetus Epicurus Epidaurus Epirus Episcopalian
+= Episcopalians Eratosthenes Erbil Erebus Erevan Erewhon Erfurt Erhard Ericka Ericson Eritreans
+= Erlanger Erlenmeyer Erna Ernestine Erzgebirge Erzurum Esbjerg Escher Esdras Eskilstuna Eskimos
+= Eskisehir Esperance Esperanza Essequibo Essie Esteban Estela Esterhazy Estienne Estonians
+= Estremadura Ethelbert Ethelred Ethiopians Etruria Etruscan Euboea Eugenie Eumenides Euphrates
+= Euratom Euripides Eurydice Eusebius Evangelina Evangeline Everette Everglade Evert Evian Evora
+= Excedrin Exmoor Extremadura Eyck Eysenck Fabians Fabre Faenza Faeroe Faeroese Fafnir Fagin
+= Faizabad Falklands Falstaff Falster Famagusta Fanon Farnese Farouk Farragut Farrakhan Fassbinder
+= Fatimid Fauntleroy Faustian Faustino Faustus Fauvism Fawkes Fechner Feininger Felice Fenian
+= Fenrir Ferber Ferlinghetti Ferne Feuchtwanger Feynman Fianna Fiesole Fifeshire Fijians Filofax
+= Finisterre Finnegan Finnic Fiume Flagstad Flamsteed Flaubert Flodden Florentine Floridan
+= Floridian Floridians Florio Florsheim Foch Foggia Fokker Fonteyn Forfar Fouquet Fragonard
+= Franciscans Francoise Franconia Franconian Franny Frascati Frauenfeld Fraunhofer Frederica
+= Fredericka Frederiksberg Fredric Freida Frenchmen Frenchwoman Frenchy Frescobaldi Fresnel
+= Freudian Freyja Freyr Freytag Fribourg Frieda Friedan Friesian Friesians Frisch Frisian Frisians
+= Frito Friulian Frobisher Froebel Froissart Fromm Frontenac Froude Fujiwara Fujiyama Fukien
+= Fukuyama Funafuti Funchal Furtwangler Fushun Gabo Gabonese Gaea Gaels Gaiman Gainsborough
+= Gaitskell Galahad Galata Galatea Galatia Galatian Galba Galilean Galileans Galla Gallic Galloways
+= Galvani Gambetta Gambian Gamow Gandhian Gangetic Gangtok Garbo Gargantua Garonne Garrick Gascon
+= Gascony Gatling Gauhati Gaulish Gaullist Gauls Gautier Gawain Gaziantep Gdynia Geffen Gehenna
+= Gehrig Geiger Geisel Gelderland Gelsenkirchen Gemara Geminis Genaro Genoese Genovese Geordie
+= Georgians Georgics Geritol Germanic Germiston Gestapo Ghiberti Ghirlandaio Giacometti Giannini
+= Gibran Gifu Gijon Gilberts Gilchrist Gillies Gilson Ginsburg Giorgione Giotto Giraud Giraudoux
+= Gironde Gisela Gissing Glaswegian Glazunov Glendower Glengarry Glenlivet Glenna Glinka Gliwice
+= Gluck Gnosticism Godel Godolphin Godot Godunov Goebbels Goethals Gogol Goiania Golda Goldoni
+= Goldschmidt Gomel Gompers Goncourt Gondar Gondi Gordimer Gorgas Gorgias Gorizia Gorki Gorky
+= Goteborg Gotha Gouda Gounod Gracchus Grahame Grainger Grampian Grampians Grasmere Greenlandic
+= Greenock Grenadian Grendel Grieg Griselda Grisons Grodno Gromyko Gropius Grotius Grozny Grumman
+= Grunewald Gruyere Guadalquivir Guamanian Guanabara Guanajuato Guarani Guarneri Guarnieri
+= Guatemalans Guenevere Guernica Guinean Guineans Guiyang Guizot Gujranwala Gullah Gumbel Gurkha
+= Gurkhas Gustavus Gwendoline Haarlem Habsburgs Hackman Haeckel Hafiz Hahnemann Haida Hainaut
+= Haiphong Haitians Hakluyt Hakodate Haldane Halicarnassus Hallie Halmstad Hamadan Hamamatsu Haman
+= Hamburgs Hamelin Hamilcar Hamiltonian Hammarskjold Hammerfest Hammerstein Hammurabi Hamsun Hamza
+= Hankow Hanoverian Hansberry Hanseatic Hanuman Hanyang Hapsburg Hapsburgs Harappa Harar Hardenberg
+= Hargeisa Harland Harmsworth Harriette Hasdrubal Hasidic Hasidim Hasidism Hathor Hatshepsut
+= Hatteras Hauptmann Hausdorff Havarti Havel Havoline Hawaiians Hayworth Hazlitt Heaney Hebraic
+= Hebridean Hebrides Hecate Hecuba Heerlen Hegelian Heifetz Heilbronn Heimdall Heinlein Hejaz
+= Helaine Heligoland Heliopolis Helios Hellenism Hellenistic Hellespont Hellman Helmand Helmholtz
+= Heloise Helvellyn Helvetia Helvetic Hendricks Hengelo Hengist Henze Hephaestus Hepplewhite
+= Heraclitus Herakles Hercegovina Herculaneum Herefords Herero Heriberto Heriot Hermosillo Herodias
+= Herrick Herriot Hersey Hershel Hertha Hertzog Hertzsprung Herzl Hesiod Hesperian Hesperus
+= Hessians Hestia Hettie Heyerdahl Hibernia Hickman Hickok Hieronymus Hilario Hildegard Hildegarde
+= Hildesheim Hilversum Himalayas Himeji Hindemith Hinduism Hindustan Hipparchus Hippolytus Hirohito
+= Hiroshige Hispania Hispaniola Hitlers Hittite Hittites Hobbema Hobbesian Hoffa Hofmannsthal
+= Hohenlohe Hohenstaufen Hohenzollern Hohhot Hohokam Hokusai Holbein Holguin Holinshed Hollander
+= Hollanders Hollandia Hollands Hollie Holocene Holofernes Holsteins Homeric Hondurans Honecker
+= Honegger Honiara Honshu Hooghly Hoosier Hoosiers Horacio Horeb Hormel Hormuz Hortense Horthy
+= Hotspur Hottentot Hottentots Houstonian Hrothgar Huelva Huerta Huffman Hughie Huguenots
+= Humperdinck Humphreys Humphry Humvee Hungarians Huntingdonshire Husserl Hussite Hutu Huygens
+= Huysmans Hyades Hygeia Hyksos Hypnos Iacocca Iapetus Ibadan Iberian Icahn Icaria Icarian
+= Icelander Icelanders Iceni Iconium Idahoans Ieyasu Igbo Iguassu Iguazu Ilene Illinoisan
+= Illinoisans Illyria Illyrian Illyrians Illyricum Ilocano Iloilo Ilyushin Imelda Imhotep Inanna
+= Incan Incas Inchon Indiaman Indochina Indochinese Indonesians Ingres Inhambane Inkerman Inonu
+= Intelsat Interpol Inuits Inuktitut Ioannina Ionesco Ionians Iowan Iowans Iphigenia Iqaluit
+= Iquique Iquitos Iraklion Irani Irbid Irishman Irishmen Iroquoian Irrawaddy Irtysh Isadore Isaias
+= Iscariot Ischia Iseult Isherwood Ishtar Isiah Isidor Isidro Islamism Islamist Ismael Isocrates
+= Israelite Israels Issachar Istria Istrian Itaipu Italianate Itasca Ithacan Ivanhoe Ivanovo Iwo
+= Ixion Izaak Izhevsk Izmit Izvestia Izzard Jabalpur Jabberwocky Jacklyn Jacksonian Jacobean
+= Jacobian Jacobin Jacobins Jacobites Jacobus Jacquelin Jael Jaffna Jagannath Jahangir Jainism
+= Jamaal Jamaicans Jamar Jamel Jamshid Janacek Janell Janina Janjaweed Jannie Japaneses Japheth
+= Jarlsberg Jaspers Javan Jayapura Jeannine Jefferey Jeffersonian Jeffreys Jeffry Jehoshaphat Jehu
+= Jellicoe Jemima Jephthah Jerald Jeremias Jerilyn Jerold Jerri Jerrie Jerrod Jespersen Jesuits
+= Jevons Jewishness Jezebel Jezreel Jhansi Jhelum Jinan Jinnah Jinzhou Joab Joannes Jocasta Joffre
+= Jogjakarta Johnathon Johnie Johore Joinville Jolo Jolson Jonathans Joppa Jordanians Josefa
+= Josefina Josephs Josephson Josephus Josue Jotun Jovian Jowett Juana Juba Jubal Judaea Judaean
+= Judie Juliann Julies Julliard Junes Jungfrau Jungian Junius Jura Justinian Jutland Juvenal Kaaba
+= Kaaren Kabyle Kaddish Kaduna Kafkaesque Kahlua Kaifeng Kairouan Kaiserslautern Kalashnikov Kalat
+= Kalevala Kalgoorlie Kalidasa Kalinin Kaliningrad Kalisz Kalmar Kalmyk Kaluga Kamasutra Kamchatka
+= Kamehameha Kampuchea Kanaka Kanchenjunga Kansan Kansans Kantian Kantianism Kaposi Karaganda
+= Karaite Karajan Karakoram Karakorum Karamazov Karbala Karelia Karelian Karenina Karens Karloff
+= Karnak Karolyn Kashgar Kashmiris Kassala Katanga Katheryn Kathrine Katina Katmai Katowice Katrine
+= Kattegat Kaunas Kaunda Kaveri Kawabata Kayseri Kazak Kazakhs Kazantzakis Keble Kedah Keewatin
+= Keillor Keisha Kelantan Kelson Kemble Kemerovo Kempis Kennan Kennith Kentish Kentuckian
+= Kentuckians Kenyans Kenyatta Keokuk Kerch Kerensky Kerguelen Kerman Kermanshah Kersey Kesselring
+= Keven Kewpie Keynesian Keynesianism Khabarovsk Khachaturian Kharkov Khasi Khayyam Khazar Kherson
+= Khiva Khmers Khoikhoi Khoisan Khotan Khufu Khulna Khyber Kickapoo Kidderminster Kidron Kielce
+= Kierkegaard Kieth Kievan Kikuyu Kincardine Kirchhoff Kirchner Kirghiz Kirghizia Kirin
+= Kirkcudbright Kirkman Kirkwall Kirov Kirovograd Kiruna Kisangani Kishinev Kislev Kisumu
+= Kitakyushu Klagenfurt Klaipeda Klan Klansman Klansmen Kleist Klemperer Klondike Knossos Knudsen
+= Kobo Kodachrome Kodaly Koestler Kofu Kohinoor Koine Kokoschka Kokura Kollwitz Kolyma Komi
+= Komsomol Kongo Konya Koontz Kootenay Koranic Korans Kordofan Kornberg Kosciusko Kosciuszko
+= Kosovar Kossuth Kostroma Kosygin Koufax Kozhikode Krafts Krakatau Krakatoa Krasnoyarsk Krefeld
+= Kreisler Krems Kreutzer Kriemhild Kringle Kristiansand Kristie Kroc Kronecker Kronstadt Kropotkin
+= Krugersdorp Krupp Kuban Kublai Kunlun Kuomintang Kuopio Kurd Kuril Kurland Kurosawa Kuroshio
+= Kurtis Kutaisi Kutch Kutuzov Kuwaitis Kuznets Kwajalein Kwangju Kyles Kyushu Labradors Labuan
+= Laconia Laconian Ladin Ladino Ladoga Ladonna Ladysmith Laertes Lafitte Lagerkvist Lagrangian
+= Laibach Laius Lajos Lakehurst Lakeisha Lamarck Lamarckian Lamartine Lamaze Lampedusa Lancastrian
+= Lancelot Landsat Landseer Langmuir Langtry Lanzhou Laodicea Laodicean Laotians Lappish Lapps
+= Lardner Larousse Lascaux Lasker Lassa Lassalle Latakia Latasha Lateran Latimer Latins Latisha
+= Latonya Latrobe Latvians Laue Laurentian Lautrec Lavoisier Lawanda Layard Lazaro Leacock Leander
+= Leanna Leavis Lebesgue Lebrun Lederberg Leeuwarden Leeuwenhoek Legaspi Leibnitz Leibniz Lelia
+= Lemaitre Leman Lemberg Lemnos Lemuel Lemuria Lenard Leningrad Leninism Leninist Lenora Lenten
+= Leola Leoncavallo Leonel Leonidas Leonor Leonora Leonore Leopardi Leos Lepanto Lepidus Lermontov
+= Lesa Lesseps Lessie Letha Lettish Levant Levantine Leverhulme Levite Levitical Levittown Leyden
+= Leyte Lhotse Liberace Liberians Libras Libreville Libyans Lidia Liebig Liebknecht Lietuva Liffey
+= Liguria Ligurian Lilienthal Liliuokalani Lilliput Lilliputian Limavady Linacre Linares Lincolns
+= Linlithgow Linnaean Linnaeus Linwood Lipetsk Lipizzaner Lippi Lippmann Liston Lithuanians
+= Liverpudlian Livia Livonian Livy Llewelyn Locarno Lochinvar Lockean Lockyer Lofoten Lohengrin
+= Loiret Lollapalooza Lollobrigida Lombards Lombroso Lomond Londoners Londrina Longinus Longueuil
+= Lonna Loraine Lorca Lorelei Lorene Lorentz Lorient Lorimer Lorinda Lorre Lothians Louden Louella
+= Louisburg Louisianans Louvain Lowery Lowestoft Loyang Luann Luanne Lubavitcher Lubeck Lublin
+= Lubumbashi Lucania Lucile Lucite Lucretia Lucretius Lucullus Luda Luddite Luddites Ludendorff
+= Ludwigshafen Luella Luganda Lugansk Lugosi Luik Lulea Lumumba Luoyang Luria Lusitania Lutheranism
+= Lutherans Luthuli Lutyens Luzern Lvov Lycurgus Lydgate Lydian Lyell Lyly Lyme Lyonnais Lyra
+= Lysenko Lysias Lysimachus Lysistrata Lytton Maalox Maccabees Macedonians Machiavellian
+= Macintoshes Mackinaw Macks MacLeish Madisonian Madura Maduro Maebashi Maecenas Maeterlinck
+= Mafeking Magallanes Magdalen Magellanic Maggiore Magherafelt Maghreb Maginot Magnitogorsk Magog
+= Magoo Magritte Magsaysay Magyars Mahatma Mahavira Mahayana Mahfouz Maidu Maiduguri Maigret
+= Maimonides Mainer Mainers Majuro Makalu Makarios Makassar Makhachkala Makkah Malabar Malamud
+= Malawian Malawians Malaya Malayan Malays Malaysians Maldive Maldivian Maldon Malebranche Malherbe
+= Malian Maliseet Mallarme Malory Malraux Malthus Malthusian Mamet Manado Manasseh Manche Manchu
+= Manchukuo Manchuria Manchus Mancunian Mancunians Mandan Mandelbrot Mandelstam Manfred
+= Manhattanite Manichaeism Manichean Manitoban Manitoulin Manizales Mannerheim Mantua Manx Manxman
+= Manzoni Maoism Maoists Maoris Mapplethorpe Maracaibo Marat Maratha Marathas Marceau Marcelino
+= Marcie Marcuse Marengo Margarito Margaux Margery Margret Margrethe Marianas Maribel Maricela
+= Mariehamn Marienbad Marilee Marilynn Marinduque Marinetti Marist Maritain Maritza Mariupol
+= Marivaux Marjory Markova Marlyn Maronite Marquand Marquesas Marquita Marseillaise Marseilles
+= Marshallese Martian Martians Martineau Marva Marxian Marxists Maryanne Maryellen Marylander
+= Marylyn Masaccio Masada Masan Masaryk Mascagni Masefield Mashhad Masonite Masoretic Massasoit
+= Massenet Matabeleland Matamoros Mathewson Mathilda Mathura Matsuyama Maugham Maupassant
+= Mauretania Mauriac Maurois Maurya Mauryan Mauser Mawson Mayans Mayas Mayenne Mayflower Mayon
+= Mayra Mazarin Mazzini Mbabane McAdam McCarthyism McClure McCray McGuffey Medawar Meerut Megara
+= Meighen Meissen Meitner Meknes Melanesian Melchior Meleager Melian Melisande Melitopol Melpomene
+= Melvyn Memling Menander Mencius Mendeleev Mendelian Mennen Mennonites Menominee Menotti Menuhin
+= Mephisto Mephistopheles Mercia Mercian Merlyn Merovingian Mersin Mervin Merwin Mesabi Mesoamerica
+= Mesoamerican Mesopotamian Mesozoic Messalina Messerschmidt Messiaen Metamucil Methodism
+= Methodists Methodius Metternich Meuse Meyerbeer Mfume Miamis Micawber Michaelmas Micheal Michelob
+= Michelson Michigander Michoacan Micmac Micronesian Middelburg Midian Midwesterner Mikoyan
+= Milesian Miletus Milhaud Milken Millais Millikan Milosevic Milosz Miltiades Mimas Minamoto
+= Mindoro Minho Minnesotan Minnesotans Minoan Minoans Minsky Miocene Mirabeau Miraflores Miskito
+= Miskolc Mississippian Mississippians Missourian Missourians Mitford Mithra Mithraism Mithras
+= Mithridates Mitterrand Mitzi Mixtec Mnemosyne Moabite Mobutu Mogador Moghul Mogilev Mohammedan
+= Mohammedanism Mohammedans Moises Mokpo Moldavian Molech Moloch Moltke Moluccan Moluccas Mommsen
+= Momus Monacan Monchengladbach Mondale Mondrian Mongol Mongolians Mongols Monmouthshire Monnet
+= Monongahela Montagnard Montagu Montanans Montcalm Monteith Monteverdi Montfort Montgolfier
+= Montparnasse Moorish Moradabad Moravia Morbihan Mordred Morelos Morgans Morison Morisot Mormonism
+= Mormons Moroccans Moroni Moselle Moskva Moslem Mountbatten Mountie Mounties Moussorgsky Mowgli
+= Moyle Mozambican Mozambicans Muenster Muhammadan Muharram Mukden Mulhouse Multan Multics Mumford
+= Murasaki Murat Murchison Murrow Muscovite Muscovites Musial Musil Muskogee Mussorgsky Mwanza
+= Mycenae Mycenaean Myrdal Nabataean Nablus Nagaland Nahuatl Naipaul Naismith Nalchik Namaqualand
+= Namath Namibians Nampula Nanak Nanchang Nannette Nansen Naphtali Napoleonic Narbonne Narmada
+= Narva Narvik Naseby Nasik Natchez Nathanael Nathans Naugahyde Navajos Navarino Navratilova
+= Nayarit Nazca Nazism Ndjamena Ndola Neapolis Nebraskan Nebraskans Negev Nelda Nell Nelsen Nelsons
+= Nembutal Nemea Neoplatonism Nepalis Neptunian Nereus Nernst Neruda Nerva Nestorian Nestorius
+= Netherlandish Nevadans Nevelson Nevil Nevin Nevski Nevsky Newburg Newcomen Newfoundlands Newham
+= Newtonian Newtonians Newtownabbey Newtownards Niamey Nibelung Nicaea Nicaraguans Nicene Nicias
+= Nickolas Nicobar Nicolson Niebuhr Niedersachsen Nietzschean Nieves Nigerien Niigata Niihau
+= Nijinsky Nikkei Niklaus Nikolayev Nilgiri Nilotic Nimitz Nineveh Ningpo Niobe Nipissing Nirenberg
+= Nkrumah Noemi Nona Nootka Norberto Nordics Norgay Normand Normans Norseman Norsemen Northallerton
+= Northcliffe Northmen Northumbria Northumbrian Nouakchott Noumea Novara Novembers Novokuznetsk
+= Noyce Nubia Numidia Nureyev Nurmi Nurnberg NutraSweet Nyasa Nyerere Nynorsk Nyx Oberammergau
+= Oberhausen Oberland Oceanian Oceanus Ockham Octavian Odense Odis Oedipal Ofelia Offenbach Ogilvy
+= Oglala Oglethorpe Ohioan Ohioans Oireachtas Oistrakh Okayama Okefenokee Okhotsk Oklahoman
+= Olajuwon Olcott Oldenburg Olduvai Oligocene Olivet Olmec Olmsted Olomouc Olympiad Olympiads
+= Olympian Olympians Olympias Omani Omdurman Omphale Onega Oneidas Onondaga Ontarian Ophir
+= Ophiuchus Oporto Oranjestad Orbison Orcus Ordovician Orebro Oregonian Oregonians Orenburg Orestes
+= Orizaba Ormandy Orontes Orphic Orpington Orval Orvieto Orwellian Osbert Ossetia Ossian Ostend
+= Ostrava Ostrogoths Ostwald Othman Otranto Otway Ouachita Ouija Ouse Oxbridge Oxus Ozymandias
+= Pachuca Padang Paderewski Pahang Pahlavi Paiute Palembang Palenque Paleocene Paleogene Palestrina
+= Palladian Palladio Pallas Palmolive Palomar Pamir Pamirs Pamlico Pamphylia Panamanians Pangaea
+= Panhellenic Panjabi Pankhurst Panmunjom Pannonia Pantagruel Pantelleria Papandreou Papen Papuan
+= Papuans Paracelsus Paraiba Paralympic Paralympics Parana Pareto Parian Parisians Parmenides
+= Parmentier Parnassus Parsi Parsifal Parsis Parthia Parthian Parthians Parvati Pashto Pasquale
+= Passamaquoddy Pathan Pathans Patmore Patmos Patroclus Pauling Pavlodar Pavlov Pavlovian Peckinpah
+= Pekinese Pelagian Pelagianism Pelasgian Pelee Pelias Pelion Pelletier Peloponnese Peloponnesian
+= Peloponnesus Pelops Pemba Penderecki Pennsylvanian Pennsylvanians Penobscot Pentateuch
+= Pentecostal Pentecostalism Pentecostals Pentiums Penzance Pepin Pepys Pequot Perceval Perdido
+= Perelman Pergamum Pergolesi Pericles Perlis Perlman Permian Pernambuco Pernik Peron Perrault
+= Perseid Pershing Persians Perspex Perutz Peruvians Pesach Peshitta Pestalozzi Petain Petersham
+= Petrarch Petrie Petrine Petrograd Petronius Petropavlovsk Petrozavodsk Pforzheim Phaedra Phaedrus
+= Phanerozoic Pharisees Phebe Phidias Philadelphian Philby Philippi Phillipa Phillis Philoctetes
+= Phipps Phoebus Phoenicians Phrygia Phrygian Piacenza Piaf Piaget Piave Pickford Pictish
+= Piedmontese Piemonte Pietermaritzburg Piggott Pilipino Pillsbury Pilsen Pilsudski Pinatubo
+= Pinckney Pindar Pinero Pinkerton Pinsk Piraeus Pirandello Piranesi Pisan Pisano Pisgah Pissarro
+= Pistoia Pittman Piura Plantagenet Platonism Platonist Platonists Plauen Plautus Playtex
+= Pleistocene Pliny Pliocene Plotinus Plovdiv Podesta Podhoretz Poincare Poiret Poirot Poitier
+= Poitiers Pollux Pollyanna Poltava Polybius Polycarp Polynesians Polyphemus Pomeranian Pomeranians
+= Pompeian Pompidou Ponape Pontchartrain Pontianak Pontic Pontine Pontus Poona Popocatepetl
+= Porfirio Potemkin Pottawatomie Poulenc Poussin Powhatan Poznan Pozzuoli Praetorius Prato Pravda
+= Praxiteles Preakness Precambrian Preminger Presbyterianism Presbyterians Preussen Previn Priam
+= Priapus Priestley Proclus Procopius Procter Procyon Promethean Propertius Proserpina Proserpine
+= Protagoras Protestantism Protestants Proteus Prus Prussian Prussians Prynne Pskov Ptolemaic
+= Ptolemies Puglia Punic Purina Pusey Pushtu Putumayo Puzo Pygmalion Pym Pynchon Pyotr Pyrrho
+= Pythagorean Pythian Qaddafi Qadhafi Qatari Qiqihar Qom Quakerism Quakers Quasimodo Quebecois
+= Queenslander Quemoy Queretaro Quetzalcoatl Quilmes Quimper Quintilian Quintin Qumran Quonset
+= Quranic Rabaul Rabelais Rabia Radnorshire Raeburn Rajput Rajputana Rajshahi Ramachandra
+= Ramakrishna Ramanujan Rambouillet Rameau Ramesses Ramiro Rance Ranchi Randell Rankine Rapallo
+= Rastafarian Rastafarianism Rastafarians Ratliff Rattigan Rawlings Rayleigh Raymundo Reaganomics
+= Redgrave Rehnquist Reinaldo Rennes Reyna Reynard Reynaud Rhee Rheinland Rhenish Rhineland
+= Rhinelander Rhodesian Rhodos Rhona Ribbentrop Riccio Richthofen Rickie Rickover Riefenstahl
+= Riemann Rienzi Rigoberto Rijeka Rilke Rimbaud Ringling Risorgimento Rizal Robespierre Robles
+= Rochambeau Rockne Rodger Rodrick Rodriquez Roethke Rolaids Rolodex Romagna Romani Romanians
+= Romanies Romanism Romanov Romansh Romany Romberg Romes Romish Rommel Ronsard Roque Roquefort
+= Rosalinda Roseanne Roseau Roselyn Rosemarie Rosendo Rosenzweig Rosicrucian Rosicrucianism Rosita
+= Roslyn Rossiya Rostand Rostock Rostov Rostropovich Rotarian Rotarians Rothko Rouault Roubaix
+= Roumania Rourke Roussillon Rowena Rowlandson Roxie Rubenesque Rubik Rudyard Rugrats Ruisdael
+= Rukeyser Rumanian Rumpelstiltskin Rundle Runnymede Runyon Rurik Rushdie Rutan Ruthann Ruthenia
+= Ruthenian Ruthie Ruwenzori Ruyter Rwandans Ryazan Rydberg Ryukyu Saarinen Saarland Sabatier
+= Sabbaths Sabines Sacajawea Sadat Safavid Saguache Saguenay Saharanpur Sahel Sahelian Sakhalin
+= Sakharov Salado Salish Salishan Sallust Salonika Salop Saltillo Salton Salvadoran Salvadorans
+= Salvadorean Salvadorian Salween Salyut Samar Samaria Samarinda Samarqand Samhita Sammie Samnite
+= Samnites Samoans Samothrace Samoyed Samoyeds Samsun Samuelson Sandakan Sandhurst Sandinista
+= Sanhedrin Santayana Santee Saone Sappho Saracen Saracens Saragossa Saransk Sarasvati Saratov
+= Sardis Sargasso Sargon Sarmatian Sarnoff Saroyan Sarpedon Sarthe Sasquatch Sassanian Sassanid
+= Satanism Satanist Satanists Saturnalia Saturnian Saussure Sauternes Savona Savonarola Savoyard
+= Savoyards Saxons Scaliger Scamander Scandinavians Schaffhausen Scheherazade Scheldt Schiaparelli
+= Schick Schiedam Schlegel Schleiermacher Schlesinger Schliemann Schlitz Schnabel Schnitzler
+= Schoenberg Schonberg Schuman Schumpeter Schwann Schweinfurt Schweitzer Schwerin Schwinger
+= Scientologist Scientologists Scilly Scipio Scorpios Scotchman Scotsmen Scriabin Scribner Sculley
+= Scutari Scylla Scythia Scythian Seabee Seaborg Seagram Secunderabad Seddon Sedgemoor Sedna Seeger
+= Segovia Sejong Selassie Selden Selene Seleucia Seleucid Seleucus Selim Seljuk Sellotape Selznick
+= Semarang Semele Seminoles Semipalatinsk Semiramis Semite Semites Semitic Semitism Semtex Senecas
+= Senegambia Senghor Sennacherib Sennett Sephardic Septembers Sequoyah Serapis Serbians Sergipe
+= Seurat Severus Sevres Seward Seyfert Sfax Sforza Shackleton Shadrach Shadwell Shakespearian
+= Shankara Sharlene Shavuot Shawnees Shawwal Shays Sherrington Sherwin Shetlands Shevardnadze Shia
+= Shias Shiites Shijiazhuang Shikoku Shillong Shintoism Shoah Shockley Sholapur Shostakovich Shula
+= Shushan Sialkot Sibelius Siberians Sicilia Sicilians Siddons Sidon Sidra Siegfried Sienese
+= Sienkiewicz Sierpinski Sierran Sierras Sigismund Signorelli Sigrid Sigurd Sihanouk Sikh Sikhism
+= Sikkim Sikorsky Silenus Silesian Siloam Silurian Silvanus Silvas Simenon Simferopol Simmental
+= Simonides Sindbad Sindhi Sindhis Sinhalese Sinkiang Siqueiros Sirach Sistine Sisyphean Sivan
+= Skagerrak Skylab Skyros Slavonian Slavonic Slocum Slovakian Slovaks Slovene Slovenes Slovenians
+= Smetana Smithson Smolensk Smollett Snead Sochi Socorro Socotra Socratic Soissons Solent Solferino
+= Solingen Solothurn Solzhenitsyn Somalian Somaliland Somalis Somersetshire Somoza Sondra Songhai
+= Sonoran Soong Sorbian Soudan Soviets Soyinka Spahn Spandau Spaniards Spencerian Spengler
+= Spitsbergen Sporades Squanto Staci Stalingrad Stalinism Stalinist Standish Stanhope Stanislavsky
+= Statius Staubach Stavropol Steadicam Stefansson Steichen Steinem Steinmetz Steinway Stengel
+= Sterne Stettin Stieglitz Stilton Stimson Stockhausen Stokowski Stolichnaya Stoppard Strabo
+= Stradivari Stralsund Strathspey Straus Strindberg Stromboli Stuarts Styria Styrofoam Styron
+= Subotica Sudetenland Suetonius Sufism Sukarno Suleiman Sulu Sumatran Sumba Sumbawa Sumerian
+= Sumerians Sumpter Sumter Sundanese Sundsvall Sunkist Sunnis Surakarta Suribachi Surinamese Sutlej
+= Suwanee Suwannee Suzan Suzann Svengali Sverdlovsk Swabia Swabian Swanee Swazi Swedenborg
+= Swedenborgian Swinburne Sybaris Sylvanus Symonds Synge Syriac Szczecin Szeged Szilard Szombathely
+= Szymanowski Szymborska Tabriz Tacitus Taegu Tagore Tagus Tahitians Taif Taine Taisho Taiyuan
+= Tajiks Takamatsu Taliesin Talley Talleyrand Talmudic Talos Tamaulipas Tamburlaine Tameka Tamils
+= Tammany Tammi Tammie Tammuz Tampax Tampico Tamra Tanagra Tanana Tananarive Tancred Taney
+= Tanganyikan Tangshan Tanguy Tanisha Tanjore Tannenberg Tannhauser Tanzanians Taoists Tarawa
+= Tarentum Tarim Tarkenton Tarkington Tarlac Tarrytown Tarshish Tartuffe Tasso Tatars Tatry Tawney
+= Tayside Tchad Teasdale Tebaldi Technicolor Tegucigalpa Tehuantepec Teide Telamon Telemachus
+= Teniers Tennessean Tennesseans Tenniel Tenochtitlan Teotihuacan Terai Terceira Teresina Terkel
+= Terpsichore Terrie Terrill Tertullian Tessie Tethys Tetons Teuton Teutonic Teutons Tevet Thaddeus
+= Thais Thales Thalia Thanksgivings Thant Tharp Theban Thebans Themis Themistocles Theocritus
+= Theodoric Theophrastus Thermopylae Thersites Thespis Thessalian Thessalonica Thessaly Thetis
+= Thieu Thisbe Thomism Thorazine Thorndike Thorvaldsen Thoth Thrace Thracian Thracians Thucydides
+= Thurgau Thurman Thutmose Tiberian Tiberias Tiberius Tibetans Ticino Ticonderoga Tiepolo Tiflis
+= Tigrinya Tilburg Tilbury Tillich Tillman Timisoara Timon Timoshenko Timur Tindal Tinkertoy
+= Tinseltown Tintoretto Tippecanoe Tipperary Tirane Tiresias Tirpitz Tiruchirapalli Tishri Tisza
+= Titania Titian Titicaca Tlaloc Tlaxcala Tlemcen Tlingit Tobagonian Tobit Tobolsk Tocantins
+= Tocqueville Togliatti Togoland Tokay Toltec Toluca Tombaugh Tomlin Tommie Tomsk Tongan Tongans
+= Tonia Tonkinese Torahs Tories Torontonian Torquemada Torrens Torricelli Tortola Toscanini Toulon
+= Touraine Tourcoing Tournai Tourneur Toyama Toynbee Toyoda Trabzon Tracie Traherne Transcaucasia
+= Transvaal Transylvanian Trapani Trappist Travancore Trebizond Treblinka Trekkie Trentonian
+= Treviso Trevithick Triangulum Triassic Trincomalee Trinidadian Trinitarians Tripitaka Tripura
+= Trobriand Troia Troilus Trollope Trossachs Trotskyism Trotskyist Trotskyite Trowbridge Troyes
+= Tsimshian Tsvetaeva Tswana Tuamotu Tuareg Tubman Tudors Tunguska Tunisians Tupi Turenne Turgenev
+= Turgot Turk Turkestan Turki Turkic Turkmen Turkmens Turkoman Turkomans Turpin Tuscarora Tussaud
+= Tutankhamen Tutsi Tuvaluan Tuxtla Tver Tweeddale Tweedledee Tweedledum Twila Tyburn Tycho Tyndale
+= Tyndall Tyree Tyrian Tyrolean Tyrrhenian Tyumen Ubangi Ucayali Uccello Uffizi Ugandans Ugaritic
+= Ugrian Uighur Ulbricht Ulsan Ulyanovsk Umayyad Umbrian Unamuno Ungava Uniroyal Unitarianism
+= Unitarians Unitas Upanishad Upanishads Upjohn Uralic Urals Uranian Urey Urfa Uriel Urquhart Ursa
+= Ursuline Uruguayans Urumqi Uther Uxmal Uzbeks Uzi Vaasa Vaduz Vaishnava Valais Valarie
+= Valenciennes Valenti Valeria Valery Valois Valvoline Vandyke Vanzetti Vardar Varese Varuna Varus
+= Vasari Vashti Vauban Vaucluse Veblen Vedanta Vedantic Velma Venetia Venetians Venezuelans Venlo
+= Ventolin Venusian Veracruz Vercelli Vercingetorix Verdun Vereeniging Verlaine Vermonter
+= Vermonters Veronese Verrazano Verwoerd Vesalius Vespasian Vespucci Viborg Vichy Vico Victorians
+= Vietcong Vijayanagar Vijayawada Villahermosa Villon Vilma Vilna Vincennes Vinland Vinnitsa
+= Virchow Virgie Virginian Virginians Virgos Visayan Visby Visigoth Visigoths Vistula Vitebsk
+= Vitoria Vitus Vivekananda Vladikavkaz Vlasic Vlissingen Volcker Volos Volstead Voronezh Vorster
+= Vosges Vostok Vuillard Vyborg Wace Wagnerian Wahhabi Wakayama Walcott Waldemar Waldenburg
+= Waldensian Waldheim Walesa Walgreen Walhalla Wallachia Wallenstein Wampanoag Wanamaker Wankel
+= Wartburg Washingtonian Washingtonians Wassermann Watteau Watusi Waziristan Weald Webern Websters
+= Weddell Wedekind Weierstrass Weissmuller Weizmann Welshman Welshmen Wenceslaus Wendi Wensleydale
+= Weser Westfalen Westphalian Wheaties Whitechapel Whiteley Whitsun Whitsunday Whitsundays Whyalla
+= Wiccan Wickliffe Wiesel Wiesenthal Wigner Wilber Wilburn Wilda Wilfred Wilfredo Wilhelmina
+= Willemstad Wilmer Wilsonian Wimsey Winchell Windsors Winfred Winnebagos Wisconsinites Wisla
+= Wismar Witwatersrand Wobegon Wodehouse Woden Wollaston Wollstonecraft Wolsey Woolite Woolworth
+= Woomera Wooster Wooten Wotan Wrangell Wroclaw Wundt Wuppertal Wurlitzer Wyandot Wyandotte
+= Wycherley Xanadu Xanthippe Xenakis Xenophanes Xenophon Xerxes Xiaoping Ximenes Xingu Xizang
+= Xuzhou Yakut Yakutsk Yalta Yalu Yamagata Yamashita Yamoussoukro Yamuna Yangtze Yaqui Yaroslavl
+= Yemenis Yemenite Yenisei Yerkes Yevtushenko Yggdrasil Ymir Yoknapatawpha Yonne Yorkers Yorkie
+= Yossarian Ypres Yugoslavian Yugoslavs Yule Yupik Zacharias Zachery Zaharias Zairian Zambians
+= Zamboanga Zamenhof Zanuck Zaporozhye Zapotec Zarathustra Zebedee Zebulun Zedekiah Zedong
+= Zeebrugge Zeffirelli Zeke Zelma Zenger Zenobia Zhdanov Zhukov Ziegfeld Zika Zimbabweans Zionism
+= Zionist Zionists Zions Zomba Zoroaster Zoroastrianism Zoroastrians Zululand Zulus Zweig Zwickau
+= Zwingli Zwolle
+
 ## I, titles, abbreviations and initials
 # A code one slip from a common word (`OS`: is, `IB`: in, `UAE`: use, `LSAT`: last) is left out:
 # the keyboard corrects a listed word only when it is all but certain, and the slip is the likelier.
@@ -1912,7 +2368,7 @@
 1 ABC EMS EOD GP GPA Ltd NZ OG OT OTP PT SOS STD TSMC TW UN URL USD USPS VPN XL
 0.9 CNN DIY EV FIFA HOA LLC NTD NYE RV TSA X-ray
 0.8 CDs DOB GB IV NJ PE UFO UV VP
-0.7 DVDs ESPN MBA MMA PTSD UFC
+0.7 DVDs ESPN MBA MMA PTSD UFC URLs
 0.6 BPM BTS CPS FAQs FL HP IP IPA LGBTQ MB NASA OCD SMS TX UTI YOLO
 0.5 AAA BTC CCTV CDC DHL DPP ETF FAQ GRE HDMI HIV HQ HTML JFK KMT MAGA MVP NATO NYU PB PDFs SF SPF
 0.5 TBD TWD UCLA VR
@@ -1920,18 +2376,19 @@
 0.4 X-rays XS
 0.3 AMC API AQI ASMR BLM CBD CFO CNY CPU EDM EKG EVs GCSE GDP GMC GMT GPU HNY HVAC IBS IHOP IPO IUD
 0.3 IVF JPY KPI LCD MTV NFC NFT NFTs NHL NTU PPE PRs PST PTA QB RMB ROI RPG TB TBC THSR TOEFL TPP
-0.3 TRA UI UX WWE
+0.3 TRA UI UX VIPs WWE
 0.2 ABA AMD AOL ASL ATV BYOB CGI CSI CSS CSV ECG ETFs GBP HKD HSBC HTC JPEG JPG KPIs MGM PCOS POJ
 0.2 PVP SATs SQL SSD STDs SUVs TBA THC UTC
 0.15 CTO PNG
-0.1 AIS APIs BPS BTU CPD EPA FCC GMO HDTV Hons IFS ISO ISP JSON KB KLM LAN LASIK MCU PHP PVC UEFA
-0.1 USDA VCR VHF VHS WAC XML
+0.1 AIS APIs BPS BTU CPD EPA FCC GMO HDTV Hons IFS IRAs ISO ISP JSON KB KLM LAN LASIK MCU PHP PVC
+0.1 UEFA USDA VCR VHF VHS WAC XML
 0.05 AMI ATS CDR CID CSC CTS DDS DTS EMP ESD FEM Frau HTTP kHz PFC PVT RMS VoIP
 0.03 ORA
+= ABCs ARPANET AWOL ICBMs LPNs SCOTUS UFOs
 
 ## Words of web pages, shops and papers
 # Counted far too high: the source read menus, catalogues, legal notices and articles. It also has
-# surnames, towns and foreign words in lower case, as nobody types them.
+# foreign words (`avoir`, `gesellschaft`), as nobody types them.
 190 free
 130 business email
 120 city
@@ -2198,13 +2655,13 @@
 1.2 sustained trader tribes unsubscribe upright viable virtue vivid walnut warfare webcam
 1.2 widespread wiki wills
 1 aboriginal absorption abundance accreditation accredited acids acquisitions acrobat adaptive
-1 addison adhesive advisors affiliates aggregate aide allegations alloy altitude amino amplifier
-1 ancestry annotation antibody antivirus appearances ascending assistants asterisk astronomical
-1 autism automobile automobiles auxiliary backward badges bargaining bearings beneficiaries
-1 bestselling biochemistry bios biotech births bldg bolts bookmarks brackets breakfasts brides
-1 broader brochures brokerage browsers camcorder canoe carat carved cease ceramics certify
-1 chairperson chancellor changer charitable chassis citations clerical clone clutter coated cocoa
-1 coli commenced commodities comparative comparisons compelling composers comprised concentrations
+1 adhesive advisors affiliates aggregate aide allegations alloy altitude amino amplifier ancestry
+1 annotation antibody antivirus appearances ascending assistants asterisk astronomical autism
+1 automobile automobiles auxiliary backward badges bargaining bearings beneficiaries bestselling
+1 biochemistry bios biotech births bldg bolts bookmarks brackets breakfasts brides broader
+1 brochures brokerage browsers camcorder canoe carat carved cease ceramics certify chairperson
+1 chancellor changer charitable chassis citations clerical clone clutter coated cocoa coli
+1 commenced commodities comparative comparisons compelling composers comprised concentrations
 1 conceptual concise condensed conductor conservatives consolidated constitutes consultations
 1 contingent controversy copier coral corresponds cote counties creditors crescent crest cumulative
 1 cylinders defects degradation dentistry derivatives descriptive designation desirable detectors
@@ -2249,8 +2706,8 @@
 0.8 brightness broadly calibration capsules cashiers catalyst centennial charters chronicle cloning
 0.8 clover coating cobra coded collectors colony combines combustion commercially compiling
 0.8 concerto configured confined contour contractual corrective correspond crochet cubic cues
-0.8 culinary curb cutlery debris defect defective deficiency dentists derivative discusses dixie
-0.8 dwarf enhancing etiquette evolving exceeding exceeds excerpts exodus expedition expenditures
+0.8 culinary curb cutlery debris defect defective deficiency dentists derivative discusses dwarf
+0.8 enhancing etiquette evolving exceeding exceeds excerpts exodus expedition expenditures
 0.8 fabrication fairs forecasts forestry founding freed gases generalized genetically genres
 0.8 geometric globalization granite graphite gratis grills guild hale handler headings helix
 0.8 helmets hemisphere homosexual honorary identifies illustrations implicit incurred induce
@@ -2277,20 +2734,20 @@
 0.7 grinder hardcover heath honourable immunization imposing inaccuracies incorporation institutes
 0.7 jubilee landfill layouts legislators licences limerick linguistic linguistics lymphoma macros
 0.7 mains managerial manpower manufactures mergers microbiology municipality nautical neuroscience
-0.7 nonfiction notation notions noun nutrient objectionable omissions pedigree perl personals
-0.7 pesticide petit phosphate pioneers placebo portfolios postgraduate postscript preparedness
-0.7 probate proportional provisional pueblo purification quasi rabbi randomized reboot receptors
-0.7 recruiters rectangular reels refunds removable representations ringtones robotics rustic
-0.7 safeguard schizophrenia sculptures sealing sediment simulations sitemap solicitation solicitors
-0.7 solvent specialization specifying specimens sportswear stimulus subtitle supplementary supra
+0.7 nonfiction notation notions noun nutrient objectionable omissions pedigree personals pesticide
+0.7 petit phosphate pioneers placebo portfolios postgraduate postscript preparedness probate
+0.7 proportional provisional pueblo purification quasi rabbi randomized reboot receptors recruiters
+0.7 rectangular reels refunds removable representations ringtones robotics rustic safeguard
+0.7 schizophrenia sculptures sealing sediment simulations sitemap solicitation solicitors solvent
+0.7 specialization specifying specimens sportswear stimulus subtitle supplementary supra
 0.7 synchronization syntax testers textures toggle trademarks transvestite travellers trolley
-0.7 tungsten tuning urls utilization vaccines wetlands wharf workbook workstation
+0.7 tungsten tuning utilization vaccines wetlands wharf workbook workstation
 0.6 abbreviations acceleration accountants admins alphabetically aluminium analyse analyses
 0.6 anthology apprenticeship asst atmospheric averaging barley baton bloggers botanical capacities
 0.6 carers cashmere casualty catalogue chalet cohort competence competitiveness comprises
 0.6 computerized conceived condominium confederate constrained contradiction correctional councils
 0.6 diagnostics discourse economically eliminating emphasizes empower empowering enduring
-0.6 enhancements equitable excludes excursion expat extracted firearms firewall fittings flagstaff
+0.6 enhancements equitable excludes excursion expat extracted firearms firewall fittings
 0.6 fluctuations footnote forge forthcoming fragrances fundamentally galactic genealogy glossary
 0.6 hawks headsets heaters highlands horoscopes hostels hubs incidence incomes indexed indicative
 0.6 insurers intercontinental intercourse interpreters invoke invoked kern kilometres kiwi latitude
@@ -2310,39 +2767,39 @@
 0.5 catastrophic caucus cavaliers cemeteries clamp clarinet clarion classifieds coefficient collier
 0.5 comm commuter competency compiler comprise concurrent conducts conferencing connectors
 0.5 constructor construed contention contexts continuum cookware cordless councillors coupe
-0.5 craftsman creed crypt curt customization dealings debian debtor debug debugging declarations
+0.5 craftsman creed crypt curt customization dealings debtor debug debugging declarations
 0.5 departmental descending dictionaries differentiation digitally dinar directional directories
 0.5 distortion divers domination dong doughty downloadable dryers duvet economists editorials
 0.5 electives electromagnetic emblem embryo encoding enlargement enrichment entirety
 0.5 entrepreneurial enzyme epidemiology equip ethereal expands explanatory exploitation expresses
 0.5 facilitating faculties faucet faxes feasibility filings filtration fisheries flashers folklore
 0.5 fragments furnishings gamers gemstone genital glare glide glimpse gorge gradient graphical
-0.5 grievance groundwater grouping guesthouse hama handcrafted handset headers herpes hertz hummer
-0.5 huns hydration identifiable identifier imagery imaginative incremental incumbent indies infect
+0.5 grievance groundwater grouping guesthouse handcrafted handset headers herpes hertz hummer huns
+0.5 hydration identifiable identifier imagery imaginative incremental incumbent indies infect
 0.5 infertility infusion inline insignificant instruct intellect interns inverse irritation keepers
 0.5 knobs lambda landlords landmarks lattice layered lesions limestone limousines lineage linkage
 0.5 loader locator lupus mage magenta magnum mags malignant malt marlin mast mastering mead
 0.5 mediated medically midi miniatures missionaries monies monogram motoring municipalities musings
 0.5 mystical natal naturals negatively neutron newbies notary numeric obituaries occult occupations
 0.5 oneself onset onyx optimizing optimum organisational outfitters ovarian ovens overcast
-0.5 overstock ozone packard paddy paisley panthers paramount parity patents pathways payload
-0.5 peacock pendants percentile peripherals persuasion placements plagiarism plugins polymer popup
-0.5 preceded precedence preceding precursor predominantly preferable prestige prev prevalence
-0.5 princes prod proliferation proportions qualitative quilts rams rancho raptor reap rebates
-0.5 receptor reciprocal recorders redundancy refinancing refreshments refrigeration regal
-0.5 reinforced reinforcement relational reorganization repeal repealed repetition replication
-0.5 repository retains retrieval revisited rite sander sapiens scholastic scion screensaver
-0.5 scripting seconded sect selector semantic semiconductor serpent sham shrubs signage sire slider
-0.5 snapshots soils solitary specialised speciality spokesman stabilization stag standardization
-0.5 statistic stimulated subcommittee subsidiaries substantive substrate suede suffice superficial
-0.5 superstore surveyor swinger swingers synergy tack tackles tang tees tertiary textiles
-0.5 theoretically thesaurus thou thumbnails tidal timberland toaster toner torrent tract
-0.5 transmissions transplantation trekking tres tribune tycoon unanimously undefined uninstall
-0.5 uninsured univ unsigned untitled upwards vegetation verbatim villagers vineyards vitality
-0.5 volatility volts wacky wastewater watchdog webmaster weir wizards woes zeppelin zeta
+0.5 overstock ozone paddy paisley panthers paramount parity patents pathways payload peacock
+0.5 pendants percentile peripherals persuasion placements plagiarism plugins polymer popup preceded
+0.5 precedence preceding precursor predominantly preferable prestige prev prevalence princes prod
+0.5 proliferation proportions qualitative quilts rams rancho raptor reap rebates receptor
+0.5 reciprocal recorders redundancy refinancing refreshments refrigeration regal reinforced
+0.5 reinforcement relational reorganization repeal repealed repetition replication repository
+0.5 retains retrieval revisited rite sander sapiens scholastic scion screensaver scripting seconded
+0.5 sect selector semantic semiconductor serpent sham shrubs signage sire slider snapshots soils
+0.5 solitary specialised speciality spokesman stabilization stag standardization statistic
+0.5 stimulated subcommittee subsidiaries substantive substrate suede suffice superficial superstore
+0.5 surveyor swinger swingers synergy tack tackles tang tees tertiary textiles theoretically
+0.5 thesaurus thou thumbnails tidal timberland toaster toner torrent tract transmissions
+0.5 transplantation trekking tres tribune tycoon unanimously undefined uninstall uninsured univ
+0.5 unsigned untitled upwards vegetation verbatim villagers vineyards vitality volatility volts
+0.5 wacky wastewater watchdog webmaster weir wizards woes zeppelin zeta
 0.4 accountancy acoustics aesthetics airs airways alarming allowable amortization appraiser
-0.4 appropriation appropriations argus armada aromatherapy attn authoritative beavers bestsellers
-0.4 bidders biographical bono bouquets breadth briefings brightly brute canton captions carcinoma
+0.4 appropriation appropriations armada aromatherapy attn authoritative beavers bestsellers bidders
+0.4 biographical bono bouquets breadth briefings brightly brute canton captions carcinoma
 0.4 characterize coatings coll colts commencing configurations configuring consortium consumables
 0.4 coordinators coupling couture crate cultivation culturally deletion demise denotes dermatology
 0.4 diazepam dictate digestion diluted discriminate distorted duff earthly ecosystems eczema
@@ -2350,73 +2807,73 @@
 0.4 falcons familiarity favourable federally florists followup foregoing garages gasket gastric
 0.4 geisha gill grange grille guidebook handlers handouts hardback heightened homeschooling hoses
 0.4 illicit immaculate inaugural indexes infantry inhibition interdisciplinary interpersonal
-0.4 intestinal invitational juno kinetic laminated laurel leaflet lemma magistrate mailer maize
-0.4 malware manifold mediator memos menstrual mobilization nemesis noteworthy oblique observers
-0.4 opus organisers outerwear outputs overlapping payoff periodicals pewter phishing photographed
+0.4 intestinal invitational kinetic laminated laurel leaflet lemma magistrate mailer maize malware
+0.4 manifold mediator memos menstrual mobilization nemesis noteworthy oblique observers opus
+0.4 organisers outerwear outputs overlapping payoff periodicals pewter phishing photographed
 0.4 picturesque pilgrimage pinot plainly plastics pristine professions profiling prototypes
 0.4 ramblings raptors realtors redevelopment redirected regimes regulator relativity relocated
 0.4 renovations reprint residual residues resize reversible revolt royalties schoolgirl sclerosis
 0.4 septic sequential smartphones spandex spectral splinter springer starch stewardship subordinate
 0.4 substitutes suitability summarizes suns supp synchronized taxing terrestrial theatres thistle
 0.4 threaded translates traverse tyranny unmarried unnamed unsecured uphold variability verde wards
-0.4 washers whitewater woodworking workaround workstations wrongful yorker
+0.4 washers whitewater woodworking workaround workstations wrongful
 0.3 abode abolished abstracts academies accommodating accordion accrued acreage adjoining adjourned
 0.3 adjunct adversely advisable advises advisories aero aerobic aerosol affiliations aforementioned
-0.3 aftermarket airbus airing airmail alder alleviate allocations amer amiga amplified amplifiers
-0.3 amplitude anglia angular annotated annuity anomaly anterior appellant appellate appropriated
+0.3 aftermarket airing airmail alder alleviate allocations amer amiga amplified amplifiers
+0.3 amplitude angular annotated annuity anomaly anterior appellant appellate appropriated
 0.3 approximation archer architectures arenas arrears arroyo artisan assessor assuring attainment
-0.3 attributable audited auth axes babel backgammon bahama behaviours benefiting berg bikinis
-0.3 bindings biol biomass birding blazers bleak blends bloc bloodhound bona bonanza boolean booming
-0.3 booting borg bounded braided braille bray brewers broadcaster cabling camcorders canals candida
-0.3 canister capitalization carbohydrate carbohydrates chatroom chemically chimp choral cirque
-0.3 clans clashes cleanser cling clogs cloned cloths cocker cocos codeine coed coefficients
-0.3 columnists commando commentaries communicator complainant completeness complied computation
-0.3 computational compute computed conceal conduit confinement conformity congenital consequential
-0.3 constituency constituent constituted constructs consultancy contested contiguous contraception
-0.3 conversely converters coped copyrighted copyrights corgi correlated councilman countess
-0.3 countrywide crates craven crosswords cultivated customise cyan cyberspace decomposition
-0.3 deficient degrading deity denote depended dependencies deploying deprivation detrimental deus
-0.3 deviations diem diffs digger diligence diocese directorate disagreed discharges disclosures
-0.3 discontinue discretionary disruptive dissemination dist distinguishing divinity documenting
-0.3 dongle dorado dotted doves duly duplicates dwellings dyer dynamically eighteenth elapsed
-0.3 elemental eminent emphasizing enclosures encyclopaedia endowed endured engagements engraving
-0.3 enrich epoxy equine equivalents ergonomic evangelism exalted excessively excite executable
-0.3 expedited expeditions explorers exponential exporters exposition extracting factoring falsely
-0.3 fauna fife figurine filename firebird firewalls flammable focussed folic footer footing
-0.3 frameworks freq frisco frontal frontiers fumes fusing gage gauges geographically gimp giveaways
-0.3 glands glassware gopher guestbook gushing hairless hare harmonic harrow hatchback hath hearth
-0.3 heed heroine heron heterosexual hist histories hornet hornets ibis ideological illumination
-0.3 immersion immortality immunology implementations implication indexing indices ineligible
-0.3 inference inhibit inhibitor inhibitors inject injunction inks instrumentation internships
-0.3 intranet intrigue intuit invaders involuntary issuer italic jabber jaguars juniper jurors
-0.3 justices karat kindred lair laminate latency layup leafs lecturers lehman lest leveraging
-0.3 licensee lido lipid liquidation liquidity litres localities locality lodged logon longhorn
-0.3 lymph mandalay mandolin mandrake mans marketers masonry mater maven maximise measurable medley
-0.3 megapixel membranes merchandising merlot metadata methodologies mica mikes militant minimise
-0.3 minimized ministerial modelled moderated modulation monet monoxide moor moth multilingual
-0.3 multinational myriad nanotechnology nationalism nationalist natures networked newcomer nitro
-0.3 nozzle oceanfront octave ombudsman onward opaque ordinances organiser ottoman outraged overhaul
-0.3 oxidation pacing pancreatic paperbacks paragon paralegal parry parse parted pentium peptide
-0.3 pharmacists philanthropy phosphorus phys piazza picker pickups pings plat pleasantly plumper
-0.3 pollutants polytechnic poorer pore portage portrayed posterior preface preparatory presto
-0.3 preteen primal probabilities proc profitability programmable projectors propagation propulsion
-0.3 provost prudential psyche psychotherapy purifier pussycat quark questionnaires quicken radicals
-0.3 raged rapport rapture rayon realty recognises recurrence recurrent redistribute redistribution
-0.3 referees referencing refining reflux refs regimen relentless relish remarked remedial
-0.3 remediation renegade renter replicate reprinted reprints requisite resembles resonance
-0.3 responder responders retrospective retry reverted ripple rites rosario rottweiler rove
-0.3 safeguards saliva salmonella sampled sanction savanna scarcely scheduler schema scientifically
-0.3 scooters scopes scoping scrapping seam secondhand sectional segregation semiconductors
-0.3 sequencing serotonin seuss severance shareware shelving signifies sinclair sion skillet snort
-0.3 snowfall soluble spectra spires spirited spokesperson sprinkler stabilized stakeholder
-0.3 standalone statesman steamboat stencil stigma stoke stomp storey strands stringent struts
-0.3 substituting subtotal sumo surnames surveying swish syllable symmetric syndicated syndication
-0.3 synonym synonyms synth taper teak telecoms telescopes temptations tendencies theological
-0.3 thereto thinning thrills thunderbird timeshare tolerated tomcat tort totes toxicology trad
-0.3 transvestites truckers turmoil tuxedo tweaks ultraviolet unconstitutional undergraduates
-0.3 undressing unnatural unnecessarily unpublished uptake usability usefulness utilizes vale
-0.3 vantage vectors versatility vertex viability victorious viii viper vulnerabilities wand
-0.3 watershed webcams webcast weblog westerns widescreen widows withdrawing withhold worldly yeas
+0.3 attributable audited auth axes backgammon behaviours benefiting berg bikinis bindings biol
+0.3 biomass birding blazers bleak blends bloc bloodhound bona bonanza boolean booming booting borg
+0.3 bounded braided braille bray brewers broadcaster cabling camcorders canals candida canister
+0.3 capitalization carbohydrate carbohydrates chatroom chemically chimp choral cirque clans clashes
+0.3 cleanser cling clogs cloned cloths cocker cocos codeine coed coefficients columnists commando
+0.3 commentaries communicator complainant completeness complied computation computational compute
+0.3 computed conceal conduit confinement conformity congenital consequential constituency
+0.3 constituent constituted constructs consultancy contested contiguous contraception conversely
+0.3 converters coped copyrighted copyrights corgi correlated councilman countess countrywide crates
+0.3 craven crosswords cultivated customise cyan cyberspace decomposition deficient degrading deity
+0.3 denote depended dependencies deploying deprivation detrimental deus deviations diem diffs
+0.3 digger diligence diocese directorate disagreed discharges disclosures discontinue discretionary
+0.3 disruptive dissemination dist distinguishing divinity documenting dongle dorado dotted doves
+0.3 duly duplicates dwellings dyer dynamically eighteenth elapsed elemental eminent emphasizing
+0.3 enclosures encyclopaedia endowed endured engagements engraving enrich epoxy equine equivalents
+0.3 ergonomic evangelism exalted excessively excite executable expedited expeditions explorers
+0.3 exponential exporters exposition extracting factoring falsely fauna fife figurine filename
+0.3 firebird firewalls flammable focussed folic footer footing frameworks freq frontal frontiers
+0.3 fumes fusing gage gauges geographically gimp giveaways glands glassware gopher guestbook
+0.3 gushing hairless hare harmonic harrow hatchback hath hearth heed heroine heron heterosexual
+0.3 hist histories hornet hornets ibis ideological illumination immersion immortality immunology
+0.3 implementations implication indexing indices ineligible inference inhibit inhibitor inhibitors
+0.3 inject injunction inks instrumentation internships intranet intrigue intuit invaders
+0.3 involuntary issuer italic jabber jaguars juniper jurors justices karat kindred lair laminate
+0.3 latency layup leafs lecturers lest leveraging licensee lido lipid liquidation liquidity litres
+0.3 localities locality lodged logon longhorn lymph mandalay mandolin mandrake mans marketers
+0.3 masonry mater maven maximise measurable medley megapixel membranes merchandising merlot
+0.3 metadata methodologies mica mikes militant minimise minimized ministerial modelled moderated
+0.3 modulation monet monoxide moor moth multilingual multinational myriad nanotechnology
+0.3 nationalism nationalist natures networked newcomer nitro nozzle oceanfront octave ombudsman
+0.3 onward opaque ordinances organiser ottoman outraged overhaul oxidation pacing pancreatic
+0.3 paperbacks paragon paralegal parry parse parted peptide pharmacists philanthropy phosphorus
+0.3 phys piazza picker pickups pings plat pleasantly plumper pollutants polytechnic poorer pore
+0.3 portage portrayed posterior preface preparatory presto preteen primal probabilities proc
+0.3 profitability programmable projectors propagation propulsion provost prudential psyche
+0.3 psychotherapy purifier pussycat quark questionnaires quicken radicals raged rapport rapture
+0.3 rayon realty recognises recurrence recurrent redistribute redistribution referees referencing
+0.3 refining reflux refs regimen relentless relish remarked remedial remediation renegade renter
+0.3 replicate reprinted reprints requisite resembles resonance responder responders retrospective
+0.3 retry reverted ripple rites rottweiler rove safeguards saliva salmonella sampled sanction
+0.3 savanna scarcely scheduler schema scientifically scooters scopes scoping scrapping seam
+0.3 secondhand sectional segregation semiconductors sequencing serotonin severance shareware
+0.3 shelving signifies sion skillet snort snowfall soluble spectra spires spirited spokesperson
+0.3 sprinkler stabilized stakeholder standalone statesman steamboat stencil stigma stoke stomp
+0.3 storey strands stringent struts substituting subtotal sumo surnames surveying swish syllable
+0.3 symmetric syndicated syndication synonym synonyms synth taper teak telecoms telescopes
+0.3 temptations tendencies theological thereto thinning thrills thunderbird timeshare tolerated
+0.3 tomcat tort totes toxicology trad transvestites truckers turmoil tuxedo tweaks ultraviolet
+0.3 unconstitutional undergraduates undressing unnatural unnecessarily unpublished uptake usability
+0.3 usefulness utilizes vale vantage vectors versatility vertex viability victorious viii viper
+0.3 vulnerabilities wand watershed webcams webcast weblog westerns widescreen widows withdrawing
+0.3 withhold worldly yeas
 0.25 cereals endeavour hospitalization initialization initialize jewellers labourer modernisation
 0.25 moulded normalized polarization polarized stabilize synchronize
 0.2 abnormalities abstraction acclaim accolades accommodated achievable acknowledgements addendum
@@ -2425,306 +2882,278 @@
 0.2 astral auditory augmented authoring authorisation bakeries bard barometer barrow batt bayer
 0.2 behavioural beltway bibliographic biochemical bitterly blooded blot bootstrap bovine bribery
 0.2 buffers cannibal casing caste castor catalytic cate categorization cautiously centrally
-0.2 cessation chandra chants chars cheaply chevron chinook chronology classifications cleverly clio
-0.2 closeout clustering cognition collaborations commemorate commentators commissioning commune
-0.2 competencies compilations complicate comptroller condominiums confer consignment constants
-0.2 conveyed conveyor corr correctness cots counterfeit crawler creatine critiques crosse dachshund
-0.2 davy deceptive decidedly deformed delegated delinquent dependents deprecated despatch diabetics
-0.2 differentiated diligently dinnerware disabling discern disclaimers discriminatory dismal
-0.2 disrupted doubly draco dram duffy effected electronica elem elliptical embodiment emir emulator
-0.2 enchantment encoder enema energized energizer enrolling entropy epoch equities erectile erupted
-0.2 escalade excise exhibitors exhilarating externally extractor facilitates facsimile faction fang
-0.2 federated fibrosis flares flasher flatbed fleeing folio footnotes fore foreclosures forsaken
-0.2 foyer freelancers freeware freezers frivolous fungal galleria gaping garda gastrointestinal
+0.2 cessation chants chars cheaply chevron chinook chronology classifications cleverly closeout
+0.2 clustering cognition collaborations commemorate commentators commissioning commune competencies
+0.2 compilations complicate comptroller condominiums confer consignment constants conveyed conveyor
+0.2 corr correctness cots counterfeit crawler creatine critiques crosse dachshund deceptive
+0.2 decidedly deformed delegated delinquent dependents deprecated despatch diabetics differentiated
+0.2 diligently dinnerware disabling discern disclaimers discriminatory dismal disrupted doubly dram
+0.2 duffy effected electronica elem elliptical embodiment emir emulator enchantment encoder enema
+0.2 energized energizer enrolling entropy epoch equities erectile erupted escalade excise
+0.2 exhibitors exhilarating externally extractor facilitates facsimile faction fang federated
+0.2 fibrosis flares flasher flatbed fleeing folio footnotes fore foreclosures forsaken foyer
+0.2 freelancers freeware freezers frivolous fungal galleria gaping garda gastrointestinal
 0.2 generalization genomic gigabit gigabyte giro globalisation graft grammatical grenadines gusts
-0.2 halibut handsets harden hawking hays headquartered hectares helene hierarchical hobs
-0.2 horticulture hove huts hysteria imaginable impala impartial importer importers impotence
-0.2 inclination increment increments indemnity individualized informatics infringement inscription
-0.2 inst interferes intravenous invading inventories irreversible italics janitorial judgements
-0.2 judi kangaroos keepsake keno larvae latent lathe legitimacy leisurely lexicon liberalisation
-0.2 liberalism linger lint literate lobo localisation locus lodges longitudinal lubricant mainframe
-0.2 malice manicures mari martyrs mavericks meteorological meteorology metering methyl metz micron
-0.2 microscopy millionaires misfits moab mobilize modems modesty mogul motherboards moths mucus
-0.2 murderous nameless natl neighbouring nested nitrate nonlinear normalization novelist numbering
-0.2 nurseries obeyed obstetrics omen ophthalmology oppressed orally orchestral ordained ordination
-0.2 orthopaedics outset outspoken pacers paces palladium pamphlet pane parser partitions parton
-0.2 pave pelvic personalization perverse petitioner photon piling pious plata polymers polynomial
-0.2 popups portray potions pregnancies presumption privatization profoundly proxies pundit purified
-0.2 putative putt pyrex qualifier quorum radiance rata rearing receivable recherche reclamation
-0.2 recliner reconnaissance recourse rectal rector redistributed refinement reich relays
-0.2 remuneration repayments repercussions resell reseller restores retina rewriting roadster
-0.2 rodents rollin royce rulings rupture safaris scalable scat schematic screenings secretarial
-0.2 secretariat seeded separator serials sexton shan shipper shone shoppe shortcomings slander
-0.2 slough slump smoothing snippets sonar soothe sores sparse specificity speck spectroscopy
-0.2 spindle spotless stead stiffness stimuli storefront subtly subversion suffix surveyors sutra
-0.2 swatch systematically tact taxonomy teleconference telemarketing telephony textual thanh
-0.2 thereon throughput tightened topology torrents transcend transcribed transistor triad
-0.2 triggering tron tundra turnkey twig tyrant ultima unattended unclassified undergone unexplained
-0.2 unheard uniting universally unlocking unregistered unsatisfactory untouched upheld urology
-0.2 vanishing veterinarian virtuous visibly vulture wafer waivers wanderer warehousing watery
-0.2 wayward weaken webinars wetland wheeled wholesaler wholesalers withers witt workable zine zips
-0.2 zoology
+0.2 halibut handsets harden hawking hays headquartered hectares hierarchical hobs horticulture huts
+0.2 hysteria imaginable impala impartial importer importers impotence inclination increment
+0.2 increments indemnity individualized informatics infringement inscription inst interferes
+0.2 intravenous invading inventories irreversible italics janitorial judgements kangaroos keepsake
+0.2 keno larvae latent lathe legitimacy leisurely lexicon liberalisation liberalism linger lint
+0.2 literate lobo localisation locus lodges longitudinal lubricant mainframe malice manicures mari
+0.2 martyrs mavericks meteorological meteorology metering methyl metz micron microscopy
+0.2 millionaires misfits mobilize modems modesty mogul motherboards moths mucus murderous nameless
+0.2 natl neighbouring nested nitrate nonlinear normalization novelist numbering nurseries obeyed
+0.2 obstetrics omen ophthalmology oppressed orally orchestral ordained ordination orthopaedics
+0.2 outset outspoken pacers paces palladium pamphlet pane parser partitions pave pelvic
+0.2 personalization perverse petitioner photon piling pious plata polymers polynomial popups
+0.2 portray potions pregnancies presumption privatization profoundly proxies pundit purified
+0.2 putative putt qualifier quorum radiance rata rearing receivable recherche reclamation recliner
+0.2 reconnaissance recourse rectal rector redistributed refinement relays remuneration repayments
+0.2 repercussions resell reseller restores retina rewriting roadster rodents rollin rulings rupture
+0.2 safaris scalable scat schematic screenings secretarial secretariat seeded separator serials
+0.2 sexton shan shipper shone shoppe shortcomings slander slough slump smoothing snippets sonar
+0.2 soothe sores sparse specificity speck spectroscopy spindle spotless stead stiffness stimuli
+0.2 storefront subtly subversion suffix surveyors sutra swatch systematically tact taxonomy
+0.2 teleconference telemarketing telephony textual thereon throughput tightened topology torrents
+0.2 transcend transcribed transistor triad triggering tron tundra turnkey twig tyrant ultima
+0.2 unattended unclassified undergone unexplained unheard uniting universally unlocking
+0.2 unregistered unsatisfactory untouched upheld urology vanishing veterinarian virtuous visibly
+0.2 vulture wafer waivers wanderer warehousing watery wayward weaken webinars wetland wheeled
+0.2 wholesaler wholesalers withers witt workable zine zips zoology
 0.15 amphitheatre analysed ascension authorizes commercialisation fuelled gospels hiss homeopathic
 0.15 hyperlink labourers splendour stabilizer standardisation tween
 0.12 amortisation anaesthetic calibre catalogues favourably gynaecology harbours hybridization
 0.12 initialized italicized kilometre labelling mobilisation summarises synthesized synthesizer
 0.1 abnormally abusers acetaminophen acetate acidic activating acyclovir adaptations adaptors
-0.1 adequacy adhesives adjourn adrenal adversary adware aggie agitation alexei algebraic alienated
-0.1 allergen alleys alloys ambrosia amplification anabolic ancillary annals annotate annotations
-0.1 annoyances antioxidants anzac apathetic appendices applet applicability appointing
-0.1 appropriateness aquaculture archaic archiving argyle arterial articulation arty asker assad
-0.1 assam assassinated assent asserting assertions asserts assn assurances aster astounded
-0.1 astrophysics atrocities attaches aust autoimmune avast awarding ayes baccalaureate baits balboa
-0.1 banda bankruptcies bantam barbecues basal basilica basins bate batik bdrm bebop bela belles
-0.1 bellow benchmarking benito bering bess betta bewildered bezel bharat bihar billabong billet
-0.1 binaries binders biologist biometric bitmap boasted bodied bola bonne bonneville bookseller
-0.1 booksellers booms bouncers brash brawl breasted buccaneers budgetary budgeted bureaucratic burg
-0.1 burials busby buyout caching canker canonical capping cascading caseload catchment caterers
-0.1 caterpillars catheter causal centred centric chaired chamonix changeable chaperone chasm
-0.1 checkbox checksum chemists chiefly chokes chromium chromosomes chute cine cipro cleanest
+0.1 adequacy adhesives adjourn adrenal adversary adware agitation algebraic alienated allergen
+0.1 alleys alloys ambrosia amplification anabolic ancillary annals annotate annotations annoyances
+0.1 antioxidants apathetic appendices applet applicability appointing appropriateness aquaculture
+0.1 archaic archiving argyle arterial articulation arty asker assassinated assent asserting
+0.1 assertions asserts assn assurances aster astounded astrophysics atrocities attaches aust
+0.1 autoimmune avast awarding ayes baccalaureate baits banda bankruptcies bantam barbecues basal
+0.1 basilica basins bate batik bdrm bebop belles bellow benchmarking bess betta bewildered bezel
+0.1 billabong billet binaries binders biologist biometric bitmap boasted bodied bola bonne
+0.1 bookseller booksellers booms bouncers brash brawl breasted buccaneers budgetary budgeted
+0.1 bureaucratic burg burials buyout caching canker canonical capping cascading caseload catchment
+0.1 caterers caterpillars catheter causal centred centric chaired changeable chaperone chasm
+0.1 checkbox checksum chemists chiefly chokes chromium chromosomes chute cine cleanest
 0.1 clearinghouse clickable closeouts clothe clout clumps coax collectables comer commemorative
 0.1 commenter commonsense communicates compartments complacent composting compressors concede
 0.1 concentrates conducive conductivity coney confederation conferred confine conformance
 0.1 congregational congregations conquering consensual consented constructions consular consults
 0.1 contaminants contextual contrasting controllable convection convex copiers correlations
-0.1 correspondents cranium crappie creased credential crim crimp crippling cruces crux cultivate
-0.1 curricula curricular cyclic cynic cyril dacia daggers dario darkly deafness debacle decoding
-0.1 deduce deems deference defying deliciously delightfully deng denier denounced depict depicting
-0.1 depicts desc descriptor despised deteriorating devout dias dickey diffuse dimmer diode
-0.1 disapproved discography discus disgruntled disillusioned dismissing disorderly disputed
-0.1 disregarded dissolving distort divisional dominating dona doped doth doubtless drab drawback
-0.1 dressers drudge ducts duped dwindling eases eaves econ efficiencies effluent ejaculating
-0.1 elasticity electorate electrode elegantly emacs embarking embassies embers embryonic embryos
-0.1 emit employability emulation enactment encarta encode encompass encompassing encrypt endanger
-0.1 endocrine endocrinology endorsements endorses endpoint enforceable enforcer enoch entice
-0.1 environ envoy epsilon equipments equivalence eradicate ergonomics erupt esprit essen estranged
-0.1 estuary etna etta evaluates evaporation evidenced excelsior exch excl exclusivity exploiting
-0.1 extender facet facilitation factions faithless fallacy fantasia faro fastened fasteners fates
-0.1 feats federico fetishes fibres filmography finalists flak flattened flatware fledgling
-0.1 flickering fluorescence fluoride flutter fondling foolproof foreclosed foreseen foreword
-0.1 forfeiture forgo frag franchising frantically frauen frey friendliness fume furs garb garters
-0.1 gateways genealogical genet genomics gere germantown girdle glycol gnats gong gonzo goya
-0.1 grabber graf grasped grating gravitational grenville greys grids grizzlies grocer grotesque
-0.1 guerra gulch haas hails hairpin hakim hallucinations handbooks handhelds hanged harlequin hast
-0.1 hasten hatching haves hawthorn headboard heartily heiress heirs hereditary hereinafter hereof
-0.1 herewith heroism herr hindered homely homemaker homogeneous hopelessness horizontally hosiery
-0.1 householder housewares huddled hygienic hypotheses ibid identifiers illegitimate ills
-0.1 imaginations immorality impart impedance imperialism impersonal implicated imposes imposition
-0.1 impossibility impotent inactivity inadvertently incontinence incubation incubator indore
-0.1 inequalities infiltration infra inhibited init innocents innovate inorganic insertions insofar
-0.1 insolvency installers instantaneous insurgents intangible interchangeable interconnection
-0.1 interoperability interrupts intersections intimates intolerable invariant inventive inversion
-0.1 inverter invests involuntarily ionic iras irrespective issuance iteration itineraries jails
-0.1 jenifer jewell jumble justly kappa kiln kilograms kinase kinetics kino kinship knits kola krona
-0.1 krone landry lankan largo lats launchers laxative layman leaping lees legality legible leif
-0.1 leno liens limitless lire liturgy locomotive loews loin lombard lourdes lowly lubricants
-0.1 lubrication lucent lures lurk lycra macabre machining madras maia maintainer mallet manganese
-0.1 manger manifestation marlins materially matrices mauve maximal meddling megapixels mems
-0.1 mendocino mensa menstruation merle methamphetamine microbial migratory militants mils minibar
-0.1 mirrored mirza misused modal modding momentary morphology mortals mortuary motifs motocross
-0.1 mowers mull multilateral multiplier muses mustered nagpur narratives nautilus navigational nays
-0.1 necrosis negligible neonatal neoplasms nestor neuron newmarket newsgroups nickels nominating
-0.1 nosed noting notoriously nous nucleotide numbing obits objected obscurity obtains occupants
-0.1 oddball odeon ohms omer ooze opioid opposes optimisation optimizer opting orbits ordnance
-0.1 organics orig orly orthopaedic outlining outlying overcame overtake pagans pail paisa palate
-0.1 pall palsy pantie papyrus paraphrase parishes parsing participatory particulate pasha pastime
-0.1 pathogens pathological payer penal penned peptides peri peridot periodical perished
-0.1 perpendicular perplexed personas persuading pervasive phased philharmonic phish pictorial pima
-0.1 pkwy plating plenary pocono poise policymakers polyphonic pompous porous portability ported
-0.1 porting potency potentials powering prado prana predecessors predetermined predictor
-0.1 preposterous prickly primers priory proclamation procure proms pron proponents prot prov
-0.1 proverbial prune prunes psychosis punitive quadrant qualifiers quant quantify quotas rabid
-0.1 racially radon ragnarok rantings reactors readership recited recoil recombinant reconditioned
-0.1 recursive redeeming redesigned reflector reformation refrigerated refurbishment registries
-0.1 reinvent reliant reluctance remortgage renewals repeater reproductions republish reputed
-0.1 resellers resembled resists resp responsiveness retailing retardation retract revered
-0.1 revocation rheumatoid rhinestone rhyming risque riyal romances romp roomy rooter rump rusk saba
-0.1 sable sana scalar scorn screensavers secretion sediments segmentation selectively selenium
-0.1 semicolon senders sequoia serif sever shad shams shawls shiraz shortfall sift signalled
-0.1 signalling silenced silhouettes silica sill simplifying sind sine singleton sizzling skinning
-0.1 slashes sliver sloop smoothness smothered smuggler snags snipe softcover soldering solemnly
-0.1 solidly solvents sonora sora sosa sowing spake sparked speedily spherical spiel splashed
-0.1 splitter spontaneity spook spool spousal steed stent stethoscope stews stifling stochastic
-0.1 stockholders stoop straits strangeness strata streamlined stretchy stun stunningly stupendous
-0.1 subcontractor subcontractors subdivisions subdued subgroup subj substandard subsystem subunit
-0.1 sues sufferings sufi suisse sundry superfluous supplementation surah surety surrogate
-0.1 susceptibility suspenders swank swig synch synonymous tabled tableware tadpole talon tampering
-0.1 tangle taser tatum tawny taxa teasers technics temperate terminates terminating terminus
-0.1 testimonial tetra thematic theses thine thoracic thoughtfully thrashing threading tibia
-0.1 timeliness timestamp tombs tongs toning topography topples torches torts tragically translucent
-0.1 transnational travail treacherous trike tripods truss tubal tubular tulle tuners turbines
-0.1 turntables twill ultrasonic unaffected unarmed unauthorised unbreakable uncontrolled underwent
-0.1 underwriting undisturbed undue unfounded unicode unification uniformity unify unilateral
-0.1 uninterrupted uniqueness unis unknowingly unknowns unparalleled unravel unreasonably unruly
-0.1 unsettled unsettling unskilled unsuspecting unwise urns uterine veer velour verbose viewable
-0.1 vila vise vitae vowels vulva wail walleye wands waning waveform webby webcasts weblogs
-0.1 webmasters weighting whence whereof whitehall whither wicca wickedness wildflower wince
-0.1 windchill workmanship worsen xenon xiii yoke yon youngster yucca ziggy
+0.1 correspondents cranium crappie creased credential crim crimp crippling crux cultivate curricula
+0.1 curricular cyclic cynic daggers darkly deafness debacle decoding deduce deems deference defying
+0.1 deliciously delightfully deng denier denounced depict depicting depicts desc descriptor
+0.1 despised deteriorating devout dias dickey diffuse dimmer diode disapproved discography discus
+0.1 disgruntled disillusioned dismissing disorderly disputed disregarded dissolving distort
+0.1 divisional dominating dona doped doth doubtless drab drawback dressers drudge ducts duped
+0.1 dwindling eases eaves econ efficiencies effluent ejaculating elasticity electorate electrode
+0.1 elegantly embarking embassies embers embryonic embryos emit employability emulation enactment
+0.1 encode encompass encompassing encrypt endanger endocrine endocrinology endorsements endorses
+0.1 endpoint enforceable enforcer entice environ envoy epsilon equipments equivalence eradicate
+0.1 ergonomics erupt esprit essen estranged estuary evaluates evaporation evidenced excelsior exch
+0.1 excl exclusivity exploiting extender facet facilitation factions faithless fallacy fantasia
+0.1 faro fastened fasteners fates feats fetishes fibres filmography finalists flak flattened
+0.1 flatware fledgling flickering fluorescence fluoride flutter fondling foolproof foreclosed
+0.1 foreseen foreword forfeiture forgo frag franchising frantically frauen frey friendliness fume
+0.1 furs garb garters gateways genealogical genet genomics girdle glycol gnats gong gonzo grabber
+0.1 grasped grating gravitational greys grids grizzlies grocer grotesque guerra gulch hails hairpin
+0.1 hallucinations handbooks handhelds hanged harlequin hast hasten hatching haves hawthorn
+0.1 headboard heartily heiress heirs hereditary hereinafter hereof herewith heroism herr hindered
+0.1 homely homemaker homogeneous hopelessness horizontally hosiery householder housewares huddled
+0.1 hygienic hypotheses ibid identifiers illegitimate ills imaginations immorality impart impedance
+0.1 imperialism impersonal implicated imposes imposition impossibility impotent inactivity
+0.1 inadvertently incontinence incubation incubator inequalities infiltration infra inhibited init
+0.1 innocents innovate inorganic insertions insofar insolvency installers instantaneous insurgents
+0.1 intangible interchangeable interconnection interoperability interrupts intersections intimates
+0.1 intolerable invariant inventive inversion inverter invests involuntarily ionic irrespective
+0.1 issuance iteration itineraries jails jewell jumble justly kappa kiln kilograms kinase kinetics
+0.1 kino kinship knits kola krona krone largo lats launchers laxative layman leaping lees legality
+0.1 legible liens limitless lire liturgy locomotive loin lowly lubricants lubrication lucent lures
+0.1 lurk lycra macabre machining maintainer mallet manganese manger manifestation marlins
+0.1 materially matrices mauve maximal meddling megapixels mems mensa menstruation merle
+0.1 methamphetamine microbial migratory militants mils minibar mirrored misused modal modding
+0.1 momentary morphology mortals mortuary motifs motocross mowers mull multilateral multiplier
+0.1 muses mustered narratives nautilus navigational nays necrosis negligible neonatal neoplasms
+0.1 nestor neuron newsgroups nickels nominating nosed noting notoriously nous nucleotide numbing
+0.1 obits objected obscurity obtains occupants oddball ohms ooze opioid opposes optimisation
+0.1 optimizer opting orbits ordnance organics orig orly orthopaedic outlining outlying overcame
+0.1 overtake pagans pail paisa palate pall palsy pantie papyrus paraphrase parishes parsing
+0.1 participatory particulate pasha pastime pathogens pathological payer penal penned peptides peri
+0.1 peridot periodical perished perpendicular perplexed personas persuading pervasive phased
+0.1 philharmonic phish pictorial pkwy plating plenary poise policymakers polyphonic pompous porous
+0.1 portability ported porting potency potentials powering prana predecessors predetermined
+0.1 predictor preposterous prickly primers priory proclamation procure proms pron proponents prot
+0.1 prov proverbial prune prunes psychosis punitive quadrant qualifiers quant quantify quotas rabid
+0.1 racially radon rantings reactors readership recited recoil recombinant reconditioned recursive
+0.1 redeeming redesigned reflector reformation refrigerated refurbishment registries reinvent
+0.1 reliant reluctance remortgage renewals repeater reproductions republish reputed resellers
+0.1 resembled resists resp responsiveness retailing retardation retract revered revocation
+0.1 rheumatoid rhinestone rhyming risque riyal romances romp roomy rooter rump rusk saba sable sana
+0.1 scalar scorn screensavers secretion sediments segmentation selectively selenium semicolon
+0.1 senders sequoia serif sever shad shams shawls shiraz shortfall sift signalled signalling
+0.1 silenced silhouettes silica sill simplifying sind sine singleton sizzling skinning slashes
+0.1 sliver sloop smoothness smothered smuggler snags snipe softcover soldering solemnly solidly
+0.1 solvents sowing spake sparked speedily spherical spiel splashed splitter spontaneity spook
+0.1 spool spousal steed stent stethoscope stews stifling stochastic stockholders stoop straits
+0.1 strangeness strata streamlined stretchy stun stunningly stupendous subcontractor subcontractors
+0.1 subdivisions subdued subgroup subj substandard subsystem subunit sues sufferings sundry
+0.1 superfluous supplementation surah surety surrogate susceptibility suspenders swank swig synch
+0.1 synonymous tabled tableware tadpole talon tampering tangle taser tawny taxa teasers technics
+0.1 temperate terminates terminating terminus testimonial tetra thematic theses thine thoracic
+0.1 thoughtfully thrashing threading tibia timeliness timestamp tombs tongs toning topography
+0.1 topples torches torts tragically translucent transnational travail treacherous trike tripods
+0.1 truss tubal tubular tulle tuners turbines turntables twill ultrasonic unaffected unarmed
+0.1 unauthorised unbreakable uncontrolled underwent underwriting undisturbed undue unfounded
+0.1 unicode unification uniformity unify unilateral uninterrupted uniqueness unis unknowingly
+0.1 unknowns unparalleled unravel unreasonably unruly unsettled unsettling unskilled unsuspecting
+0.1 unwise urns uterine veer velour verbose viewable vila vise vitae vowels vulva wail walleye
+0.1 wands waning waveform webby webcasts weblogs webmasters weighting whence whereof whitehall
+0.1 whither wickedness wildflower wince windchill workmanship worsen xenon xiii yoke yon youngster
+0.1 yucca ziggy
 0.09 amortized emphasising
 0.08 ardour exited fiend initialisation polarisation sulphur
 0.07 categorisation generalisation mobilise personalisation tunnelling wilful
 0.06 channelled normalisation
-0.05 abbr abram abridged acadia accession accrual acme activator actuarial aden adjournment
-0.05 admiralty aegis aeronautics aesop affective agora ailing algonquin alight alleging altos
-0.05 ambulatory ammonium amon anatomical answerer antagonist antigens applique aquila arbitrator
-0.05 archivist arginine argon arian arista arno arran aryan assembler assimilation assisi
-0.05 asymmetric asynchronous atria auger aves avoir axial axiom ayala baal bala ballon bally banjos
-0.05 barm baruch bauhaus beano beng beni bennet biennial biometrics birthstone bloomsbury boas boaz
-0.05 bock bolo borden bork boron bott brads brio brothels bruin bund burch bureaus burgh burley
-0.05 bustle bylaw cabal cabriolet caches cadmium calibrated calla cana canto cantor capacitor
-0.05 capella capote captives carbide carbonate caries carotid casters catania cation cayuga celts
-0.05 centrum chaco cherubim chromatography chronograph chubb circuitry claimants clandestine clovis
-0.05 coaxial cochin coeds coexistence coherence cohesion cohesive cols compilers completions compo
+0.05 abbr abridged accession accrual acme activator actuarial adjournment admiralty aegis
+0.05 aeronautics affective agora ailing alight alleging altos ambulatory ammonium anatomical
+0.05 answerer antagonist antigens applique arbitrator archivist arginine argon assembler
+0.05 assimilation asymmetric asynchronous atria auger aves avoir axial axiom bala ballon bally
+0.05 banjos barm beano beng beni biennial biometrics birthstone boas bock bolo bork boron brads
+0.05 brio brothels bruin bund bureaus burgh burley bustle bylaw cabal cabriolet caches cadmium
+0.05 calibrated calla cana canto cantor capacitor capella captives carbide carbonate caries carotid
+0.05 casters cation centrum cherubim chromatography chronograph circuitry claimants clandestine
+0.05 coaxial coeds coexistence coherence cohesion cohesive cols compilers completions compo
 0.05 conciliation condensation condenser confluence confronts conjecture conn connexion conservancy
 0.05 consolidating consort constr consultative contends contrib convened coos corky corollary
-0.05 correlate cortland cosh cosponsors cotswold crackle crit croat cryptography crystalline
-0.05 curiosities curvature custodial dales dalhousie dato datum dauphin deformation deft
-0.05 delinquency dells denoted densities deregulation detectable diag diamante dict dilution
-0.05 disclaims disinfected disparities disparity disseminate dissenting dissertations distillation
-0.05 distortions divergence diversification donal donne dooley doubleday duality duma dunne dvrs
-0.05 dynamo dysplasia easement eastward electrodes emitted emmet endemic enhancer enlarging
-0.05 enumeration ephedrine eradication errol esau ester estimator ethyl eula evens exiles expend
-0.05 expended exponent expos extern extremities faceplate facilitators faerie fainter familial
-0.05 faraday fiduciary filer firth fisk flange flied flor follies forint formulae formulations
-0.05 fortuna fractal fragmentation franck frayed freer galen gallo gama gastroenterology gaya geld
-0.05 gena genus geophysical geophysics gila gilda gilead gimmicks glib golan golds golem greco grep
-0.05 gresham gros guan guar guaranty handspring harps havens helms heparin hereto hereunder
-0.05 heterogeneous hillel hillier holstein hone hopewell hopi hora hosta hulls hydraulics hydroxide
-0.05 idiom ikon iliad impairments inasmuch indemnify inert infrequent innumerable integrative
-0.05 interconnect interpretive investigates invocation invoking iterations jacquard jakes jeri
-0.05 junta juries jurisprudence kana kandy kano kenton kiwanis koruna kronos kuna kwacha kwanza
-0.05 kyat kyrgyz laird lancet lapp leach leger leith lessee lessor leto lett lexis libero licensees
-0.05 lingua linkages linton liszt lode loeb loewe logistic lopes lough lucca lumen lumiere lupin
-0.05 lysine maas mackintosh macroeconomic mads magnification manifestations marconi maris markedly
-0.05 markov marque masc mastodon maxis medial medici metaphysical metaphysics microscopes millard
-0.05 milt mise mitochondrial mitre modifier moll mong monochrome monophonic monopolies monotone
-0.05 mons moog moray morbidity moro mort mucosa multidisciplinary multifunction mylar myocardial
-0.05 myst naga nama nears nehru newsgroup nihon nilsson nitric nonce noncommercial norge nucleic
-0.05 numeracy oberlin objectivity oblong oceanography octet oddities odes ogle ontology oped optima
-0.05 oren orissa osman ousted outsole pabst palais palatine pali palliative palmerston paphos
-0.05 papillon paras pared pate payed pedagogy peering pella pennant pent pert petter philo pica
-0.05 pict pitts pituitary planar platelet platelets pleas polarity polygon polyurethane poplar
-0.05 posada postfix practicum prat praxis preamble preclude pred predicate predominant pref
-0.05 preferential prerelease presidio preventable principe priv privatisation procured profane
-0.05 prohibiting propositions protons provisioning pseudonym pugh pula pulsar pursues quadrangle
-0.05 quadratic quasar quin quot quotient rabble radiography raglan rater ratification rcpt recd
-0.05 receivables redirection redux reedy refereed referrer registrant regulates reinstatement
-0.05 reiterated repose repro resultant retinal rheumatic rial ricks riel rockingham roper
-0.05 rotational rote sabre saith salina salinity samos sask sate saxophonist scala scalability
-0.05 schumann schweiz scourge scrip seep segundo servo shang shearing shul sills simeon simplex
-0.05 sita slaughtering smalltalk soared sociological sola solano solarium solder solicitations
-0.05 solver somme sorghum sousa southland spacer spawning sperry spitz sputtering stang stipulated
-0.05 structuring subcategories subclass subsistence suitably sunburst superannuation surya sylvan
-0.05 synchronous synod sysadmin tabla tabular tacit taka tala tana tanto teat telnet tenn tern
-0.05 thane thar thence therapeutics therewith therm thrombosis thurber tigre timeshares toasters
-0.05 toile tooled topographic toppled tors tosca tracts transmitters transverse tribunals trough
-0.05 truncated tupelo typographical undated unregulated ural usenet utilisation validating veda
-0.05 velez venezia venn vertices vesta vigo viscosity volta wabash warez weimar wicklow wining
-0.05 winton woodrow woollen writ yong yugo zirconia zloty zola
+0.05 correlate cosh cosponsors crackle crit cryptography crystalline curiosities curvature
+0.05 custodial dales dato datum dauphin deformation deft delinquency dells denoted densities
+0.05 deregulation detectable diag diamante dict dilution disclaims disinfected disparities
+0.05 disparity disseminate dissenting dissertations distillation distortions divergence
+0.05 diversification donal doubleday duality dvrs dynamo dysplasia easement eastward electrodes
+0.05 emitted endemic enhancer enlarging enumeration ephedrine eradication errol ester estimator
+0.05 ethyl eula evens exiles expend expended exponent expos extern extremities faceplate
+0.05 facilitators faerie fainter familial fiduciary filer firth flange flied flor follies forint
+0.05 formulae formulations fortuna fractal fragmentation frayed freer galen gallo gastroenterology
+0.05 gaya geld genus geophysical geophysics gimmicks glib golds golem greco grep gros guan guar
+0.05 guaranty handspring harps havens helms heparin hereto hereunder heterogeneous hillier hone
+0.05 hora hosta hulls hydraulics hydroxide idiom ikon impairments inasmuch indemnify inert
+0.05 infrequent innumerable integrative interconnect interpretive investigates invocation invoking
+0.05 iterations jacquard jakes junta juries jurisprudence kana kano koruna kuna kwacha kwanza kyat
+0.05 laird lancet leach leger lessee lessor lett lexis libero licensees lingua linkages lode
+0.05 logistic lopes lough lumen lumiere lupin lysine mackintosh macroeconomic mads magnification
+0.05 manifestations maris markedly marque masc mastodon maxis medial metaphysical metaphysics
+0.05 microscopes milt mise mitochondrial mitre modifier moll mong monochrome monophonic monopolies
+0.05 monotone mons moray morbidity moro mort mucosa multidisciplinary multifunction mylar
+0.05 myocardial myst naga nama nears newsgroup nitric nonce noncommercial norge nucleic numeracy
+0.05 objectivity oblong oceanography octet oddities odes ogle ontology oped optima oren ousted
+0.05 outsole palais palatine palliative papillon paras pared pate payed pedagogy peering pennant
+0.05 pent pert petter philo pica pict pituitary planar platelet platelets pleas polarity polygon
+0.05 polyurethane poplar posada postfix practicum prat praxis preamble preclude pred predicate
+0.05 predominant pref preferential prerelease presidio preventable principe priv privatisation
+0.05 procured profane prohibiting propositions protons provisioning pseudonym pula pulsar pursues
+0.05 quadrangle quadratic quasar quin quot quotient rabble radiography raglan rater ratification
+0.05 rcpt recd receivables redirection redux reedy refereed referrer registrant regulates
+0.05 reinstatement reiterated repose repro resultant retinal rheumatic rial ricks riel roper
+0.05 rotational rote sabre saith salinity sask sate saxophonist scalability scourge scrip seep
+0.05 segundo servo shearing shul sills simplex slaughtering smalltalk soared sociological sola
+0.05 solarium solder solicitations solver sorghum southland spacer spawning spitz sputtering stang
+0.05 stipulated structuring subcategories subclass subsistence suitably sunburst superannuation
+0.05 sylvan synchronous synod sysadmin tabla tabular tacit taka tala tana tanto teat telnet tenn
+0.05 tern thane thar thence therapeutics therewith therm thrombosis tigre timeshares toasters toile
+0.05 tooled topographic toppled tors tracts transmitters transverse tribunals trough truncated
+0.05 typographical undated unregulated utilisation validating veda vertices viscosity warez wining
+0.05 woollen writ zirconia zloty
 0.04 fervour hybridisation initialised panelled spectre synthesised
-0.03 abatement accel adenosine adjudication aggregated aggregates alford allocating alumina alva
-0.03 amenity amortised anaerobic anil annuities anode aortic aqueous aquifer assays asti atty
-0.03 audiovisual aught auspices auteur avion ayers azimuth basie baskerville baud bearers berk
-0.03 berks berta binocular biosynthesis birr blackfoot blocs borer braga brig bute byers byline
-0.03 canna capacitors capillary cased catawba cavan cham chancery chanson citrate climatic coenzyme
-0.03 coffey colloquium colo compendium competitively conc concordance concurrence configurable
-0.03 conforms consequent consumable conte cronin crump cylindrical cysteine deane debugger
-0.03 defibrillators delano dene derivation designations dewar diam dian diocesan disarmament
-0.03 disbursement disclaim disintegration disproportionately distributes domaine dorsal drams durst
-0.03 eared effecting egress ehrlich elbe eldon eloy emergent empirically endpoints ephemera equiv
-0.03 experiential faery fatah fermi fiends firs florin freephone galena gats geologic geothermal
-0.03 glace glut gnus gris grundy haney haworth herbicide hinds homepages hydrocarbons implicitly
-0.03 importation indus inferred inhibits integers integrator interplay invertebrates isotope jour
-0.03 jurisdictional karol kiva krebs lagrange lazar leary leda lehmann lela lewes loam locum loos
-0.03 loris lumens mages mammalian manitou mapper marche marvelled masai melba mendelssohn merrimack
-0.03 metastases mich microelectronics microprocessor modalities monoclonal moulin multichannel
-0.03 multilevel musharraf nether neva noes nomenclature normative nuclei oates observable olav
-0.03 optimiser orch originator ostensibly parametric partitioning passe pasteur pathogenic pinochet
-0.03 piso plurality pols polyethylene polypropylene postdoctoral predefined prefect prion
-0.03 prototyping provident pubic purifiers pylori quai radiological reasonableness rect reeve
-0.03 reinsurance relist renown repeatable resistor rices rime ripon sabin scant scape sceptre
-0.03 seacoast secreted seeping singe siva slashdot snook sojourner sowed spiro sputum steen
-0.03 stimulates subtracting sufficiency summa superfund superseded tajik tatar telex tenge testis
-0.03 thermodynamics thule transceiver trier tula undertakings unitary varna vars vedic vela
-0.03 ventricular verso vina vries wayland xhosa xvii zines
+0.03 abatement accel adenosine adjudication aggregated aggregates allocating alumina amenity
+0.03 amortised anaerobic annuities anode aortic aqueous aquifer assays atty audiovisual aught
+0.03 auspices auteur avion ayers azimuth baud bearers berk berks binocular biosynthesis birr blocs
+0.03 borer brig byers byline canna capacitors capillary cased cham chancery chanson citrate
+0.03 climatic coenzyme coffey colloquium colo compendium competitively conc concordance concurrence
+0.03 configurable conforms consequent consumable cylindrical cysteine debugger defibrillators dene
+0.03 derivation designations dewar diam dian diocesan disarmament disbursement disclaim
+0.03 disintegration disproportionately distributes domaine dorsal drams eared effecting egress
+0.03 emergent empirically endpoints ephemera equiv experiential faery fiends firs florin freephone
+0.03 galena gats geologic geothermal glace glut gnus gris herbicide hinds homepages hydrocarbons
+0.03 implicitly importation inferred inhibits integers integrator interplay invertebrates isotope
+0.03 jour jurisdictional kiva loam locum loos loris lumens mages mammalian mapper marche marvelled
+0.03 metastases mich microelectronics microprocessor modalities monoclonal multichannel multilevel
+0.03 nether neva noes nomenclature normative nuclei oates observable optimiser orch originator
+0.03 ostensibly parametric partitioning passe pathogenic piso plurality pols polyethylene
+0.03 polypropylene postdoctoral predefined prefect prion prototyping provident pubic purifiers
+0.03 pylori quai radiological reasonableness rect reinsurance relist renown repeatable resistor
+0.03 rices rime ripon scant scape sceptre seacoast secreted seeping singe siva snook sojourner
+0.03 sowed sputum steen stimulates subtracting sufficiency summa superfund superseded telex tenge
+0.03 testis thermodynamics transceiver trier undertakings unitary vars vela ventricular verso vina
+0.03 xvii zines
 0.025 lustre
-0.02 accretion acetic acetyl actuator adar adenocarcinoma agnew agni agonist ahmadinejad akan alai
-0.02 alanine alcoa aleph alger aliasing allee allocates allyn amine amis amoco amyloid anas anat
-0.02 angell angiotensin anim anima anion antagonists anthologies antimicrobial apia apoptosis appel
-0.02 appended appoints aral aram ards argonne ariz arlen articular asps assignee atrial aureus aver
-0.02 ayer baas bacillus banc bast bayes bayesian bede bibb biel biota blurbs bodoni boll boson
-0.02 boyne breda builtin buss calif calumet candlewood capra carman categorical cathode catt caus
-0.02 cedi certifying cess chine chis chromosomal clod clos cluj cmdr cobol codon commensurate
-0.02 computations comte conditionally conformation cong congresses conj consol consortia
-0.02 contaminant convertor cooed corer corpora corrugated cortical coss cotta croce crts cultivar
-0.02 cygnus daman datatype deign denys descriptors determinant determinants deterministic
-0.02 diffraction dipole disjoint doit donee donn dore droit drosophila duce duro earp eben echt
-0.02 edda educ elam elev elis eliz elliptic emusic endogenous engr enos enrollees enumerated
-0.02 epithelial epos erma errata espoo ethylene euclidean excitation exon extensible fahd fils
-0.02 fining finis fino fleer fora foucault frei furn gaius garamond gard gazetteer genera genomes
-0.02 genotype geog gite glossaries glutamate glutathione glycerol goff golgi gorey gosse gower
-0.02 grammars grantee gree guestrooms gwent haber haig hales hansard harte harts heep hepatic herat
-0.02 herm herne heuristic hilbert hing hondo horney hough hydrocarbon hydrochloride hydrology
-0.02 hydroxy hyperplasia hypertext iago iasi ibsen ilia illus imputation infarction infrastructures
-0.02 initiator inositol instr interferon intergovernmental interpolation intracellular ionia isolde
-0.02 ital izod jerez jesu jewry jota judaica kain karo karoo karst kean keck keogh kier kina kine
-0.02 kish koizumi koto langue lassen lecce lenoir leucine leven lexical lieut lingual lipids litho
-0.02 llano locales lomax loup lucan lugo lune macc maintainers majordomo mallee mappings materiel
-0.02 mattes meas mecklenburg meir merchantability metastatic mete metis mfrs microfiche microfilm
-0.02 microorganisms mien minn minot minuet modulo modulus mortgagee moseley mots moulton msgr nagy
-0.02 nairn nance navarre nebo neuronal nodal nolo nome nonzero occam oder odom okla olin opcode
-0.02 ophthalmic oran orang orin orth orthogonal oscillator oulu overclocking oxides paar pard
-0.02 pathname paton patten pekin pera perceptual pere perforce permeability petitioners phenotype
-0.02 piet pinion plats plenum plying pola polis polymerase pons porte postoperative praia
-0.02 promulgated prophylaxis psychosocial publ quanta quantified ques quint quod rabi raff ragga
-0.02 rapporteur reactivity reagents reals recombination recursion redd relisted rencontre reorg
-0.02 repositories reproducible republication resonant reva rigel riparian rive robustness roca roes
-0.02 roget rubinstein ruhr saar sadr sager salk sandburg sauk scop sectoral sedge seel selectable
-0.02 sens septuagint sett shew sima sinh socioeconomic solders sops sower soyuz spode stine
+0.02 accretion acetic acetyl actuator adenocarcinoma agonist akan alai alanine aleph alger aliasing
+0.02 allee allocates amine amis amyloid anas anat angiotensin anim anima anion antagonists
+0.02 anthologies antimicrobial apoptosis appended appoints ards ariz articular asps assignee atrial
+0.02 aureus aver ayer baas bacillus banc bast bayes bayesian biota blurbs boll boson builtin buss
+0.02 calif categorical cathode caus cedi certifying cess chine chis chromosomal clod clos cmdr
+0.02 cobol codon commensurate computations conditionally conformation cong congresses conj consol
+0.02 consortia contaminant convertor cooed corer corpora corrugated cortical coss cotta croce crts
+0.02 cultivar datatype deign denys descriptors determinant determinants deterministic diffraction
+0.02 dipole disjoint doit donee donn dore droit drosophila duce duro earp eben echt educ elev elis
+0.02 eliz elliptic emusic endogenous engr enos enrollees enumerated epithelial epos erma errata
+0.02 ethylene excitation exon extensible fils fining finis fino fleer fora frei furn gard gazetteer
+0.02 genera genomes genotype geog gite glossaries glutamate glutathione glycerol gorey grammars
+0.02 grantee gree guestrooms haber hales harts heep hepatic herm heuristic hing horney hydrocarbon
+0.02 hydrochloride hydrology hydroxy hyperplasia hypertext ilia illus imputation infarction
+0.02 infrastructures initiator inositol instr interferon intergovernmental interpolation
+0.02 intracellular ital izod jota karo karst kier kina kine kish koto langue lassen leucine lexical
+0.02 lieut lingual lipids litho llano locales loup lune macc maintainers majordomo mallee mappings
+0.02 materiel mattes meas merchantability metastatic mete metis mfrs microfiche microfilm
+0.02 microorganisms mien minn minuet modulo modulus mortgagee mots msgr nagy nance neuronal nodal
+0.02 nolo nonzero oder okla opcode ophthalmic orang orth orthogonal oscillator oulu overclocking
+0.02 oxides paar pard pathname patten pera perceptual pere perforce permeability petitioners
+0.02 phenotype pinion plats plenum plying polis polymerase pons porte postoperative promulgated
+0.02 prophylaxis psychosocial publ quanta quantified ques quint quod rabi raff ragga rapporteur
+0.02 reactivity reagents reals recombination recursion relisted rencontre reorg repositories
+0.02 reproducible republication resonant riparian rive robustness roes ruhr sager scop sectoral
+0.02 sedge seel selectable sens sett shew sima sinh socioeconomic solders sops sower stine
 0.02 streptococcus subcategory subchapter submitter subparagraph subroutine subsets subspace
-0.02 substrates sucre sulla suppl surg synopses syst tabor tach tarball tars tass tecumseh telemark
-0.02 telemetry terr testa therefrom thins titre tole tomography tonneau torr torus transgenic treas
-0.02 trivium troughs truk tull tyrosine umbra unframed upsilon uris utes valera vara velocities
-0.02 vena venous vide viol virology voltages waal waked wald wale waned waring ween whig whit wile
-0.02 wisc wold wycliffe xemacs xref xviii xxii xxiii xxiv xxix xxvi xxvii xxviii xxxi xxxii xxxiii
-0.02 xxxiv xxxv yazoo zonal zorn zuni
+0.02 substrates suppl surg synopses syst tabor tach tarball tars tass telemark telemetry terr testa
+0.02 therefrom thins titre tole tomography tonneau torr torus transgenic treas trivium troughs truk
+0.02 tull tyrosine umbra unframed upsilon uris utes vara velocities vena venous vide viol virology
+0.02 voltages waked wale waned waring ween whig whit wile wisc wold xemacs xref xviii xxii xxiii
+0.02 xxiv xxix xxvi xxvii xxviii xxxi xxxii xxxiii xxxiv xxxv zonal
 0.01 acis acyl adas adige adrenergic affine agee agios agric alar algal algebras alkyl allele
 0.01 alleles amide ammon anisotropy anta anther aphis appellee arad aryl asch aspell astr
-0.01 asymptotic aten attenuation aude auer axons bacteriol balt bibl bibliographies bice bight blok
-0.01 bole bort braz buhl buna butyl caius caner capacitance ceil cerf certiorari chromatin chron
-0.01 chur coff colophon combinatorial conto contr corse covariance cryptographic cryst cultivars
-0.01 cytochrome cytokines cytology cytoplasm cytoplasmic decl dehydrogenase destructor deut
-0.01 dielectric dimer dione distal distr dobra dobro dort douay dree dyfed dynamical earing ecol
-0.01 edom eide eidos eigenvalue electrochemical electrophoresis electrostatic encapsulation
-0.01 endothelial engin enzymology epidemiological esse estuarine eure evaluative examen exons
-0.01 extracellular fath faure fere fiche fides flite fluor frith gens geol geom gers gesellschaft
-0.01 gest gigli gish gluon glycoprotein goudy grote groupware guin haar hame hance havre herbarium
-0.01 heterogeneity histogram histology histone hoke homology hond hooping hort hrvatska huss hwan
-0.01 hydrologic imago immunodeficiency immunoglobulin incr indic inhibitory insp interleukin
-0.01 internationale interoperable inti intr inured ioctl irradiation iterative iterator jacobi jame
-0.01 jere jornada kame knuth kroon kultur kylix larne laski lated lave leal leas lect lehr lems
-0.01 leva liber lief ligand linotype lipoprotein litas lith livre loci loll lond loots loti
-0.01 lymphocyte lymphocytes lysis macrophages manuf maroc maun mencken meson methionine
-0.01 methodological metrology minuets mize monograph morphological motte multivariate muon murine
-0.01 mutagenesis mycobacterium neth neutrino nexis objet oblast obstet octal offeror oise
-0.01 oligonucleotide omagh oncogene operand opes ordo orff overfull oxidase oyez paly pathogenesis
-0.01 pathol penna phage pharos phon phosphatase phosphorylation phot photometry pice pion planed
-0.01 plasmid polymeric polymorphism polynomials polypeptide pone posen prats precursors pries prinz
-0.01 probabilistic programmatic protease proximal psia ptah puissant puls quantization radix rall
-0.01 raster rath reagent rede reductase referrers regex regexp regrading regt remortgages renin
-0.01 rept rete rfcs rheims ribosomal robt ronde rood roup rues sain sarto sates sava sere serine
-0.01 serous sics situs sone spectrometer spectrometry speer sprit stane stela ster stree stull stye
-0.01 styli subclasses subsystems subtype subunits suellen sunda sunn supt surv synaptic synchrotron
-0.01 syntactic sysop tain tanh taxon taxonomic tensor thesauri thew threonine thun tical tittle
-0.01 tolar topological transcriptional transducer transduction transferase transl transp trine trow
-0.01 tsars tuple tuples udall udine umber uninitialized vasa vatu vertu vidar wast waveguide
-0.01 wavelet weer wees welty wert whsle wite wroth xterm xxxix yacc zool
-0.005 abbe adit baath ceram coked dorp eduction hest holing lias longe menton metes meting moke
-0.005 mses phots pizz planing promisee radom resh rets retuning roue sene siting solider suer sumer
-0.005 tavel tuns wises
-0.004 ailed brigs rued siple
-0.003 alow aril billon carse chare chian dded delver gaols heathy hods imit issus lection manged
-0.003 paining pones romanic soke steeve stroy targe wens wiling
+0.01 asymptotic attenuation aude axons bacteriol balt bibl bibliographies bice bight blok bole bort
+0.01 braz buhl buna butyl caner capacitance ceil cerf certiorari chromatin chron chur coff colophon
+0.01 combinatorial conto contr corse covariance cryptographic cryst cultivars cytochrome cytokines
+0.01 cytology cytoplasm cytoplasmic decl dehydrogenase destructor deut dielectric dimer distal
+0.01 distr dobra dobro dort douay dree dynamical earing ecol edom eide eidos eigenvalue
+0.01 electrochemical electrophoresis electrostatic encapsulation endothelial engin enzymology
+0.01 epidemiological esse estuarine eure evaluative examen exons extracellular fath fere fiche
+0.01 fides flite fluor gens geol geom gers gesellschaft gest gluon glycoprotein grote groupware
+0.01 guin haar hame hance herbarium heterogeneity histogram histology histone hoke homology hond
+0.01 hooping hort huss hydrologic imago immunodeficiency immunoglobulin incr inhibitory insp
+0.01 interleukin internationale interoperable inti intr inured ioctl irradiation iterative iterator
+0.01 jame jornada kame kroon kultur kylix lated lave leal leas lect lehr lems leva liber lief
+0.01 ligand linotype lipoprotein litas lith livre loci loll lond loots loti lymphocyte lymphocytes
+0.01 lysis macrophages manuf maun meson methionine methodological metrology minuets mize monograph
+0.01 morphological motte multivariate muon murine mutagenesis mycobacterium neth neutrino nexis
+0.01 objet oblast obstet octal offeror oise oligonucleotide oncogene operand opes ordo overfull
+0.01 oxidase oyez paly pathogenesis pathol penna phage phon phosphatase phosphorylation phot
+0.01 photometry pice pion planed plasmid polymeric polymorphism polynomials polypeptide pone posen
+0.01 prats precursors pries prinz probabilistic programmatic protease proximal psia puissant puls
+0.01 quantization radix rall raster rath reagent rede reductase referrers regex regexp regrading
+0.01 regt remortgages renin rept rete rfcs ribosomal robt ronde rood roup rues sain sates sava sere
+0.01 serine serous sics situs sone spectrometer spectrometry sprit stane stela ster stree stye
+0.01 styli subclasses subsystems subtype subunits sunn supt surv synaptic synchrotron syntactic
+0.01 sysop tain tanh taxon taxonomic tensor thesauri thew threonine tical tittle tolar topological
+0.01 transcriptional transducer transduction transferase transl transp trine trow tsars tuple
+0.01 tuples umber uninitialized vasa vatu vertu wast waveguide wavelet weer wees welty wert whsle
+0.01 wite wroth xterm xxxix yacc zool
+0.005 abbe adit baath ceram coked dorp eduction hest holing lias longe metes meting moke mses phots
+0.005 pizz planing promisee resh rets retuning roue sene siting solider suer sumer tavel tuns wises
+0.004 ailed brigs rued
+0.003 alow aril billon carse chare dded delver gaols heathy hods imit issus lection manged paining
+0.003 pones soke steeve stroy targe wens wiling
 0.002 actin chagres dding deil escribe fris froward grandam lades levator miliary paries phons
 0.002 regnant sightly stael troat
 

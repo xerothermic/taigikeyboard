@@ -383,7 +383,7 @@ dense - full squish
 deviant - since
 discount - cigarettes
 docs - tech
-dot - cygnus org
+dot - Cygnus org
 each - I
 eBay - official
 echo - configure

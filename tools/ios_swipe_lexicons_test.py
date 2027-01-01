@@ -33,6 +33,7 @@ CAPITAL_SECTIONS = (
     "Companies, products, works and clubs",
     "Planets, stars and myths",
     "Given names and surnames",
+    "Rarer names",
     "I, titles, abbreviations and initials",
 )
 
@@ -68,8 +69,8 @@ class WordTests(unittest.TestCase):
             self.assertEqual(lexicons.swipe_path(text), path)
 
     def test_rated_words_take_their_rate_and_the_others_their_source_count(self) -> None:
-        source = {"monday": 9_000_000, "the": 50, "zig": 1_000, "zag": 1_000}
-        sections = {"Days": {"Monday": 2}, "Words": {"the": 30_000, "ok": 0.5}}
+        source = {"monday": 9_000_000, "the": 50, "zig": 1_000, "zag": 1_000, "ohioan": 900}
+        sections = {"Names": {"Monday": 2, "Ohioan": None}, "Words": {"the": 30_000, "ok": 0.5}}
         self.assertEqual(
             lexicons.english_words(source, sections, {}),
             [
@@ -78,8 +79,12 @@ class WordTests(unittest.TestCase):
                 ("ok", 150_000),
                 ("zag", 300),
                 ("zig", 300),
+                ("Ohioan", 270),
             ],
         )
+        # Only a word of the source can have the source's count.
+        with self.assertRaisesRegex(KeyError, "utahn"):
+            lexicons.english_words(source, {"Names": {"Utahn": None}}, {})
 
     def test_the_american_spelling_of_a_word_comes_first(self) -> None:
         source = {"analyser": 2_000_000, "colour": 1_000, "color": 1_000, "grey": 10, "gray": 900}
@@ -115,9 +120,10 @@ class WordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "vocabulary.txt"
             with mock.patch.object(lexicons, "VOCABULARY", path):
-                path.write_text("# note\n\n## Names\n20 Ann\n0.5 Bo\n\n## Words\n900 will\n")
+                path.write_text("# note\n\n## Names\n20 Ann\n0.5 Bo\n= Cy\n\n## Words\n900 will\n")
                 self.assertEqual(
-                    lexicons.vocabulary(), {"Names": {"Ann": 20, "Bo": 0.5}, "Words": {"will": 900}}
+                    lexicons.vocabulary(),
+                    {"Names": {"Ann": 20, "Bo": 0.5, "Cy": None}, "Words": {"will": 900}},
                 )
                 path.write_text("## Names\n20 Ann Will\n\n## Words\n900 will\n")
                 with self.assertRaisesRegex(ValueError, "'will' twice"):
@@ -371,7 +377,8 @@ class RepositoryListTests(unittest.TestCase):
         self.assertEqual(capitalized - justified, set())
         names = (
             "I Monday January English Taiwanese Taipei Hokkien London John iPhone YouTube "
-            "Mon Tue Tues Weds Thu Thur Thurs Fri Las Los Barack"
+            "Mon Tue Tues Weds Thu Thur Thurs Fri Las Los Barack Austrians Hungarians Cossacks "
+            "Methodist Martian Leningrad Yangtze Weimar Assad Debian URLs"
         )
         self.assertEqual(set(names.split()) - capitalized, set())
 
@@ -391,7 +398,7 @@ class RepositoryListTests(unittest.TestCase):
             "good>god see>set think>thing for>four you>tou God's>goods goods>gods Mike's>mikes "
             "nature's>natures bachelor's>bachelors cuter>cutter smoother>smother eerie>Erie "
             "MIT>mitt brass>bras scraping>scrapping fillings>filings enroll>enrol "
-            "retires>retirees rly>rlly com>comm slop>sloop Hillary>Hilary Greenville>grenville "
+            "retires>retirees rly>rlly com>comm slop>sloop Hillary>Hilary Greenville>Grenville "
             "Kwanzaa>kwanza rapping>raping"
         )
         for pair in pairs.split():
