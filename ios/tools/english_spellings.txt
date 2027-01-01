@@ -2,8 +2,8 @@
 # Read by ios/tools/build_swipe_lexicons.py, which puts the American spelling first: a swipe or a
 # tap between two keys means it, and it is the one offered. The British one stays a word, so that
 # it is not corrected when it is typed.
-# Not here: spellings that Americans use as well (`theater` and `theatre` mean the same, `disc` and
-# `disk` do not), and words that are another word in American English (`tonne`, `cheque`).
+# Not here: spellings that Americans write as well (`aesthetic`, `omelette`), and words that are not
+# the same word over there (`disc`, `tonne`, `cheque`, `mum`).
 abridgment:abridgement accessorize:accessorise accessorizing:accessorising
 acclimatization:acclimatisation acclimatize:acclimatise acclimatized:acclimatised
 acknowledgment:acknowledgement acknowledgments:acknowledgements actualization:actualisation
