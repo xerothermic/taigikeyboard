@@ -105,9 +105,10 @@ jobs:
           set -euo pipefail
           device="$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')"
           echo "Simulator: $device"
-          rm -rf "$RUNNER_TEMP/tests.xcresult"
+          rm -rf "$RUNNER_TEMP/tests.xcresult" "$RUNNER_TEMP/pictures"
+          mkdir "$RUNNER_TEMP/pictures"
           set +e
-          bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
+          TEST_RUNNER_PICTURES_DIR="$RUNNER_TEMP/pictures" bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
             -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
             -IDEBuildingContinueBuildingAfterErrors=YES > "$RUNNER_TEMP/xctest.log" 2>&1
           status=$?
@@ -127,3 +128,15 @@ jobs:
             tail -60 "$RUNNER_TEMP/xctest.log"
           fi
           exit "$status"
+
+      # What the tests drew (`ErgonomicKeyboardOnScreenTests`), for the container this branch is written in,
+      # which has no iOS.
+      - name: Pictures
+        if: always()
+        run: |
+          for picture in "$RUNNER_TEMP"/pictures/*.png; do
+            [ -f "$picture" ] || continue
+            echo "--- picture $(basename "$picture")"
+            base64 -b 1000 -i "$picture"
+          done
+          echo "--- pictures end"
