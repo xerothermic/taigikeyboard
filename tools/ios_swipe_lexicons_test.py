@@ -370,7 +370,8 @@ class RepositoryListTests(unittest.TestCase):
     def test_everyday_words_are_not_left_out_or_at_the_count_of_the_web(self) -> None:
         new = (
             "onwards ish cyber grande dev okok byebye nonbinary stepmum doula starship congee acai "
-            "KTV GPT NHS HD OG UFO UV SPF Brexit Steph Izzy Geoff Aidan Conor Zac Liv Wes Dani"
+            "KTV GPT NHS HD OG UFO UV SPF Brexit Steph Izzy Geoff Aidan Conor Zac Liv Wes Dani "
+            "convo wym collab urself audiobook carb pre FDA USD BTS ETF OTP TOEIC Kirsty Maeve"
         )
         self.assertEqual([word for word in new.split() if word not in self.counts], [])
         # The source has `cannot` as often as `halyard`.
