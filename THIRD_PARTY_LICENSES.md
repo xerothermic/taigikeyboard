@@ -58,7 +58,7 @@ no Font Awesome font file is bundled.
 | Component | Path | Licence |
 | --- | --- | --- |
 | SymSpell `frequency_dictionary_en_82_765.txt`, filtered | `android/app/src/main/assets/english_freq.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
-| The same list, all of it and its common words, with words added and counts changed | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_words.txt`, `swipe_words_english.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| The same list, all of it, with words added and counts changed | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | SymSpell `frequency_bigramdictionary_en_243_342.txt`, its pairs of the words above and the likeliest next words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_bigrams.bin`, `english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | KeyVox swipe encoder `swipe_encoder.kvsw`, unchanged (SHA-256 `6aea857c…cdc6`) | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_network.kvsw` | MIT © 2026 Dominic Esposito (<https://github.com/macmixing/keyvox>, commit `dae848d9`); licence text beside it in `swipe_network.license` |
 

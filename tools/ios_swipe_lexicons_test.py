@@ -81,11 +81,6 @@ class WordTests(unittest.TestCase):
             ],
         )
 
-    def test_suggested_words_are_common_and_take_two_keys(self) -> None:
-        enough = lexicons.SUGGESTED_USES * lexicons.COUNT_PER_USE
-        words = [("I", 9 * enough), ("T-shirt", enough), ("I'm", enough), ("rare", enough - 1)]
-        self.assertEqual(lexicons.suggested(words), [("I'm", enough)])
-
     def test_vocabulary_holds_a_word_once_whatever_its_case(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "vocabulary.txt"
@@ -272,17 +267,15 @@ class RepositoryListTests(unittest.TestCase):
         for text in cls.counts:
             cls.by_path.setdefault(lexicons.swipe_path(text), []).append(text)
         cls.gains = read_gains(cls.built["english_bigrams.bin"])
-        cls.common = {text: int(n) for text, n in rows(cls.built["swipe_words_english.txt"])}
         cls.next_words = {
             first: nexts.split(" ") for first, nexts in rows(cls.built["english_next_words.txt"])
         }
 
-    def test_a_word_list_is_sorted_and_holds_a_word_once(self) -> None:
-        for entries in (self.words, list(self.common.items())):
-            self.assertEqual(entries, sorted(entries, key=lambda entry: (-entry[1], entry[0])))
-            self.assertGreater(entries[-1][1], 0)
-            spellings = Counter(text.lower() for text, _ in entries)
-            self.assertEqual([text for text, times in spellings.items() if times > 1], [])
+    def test_the_word_list_is_sorted_and_holds_a_word_once(self) -> None:
+        self.assertEqual(self.words, sorted(self.words, key=lambda entry: (-entry[1], entry[0])))
+        self.assertGreater(self.words[-1][1], 0)
+        spellings = Counter(text.lower() for text, _ in self.words)
+        self.assertEqual([text for text, times in spellings.items() if times > 1], [])
         word = re.compile(r"'?[A-Za-z]+(['-][A-Za-z]+)*'?")
         self.assertEqual([text for text in self.counts if not word.fullmatch(text)], [])
 
@@ -362,10 +355,10 @@ class RepositoryListTests(unittest.TestCase):
             slip, meant = pair.split(">")
             self.assertGreater(self.counts[meant], 20_000 * self.counts[slip], pair)
 
-    def test_the_common_words_are_the_head_of_the_whole_list(self) -> None:
-        self.assertEqual(self.common.items() - self.counts.items(), set())
+    def test_the_commonest_words_are_common(self) -> None:
         words = "the Monday English don't it's I'm ok gonna mom favorite favourite covid emoji wifi"
-        self.assertEqual([word for word in words.split() if word not in self.common], [])
+        enough = 2 * lexicons.COUNT_PER_USE
+        self.assertEqual([word for word in words.split() if self.counts.get(word, 0) < enough], [])
 
     def test_everyday_words_are_not_left_out_or_at_the_count_of_the_web(self) -> None:
         new = (
@@ -479,14 +472,11 @@ class RepositoryListTests(unittest.TestCase):
         self.assertEqual(named - self.counts.keys(), {"*", "-"})
 
     def test_sizes(self) -> None:
-        # The app carries the files; the suggestions go through the common words at every key.
+        # The app carries the files.
         sizes = {name: len(data) for name, data in self.built.items()}
         self.assertLess(sizes["english_words.txt"], 1_500_000)
         self.assertLess(sizes["english_bigrams.bin"], 1_700_000)
         self.assertLess(sizes["english_next_words.txt"], 300_000)
-        self.assertLess(sizes["swipe_words_english.txt"], 250_000)
-        self.assertGreater(len(self.common), 10_000)
-        self.assertLess(len(self.common), 15_000)
 
     def test_main_is_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -497,7 +487,6 @@ class RepositoryListTests(unittest.TestCase):
                 "english_bigrams.bin",
                 "english_next_words.txt",
                 "english_words.txt",
-                "swipe_words_english.txt",
             ],
         )
         for name, data in self.built.items():

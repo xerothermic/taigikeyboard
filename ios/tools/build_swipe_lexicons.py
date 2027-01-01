@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates the English word data of the iOS keyboard: what the engine reads swipes and taps
-with, the corrections and the next words. (The Taigi words of a swipe are the dictionary's own.)
+with, and the next words. (The Taigi words of a swipe are the dictionary's own.)
 
 Deterministic: the same sources always produce byte-identical files.
 
@@ -15,9 +15,8 @@ Sources:
   ios/tools/english_next_words_by_hand.txt      next words where those pairs know none or poor ones
 
 Output (ios/Sources/TaigiKeyboard/Input/SwipeTyping/); in the text files `#` lines are comments.
-Word lists, `text<TAB>count`, most frequent first, equal counts by spelling:
-  english_words.txt           every English word, for the engine (docs/engine/touch.md)
-  swipe_words_english.txt     the common ones, for the corrections (`EnglishWordFrequencies`)
+  english_words.txt           every English word, `text<TAB>count`, most frequent first, equal
+                              counts by spelling, for the engine (docs/engine/touch.md)
 What follows an English word:
   english_bigrams.bin         how much likelier a word is after another one than on its own, for
                               the engine (`english_gains`, `told_apart`, `write_gains`)
@@ -36,7 +35,6 @@ from __future__ import annotations
 import hashlib
 import math
 import os
-import re
 import struct
 import sys
 from collections import Counter
@@ -53,8 +51,6 @@ PAIRS_BY_HAND = Path(__file__).resolve().parent / "english_pairs_by_hand.txt"
 NEXT_WORDS_BY_HAND = Path(__file__).resolve().parent / "english_next_words_by_hand.txt"
 OUT_DIR = ROOT / "ios/Sources/TaigiKeyboard/Input/SwipeTyping"
 
-ENGLISH_RE = re.compile(r"^[A-Za-z']+$")
-
 # An English count is the word's uses in a million words typed on a phone (the rates of
 # english_vocabulary.txt) times this.
 COUNT_PER_USE = 300_000
@@ -69,10 +65,6 @@ SOURCE_UNCOUNTED = 300_000
 # them well (`big ...`, `hot ...`), and would put them ahead of the harmless words next to them on
 # the keys.
 COARSE_SECTION = "Coarse and adult words"
-
-# English suggestions go through their whole list at every key, so it stops at the words typed
-# this often in a million.
-SUGGESTED_USES = 2
 
 # Words the word pairs lack, each with the word whose neighbours it shares: the British spelling,
 # the only one the source has, the long form, or the same person.
@@ -225,18 +217,6 @@ def english_words(
             counts.pop(word.lower(), None)
             counts[word] = round(COUNT_PER_USE * rate)
     return sorted(counts.items(), key=lambda entry: (-entry[1], entry[0]))
-
-
-def suggested(words: list[tuple[str, int]]) -> list[tuple[str, int]]:
-    """The words common enough for English suggestions: letters and apostrophes only, on two keys
-    or more."""
-    return [
-        (text, count)
-        for text, count in words
-        if count >= SUGGESTED_USES * COUNT_PER_USE
-        and ENGLISH_RE.match(text)
-        and len(swipe_path(text)) >= 2
-    ]
 
 
 def english_pairs(bigrams: Path) -> list[tuple[str, str, int]]:
@@ -455,7 +435,6 @@ def main() -> int:
     source, sections = source_counts(), vocabulary()
     words = english_words(source, sections)
     write_list(OUT_DIR / "english_words.txt", ENGLISH_HEADER, words)
-    write_list(OUT_DIR / "swipe_words_english.txt", ENGLISH_HEADER, suggested(words))
 
     coarse = sections[COARSE_SECTION].keys()
     pairs = [pair for pair in english_pairs(bigrams) if coarse.isdisjoint(pair[:2])]
