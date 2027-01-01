@@ -18,6 +18,7 @@ fn pick(consumed_bytes: u32) -> CommitContinuous {
         hanji: Some("台".into()),
         script: CommitScript::Lead as i32,
         roman: "tâi".into(),
+        pending_raw: None,
     }
 }
 
@@ -240,6 +241,7 @@ fn tps_pick_finishes_the_converted_preedit_without_an_intermediate_update() {
         hanji: Some("絲".into()),
         script: CommitScript::Lead as i32,
         roman: "si".into(),
+        pending_raw: None,
     };
     let applied = insert(&mut engine, Some(candidate), "？", &config);
     assert_one_write(&applied.response, "死絲？");
@@ -299,6 +301,7 @@ fn tps_pick() -> CommitContinuous {
         hanji: Some("詩".into()),
         script: CommitScript::Lead as i32,
         roman: "si".into(),
+        pending_raw: None,
     }
 }
 
@@ -473,6 +476,7 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         hanji: None,
         script: CommitScript::Lead as i32,
         roman: "--ah".into(),
+        pending_raw: None,
     };
 
     // Final candidate pick + attaching half-width punctuation: swallows preceding space and leaves trailing space.
@@ -521,6 +525,7 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         hanji: None,
         script: CommitScript::Lead as i32,
         roman: "--tńg".into(),
+        pending_raw: None,
     };
     let response = insert_with_cursor(&mut engine, Some(front_pick), "?", &config, host_space());
     assert_one_write(&response, "--tńg khi? ");
@@ -552,6 +557,7 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         hanji: None,
         script: CommitScript::Lead as i32,
         roman: "--ah".into(),
+        pending_raw: None,
     };
     let mut engine = Engine::new();
     arm_roman_space(&mut engine, &config);
@@ -578,6 +584,7 @@ fn leading_hyphen_confirm_then_insert_swallows_and_preserves_trailing_rules() {
         hanji: None,
         script: CommitScript::Lead as i32,
         roman: "--tńg".into(),
+        pending_raw: None,
     };
     let mut engine = Engine::new();
     arm_roman_space(&mut engine, &config);
@@ -682,6 +689,7 @@ fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separ
             hanji: second_row.hanji.clone(),
             script: CommitScript::Lead as i32,
             roman: second_row.roman.clone(),
+            pending_raw: None,
         }),
         "？",
         &tps_han_lo,
@@ -724,6 +732,7 @@ fn confirm_composition_then_insert_preserves_counts_as_picked_and_explicit_separ
             hanji: None,
             script: CommitScript::Lead as i32,
             roman: "si".into(),
+            pending_raw: None,
         }),
         "?",
         &config,
@@ -774,6 +783,7 @@ fn composing_space_leaves_no_arm_so_user_space_is_never_swallowed() {
         hanji: Some("人".into()),
         script: CommitScript::Hanji as i32,
         roman: "lâng".into(),
+        pending_raw: None,
     };
     let hanji_res = requests::handle(
         &protos::engine::ComposingRequest {
@@ -868,6 +878,7 @@ fn non_latin_tail_and_bracket_only_roman_pick_follow_commit_rules() {
         hanji: None,
         script: CommitScript::Lead as i32,
         roman: "tâi".into(),
+        pending_raw: None,
     };
     let mut engine = Engine::new();
     start(&mut engine, "tai", &brackets_only);
@@ -954,6 +965,7 @@ fn han_lo_confirm_then_insert_spaces_hanji_and_digit_boundaries() {
         hanji: Some("我".into()),
         script: CommitScript::Lead as i32,
         roman: "guá".into(),
+        pending_raw: None,
     };
     let digit_pick = CommitContinuous {
         consumed_bytes: 9,
@@ -963,6 +975,7 @@ fn han_lo_confirm_then_insert_spaces_hanji_and_digit_boundaries() {
         hanji: Some("110".into()),
         script: CommitScript::Lead as i32,
         roman: "it-it-khòng".into(),
+        pending_raw: None,
     };
     let tai_roman_pick = CommitContinuous {
         consumed_bytes: 3,
@@ -972,6 +985,7 @@ fn han_lo_confirm_then_insert_spaces_hanji_and_digit_boundaries() {
         hanji: Some("台".into()),
         script: CommitScript::Other as i32,
         roman: "tâi".into(),
+        pending_raw: None,
     };
 
     // Finalized Hanji pick + "0": spaces under (ON, ON, *) only.
@@ -1027,6 +1041,7 @@ fn han_lo_confirm_then_insert_spaces_hanji_and_digit_boundaries() {
         hanji: Some("我".into()),
         script: CommitScript::Lead as i32,
         roman: "guá".into(),
+        pending_raw: None,
     };
     let applied = insert(&mut engine, Some(partial_pick), "0", &on_on);
     assert_one_write(&applied.response, "我 ta 0");

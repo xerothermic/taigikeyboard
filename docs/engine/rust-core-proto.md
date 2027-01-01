@@ -90,12 +90,12 @@ Each slice dispatches on its own `oneof method` and answers through `oneof resul
 
 ## 8. Composing slice
 
-[`composing.proto`](../../engine/protos/proto/composing.proto) — `ComposingRequest.oneof method`, 21 ops:
+[`composing.proto`](../../engine/protos/proto/composing.proto) — `ComposingRequest.oneof method`, 22 ops:
 
 | Tags | Group | Ops |
 |---|---|---|
 | 10–19 | Text-input mutators | `Start`, `Append`, `AppendHyphen`, `DeleteBackward`, `CommitRaw`, `CommitPreeditThenInsertExternal`, `Reset` |
-| 31–32, 34 | Continuous input | `FetchAtPos` (read-only), `CommitContinuous`, `CommitPrediction` (a NextWord prediction tap) |
+| 31–32, 34–35 | Continuous input | `FetchAtPos` (read-only), `CommitContinuous`, `CommitPrediction` (a NextWord prediction tap), `ReplacePending` (the pending tail read otherwise) |
 | 40–46, 52 | Desktop keys (`TpsKey` from every platform; `ConfirmCompositionThenInsert` also from iOS, for Space Picks First Candidate; `TpsCycle` mobile only; `TpsManualConvert` Web Shift tap) | `TelexKey`, `MoveCaret`, `TpsKey`, `CommitAsShown`, `CommitAsTyped`, `ConfirmCompositionThenInsert`, `TpsCycle`, `TpsManualConvert` |
 | 47–49 | Auto-space provenance and idle keys | `ResolveIdleKey`, `DisarmAutoSpace`, `RecordExternalCommit` |
 
@@ -121,7 +121,8 @@ Tags 4, 8 and 11 are reserved. Host API mapping per platform: [continuous-commit
 
 - Effects are platform-neutral — no `InputConnection`, `UITextDocumentProxy`, KeyboardKit or Compose types.
 - The candidate-control effects must stay on the wire: they are how composing tells the platform strip to clear, refetch or reset its context.
-- Why some intents stay distinct: `Start` vs `Append` (caret reset), `AppendHyphen` (no `"-"` string synthesized at call sites), `CommitPreeditThenInsertExternal` (emoji / paste in one atomic write — splitting it reintroduces the silent finish-composing race).
+- Why some intents stay distinct: `Start` vs `Append` (caret reset), `AppendHyphen` (no `"-"` string synthesized at call sites), `CommitPreeditThenInsertExternal` (emoji / paste in one atomic write — splitting it reintroduces the silent finish-composing race), `ReplacePending` (one preedit write, and the composition never ends in between).
+- A request that hands over a whole pending tail (`ReplacePending.raw`, `CommitContinuous.pending_raw`) fails with `FAIL_INVARIANT` when typing could not have made it, and changes nothing (behavioral-invariants §69).
 
 ---
 

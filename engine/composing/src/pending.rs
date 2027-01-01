@@ -1,6 +1,7 @@
 //! A pending tail a client hands over whole instead of typing it: another
-//! reading of the input (§68). It is held to what typing could have made, so
-//! nothing past this check meets a buffer the keys cannot produce.
+//! reading of the input to list (§68) or to put in its place (§69). It is held
+//! to what typing could have made, so nothing past this check meets a buffer
+//! the keys cannot produce.
 
 use crate::api::ComposingError;
 use phonetics::InputMode;

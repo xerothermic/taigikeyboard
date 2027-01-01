@@ -1,12 +1,14 @@
 //! The proto decode of every composing method, §21 in-buffer leading hyphens
 //! through `requests::handle`, and the desktop Telex key path.
 
+use composing::api::ContinuousPick;
 use composing::CommitScript;
 use composing::{requests, Engine, Intent};
 use protos::engine::composing_request::Method;
 use protos::engine::{
     Append, AppendHyphen, CommitContinuous, CommitPrediction, CommitPreeditThenInsertExternal,
-    CommitRaw, CommitScript as WireCommitScript, ComposingRequest, DeleteBackward, Reset, Start,
+    CommitRaw, CommitScript as WireCommitScript, ComposingRequest, DeleteBackward, ReplacePending,
+    Reset, Start,
 };
 
 use crate::common;
@@ -101,6 +103,7 @@ fn every_method_decodes_to_its_intent() {
                 hanji: Some("珠".into()),
                 script: WireCommitScript::Hanji as i32,
                 roman: "tsu".into(),
+                pending_raw: None,
             }),
             Intent::CommitContinuous {
                 canonical_text: "珠".into(),
@@ -111,6 +114,33 @@ fn every_method_decodes_to_its_intent() {
                 script: Some(CommitScript::Hanji),
                 roman: "tsu".into(),
             },
+        ),
+        // One that brings the string it reads (§69).
+        (
+            Method::CommitContinuous(CommitContinuous {
+                consumed_bytes: 3,
+                syllable_count: 1,
+                canonical_text: "珠".into(),
+                association_tl: "tsu".into(),
+                hanji: Some("珠".into()),
+                script: WireCommitScript::Hanji as i32,
+                roman: "tsu".into(),
+                pending_raw: Some("tsu".into()),
+            }),
+            Intent::CommitReading(ContinuousPick {
+                canonical_text: "珠".into(),
+                association_tl: "tsu".into(),
+                hanji: Some("珠".into()),
+                consumed_bytes: 3,
+                syllable_count: 1,
+                script: Some(CommitScript::Hanji),
+                roman: "tsu".into(),
+                pending_raw: Some("tsu".into()),
+            }),
+        ),
+        (
+            Method::ReplacePending(ReplacePending { raw: "tsu".into() }),
+            Intent::ReplacePending { raw: "tsu".into() },
         ),
         (
             Method::CommitPrediction(CommitPrediction {

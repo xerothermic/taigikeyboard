@@ -85,6 +85,7 @@ fn fetch_and_pick(raw: &str, hanji: &str, tl: &str) {
             syllable_count: row.syllable_count,
             script: CommitScript::Lead as i32,
             roman: row.roman.clone(),
+            pending_raw: None,
         },
     ));
     assert_eq!(

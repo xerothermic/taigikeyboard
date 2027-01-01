@@ -165,6 +165,10 @@ pub(crate) fn apply(
             )
             .0;
         }
+        Intent::CommitReading(pick) => {
+            return commit_pick(state, pick, config, frequency, listed, host_cursor).0;
+        }
+        Intent::ReplacePending { raw } => replace_pending(state, raw, config, frequency),
         Intent::CommitPrediction {
             script,
             roman,
@@ -526,7 +530,8 @@ fn set_continuous(
 }
 
 /// [`set_continuous`] for a tail no word of the replaced one carries over
-/// to: a nailed segment's raw text put back in front of it.
+/// to: a nailed segment's raw text put back in front of it, or another reading
+/// of it.
 fn set_continuous_walked_afresh(
     state: &mut EngineState,
     raw: String,
@@ -569,6 +574,39 @@ fn step_continuous(
 ) -> ComposingResponse {
     set_continuous(state, pending, caret, nailed, config, frequency);
     step_response(phase_preedit(&state.phase, config))
+}
+
+/// `Intent::ReplacePending` — see the `ReplacePending` proto comment.
+fn replace_pending(
+    state: &mut EngineState,
+    raw: String,
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+) -> ComposingResponse {
+    if replace_tail(state, raw, config, frequency) {
+        step_response(phase_preedit(&state.phase, config))
+    } else {
+        noop(state, config)
+    }
+}
+
+/// Make `raw` the pending tail of the open composition, its caret at the end;
+/// the nailed segments and the auto-space arm the composition began with
+/// stay. `false`, the state untouched, when nothing is being composed or `raw`
+/// is empty.
+fn replace_tail(
+    state: &mut EngineState,
+    raw: String,
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+) -> bool {
+    let nailed = match &state.phase {
+        Phase::Continuous { nailed, .. } if !raw.is_empty() => nailed.clone(),
+        _ => return false,
+    };
+    let caret = raw.len();
+    set_continuous_walked_afresh(state, raw, caret, nailed, config, frequency);
+    true
 }
 
 fn tps_auto_correct_config(config: &AppConfig) -> phonetics::TpsAutoCorrectConfig {
@@ -1008,6 +1046,22 @@ pub(crate) fn abort_to_idle(state: &mut EngineState, effects: Vec<Effect>) -> Co
 
 fn noop(state: &EngineState, config: &AppConfig) -> ComposingResponse {
     snapshot(state, config)
+}
+
+/// The answer of a commit that changed nothing: the snapshot, and the outcome
+/// that says so.
+fn ignored_commit(state: &EngineState, config: &AppConfig) -> ComposingResponse {
+    ComposingResponse {
+        commit: Some(commit_resolution(CommitOutcome::Ignored, None)),
+        ..noop(state, config)
+    }
+}
+
+fn is_ignored(response: &ComposingResponse) -> bool {
+    response
+        .commit
+        .as_ref()
+        .is_some_and(|commit| commit.outcome() == CommitOutcome::Ignored)
 }
 
 /// `Intent::Start { text }` arriving while in `Phase::Continuous`. Codex
@@ -1453,9 +1507,7 @@ fn commit_continuous(
             resolve_commit_text(script, roman, hanji, Some(&pick.association_tl), config)
         });
     let Some(resolved) = resolved else {
-        let mut response = noop(state, config);
-        response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
-        return (response.into(), false);
+        return (ignored_commit(state, config).into(), false);
     };
     let is_bracketed = resolved.is_bracketed;
     let abbreviation = listed.is_some_and(|listed| {
@@ -1537,6 +1589,58 @@ fn commit_continuous(
     (applied, is_bracketed)
 }
 
+/// [`commit_continuous`] for a pick that may read another string than the
+/// pending tail (`ContinuousPick::pending_raw`): that string takes the tail's
+/// place first (§69). An ignored pick leaves the composition as it was, its
+/// tail included.
+fn commit_pick(
+    state: &mut EngineState,
+    pick: ContinuousPick,
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+    listed: Option<&ListedAbbreviations>,
+    host_cursor: Option<&HostCursorContext>,
+) -> (Applied, bool) {
+    let ContinuousPick {
+        canonical_text,
+        association_tl,
+        hanji,
+        consumed_bytes,
+        syllable_count,
+        script,
+        roman,
+        pending_raw,
+    } = pick;
+    let mut picked_from = state.clone();
+    if let Some(raw) = pending_raw {
+        if !replace_tail(&mut picked_from, raw, config, frequency) {
+            return (ignored_commit(state, config).into(), false);
+        }
+    }
+    let pick = SegmentPick {
+        canonical_text,
+        association_tl,
+        hanji,
+        consumed_bytes,
+        syllable_count,
+    };
+    let (applied, is_bracketed) = commit_continuous(
+        &mut picked_from,
+        pick,
+        script,
+        &roman,
+        config,
+        frequency,
+        listed,
+        host_cursor,
+    );
+    if is_ignored(&applied.response) {
+        return (ignored_commit(state, config).into(), false);
+    }
+    *state = picked_from;
+    (applied, is_bracketed)
+}
+
 /// Accept a pick and finish with a literal in the same transition. Learning
 /// remains the pick's: a full pick teaches its words, a partial pick followed
 /// by an unpicked tail teaches no final word or phrase.
@@ -1550,41 +1654,14 @@ fn confirm_composition_then_insert(
     listed: Option<&ListedAbbreviations>,
     host_cursor: Option<&HostCursorContext>,
 ) -> Applied {
-    if !matches!(state.phase, Phase::Continuous { .. }) {
-        let mut response = noop(state, config);
-        response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
-        return response.into();
-    }
-    if text.is_empty() {
-        let mut response = noop(state, config);
-        response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
-        return response.into();
+    if !matches!(state.phase, Phase::Continuous { .. }) || text.is_empty() {
+        return ignored_commit(state, config).into();
     }
     let prev_arm = state.auto_space.composing_arm;
     let (mut applied, was_bracketed) = if let Some(candidate) = candidate {
-        let pick = SegmentPick {
-            canonical_text: candidate.canonical_text,
-            association_tl: candidate.association_tl,
-            hanji: candidate.hanji,
-            consumed_bytes: candidate.consumed_bytes,
-            syllable_count: candidate.syllable_count,
-        };
-        let (applied, is_bracketed) = commit_continuous(
-            state,
-            pick,
-            candidate.script,
-            &candidate.roman,
-            config,
-            frequency,
-            listed,
-            host_cursor,
-        );
-        if applied
-            .response
-            .commit
-            .as_ref()
-            .is_some_and(|commit| commit.outcome() == CommitOutcome::Ignored)
-        {
+        let (applied, is_bracketed) =
+            commit_pick(state, candidate, config, frequency, listed, host_cursor);
+        if is_ignored(&applied.response) {
             return applied;
         }
         (applied, is_bracketed)

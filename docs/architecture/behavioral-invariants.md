@@ -83,6 +83,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 66. [Temporarily pausing adaptive learning suppresses writes without affecting reads](#66--temporarily-pausing-adaptive-learning-suppresses-writes-without-affecting-reads)
 67. [A space typed in a TL / POJ buffer ends a word](#67--a-space-typed-in-a-tl--poj-buffer-ends-a-word)
 68. [The other readings of a swiped word share its list](#68--the-other-readings-of-a-swiped-word-share-its-list)
+69. [The pending tail is swapped in one step](#69--the-pending-tail-is-swapped-in-one-step)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1542,14 +1543,33 @@ One swipe can spell several words. The client keeps the likeliest in the pending
 - **Each reading is ranked as the tail it would be.** Whether a row consumes the whole input is measured on its own buffer, and each has its own sentence walk. The word before the composition and the user's counts weigh on all of them.
 - **No cell twice, whichever buffer it reads**, told apart by what the display shows of it (§42, §44): the word — (漢字, canonical TL) —, the Hanji alone where a cell commits it alone, or the romanization. A repeating row of another reading gives way to that reading's next one; an own row is left out only where another reading's row ahead of it shows its cell.
 - **The user's rows are read once per fetch**, over every reading together: the custom words and learned phrases filed under any edge of any walk, then the counts of every word any of them lists or could write.
-- **Seven entries are read**, 512 bytes of them in all, for the time a reading takes grows with the tail. One that no keyboard of the mode types, one equal to the tail or to an earlier entry, one in another input mode, and every entry under a Hanji conversion or over Hanji lists nothing; the numbers of the others stay.
-- **The fetch stays read-only.** The abbreviation rows it remembers for a pick are the tail's.
+- **Seven entries are read**, 512 bytes of them in all, for the time a reading takes grows with the tail. One that no keyboard of the mode types (§69), one equal to the tail or to an earlier entry, one in another input mode, and every entry under a Hanji conversion or over Hanji lists nothing; the numbers of the others stay.
+- **The fetch stays read-only.** The abbreviation rows it remembers for a pick are the tail's. A pick of another reading's row brings the string it reads (§69).
 
 **Scope**: shared Rust engine (`composing`, `dispatch`). A keyboard that reads swipes sends the readings; every other fetch names none.
 
 **Engine sites**: `composing/src/continuous/alternatives.rs` (`alternative_buffers`, `with_alternatives`, `merge`), `composing/src/continuous/assemble.rs` (`ListShape::Alternative`), `composing/src/continuous/edge.rs` (`WalkedEdges`, the edges the walks of one fetch share), `composing/src/requests.rs` (`handle_fetch_at_pos`, `walker_edge_keys`, `walker_edge_words`), `dispatch/src/fetch.rs`.
 
 **Tests**: `composing/src/continuous/alternatives.rs` (the order, the cells, the entries read), `composing/tests/continuous_alternatives.rs`, `composing/tests/alternatives_prod.rs` (production dictionary, every display), `dispatch/tests/user_data_alternatives.rs` (the open stores).
+
+---
+
+## §69 — The pending tail is swapped in one step
+
+### `INVARIANT_REPLACE_PENDING`
+
+A swipe keyboard gives the word just swiped another of its readings. Deleted letter by letter and typed anew, the word would pass through states the host writes, and a composition of that one word would end in between. So the client hands the new pending tail over whole: on its own (`ReplacePending`), or with the pick of a row that reads it (`CommitContinuous.pending_raw`, the entry of §68 the row's `buffer_index` names).
+
+- **It leaves what typing leaves.** The tail becomes the string, as if it were deleted and the string typed in one key event: the picked segments stay, the caret is at its end, a Hanji conversion walks it from its start, and the answer is a typed key's (`UpdatePreedit`, `RefreshCandidates`). The composition does not end in between, so an automatic space armed in front of it stays armed (§23).
+- **A pick is nailed from the string it brings.** `consumed_bytes` is an offset in it. The pick writes, counts and teaches what it would after a `ReplacePending` of the string, and the host sees one answer. Ignored (`docs/engine/continuous-commit-and-display.md` §10.3), it leaves the old tail. The candidate a `ConfirmCompositionThenInsert` accepts may bring its string too.
+- **Only a tail typing could have made.** 1 to 1024 bytes, every character one the request's input mode types into a composition: a digit, `-` or a space, and under TPS the Bopomofo symbols and tone marks, otherwise Latin letters, toned or not. Any other string fails the request with `FAIL_INVARIANT`, before it touches anything: the composition is what it was. The key settings (`c_types_affricate`, `f_types_hyphen`, the TPS auto-correct) act on keys, not on the string.
+- **Nothing composed, nothing to swap.** When idle, `ReplacePending` does nothing and the pick is ignored: a reading of a word that is gone never starts a composition.
+
+**Scope**: shared Rust engine (`composing`). A keyboard that reads swipes sends both.
+
+**Engine sites**: `composing/src/transition.rs` (`replace_pending`, `replace_tail`, `commit_pick`), `composing/src/pending.rs` (`check_pending_raw`), `composing/src/requests.rs` (`checked_intent`).
+
+**Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire).
 
 ---
 

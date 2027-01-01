@@ -45,6 +45,7 @@ fn pick_whole_buffer(row: &CandidateMessage) {
             syllable_count: row.syllable_count,
             script: CommitScript::Lead as i32,
             roman: row.roman.clone(),
+            pending_raw: None,
         },
     ));
     assert_eq!(

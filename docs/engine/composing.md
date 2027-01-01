@@ -15,18 +15,20 @@
 
 ## Core Operations
 
-`Intent` ([`engine/composing/src/api.rs`](../../engine/composing/src/api.rs)) — one per `ComposingRequest` method in [`composing.proto`](../../engine/protos/proto/composing.proto):
+`Intent` ([`engine/composing/src/api.rs`](../../engine/composing/src/api.rs)) — one per `ComposingRequest` method in [`composing.proto`](../../engine/protos/proto/composing.proto), and `CommitReading`, a `CommitContinuous` that names a `pending_raw`:
 
 | Intent | Description |
 |---|---|
 | `Start`, `Append`, `AppendHyphen` | Edit the pending `raw` at the caret; the display is re-derived |
 | `DeleteBackward` | See below |
+| `ReplacePending` | Swap the pending tail for another string in one step, as if deleted and typed: another reading of the word just swiped (behavioral-invariants §69) |
 | `CommitRaw` | Enter: commit the whole composition |
 | `CommitPreeditThenInsertExternal` | Commit the preedit as shown and append external text without candidate acceptance or auto spacing; idle inserts the text |
 | `ConfirmCompositionThenInsert` | Desktop, and iOS with Space Picks First Candidate: accept an optional candidate, finalize the whole composition and append a mapped literal with auto spacing in one write; rejected picks, idle state and empty literals change nothing |
 | `Reset` | Abort: drop the composition, nothing written |
 | `FetchAtPos` | Read-only candidate fetch: the pending tail's list, with the best rows of its other readings when the request names some (behavioral-invariants §68) |
 | `CommitContinuous` | Pick a candidate: nail a prefix or finalize the composition |
+| `CommitReading` | Pick a candidate of another reading of the tail, which first takes the tail's place (behavioral-invariants §69) |
 | `CommitPrediction` | Mobile: a NextWord prediction tap — the document text it writes and its usage; the composition is untouched |
 | `MoveCaret` | Desktop: step the caret inside the pending tail, or jump to its start / end; with a Hanji conversion, step over a converted word or re-open the last nailed segment |
 | `TelexKey`, `TpsKey` | Desktop Telex key; TPS key at the caret (every platform) |

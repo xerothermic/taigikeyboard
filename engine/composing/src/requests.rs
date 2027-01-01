@@ -34,12 +34,14 @@ use crate::continuous::{
     listing_buffer, lists_roman_twins, walk_user_rows, whole_toneless_body, with_alternatives,
     BufferRow, ListingBuffer, WalkedEdges,
 };
+use crate::pending::check_pending_raw;
 use crate::shadow::build_continuous_keys;
 use lexicon::{ConsumedSpan, RawCandidate, SyllableInventory, COVERAGE_KIND_ABBREV};
 use phonetics::api::is_hanji;
 use protos::engine::{
-    composing_request, AppConfig, CandidateMessage, CellScript, CommitScript as WireCommitScript,
-    ComposingRequest, ComposingResponse, ContinuousResponse, FetchAtPos,
+    composing_request, AppConfig, CandidateMessage, CellScript, CommitContinuous,
+    CommitScript as WireCommitScript, ComposingRequest, ComposingResponse, ContinuousResponse,
+    FetchAtPos,
 };
 /// Decode the proto request into a typed `Intent`. Returns `MissingMethod`
 /// when `oneof method` is empty.
@@ -58,15 +60,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
             Intent::CommitPreeditThenInsertExternal { text: m.text }
         }
         Method::ConfirmCompositionThenInsert(m) => Intent::ConfirmCompositionThenInsert {
-            candidate: m.candidate.map(|pick| ContinuousPick {
-                script: commit_script(pick.script()),
-                roman: pick.roman,
-                canonical_text: pick.canonical_text,
-                association_tl: pick.association_tl,
-                hanji: pick.hanji,
-                consumed_bytes: pick.consumed_bytes as usize,
-                syllable_count: clamp_syllable_count(pick.syllable_count),
-            }),
+            candidate: m.candidate.map(continuous_pick),
             text: m.text,
         },
         Method::Reset(_) => Intent::Reset,
@@ -74,6 +68,9 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         // sends none.
         Method::FetchAtPos(m) => {
             fetch_at_pos_intent(&m, UserRows::default(), ranking::ContextRanks::default())
+        }
+        Method::CommitContinuous(m) if m.pending_raw.is_some() => {
+            Intent::CommitReading(continuous_pick(m))
         }
         Method::CommitContinuous(m) => Intent::CommitContinuous {
             script: commit_script(m.script()),
@@ -84,6 +81,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
             consumed_bytes: m.consumed_bytes as usize,
             syllable_count: clamp_syllable_count(m.syllable_count),
         },
+        Method::ReplacePending(m) => Intent::ReplacePending { raw: m.raw },
         Method::CommitPrediction(m) => Intent::CommitPrediction {
             script: commit_script(m.script()),
             roman: m.roman,
@@ -114,6 +112,19 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
             },
         },
     })
+}
+
+/// [`decode_intent`] for a request made under `config`: refuses one that hands
+/// over a pending tail typing could not have made ([`check_pending_raw`]).
+pub(crate) fn checked_intent(
+    req: &ComposingRequest,
+    config: &AppConfig,
+) -> Result<Intent, ComposingError> {
+    let intent = decode_intent(req)?;
+    if let Some(raw) = intent.pending_raw() {
+        check_pending_raw(raw, config)?;
+    }
+    Ok(intent)
 }
 
 /// The fetch intent for a wire `FetchAtPos`, ranked with `user_rows` and
@@ -154,7 +165,7 @@ pub fn handle(
     engine: &mut Engine,
     config: &AppConfig,
 ) -> Result<ComposingResponse, ComposingError> {
-    let intent = decode_intent(req)?;
+    let intent = checked_intent(req, config)?;
     if intent.is_read_only() {
         let (response, listing) = query_listing(&intent, engine, config);
         engine.remember_listing(listing, config);
@@ -514,6 +525,20 @@ fn with_continuous(
 ) -> ComposingResponse {
     snapshot.continuous = Some(continuous);
     snapshot
+}
+
+/// The pick a wire `CommitContinuous` names.
+fn continuous_pick(pick: CommitContinuous) -> ContinuousPick {
+    ContinuousPick {
+        script: commit_script(pick.script()),
+        roman: pick.roman,
+        canonical_text: pick.canonical_text,
+        association_tl: pick.association_tl,
+        hanji: pick.hanji,
+        consumed_bytes: pick.consumed_bytes as usize,
+        syllable_count: clamp_syllable_count(pick.syllable_count),
+        pending_raw: pick.pending_raw,
+    }
 }
 
 /// The script a `CommitContinuous` names: `None` for `UNSPECIFIED`, which

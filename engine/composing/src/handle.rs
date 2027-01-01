@@ -124,7 +124,7 @@ impl EngineHandle {
         generation: u64,
         frequency: Option<&dyn ConversionFrequency>,
     ) -> Result<Applied, ComposingError> {
-        let intent = requests::decode_intent(req)?;
+        let intent = requests::checked_intent(req, config)?;
         if intent.is_read_only() {
             return Ok(self.query(&intent, config, generation).into());
         }

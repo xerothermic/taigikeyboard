@@ -90,6 +90,7 @@ fn a_picked_word_ranks_the_walks_after_it() {
             hanji: other.hanji.clone(),
             script: CommitScript::Lead as i32,
             roman: other.roman.clone(),
+            pending_raw: None,
         },
     ));
     assert_eq!(

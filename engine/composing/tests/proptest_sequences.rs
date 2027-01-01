@@ -8,13 +8,14 @@
 //!
 //! Coverage target: 256 sequences × len 1-12.
 
-use composing::api::{CaretDirection, Phase};
-use composing::{Engine, Intent};
+use composing::api::{CaretDirection, ContinuousPick, Phase};
+use composing::{CommitScript, Engine, Intent};
 use proptest::prelude::*;
 use protos::engine::effect::Kind;
 use protos::engine::AppConfig;
 
 use crate::common::{config, config_tl};
+use crate::replace_pending::delete_and_type;
 
 /// TL, or POJ with both double-tap folds on — the display then drops and
 /// folds characters, which is what the caret projection has to survive.
@@ -44,6 +45,28 @@ fn arb_char() -> impl Strategy<Value = String> {
 /// rest on (a Continuous phase is non-empty in `raw` or `nailed`).
 fn arb_text() -> impl Strategy<Value = String> {
     prop_oneof![4 => arb_char(), 1 => Just(String::new())]
+}
+
+/// A pending tail handed over whole, the empty one included.
+fn arb_tail() -> impl Strategy<Value = String> {
+    proptest::collection::vec(arb_char(), 0..=4).prop_map(|chars| chars.concat())
+}
+
+/// A pick of the pending tail or of a string it brings, its end anywhere in
+/// or past that.
+fn arb_pick() -> impl Strategy<Value = ContinuousPick> {
+    (0usize..=5, proptest::option::of(arb_tail())).prop_map(|(consumed_bytes, pending_raw)| {
+        ContinuousPick {
+            canonical_text: "台".to_string(),
+            association_tl: "tâi".to_string(),
+            hanji: Some("台".to_string()),
+            consumed_bytes,
+            syllable_count: 1,
+            script: Some(CommitScript::Lead),
+            roman: "tâi".to_string(),
+            pending_raw,
+        }
+    })
 }
 
 fn arb_intent() -> impl Strategy<Value = Intent> {
@@ -84,6 +107,8 @@ fn arb_intent() -> impl Strategy<Value = Intent> {
         any::<bool>().prop_map(|include_inn_variant| Intent::TpsManualConvert {
             include_inn_variant,
         }),
+        arb_tail().prop_map(|raw| Intent::ReplacePending { raw }),
+        arb_pick().prop_map(Intent::CommitReading),
         Just(Intent::CommitRaw),
         Just(Intent::Reset),
     ]
@@ -131,6 +156,28 @@ proptest! {
                     prop_assert_eq!(preedit.raw_input, raw);
                 }
             }
+        }
+    }
+
+    // INVARIANT_REPLACE_PENDING (behavioral-invariants.md §69), whatever was
+    // typed and picked before.
+    #[test]
+    fn a_replaced_tail_is_the_tail_deleted_and_typed_again(
+        intents in proptest::collection::vec(arb_intent(), 1..=10),
+        raw in arb_tail(),
+        cfg in arb_config(),
+    ) {
+        let mut replaced = Engine::new();
+        for intent in intents {
+            replaced.apply(intent, &cfg);
+        }
+        let mut typed = replaced.clone();
+        let response = replaced.apply(Intent::ReplacePending { raw: raw.clone() }, &cfg);
+        if raw.is_empty() || typed.snapshot_state().phase == Phase::Idle {
+            prop_assert_eq!(replaced.snapshot_state(), typed.snapshot_state());
+        } else {
+            prop_assert_eq!(response, delete_and_type(&mut typed, &raw, &cfg));
+            prop_assert_eq!(replaced.snapshot_state().phase, typed.snapshot_state().phase);
         }
     }
 

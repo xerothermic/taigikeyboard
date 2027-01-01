@@ -59,6 +59,8 @@ The **engine** formats the committed text: the platform sends `CommitContinuous.
 
 `CommitContinuous.canonical_text` (= `hanji.unwrap_or(roman)`) is the key frequency and NextWord learn under, so learning is mode-independent. An empty `canonical_text`, or `COMMIT_SCRIPT_UNSPECIFIED`, makes the commit **ignored**: no state change, no usage, `CommitOutcome::IGNORED` ([`composing.proto`](../../engine/protos/proto/composing.proto) `CommitContinuous`; `transition.rs` `commit_continuous`).
 
+`CommitContinuous.pending_raw` comes with a row that reads another string than the pending tail (`buffer_index` > 0, behavioral-invariants §68): the string takes the tail's place and the pick is nailed from it, in one transition (§69 there; `transition.rs` `commit_pick`).
+
 **Clarification β.** Enter commits the whole composition, not the pending tail: nailed segments were never in the document.
 
 NextWord learns only at the hard finalize: `NextWordWordSelected` carries the nailed segments as `preceding` and the composition is learned as one sequence (behavioral-invariants §40 `INVARIANT_NEXTWORD_COMMIT_SEQUENCE_LEARNING`). A nail sends NextWord nothing (the platform reads the nail from `ContinuousCommitOutcome.Nailed`); an abandoned composition teaches nothing.
@@ -99,6 +101,7 @@ An external clear of the composing region (field / app switch) is a hard abort: 
 | Backspace, pending tail non-empty | The char before the caret drops; the composition re-renders. Nothing is deleted from the document |
 | Backspace, pending empty, ≥ 1 nailed (**unnail**) | The last segment pops; its `raw_text` becomes the pending tail (never a display-char count, which can desync under swap / TPS). NextWord last-selected rolls back to the prior segment, or clears |
 | Partial prefix below the first syllable ending (`gu`) | Pre-edit shows `gu`; the strip shows partial-prefix candidates ([continuous-candidate-display.md](continuous-candidate-display.md) §15.3.D, ordered per §15.5); Enter commits `gu` |
+| Another reading of the word just swiped (`ReplacePending`) | The pending tail is swapped whole, the nailed segments stay, one `UpdatePreedit` (behavioral-invariants §69) |
 | Space in a TL / POJ tail | Ends a word (behavioral-invariants §67): a pick consumes it with the word it ended, Enter writes it as typed |
 | Enter after nails | Commits `Σ nailed.display_text` + derived tail in one write |
 | Reset / abort | `[ClearPreeditWithoutCommit, ClearCandidates, NextWordClearForNewComposing]`, all nailed dropped, nothing reaches the document (`transition::reset`) |

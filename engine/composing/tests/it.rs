@@ -43,6 +43,7 @@ mod nasal_marker_case;
 mod prediction_commit_resolution;
 mod proptest_sequences;
 mod raw_input_pending_tail;
+mod replace_pending;
 mod roman_only_display_dedup;
 mod syllabifier_tl;
 mod syllable_separator_display;

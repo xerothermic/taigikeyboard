@@ -764,6 +764,7 @@ fn a_pick_confirmed_with_a_literal_counts_as_the_row_does() {
             syllable_count: row.syllable_count as u8,
             script: Some(CommitScript::Lead),
             roman: row.roman.clone(),
+            pending_raw: None,
         }),
         text: "，".into(),
     };
@@ -782,6 +783,7 @@ fn sooi_pick(config: &AppConfig) -> Method {
         syllable_count: row.syllable_count,
         script: protos::engine::CommitScript::Lead as i32,
         roman: row.roman.clone(),
+        pending_raw: None,
     })
 }
 
@@ -1072,6 +1074,7 @@ fn leading_hyphens_apply_boundary_zero_rule_and_leading_run_rendering() {
             syllable_count: ki_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: ki_row.roman.clone(),
+            pending_raw: None,
         }),
         &cfg,
     );
@@ -1097,6 +1100,7 @@ fn leading_hyphens_apply_boundary_zero_rule_and_leading_run_rendering() {
             syllable_count: khl_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: khl_row.roman.clone(),
+            pending_raw: None,
         }),
         &cfg,
     );
@@ -2137,6 +2141,7 @@ fn tps_standalone_syllables_khinsiann_leading_boundary_and_aliases() {
             syllable_count: ki_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: ki_row.roman.clone(),
+            pending_raw: None,
         }),
         &cfg_khin,
     );
@@ -2166,6 +2171,7 @@ fn tps_standalone_syllables_khinsiann_leading_boundary_and_aliases() {
             syllable_count: khl_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: khl_row.roman.clone(),
+            pending_raw: None,
         }),
         &cfg_khin,
     );

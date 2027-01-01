@@ -375,8 +375,9 @@ impl From<ComposingResponse> for Applied {
     }
 }
 
-/// A candidate accepted by a commit-and-insert key. Values come from the
-/// same fetched candidate as an ordinary `CommitContinuous` pick.
+/// A picked candidate: of another reading of the pending tail
+/// ([`Intent::CommitReading`]), or accepted by a commit-and-insert key. Values
+/// come from the same fetched candidate as an ordinary `CommitContinuous` pick.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContinuousPick {
     /// Canonical display text of the candidate (`hanji` or romanization).
@@ -385,7 +386,7 @@ pub struct ContinuousPick {
     pub association_tl: String,
     /// Optional Hanji text carried by the candidate.
     pub hanji: Option<String>,
-    /// Number of bytes consumed from the pending raw tail.
+    /// Number of bytes consumed from the string the candidate reads.
     pub consumed_bytes: usize,
     /// Number of syllables represented by the picked candidate.
     pub syllable_count: u8,
@@ -393,6 +394,10 @@ pub struct ContinuousPick {
     pub script: Option<CommitScript>,
     /// Display romanization of the candidate.
     pub roman: String,
+    /// The string the candidate reads, when that is another reading of the
+    /// pending tail (§68): it takes the tail's place and the pick is nailed
+    /// from it (§69). `None` = the pending tail.
+    pub pending_raw: Option<String>,
 }
 
 /// What a `ComposingRequest` asks the engine to do. Decoded from
@@ -500,6 +505,16 @@ pub enum Intent {
         /// The pick's display romanization (`CandidateMessage.roman`).
         roman: String,
     },
+    /// A `CommitContinuous` that names the string its pick reads
+    /// ([`ContinuousPick::pending_raw`]): another reading of the pending tail,
+    /// which replaces the tail before the pick is nailed, in one step (§69).
+    CommitReading(ContinuousPick),
+    /// Swap the pending tail for another string, keeping what is nailed (§69) —
+    /// contract on the `ReplacePending` proto.
+    ReplacePending {
+        /// The new pending tail; empty changes nothing.
+        raw: String,
+    },
     /// A NextWord prediction tap (D1) — contract on the `CommitPrediction` proto.
     CommitPrediction {
         /// `None` (the wire's `UNSPECIFIED`, or a newer script) ignores it.
@@ -574,6 +589,20 @@ impl Intent {
     /// mismatch (a stale worker-thread fetch must not wipe a newer context).
     pub fn is_read_only(&self) -> bool {
         matches!(self, Intent::FetchAtPos { .. })
+    }
+
+    /// The pending tail the intent hands over whole, which a request may only
+    /// do with one that typing could have made (`crate::pending`).
+    pub(crate) fn pending_raw(&self) -> Option<&str> {
+        match self {
+            Intent::ReplacePending { raw } => Some(raw),
+            Intent::CommitReading(pick)
+            | Intent::ConfirmCompositionThenInsert {
+                candidate: Some(pick),
+                ..
+            } => pick.pending_raw.as_deref(),
+            _ => None,
+        }
     }
 }
 

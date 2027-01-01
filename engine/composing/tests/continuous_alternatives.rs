@@ -18,7 +18,7 @@ use crate::common::{
     wire_fetch_at_pos_response, Fetch, Row, NOW_MS,
 };
 
-fn install_fixture() {
+pub(crate) fn install_fixture() {
     let row = |toneless_key, hanji, tl, syll, freq| Row {
         toneless_key,
         hanji,

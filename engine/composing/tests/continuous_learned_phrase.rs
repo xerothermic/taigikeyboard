@@ -171,6 +171,7 @@ fn confirm_composition_then_insert_learns_the_same_phrase_without_the_literal() 
                 hanji: Some("起來".into()),
                 script: protos::engine::CommitScript::Lead as i32,
                 roman: "khí-lâi".into(),
+                pending_raw: None,
             }),
             text: "?".into(),
         },
@@ -299,6 +300,7 @@ fn commit(cand: &CandidateMessage) -> Intent {
         hanji: cand.hanji.clone(),
         consumed_bytes: cand.consumed_span_end,
         syllable_count: cand.syllable_count,
+        pending_raw: None,
     });
     requests::decode_intent(&req(method)).expect("CommitContinuous decodes")
 }
@@ -1281,6 +1283,7 @@ fn roman_first_hanji_pick_then_insert_preserves_learning() {
                 hanji: Some("起來".into()),
                 script: protos::engine::CommitScript::Lead as i32,
                 roman: "khí-lâi".into(),
+                pending_raw: None,
             }),
             text: "?".into(),
         },

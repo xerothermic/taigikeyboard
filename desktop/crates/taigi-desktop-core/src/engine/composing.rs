@@ -335,6 +335,7 @@ impl CommitContinuousArgs<'_> {
             hanji: self.hanji.filter(|h| !h.is_empty()).map(str::to_owned),
             script: self.script as i32,
             roman: self.roman.to_owned(),
+            pending_raw: None,
         }
     }
 }

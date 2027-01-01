@@ -61,6 +61,7 @@ message ComposingRequest {
     CommitContinuous                commit_continuous                    = 32;
     // A NextWord prediction tap (D1): stateless, beside the Continuous pick.
     CommitPrediction                commit_prediction                    = 34;
+    ReplacePending                  replace_pending                      = 35;
 
     // --- Desktop keys (40s: Telex tone keys, composing caret, TPS keys, the
     // commits of a Hanji conversion); every platform sends `tps_key`, the
@@ -117,6 +118,21 @@ message AppendHyphen {}
 // char only lived in the marked region). Pending empty with segments
 // nailed → unnails the last one.
 message DeleteBackward {}
+
+// Swap the pending tail — everything not yet nailed — for `raw` in one step,
+// as if the tail were deleted and `raw` typed in its place without the
+// composition ending in between: the nailed segments stay, the caret goes to
+// the end of `raw`, and the answer is a typed key's (`UpdatePreedit`,
+// `RefreshCandidates`). A swipe keyboard sends it when the user takes another
+// reading of the word just swiped.
+//
+// `raw` is a pending tail as `Preedit.raw_input` answers one. It is taken as it
+// is: no key setting (`c_types_affricate`, `f_types_hyphen`, the TPS
+// auto-correct) rewrites it. One that typing could not have made — empty,
+// longer than 1024 bytes, or with a character the request's input mode does
+// not type — fails the request (`FAIL_INVARIANT`) and changes nothing.
+// Idle → no-op with no effects: there is no tail to swap.
+message ReplacePending { string raw = 1; }
 
 // Enter: commit the whole composition (nailed segments + the derived
 // pending tail, TPS separator markers dropped) to the document.
@@ -201,7 +217,8 @@ message Reset {}
 // the word just swiped. The tail's own list is answered as without them, and
 // the likeliest whole-input rows of each alternative are set into it, the
 // first one near the top, no word twice
-// (`composing::continuous::alternatives`). The engine reads the first 7
+// (`composing::continuous::alternatives`). A pick of such a row sends its
+// entry back as `CommitContinuous.pending_raw`. The engine reads the first 7
 // entries, 512 bytes of them in all. One that typing could not have made, one
 // equal to the tail or to an earlier entry, and every entry under a Hanji
 // conversion lists nothing.
@@ -316,6 +333,13 @@ message CommitContinuous {
   // rendered / recased / syllable-separated — the display romanization, never the
   // canonical TL).
   string roman = 8;
+  // The string the pick reads when it is not the pending tail: the entry of
+  // `FetchAtPos.alternative_raws` its `CandidateMessage.buffer_index` names.
+  // It takes the tail's place as `ReplacePending.raw` does and the pick is
+  // nailed from it, in one step; `consumed_bytes` is an offset in it. An
+  // ignored pick leaves the tail as it was, and one `ReplacePending` refuses
+  // fails this request the same way. Absent: the pick reads the pending tail.
+  optional string pending_raw = 9;
 }
 
 // Which rendering of the picked candidate the document gets (R5).
@@ -716,7 +740,8 @@ message CandidateMessage {
   CellScript     cell_script         = 12;
   // The string the row reads, which `consumed_span_end` is an offset in: 0 is
   // the pending tail (or the text a Hanji conversion lists), i the i-th entry
-  // of the request's `alternative_raws`, counted from 1.
+  // of the request's `alternative_raws`, counted from 1, which a pick of the
+  // row sends back as `CommitContinuous.pending_raw`.
   uint32         buffer_index        = 13;
 }
 
