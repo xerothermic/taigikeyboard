@@ -18,7 +18,7 @@ on:
       - 'tools/layouts/geometry/**'
       - '.github/workflows/android.yml'
   push:
-    branches: [main]
+    branches: [main, 'claude/laughing-feynman-ioug6c']
     paths:
       - 'android/**'
       - 'i18n/**'

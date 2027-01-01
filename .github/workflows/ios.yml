@@ -36,7 +36,7 @@ on:
       - 'mise.toml'
       - '.github/workflows/ios.yml'
   push:
-    branches: [main]
+    branches: [main, 'claude/laughing-feynman-ioug6c']
     paths:
       - 'ios/**'
       - 'engine/**'
