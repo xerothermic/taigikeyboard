@@ -116,6 +116,10 @@ jobs:
           grep -E '(error|fatal error):' "$RUNNER_TEMP/xctest.log" | sort -u | head -80 || true
           echo "--- failed tests"
           grep -E "^Test Case .*failed|^ios-test:|Restarting after|crashed" "$RUNNER_TEMP/xctest.log" | head -80 || true
+          echo "--- tests that never ended"
+          grep -oE "^Test Case '[^']+' (started|passed|failed|skipped)" "$RUNNER_TEMP/xctest.log" \
+            | awk -F"'" '/started/ { if (open) print open; open = $2; next } { open = "" } END { if (open) print open }' \
+            | head -40 || true
           echo "--- totals"
           grep -E '^(\s*Executed|\*\* TEST)' "$RUNNER_TEMP/xctest.log" | tail -4 || true
           if [ "$status" -ne 0 ]; then
