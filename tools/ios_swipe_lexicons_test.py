@@ -444,8 +444,9 @@ class RepositoryListTests(unittest.TestCase):
         unwanted = coarse | lexicons.ADULT_PAGE_WORDS
         self.assertEqual(lexicons.ADULT_PAGE_WORDS - self.listed, set())
         given, _ = lexicons.next_words_by_hand()
+        spellings = set(self.counts)
         for first, nexts in self.next_words.items():
-            self.assertEqual({first, *nexts} - self.counts.keys(), set())
+            self.assertEqual({first, *nexts} - spellings, set())
             self.assertEqual(unwanted.intersection(word.lower() for word in nexts), set(), first)
             self.assertTrue(first in given or first.lower() not in unwanted, first)
             self.assertEqual(len(nexts), len(set(nexts)), first)
