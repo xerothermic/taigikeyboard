@@ -324,6 +324,27 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "aa")
     }
 
+    /// Should KeyboardKit take the cancelled touches for lifts after all, they write nothing more.
+    func testHeldKeys_cancelReportedAsALift_writesNothing() {
+        startEnglish()
+        press(.character("a"))
+        press(.character("b"))
+        handler.lastFingerLeft(isCancelled: true)
+        lift(.character("a"))
+        lift(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "a")
+
+        time += 0.1
+        tap(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "ab")
+
+        press(.character("b"))
+        handler.lastFingerLeft(isCancelled: true)
+        time += 0.5
+        handler.handle(.release, on: .space)
+        XCTAssertEqual(proxy.fullDocument, "ab ", "a release without a touch, as a menu of KeyboardKit sends")
+    }
+
     /// KeyboardKit may report a lift just after the finger left.
     func testHeldKeys_liftReportedBehindTheFinger_isWritten() {
         startEnglish()

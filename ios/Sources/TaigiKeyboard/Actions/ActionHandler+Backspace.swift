@@ -11,7 +11,7 @@ extension ActionHandler {
     func handleBackspace(_ gesture: Keyboard.Gesture) {
         switch gesture {
         case .press:
-            backspaceLostTime = nil
+            isBackspaceTouchDownMissing = false
             backspaceHold.touchDown(at: uptime())
             tryTriggerFeedback(for: .press, on: .backspace)
             if !takeBackHeldKey() {

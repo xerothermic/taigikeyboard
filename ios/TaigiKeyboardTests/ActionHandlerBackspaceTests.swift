@@ -226,20 +226,22 @@ final class ActionHandlerBackspaceTests: KeyGestureTestCase {
     /// KeyboardKit has the key pressed still after a cancelled touch, so the next one comes without its
     /// touch-down. It deletes all the same, and the one after it is as always.
     func testBackspaceTap_afterACancelledTouch_deletesOnce() {
-        startEnglish(with: "abcdef")
-        press(.backspace)
-        handler.lastFingerLeft(isCancelled: true)
-        XCTAssertEqual(proxy.fullDocument, "abcde")
+        for pause in [0.1, 1] {
+            startEnglish(with: "abcdef")
+            press(.backspace)
+            handler.lastFingerLeft(isCancelled: true)
+            XCTAssertEqual(proxy.fullDocument, "abcde")
 
-        time += 1
-        handler.fingerWentDown()
-        drag(.backspace, left: 0)
-        handler.lastFingerLeft(isCancelled: false)
-        lift(.backspace)
-        XCTAssertEqual(proxy.fullDocument, "abcd")
+            time += pause
+            handler.fingerWentDown()
+            drag(.backspace, left: 0)
+            handler.lastFingerLeft(isCancelled: false)
+            lift(.backspace)
+            XCTAssertEqual(proxy.fullDocument, "abcd", "\(pause)")
 
-        tap(.backspace)
-        XCTAssertEqual(proxy.fullDocument, "abc")
+            tap(.backspace)
+            XCTAssertEqual(proxy.fullDocument, "abc", "\(pause)")
+        }
     }
 
     /// Should KeyboardKit report a cancelled touch as a lift after all, it is that touch's own.

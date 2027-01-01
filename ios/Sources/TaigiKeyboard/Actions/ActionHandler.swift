@@ -99,12 +99,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The Backspace key while a finger holds it (`ActionHandler+Backspace`).
     var backspaceHold = BackspaceHold()
 
-    /// When the finger on Backspace left without a lift that KeyboardKit reports, or nil. KeyboardKit has the key
-    /// pressed still (`GestureButton`), and sends the next touch on it without its touch-down.
-    var backspaceLostTime: TimeInterval?
+    /// The finger on Backspace left without a lift that KeyboardKit reported. KeyboardKit may have the key pressed
+    /// still (`GestureButton`), and then sends the next touch on it without its touch-down.
+    var isBackspaceTouchDownMissing = false
 
-    /// When the last finger left the keyboard, or nil while one may be on it (`TouchPresenceRecognizer`).
-    private var untouchedSince: TimeInterval?
+    /// When the last finger left the keyboard, and whether the system took it away; nil while one may be on it
+    /// (`TouchPresenceRecognizer`).
+    private var untouched: (since: TimeInterval, isCancelled: Bool)?
 
     /// How long after the last finger left KeyboardKit may still report its lift, in seconds.
     private static let lateLiftWindow: TimeInterval = 0.3
@@ -460,7 +461,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
             fingerWentDown()
         case .longPress, .repeatPress:
             // KeyboardKit's timers run on for a finger that is gone.
-            guard untouchedSince == nil else { return }
+            guard untouched == nil else { return }
+        case .release:
+            // A touch that the system cancelled does nothing, should KeyboardKit take it for a lift.
+            if let untouched, untouched.isCancelled, !isLiftOverdue(since: untouched.since) {
+                return
+            }
         default:
             break
         }
@@ -583,26 +589,20 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// A finger went down on the keyboard. If it is the only one, those before it are gone: a Backspace they held
     /// deletes nothing more, and a lift of theirs that KeyboardKit has not reported by now is lost.
     func fingerWentDown() {
-        guard let untouchedSince else { return }
+        guard let untouched else { return }
         backspaceHold.interrupt()
-        if isLiftOverdue(since: untouchedSince) {
+        if isLiftOverdue(since: untouched.since) {
             forgetHeldKeys()
         }
-        self.untouchedSince = nil
+        self.untouched = nil
     }
 
     /// No finger is on the keyboard any more. KeyboardKit reports no lift for the touches that the system cancelled.
     func lastFingerLeft(isCancelled: Bool) {
-        untouchedSince = uptime()
+        untouched = (uptime(), isCancelled)
         if isCancelled {
             forgetHeldKeys()
         }
-    }
-
-    /// Whether a lift of Backspace that comes now is of another touch than the one that got lost.
-    var isBackspaceTouchDownMissing: Bool {
-        guard let backspaceLostTime else { return false }
-        return isLiftOverdue(since: backspaceLostTime)
     }
 
     private func isLiftOverdue(since time: TimeInterval) -> Bool {
@@ -612,7 +612,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The touches are gone without their lifts: what they held types nothing, and no callout stays behind.
     private func forgetHeldKeys() {
         if backspaceHold.isTouched {
-            backspaceLostTime = untouchedSince
+            isBackspaceTouchDownMissing = true
             handleBackspace(.end)
         }
         guard heldKeys != HeldKeys() else { return }
