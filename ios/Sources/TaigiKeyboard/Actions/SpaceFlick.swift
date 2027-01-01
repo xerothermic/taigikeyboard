@@ -18,10 +18,11 @@ enum SpaceFlick {
     static let minimumTravel: CGFloat = 40
 
     /// A finger still down after this long is no flick. Deliberately shorter than KeyboardKit's
-    /// long-press delay, so a flick is over before the cursor drag can start. Source for that delay:
-    /// 0.5 s in `GestureButtonDefaults` of the last open-source KeyboardKit (9.x). The app links
-    /// 11.3.2, which ships as a binary; its delay is not readable, but on a device a flick lifted
-    /// at 0.25–0.3 s switches with no cursor drag, and a long press then a drag moves the cursor.
+    /// long-press delay, so a flick is over before the cursor drag can start. That delay is 0.5 s by
+    /// KeyboardKit's documentation (`GestureButtonConfiguration.longPressDelay`), and the keyboard
+    /// leaves it as it is: a `keyboardGestureConfiguration(_:)` with a shorter one has to stay above
+    /// this. On a device a flick lifted at 0.25–0.3 s switches with no cursor drag, and a long press
+    /// then a drag moves the cursor.
     static let maximumDuration: TimeInterval = 0.3
 
     /// The horizontal travel must be at least this many times the vertical one.

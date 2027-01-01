@@ -799,13 +799,17 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
+    /// While composing, the engine asks for the candidates itself with every step that changes what
+    /// there is to list (`KeyboardViewController.execute(_:)`, `refreshCandidates`). Another request
+    /// would only cancel that one and fetch the same list, on the main thread.
+    ///
     /// Align with Android: skip autocomplete to preserve NextWord suggestions
     /// when not composing and pressing space (or the TPS ↻ key, which then does nothing) during NextWord.
     /// English has no engine NextWord: its strip is refreshed after a space, so that it holds the
     /// corrections of the word just finished and no longer its completions, or else the words
     /// likely to follow it (`EnglishNextWords`).
     private func shouldSkipAutocomplete(for action: KeyboardAction) -> Bool {
-        guard !composingManager.isComposing else { return false }
+        guard !composingManager.isComposing else { return true }
         if action == .space {
             return settings.inputMode != .english
         }
@@ -1042,8 +1046,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// other thing that sets the case, comes after the next key of a fast typist, or not at
     /// all. Auto-capitalisation off and Caps Lock are left alone.
     /// The English service is told the same, for the next words it offers
-    /// (`EnglishAutocompleteService.setNextWordStartsCapitalized`): it reads
-    /// neither the field nor the keyboard case off the main thread.
+    /// (`EnglishAutocompleteService.setNextWordStartsCapitalized`): it knows
+    /// neither the field nor the keyboard case.
     func syncEnglishKeyboardCase() {
         let backspaceEdit = englishBackspaceEdit
         englishBackspaceEdit = nil
