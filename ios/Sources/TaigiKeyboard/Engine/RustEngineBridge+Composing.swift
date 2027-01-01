@@ -50,9 +50,9 @@ public extension RustEngineBridge {
     ///
     /// `consumedSpanEnd` is a byte offset into the **original raw user
     /// input** stored in `Phase::Continuous { raw }` — TL/POJ users → ASCII
-    /// bytes, TPS users → Bopomofo bytes. The pick sends it back as
-    /// `consumedBytes` so the engine knows how much of the pending buffer
-    /// the commit consumes.
+    /// bytes, TPS users → Bopomofo bytes — or into `pendingRaw` where the row
+    /// reads that instead. The pick sends it back as `consumedBytes` so the
+    /// engine knows how much of the pending buffer the commit consumes.
     struct ContinuousCandidate: Equatable {
         public let consumedSpanEnd: UInt32
         public let syllableCount: UInt32
@@ -86,6 +86,10 @@ public extension RustEngineBridge {
         /// Hanji with Romanization the engine lists a candidate as a Hanji row
         /// then a romanization row; `.paired` under every other display.
         public let cellScript: Taigi_Engine_CellScript
+        /// The entry of `composingFetchAtPos`'s `alternativeRaws` this row reads
+        /// (`CandidateMessage.buffer_index`), `nil` for a row of the pending raw
+        /// buffer itself (`docs/architecture/behavioral-invariants.md` §68).
+        public let pendingRaw: String?
 
         public init(
             consumedSpanEnd: UInt32,
@@ -96,6 +100,7 @@ public extension RustEngineBridge {
             canonicalTl: String,
             tpsText: String = "",
             cellScript: Taigi_Engine_CellScript = .paired,
+            pendingRaw: String? = nil,
         ) {
             self.consumedSpanEnd = consumedSpanEnd
             self.syllableCount = syllableCount
@@ -105,6 +110,7 @@ public extension RustEngineBridge {
             self.canonicalTl = canonicalTl
             self.tpsText = tpsText
             self.cellScript = cellScript
+            self.pendingRaw = pendingRaw
         }
     }
 
@@ -113,7 +119,8 @@ public extension RustEngineBridge {
     /// (`engine/composing/src/commit_text.rs`) — never the view-rewritten
     /// suggestion. Every field but `script` round-trips verbatim from the
     /// `ContinuousCandidate` the user picked; `consumedBytes` is its
-    /// `consumedSpanEnd`, an absolute offset into the pending raw buffer.
+    /// `consumedSpanEnd`, an absolute offset into the pending raw buffer, or
+    /// into `pendingRaw`.
     struct ContinuousPick: Equatable {
         public let script: Taigi_Engine_CommitScript
         /// The candidate's display romanization (`ContinuousCandidate.roman`).
@@ -126,6 +133,10 @@ public extension RustEngineBridge {
         public let hanji: String?
         public let consumedBytes: UInt32
         public let syllableCount: UInt32
+        /// What the engine puts in the place of the pending raw buffer before it
+        /// commits (`docs/architecture/behavioral-invariants.md` §69); `nil`
+        /// where the candidate reads the buffer as it is.
+        public var pendingRaw: String?
 
         /// The wire request.
         var request: Taigi_Engine_CommitContinuous {
@@ -141,6 +152,9 @@ public extension RustEngineBridge {
             }
             request.consumedBytes = consumedBytes
             request.syllableCount = syllableCount
+            if let pendingRaw {
+                request.pendingRaw = pendingRaw
+            }
             return request
         }
     }
@@ -583,10 +597,15 @@ public extension RustEngineBridge {
     /// (`docs/architecture/user-data-engine-roadmap.md` P7b). `nowMs` is the
     /// clock its recency ranking reads. Mirrors desktop-core
     /// `engine::composing::fetch_at_pos`.
+    ///
+    /// `alternativeRaws`: what the pending raw buffer may be instead, each of
+    /// them whole and likeliest first, where its last word was swiped. Their
+    /// words are listed along (`docs/architecture/behavioral-invariants.md` §68).
     internal static func composingFetchAtPos(
         settings: EngineSettings,
         generation: UInt64,
         nowMs: Int64,
+        alternativeRaws: [String] = [],
         // §34/S22 — invert of the Show Typed Text First setting. Default `false` = show
         // (proto3-absent sentinel → engine prepends the literal-roman
         // candidate, the pre-toggle always-on behaviour for callers/tests).
@@ -595,8 +614,9 @@ public extension RustEngineBridge {
         var payload = Taigi_Engine_FetchAtPos()
         payload.nowMs = nowMs
         payload.literalRomanCandidateDisabled = literalRomanCandidateDisabled
+        payload.alternativeRaws = alternativeRaws
         return composingFetchDispatch(
-            method: .fetchAtPos(payload),
+            payload,
             op: "composingFetchAtPos",
             generation: generation,
             // Carries the dictionary toggles the Tab3 browse path resolves too as
@@ -879,13 +899,13 @@ public extension RustEngineBridge {
     /// `ContinuousFetchResult.candidates` tri-state read off
     /// `ComposingResponse.continuous`.
     private static func composingFetchDispatch(
-        method: Taigi_Engine_ComposingRequest.OneOf_Method,
+        _ fetch: Taigi_Engine_FetchAtPos,
         op: String,
         generation: UInt64,
         config: Taigi_Engine_AppConfig?,
     ) -> ContinuousFetchResult {
         guard let payload = composingProtoRoundtrip(
-            method: method,
+            method: .fetchAtPos(fetch),
             op: op,
             generation: generation,
             config: config,
@@ -894,7 +914,12 @@ public extension RustEngineBridge {
         }
         let transition = synthComposing(payload)
         let candidates: [ContinuousCandidate]? = payload.hasContinuous
-            ? payload.continuous.candidates.map { msg in
+            ? payload.continuous.candidates.compactMap { msg -> ContinuousCandidate? in
+                // 0 names the pending raw buffer, n the n-th alternative. A row
+                // of a string that was not sent is dropped: its offset would be
+                // taken for one in the pending raw buffer.
+                let alternative = Int(msg.bufferIndex) - 1
+                guard alternative < fetch.alternativeRaws.count else { return nil }
                 // v3.5.8 Phase 9 Item 5 — `hanji` is proto3 `optional`;
                 // SwiftProtobuf exposes presence via `hasHanji`. Map
                 // absent → `nil` (NOT empty string) so the bridge
@@ -902,7 +927,7 @@ public extension RustEngineBridge {
                 // distinction faithfully (roman-only candidate). `roman` is
                 // never empty: dictionary rows carry it, a custom entry cannot
                 // be saved without one, the literal is the typed text.
-                ContinuousCandidate(
+                return ContinuousCandidate(
                     consumedSpanEnd: msg.consumedSpanEnd,
                     syllableCount: msg.syllableCount,
                     displayText: msg.displayText,
@@ -911,6 +936,7 @@ public extension RustEngineBridge {
                     canonicalTl: msg.canonicalTl,
                     tpsText: msg.tpsText,
                     cellScript: msg.cellScript,
+                    pendingRaw: alternative < 0 ? nil : fetch.alternativeRaws[alternative],
                 )
             }
             : nil

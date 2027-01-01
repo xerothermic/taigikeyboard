@@ -47,6 +47,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         hanji: String? = nil,
         canonicalTl: String? = nil,
         cellScript: Taigi_Engine_CellScript = .paired,
+        pendingRaw: String? = nil,
     ) -> RustEngineBridge.ContinuousCandidate {
         RustEngineBridge.ContinuousCandidate(
             consumedSpanEnd: consumedSpanEnd,
@@ -56,6 +57,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
             hanji: hanji,
             canonicalTl: canonicalTl ?? roman ?? displayText,
             cellScript: cellScript,
+            pendingRaw: pendingRaw,
         )
     }
 
@@ -120,6 +122,23 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         ]
         let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(result[0].additionalInfo["consumedBytes"], "7")
+    }
+
+    /// The `pendingRaw` key names the other reading of a swiped word a row is of, in every cell shape, and is
+    /// absent from a row of the text as it stands (behavioral-invariants.md §68).
+    func testPendingRawSidechannel_onlyOnRowsOfAnotherReading() {
+        let candidates = [
+            makeCandidate(consumedSpanEnd: 3, displayText: "台", roman: "tâi", hanji: "台"),
+            makeCandidate(consumedSpanEnd: 3, displayText: "兜", roman: "tau", hanji: "兜", pendingRaw: "tau"),
+            makeCandidate(
+                consumedSpanEnd: 3, displayText: "兜", roman: "tau", hanji: "兜", cellScript: .hanji, pendingRaw: "tau",
+            ),
+            makeCandidate(
+                consumedSpanEnd: 3, displayText: "兜", roman: "tau", hanji: "兜", cellScript: .roman, pendingRaw: "tau",
+            ),
+        ]
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
+        XCTAssertEqual(result.map { $0.additionalInfo["pendingRaw"] }, [nil, "tau", "tau", "tau"])
     }
 
     func testDisplayTextSidechannelIsEngineSuppliedRaw() {

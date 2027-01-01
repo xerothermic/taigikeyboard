@@ -252,6 +252,9 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
         if let hanji = c.hanji, !hanji.isEmpty {
             info["hanji"] = hanji
         }
+        // §68: the reading of a swiped word this row is of → `ContinuousPick.pendingRaw`;
+        // absent for a row of the text as it stands.
+        info["pendingRaw"] = c.pendingRaw
         return info
     }
 }

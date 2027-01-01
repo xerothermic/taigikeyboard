@@ -142,7 +142,7 @@ extension ActionHandler {
     /// word of Hanji.
     func commitFirstCandidate(before text: String) -> Bool {
         guard text != "@", keyboardContext.textInputType != .webSearch, let pick = firstCandidatePick(),
-              Int(pick.consumedBytes) >= composingManager.rawInput.utf8.count
+              Int(pick.consumedBytes) >= (pick.pendingRaw ?? composingManager.rawInput).utf8.count
         else {
             return false
         }
@@ -190,6 +190,7 @@ extension ActionHandler {
             hanji: info["hanji"],
             consumedBytes: consumedBytes,
             syllableCount: syllableCount,
+            pendingRaw: info["pendingRaw"],
         )
     }
 

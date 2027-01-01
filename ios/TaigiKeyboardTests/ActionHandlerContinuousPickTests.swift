@@ -18,6 +18,7 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
         roman: String,
         hanji: String?,
         cellScript: Taigi_Engine_CellScript = .paired,
+        pendingRaw: String? = nil,
     ) -> RustEngineBridge.ContinuousCandidate {
         RustEngineBridge.ContinuousCandidate(
             consumedSpanEnd: 7,
@@ -27,6 +28,7 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
             hanji: hanji,
             canonicalTl: "tâi-gí",
             cellScript: cellScript,
+            pendingRaw: pendingRaw,
         )
     }
 
@@ -96,6 +98,20 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
         }
     }
 
+    /// A cell of another reading of a swiped word names the text it reads, so the engine puts that in place
+    /// before it commits (`behavioral-invariants.md` §69).
+    func testCellOfAnotherReading_sendsTheTextItReads() throws {
+        let cells = handed([
+            candidate(roman: "tâi-gí", hanji: "台語", cellScript: .hanji, pendingRaw: "tai5gi2"),
+            candidate(roman: "tâi-gí", hanji: "台語", cellScript: .roman, pendingRaw: "tai5gi2"),
+            candidate(roman: "tâi-gí", hanji: "台語"),
+        ])
+        XCTAssertEqual(
+            cells.map { ActionHandler.continuousPick(for: $0)?.pendingRaw },
+            ["tai5gi2", "tai5gi2", nil],
+        )
+    }
+
     /// A marker `CandidateCellScript.marker` declines (unknown value, empty text) commits the
     /// lead, as the render guard shows it.
     func testDefectiveMarker_commitsTheLead() throws {
@@ -127,6 +143,7 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
             hanji: "台語",
             consumedBytes: 7,
             syllableCount: 2,
+            pendingRaw: "tai5gi2",
         ).request
         XCTAssertEqual(request.script, .hanji)
         XCTAssertEqual(request.roman, "tâi-gí")
@@ -135,6 +152,7 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
         XCTAssertEqual(request.hanji, "台語")
         XCTAssertEqual(request.consumedBytes, 7)
         XCTAssertEqual(request.syllableCount, 2)
+        XCTAssertEqual(request.pendingRaw, "tai5gi2")
 
         let hanjiless = RustEngineBridge.ContinuousPick(
             script: .lead,
@@ -146,5 +164,6 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
             syllableCount: 1,
         ).request
         XCTAssertFalse(hanjiless.hasHanji, "§50: a hanji-less pick sends no hanji")
+        XCTAssertFalse(hanjiless.hasPendingRaw, "§69: a pick of the text as it stands swaps nothing")
     }
 }
