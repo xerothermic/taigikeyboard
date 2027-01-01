@@ -10,7 +10,7 @@ import SwiftUI
 final class SharedSettings {
     private let userDefaults: UserDefaults
 
-    static let appGroupId = "group.com.siansiansu.TaigiKeyboard"
+    static let appGroupId = "group.com.pcintaiwan.TaigiKeyboard"
 
     /// App Group shared container URL, accessible by both main app and keyboard extension.
     static var sharedContainerURL: URL? {
