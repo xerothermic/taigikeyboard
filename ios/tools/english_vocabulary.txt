@@ -1478,14 +1478,14 @@
 12 Ford Starbucks Uber
 11 Disney
 10 Honda iPad TikTok Twitter WhatsApp
-8 Olympic
+8 ChatGPT Olympic
 7 Harvard Hilton Olympics Yankees
 6 Bluetooth Chevy Disneyland FaceTime Gmail Microsoft
 5 Batman Beatles eBay Mercedes Nissan PayPal PowerPoint Simpsons Skype Snapchat Stanford Titanic
 5 Toyota Yahoo
 4 Android Costco Medicare Nike Pokemon Samsung Sony Venmo Verizon
-3 Adobe Airbnb AirPods Alexa Audi Chanel ChatGPT Chrysler Cisco Dell Dodgers Hyundai Lexus Lyft
-3 Marriott Medicaid Metallica Nobel Reddit Sox Spotify Yale
+3 Adobe Airbnb AirPods Alexa Audi Chanel Chrysler Cisco Dell Dodgers Hyundai Lexus Lyft Marriott
+3 Medicaid Metallica Nobel Reddit Sox Spotify Yale
 2.5 Benz Boeing Cornell FedEx LinkedIn MacBook Mazda Nintendo Purdue Superman Tesla Volvo WeChat
 2.5 Wikipedia Xbox Zara
 2 Avon Emirates Guinness Hulu iPod iTunes Lego MySpace Packers PlayStation Porsche Subaru Tesco
@@ -1899,11 +1899,11 @@
 11 St
 8 Ms PC
 7 Ave NYC
-5 AC CD DC DM PS
+5 AC CD DC DM GPT PS
 4 BS DNA MRT PDF
 3 DJ FBI GPS Jr NY
 2.5 DVD ETA IKEA T-shirt TVs USB
-2 CEO CV EU GPT HBO IDs KTV MRI PTO
+2 CEO CV EU HBO IDs KTV MRI PTO
 1.5 ADHD CIA DMs DMV FOMO HD HSR Inc IRS KFC MIT NBA NFL NHS PhD T-shirts WFH
 1.2 BBC BMW CVS HK ICU IQ MOT PCs PR QR RSVP Sr SUV VAT VIP
 1 ABC EMS EOD GP GPA Ltd NZ OG OT OTP PT SOS STD TSMC TW UN URL USD USPS VPN XL

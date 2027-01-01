@@ -376,6 +376,9 @@ class RepositoryListTests(unittest.TestCase):
         self.assertEqual([word for word in new.split() if word not in self.counts], [])
         # The source has `cannot` as often as `halyard`.
         self.assertGreater(self.counts["cannot"], self.counts["can't"] / 30)
+        # `got` is a key away from it. Much rarer than that, a typed `gpt` would be corrected to it
+        # (OVER_A_WORD in engine/touch/src/taps.rs).
+        self.assertGreater(self.counts["GPT"], self.counts["got"] / 900)
         for word in "terrified tiring distract ruining bailed disrespectful ungrateful".split():
             self.assertGreaterEqual(self.counts[word], lexicons.COUNT_PER_USE, word)
 
