@@ -2,46 +2,37 @@ import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest
 
-/// Pins what happens to the words a swipe may mean: which are kept as alternatives and for how
-/// long (`SwipeAlternatives`), what a Backspace right after the swipe takes back (`SwipedText`),
-/// how an English word is written and swapped (`SwipeTypingText`), and where the alternatives sit
-/// in the English candidate strip.
+/// Pins what happens to the words an English swipe may mean: which are kept as alternatives and for how
+/// long (`SwipeAlternatives`), where they sit in the candidate strip, how the word is written and swapped
+/// (`SwipeTypingText`); and what a Backspace right after a swipe, English or Taigi, takes back
+/// (`SwipedText`).
 final class SwipeAlternativesTests: XCTestCase {
     // MARK: - SwipeAlternatives
 
     func testSwipeAlternatives_init_keepsTheWordAndTheNextBest() {
-        let alternatives = SwipeAlternatives(words: ["tai", "tao", "thai"], anchor: "tai")
+        let alternatives = SwipeAlternatives(words: ["good", "hood", "food"])
 
-        XCTAssertEqual(alternatives?.word, "tai")
-        XCTAssertEqual(alternatives?.alternatives, ["tao", "thai"])
-        XCTAssertEqual(alternatives?.anchor, "tai")
+        XCTAssertEqual(alternatives?.word, "good")
+        XCTAssertEqual(alternatives?.alternatives, ["hood", "food"])
     }
 
     func testSwipeAlternatives_init_isNilForOneWordOrNone() {
-        XCTAssertNil(SwipeAlternatives(words: ["tai"], anchor: "tai"))
-        XCTAssertNil(SwipeAlternatives(words: [], anchor: ""))
+        XCTAssertNil(SwipeAlternatives(words: ["good"]))
+        XCTAssertNil(SwipeAlternatives(words: []))
     }
 
     func testSwipeAlternatives_init_capsTheAlternatives() {
         let words = ["a1", "a2", "a3", "a4", "a5", "a6", "a7"]
 
-        let alternatives = SwipeAlternatives(words: words, anchor: "a1")
+        let alternatives = SwipeAlternatives(words: words)
 
         XCTAssertEqual(alternatives?.alternatives.count, SwipeAlternatives.maxCount)
         XCTAssertEqual(alternatives?.alternatives.first, "a2")
     }
 
-    func testSwipeAlternatives_alternativesAt_onlyWhileTheTextIsTheAnchor() {
-        let alternatives = SwipeAlternatives(words: ["tai", "tao"], anchor: "guatai")
-
-        XCTAssertEqual(alternatives?.alternatives(at: "guatai"), ["tao"])
-        XCTAssertEqual(alternatives?.alternatives(at: "guatais"), [])
-        XCTAssertEqual(alternatives?.alternatives(at: "tai"), [])
-    }
-
     /// The word before the caret is the swiped one, or ends in it behind a hyphen it was joined to.
     func testSwipeAlternatives_isEnd_ofTheWordBeforeTheCaret() {
-        let alternatives = SwipeAlternatives(words: ["known", "knows"], anchor: "known")
+        let alternatives = SwipeAlternatives(words: ["known", "knows"])
 
         XCTAssertEqual(alternatives?.isEnd(of: "known"), true)
         XCTAssertEqual(alternatives?.isEnd(of: "well-known"), true)
@@ -51,40 +42,25 @@ final class SwipeAlternativesTests: XCTestCase {
     }
 
     func testSwipeAlternatives_picking_swapsTheWordAndThePick() {
-        let alternatives = SwipeAlternatives(words: ["tai", "tao", "thai"], anchor: "tai")
+        let alternatives = SwipeAlternatives(words: ["good", "hood", "food"])
 
-        let picked = alternatives?.picking("thai", anchor: "thai")
+        let picked = alternatives?.picking("food")
 
-        XCTAssertEqual(picked?.word, "thai")
-        XCTAssertEqual(picked?.alternatives, ["tao", "tai"])
-        XCTAssertEqual(picked?.anchor, "thai")
+        XCTAssertEqual(picked?.word, "food")
+        XCTAssertEqual(picked?.alternatives, ["hood", "good"])
     }
 
     func testSwipeAlternatives_picking_isNilForAWordThatWasNotOffered() {
-        let alternatives = SwipeAlternatives(words: ["tai", "tao"], anchor: "tai")
+        let alternatives = SwipeAlternatives(words: ["good", "hood"])
 
-        XCTAssertNil(alternatives?.picking("the", anchor: "the"))
-        XCTAssertNil(alternatives?.picking("tai", anchor: "tai"))
-    }
-
-    // MARK: - SwipeAlternativesStore
-
-    func testSwipeAlternativesStore_offersTheCurrentAlternativesAtTheirAnchor() {
-        let store = SwipeAlternativesStore()
-        XCTAssertEqual(store.alternatives(at: "tai"), [])
-
-        store.current = SwipeAlternatives(words: ["tai", "tao"], anchor: "tai")
-        XCTAssertEqual(store.alternatives(at: "tai"), ["tao"])
-        XCTAssertEqual(store.alternatives(at: "ta"), [])
-
-        store.current = nil
-        XCTAssertEqual(store.alternatives(at: "tai"), [])
+        XCTAssertNil(alternatives?.picking("wood"))
+        XCTAssertNil(alternatives?.picking("good"))
     }
 
     // MARK: - English strip
 
     private func englishStrip(_ words: [String], nextWords: [String] = []) throws -> [AutocompleteSuggestion] {
-        let swiped = try XCTUnwrap(SwipeAlternatives(words: words, anchor: words[0]))
+        let swiped = try XCTUnwrap(SwipeAlternatives(words: words))
         return EnglishAutocompleteService.swipeStrip(
             swiped,
             nextWords: nextWords.map { EnglishAutocompleteService.nextWordSuggestion($0, after: words[0]) },

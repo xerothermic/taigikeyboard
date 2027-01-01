@@ -169,6 +169,16 @@ final class ActionHandlerSwipeTypingTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "say hell, ")
     }
 
+    /// The swiped word is offered where the pick was, so a wrong tap can be taken back.
+    func testEnglishSwipeAlternative_canBeTakenBack() {
+        startEnglish(with: "say ")
+        swipe("hello", "hell", "hills")
+        pickSwipeAlternative("hell")
+        XCTAssertEqual(handler.swipeAlternatives.current?.alternatives, ["hello", "hills"])
+        pickSwipeAlternative("hello")
+        XCTAssertEqual(proxy.fullDocument, "say hello ")
+    }
+
     /// A swipe that means no word writes nothing, and leaves what was there as it was.
     func testSwipe_noWord_writesNothing() {
         startEnglish(with: "say ")

@@ -115,7 +115,6 @@ extension ActionHandler {
         syncEnglishKeyboardCase()
         swipeAlternatives.current = SwipeAlternatives(
             words: words.map { SwipeTypingText.cased($0, as: letterCase) },
-            anchor: best,
         )
         keyboardController?.performAutocomplete()
     }
@@ -128,7 +127,7 @@ extension ActionHandler {
     func pickEnglishSwipeAlternative(_ pick: String) {
         guard let current = swipeAlternatives.current, pick != current.word else { return }
         let proxy = controllerContext.textDocumentProxy
-        guard current.alternatives(at: current.word).contains(pick),
+        guard let picked = current.picking(pick),
               let swap = SwipeTypingText.swap(of: current.word, textBeforeCaret: proxy.documentContextBeforeInput)
         else {
             swipeAlternatives.current = nil
@@ -142,7 +141,7 @@ extension ActionHandler {
                 writeEnglishWord(pick + typedSpace, over: swap.deleteCount, appendsSpace: isOwnSpace)
             }
         }
-        swipeAlternatives.current = current.picking(pick, anchor: pick)
+        swipeAlternatives.current = picked
         keyboardController?.performAutocomplete()
         logger.debug("[SWIPE] picked alternative wordLength=\(pick.count)")
     }
