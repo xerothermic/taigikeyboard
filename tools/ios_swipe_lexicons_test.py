@@ -149,6 +149,19 @@ class PairTests(unittest.TestCase):
         self.assertEqual(gains["of course"], round(1000 * math.log(course)))
         self.assertEqual(gains["of the"], round(1000 * math.log(the)))
 
+    def test_the_missing_pairs_of_i_count_for_i_alone(self) -> None:
+        words = [("think", 24), ("I", 26), ("you", 50)]
+        pairs = [("think", "i", 2_000_000), ("think", "you", 38_000_000)]
+        gains = lexicons.english_gains(pairs, words)
+        # Fifteen times 2 million beside 38 million, and `you` as if they were not there.
+        i = (0.466667 * 30 / 68 + 0.533333 * 0.26) / 0.26
+        you = (0.466667 * 38 / 40 + 0.533333 * 0.5) / 0.5
+        self.assertEqual(gains["think i"], round(1000 * math.log(i)))
+        self.assertEqual(gains["think you"], round(1000 * math.log(you)))
+        self.assertEqual(self.next_words("", pairs, words)["think"], ["you", "I"])
+        pairs[0] = ("think", "i", 3_000_000)
+        self.assertEqual(self.next_words("", pairs, words)["think"], ["I", "you"])
+
     def test_gains_stay_in_range(self) -> None:
         words = [("merry", 10**9), ("Christmas", 1)]
         gains = lexicons.english_gains([("merry", "christmas", 10**12)], words)
@@ -535,6 +548,12 @@ class RepositoryListTests(unittest.TestCase):
         self.assertEqual(self.next_words["happy"][0], "birthday")
         self.assertIn("want", self.next_words["don't"])
         self.assertIn("is", self.next_words["Taipei"])
+
+    def test_i_is_offered_after_what_begins_a_clause(self) -> None:
+        for first in "whenever until since while maybe though although before thought".split():
+            self.assertIn("I", self.next_words[first], first)
+        for first in "a an the each per of in".split():
+            self.assertNotIn("I", self.next_words[first], first)
 
     def test_next_words_are_not_those_of_shops_and_adult_pages(self) -> None:
         pages = {

@@ -84,6 +84,10 @@ PAIR_TWINS = dict(
     """.split()
 )
 
+# The pairs hold only what was written in small letters, so `I` just where somebody wrote it small:
+# behind another word 1.6 times a use, where `you`, `he` and `they` are 25 to 34 times.
+PAIRS_MISSING_OF_I = 15
+
 # P(word | previous) is the word's share of the pairs there smoothed with P(word), which weighs at
 # least GAIN_FLOOR and the more the fewer pairs were seen: GAIN_COUNT of them halve the rest.
 GAIN_FLOOR = 0.3
@@ -261,6 +265,11 @@ def typed_pairs(
     ]
 
 
+def in_full(word: str, count: float) -> float:
+    """The count of a pair that ends with `word`, with those that the source lacks."""
+    return count * PAIRS_MISSING_OF_I if word == "i" else count
+
+
 def twin_pairs(
     pairs: list[tuple[str, str, float]], words: list[tuple[str, int]], twins: dict[str, str]
 ) -> list[tuple[str, str, float]]:
@@ -282,7 +291,8 @@ def english_gains(
     pairs: list[tuple[str, str, float]], words: list[tuple[str, int]]
 ) -> dict[str, int]:
     """ln P(word | previous) - ln P(word) in thousandths, by `previous word`; by `previous ` the
-    gain of every word never seen after it."""
+    gain of every word never seen after it. The missing pairs of `I` count for `I` alone: it is
+    one key, and takes nothing from longer words."""
     total = sum(count for _, count in words)
     shares = {text.lower(): count / total for text, count in words}
     pairs = [pair for pair in pairs if pair[0] in shares and pair[1] in shares]
@@ -300,7 +310,8 @@ def english_gains(
     gains = {f"{previous} ": thousandths(weight) for previous, weight in smoothing.items()}
     for previous, word, count in pairs:
         weight, share = smoothing[previous], shares[word]
-        seen = (1 - weight) * count / after[previous] + weight * share
+        full = in_full(word, count)
+        seen = (1 - weight) * full / (after[previous] + full - count) + weight * share
         gains[f"{previous} {word}"] = thousandths(seen / share)
     return gains
 
@@ -433,7 +444,8 @@ def english_next_words(
     following: dict[str, list[tuple[float, str]]] = {}
     for previous, word, count in pairs:
         if previous in leaders and word in followers and word not in refused.get(previous, ()):
-            following.setdefault(spelling[previous], []).append((-count, spelling[word]))
+            ranked = following.setdefault(spelling[previous], [])
+            ranked.append((-in_full(word, count), spelling[word]))
     entries = {
         first: [word for _, word in sorted(ranked)[:NEXT_WORDS_PER_WORD]]
         for first, ranked in following.items()

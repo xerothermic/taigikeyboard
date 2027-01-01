@@ -345,6 +345,7 @@ accelerate - download
 administrator - may
 alternate - download versions
 ambition - lie
+an - I
 annoy - garbage
 annoying - frog pop
 Aphrodite - Aphrodite Texas
@@ -383,6 +384,7 @@ deviant - since
 discount - cigarettes
 docs - tech
 dot - cygnus org
+each - I
 eBay - official
 echo - configure
 edit - someone
@@ -435,6 +437,7 @@ pages - faster
 paradise - poker
 parked - free
 PayPal - first last
+per - I
 pink - pink
 polish - zloty
 quilt - label
