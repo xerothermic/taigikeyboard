@@ -200,13 +200,22 @@ final class EnglishTypingTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "tomorrow😀")
     }
 
-    /// What goes on with an address or a word ends none; `i.` may become `i.e.`.
+    /// What goes on with an address or a word ends none.
     func testMarks_thatEndNoWord() {
-        for text in ["tomor-", "tomor'", "tomor@", "tomor/", "tomor_", "tomor1", "tomor(", "i."] {
+        for text in ["tomor-", "tomor'", "tomor@", "tomor/", "tomor_", "tomor1", "tomor("] {
             XCTAssertEqual(document(after: text), text)
         }
         XCTAssertEqual(document(after: "me@tomor "), "me@tomor ")
         XCTAssertEqual(document(after: "www.tomor "), "www.tomor ")
+    }
+
+    /// `i` is a word in front of any mark, but behind `i.` a letter shows that it was none.
+    func testMarks_afterALoneI() {
+        for mark in [" ", ",", ".", "?", "!", "\n"] {
+            XCTAssertEqual(document(after: "so do i" + mark), "so do I" + mark)
+        }
+        XCTAssertEqual(document(after: "milk, i.e."), "milk, i.e.")
+        XCTAssertEqual(document(after: "milk, i.e., i "), "milk, i.e., I ", "the next one is a word again")
     }
 
     /// A web search may be an address, but one with a space in it is none.

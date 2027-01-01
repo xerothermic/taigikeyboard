@@ -50,9 +50,9 @@ Apple's guideline for a set of choices: "If you want to highlight the preferred 
 | Space, a mark, an emoji or a symbol, the space a swipe writes in front of its word | yes | yes |
 | Return | yes | no: it may send the message, which should have no word nobody typed |
 | `-` `'` `@` `/` `_` `#`, an opening bracket, a digit | no | no |
-| A mark in the field of a web search, a full stop behind a single letter (`i.e.`) | no | no |
+| A mark in the field of a web search | no | no |
 
-Only the letters that differ are deleted and written anew. A text replacement of the system's settings (`omw`) is written as it reads there, as a correction.
+Only the letters that differ are deleted and written anew. A lone `i` is a word in front of a full stop too (`so do I.`); a letter typed right behind that full stop puts it back (`i.e.`, `takeBackEnglishLetter(before:)`). A text replacement of the system's settings (`omw`) is written as it reads there, as a correction.
 
 **Taking it back.** Backspace right after it brings the letters back: a word finished too soon without the space, to type on from; a corrected one with its space. A tap on the quoted letters keeps the space in both cases. After Return nothing is taken back, for the text may be gone.
 

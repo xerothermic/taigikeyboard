@@ -1173,8 +1173,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
               ending.first?.isWhitespace == true || keyboardContext.textInputType != .webSearch
         else { return }
         let isReturn = ending == "\n"
-        guard var substitution = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all),
-              ending != "." || substitution.typed.count > 1
+        guard var substitution = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all)
         else { return }
         substitution.ending = ending
         write(EnglishWordEdit.edit(from: substitution.typed, to: substitution.written))
@@ -1182,6 +1181,21 @@ public class ActionHandler: StandardKeyboardActionHandler {
         logger.debug(
             "[AUTOCORRECT] applied typedLength=\(substitution.typed.count) writtenLength=\(substitution.written.count)",
         )
+    }
+
+    /// `I.` and a letter right behind it: the `i` was no word but the beginning of `i.e.`, and is written
+    /// as it was typed again.
+    func takeBackEnglishLetter(before typed: String) {
+        guard typed.first?.isLetter == true,
+              let substitution = englishSubstitutionAtEventStart,
+              substitution.typed.count == 1, substitution.ending == ".",
+              let edit = EnglishWordEdit.revert(
+                  substitution,
+                  textBeforeCaret: controllerContext.textDocumentProxy.documentContextBeforeInput,
+                  keepsEnding: true,
+              )
+        else { return }
+        write(edit)
     }
 
     /// Right after `substituteEnglishWord(before:)`: the typed letters come back, and are left alone from

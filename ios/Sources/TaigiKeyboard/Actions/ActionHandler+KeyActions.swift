@@ -52,6 +52,7 @@ extension ActionHandler {
         // with an auto space a suggestion pick wrote (`hello ` + `,` → `hello, `). A mark
         // ends the word as a space does.
         if settings.inputMode == .english {
+            takeBackEnglishLetter(before: processedChar)
             substituteEnglishWord(before: processedChar)
             typedTouches.typing(processedChar) {
                 insertNonComposingCharacter(processedChar)
