@@ -114,7 +114,7 @@ final class ButtonTextProvider {
         case .space:
             isSpacePicking ? selectKeyText() : nil
         case .primary(.return) where keyboardContext.isComposingText:
-            settings.isSpacePickEnabled ? asTypedKeyText() : selectKeyText()
+            settings.isSpacePickEnabled && !keyboardContext.isAddressField ? asTypedKeyText() : selectKeyText()
         case .settings:
             nil
         case .goodTaigi:
@@ -185,10 +185,10 @@ final class ButtonTextProvider {
         }
     }
 
-    /// Whether the space bar would write the first candidate now. TPS is left out: there Space may be
-    /// the syllable's tone first.
+    /// Whether the space bar writes the first candidate now, if there is one. TPS is left out: there
+    /// Space may be the syllable's tone first.
     private var isSpacePicking: Bool {
-        settings.isSpacePickEnabled && keyboardContext.isComposingText
+        settings.isSpacePickEnabled && keyboardContext.isComposingText && !keyboardContext.isAddressField
             && (settings.inputMode == .tl || settings.inputMode == .poj)
     }
 

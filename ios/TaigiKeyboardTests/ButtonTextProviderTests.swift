@@ -15,9 +15,11 @@ final class ButtonTextProviderTests: XCTestCase {
         isHanjiFirst: Bool = true,
         isSpacePickEnabled: Bool = false,
         isComposing: Bool = false,
+        field: Keyboard.TextInputType = .text,
     ) -> ButtonTextProvider {
         let context = KeyboardContext(settings: KeyboardSettings())
         context.isComposingText = isComposing
+        context.textInputType = field
         let snapshot = SettingsSnapshot(
             inputMode: inputMode,
             fontType: .system,
@@ -43,12 +45,14 @@ final class ButtonTextProviderTests: XCTestCase {
         isHanjiFirst: Bool = true,
         isSpacePickEnabled: Bool,
         isComposing: Bool = true,
+        field: Keyboard.TextInputType = .text,
     ) -> Labels {
         let provider = provider(
             inputMode,
             isHanjiFirst: isHanjiFirst,
             isSpacePickEnabled: isSpacePickEnabled,
             isComposing: isComposing,
+            field: field,
         )
         return Labels(
             space: provider.buttonText(for: .space),
@@ -73,6 +77,13 @@ final class ButtonTextProviderTests: XCTestCase {
     /// There Space may be the tone of the syllable first.
     func testSpacePick_inTPS_saysNothingOnSpace() {
         XCTAssertEqual(labels(.tps, isSpacePickEnabled: true), Labels(space: nil, confirm: "好"))
+    }
+
+    /// Space picks nothing in an address.
+    func testSpacePick_inAnAddressField_changesNoLabel() {
+        for field in [Keyboard.TextInputType.emailAddress, .url] {
+            XCTAssertEqual(labels(.tl, isSpacePickEnabled: true, field: field), labels(.tl, isSpacePickEnabled: false))
+        }
     }
 
     func testRoomBesideAShortRow_isBlank() {

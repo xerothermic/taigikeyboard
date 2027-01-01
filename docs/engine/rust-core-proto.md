@@ -96,7 +96,7 @@ Each slice dispatches on its own `oneof method` and answers through `oneof resul
 |---|---|---|
 | 10–19 | Text-input mutators | `Start`, `Append`, `AppendHyphen`, `DeleteBackward`, `CommitRaw`, `CommitPreeditThenInsertExternal`, `Reset` |
 | 31–32, 34 | Continuous input | `FetchAtPos` (read-only), `CommitContinuous`, `CommitPrediction` (a NextWord prediction tap) |
-| 40–46, 52 | Desktop keys (`TpsKey` from every platform; `TpsCycle` mobile only; `TpsManualConvert` Web Shift tap) | `TelexKey`, `MoveCaret`, `TpsKey`, `CommitAsShown`, `CommitAsTyped`, `ConfirmCompositionThenInsert`, `TpsCycle`, `TpsManualConvert` |
+| 40–46, 52 | Desktop keys (`TpsKey` from every platform; `ConfirmCompositionThenInsert` also from iOS, for Space Picks First Candidate; `TpsCycle` mobile only; `TpsManualConvert` Web Shift tap) | `TelexKey`, `MoveCaret`, `TpsKey`, `CommitAsShown`, `CommitAsTyped`, `ConfirmCompositionThenInsert`, `TpsCycle`, `TpsManualConvert` |
 | 47–49 | Auto-space provenance and idle keys | `ResolveIdleKey`, `DisarmAutoSpace`, `RecordExternalCommit` |
 
 `ComposingRequest.host_cursor` (51: `HostCursorContext` with `HostContextAvailability`: `UNSPECIFIED = 0`, `AVAILABLE = 1`, `UNAVAILABLE = 2`, `SELECTION = 3`). `ConfirmCompositionThenInsert` legacy tags `3` (`auto_space_enabled`) and `4` (`candidate_spacing_enabled`) are retired and reserved; spacing is driven exclusively by `AppConfig` tags `23–25`.

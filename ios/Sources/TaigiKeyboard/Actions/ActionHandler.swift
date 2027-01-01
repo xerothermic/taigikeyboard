@@ -249,6 +249,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
             if !composingManager.isComposing, insertPunctuationOverEnglishSpace(text) {
                 return
             }
+            // A full stop from the panel ends the sentence for the next-word learning as one typed on a key does (§40).
+            defer {
+                if settings.inputMode != .english, NextWordController.isContextCharacterOutsideComposition(text) {
+                    nextWordController.noteCharacterTypedOutsideComposition(text)
+                }
+            }
             if commitFirstCandidate(before: text) {
                 nextWordController.clearDisplay()
                 return

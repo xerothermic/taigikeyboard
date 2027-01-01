@@ -50,6 +50,16 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     @ObservationIgnored
     public internal(set) var selfCommitInProgress: Bool = false
 
+    /// The clock candidates are ranked by, in milliseconds since 1970; tests set their own.
+    @ObservationIgnored
+    var currentTimeMs: () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    /// When the letters being composed last changed, on that clock. Their candidates are those of that
+    /// moment, however late they are asked for: the word before them counts for ten seconds only
+    /// (`behavioral-invariants.md` §56), and what Space picks after a pause must be the first one on screen.
+    @ObservationIgnored
+    private var lastEditMs: Int64 = 0
+
     // MARK: - Collaborators
 
     @ObservationIgnored
@@ -162,8 +172,10 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// the custom dictionary (unless the setting turns it off) and the learned
     /// phrases — and ranks in the same call
     /// (`docs/architecture/user-data-engine-roadmap.md` P7b). `nowMs` is the
-    /// clock its recency ranking reads. CROSS-PLATFORM INVARIANT — mirrors
-    /// desktop-core `ComposingManager::fetch_candidates`.
+    /// clock its recency ranking reads, here the time of the last edit, so that
+    /// every fetch for the same letters lists the same (`lastEditMs`).
+    /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
+    /// `ComposingManager::fetch_candidates`.
     ///
     /// Bridge-failure handling distinguishes "engine returned Idle" (legit
     /// reset — a `bumpGeneration` the engine saw first; apply the Idle
@@ -176,7 +188,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         let fetched = RustEngineBridge.composingFetchAtPos(
             settings: settings,
             generation: currentGeneration,
-            nowMs: Int64(Date().timeIntervalSince1970 * 1000),
+            nowMs: lastEditMs,
             // §34/S22 — invert of the Show Typed Text First setting.
             literalRomanCandidateDisabled: !settings.isLiteralRomanCandidateEnabled,
         )
@@ -422,6 +434,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         }
         if rawInput != transition.rawInput {
             rawInput = transition.rawInput
+            lastEditMs = currentTimeMs()
         }
         if !transition.effects.isEmpty, composingText != transition.displayText {
             composingText = transition.displayText

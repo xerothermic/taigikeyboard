@@ -98,10 +98,12 @@ extension ActionHandler {
     // MARK: - Space Picks First Candidate
 
     /// The first candidate of the composition as it stands, as a tap on its cell would pick it; nil
-    /// while Space Picks First Candidate is off or there is none. Asked of the engine: the strip shows
-    /// the candidates of a key a moment after it, and Space may be faster.
+    /// while Space Picks First Candidate is off, in a field for an address, or when there is none. Asked
+    /// of the engine: the strip shows the candidates of a key a moment after it, and Space may be faster.
     private func firstCandidatePick() -> RustEngineBridge.ContinuousPick? {
-        guard settings.isSpacePickEnabled, composingManager.isComposing else { return nil }
+        guard settings.isSpacePickEnabled, composingManager.isComposing, !keyboardContext.isAddressField else {
+            return nil
+        }
         let candidates = composingManager.fetchContinuousCandidates().prefix(1)
         return TaigiAutocompleteService.buildContinuousSuggestions(from: Array(candidates))
             .first
@@ -134,9 +136,16 @@ extension ActionHandler {
     /// `text`, entered while composing, writes the first candidate in front of itself: what Space picks
     /// for a word, a mark picks at the end of a sentence. One step of the engine and one host write, as
     /// on the desktops, where a mark confirms the highlighted candidate (§23). False when nothing was
-    /// written: no candidate, or the setting is off.
+    /// written: the setting is off, no candidate takes in all the letters, or they may be part of an
+    /// address, before `@` or in the field of a web search. A mark ends the composition, so letters that a
+    /// candidate leaves over could not be looked at again, as after a Space: `hello,` would be half a
+    /// word of Hanji.
     func commitFirstCandidate(before text: String) -> Bool {
-        guard let pick = firstCandidatePick() else { return false }
+        guard text != "@", keyboardContext.textInputType != .webSearch, let pick = firstCandidatePick(),
+              Int(pick.consumedBytes) >= composingManager.rawInput.utf8.count
+        else {
+            return false
+        }
         let hostCursor = hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
         let outcome = composingManager.commitContinuous(pick, thenInsert: text, hostCursor: hostCursor)
         guard case let .finalized(_, _, _, _, nextArm) = outcome else { return false }

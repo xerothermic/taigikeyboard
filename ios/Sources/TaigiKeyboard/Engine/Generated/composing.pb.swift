@@ -656,12 +656,13 @@ public nonisolated struct Taigi_Engine_CommitPreeditThenInsertExternal: Sendable
 }
 
 /// Confirm the active composition and append a literal (desktop punctuation
-/// keys). Accept the supplied candidate when present, finish any unconsumed
-/// tail as shown, and append text with auto spacing in one document write.
-/// Without a candidate, commit the preedit as shown. An accepted candidate
-/// records normal usage; a final pick retains word/phrase learning. An unpicked
-/// tail teaches no final word or phrase. A rejected candidate, an idle engine,
-/// or empty text changes nothing. Width mapping is the caller's.
+/// keys; iOS marks under Space Picks First Candidate). Accept the supplied
+/// candidate when present, finish any unconsumed tail as shown, and append
+/// text with auto spacing in one document write. Without a candidate, commit
+/// the preedit as shown. An accepted candidate records normal usage; a final
+/// pick retains word/phrase learning. An unpicked tail teaches no final word
+/// or phrase. A rejected candidate, an idle engine, or empty text changes
+/// nothing. Width mapping is the caller's.
 public nonisolated struct Taigi_Engine_ConfirmCompositionThenInsert: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

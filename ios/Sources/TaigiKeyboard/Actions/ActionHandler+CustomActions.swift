@@ -55,7 +55,8 @@ extension ActionHandler {
             }
             performInputEvent {
                 handleSuggestionSelection(suggestion)
-                _ = handleCharacterInput(mark)
+                // The grid's candidate is the one picked: letters it leaves over go in as typed.
+                _ = handleCharacterInput(mark, picksFirstCandidate: false)
             }
             keyboardController?.performAutocomplete()
             return nil

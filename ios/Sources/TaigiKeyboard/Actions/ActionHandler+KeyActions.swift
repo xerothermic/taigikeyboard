@@ -9,7 +9,10 @@ extension ActionHandler {
     // MARK: - Character Input
 
     /// Returns true if handled (skip KeyboardKit default)
-    func handleCharacterInput(_ char: String) -> Bool {
+    ///
+    /// `picksFirstCandidate`: whether a mark may write the first candidate in front of itself
+    /// (`commitFirstCandidate(before:)`).
+    func handleCharacterInput(_ char: String, picksFirstCandidate: Bool = true) -> Bool {
         let currentCase = keyboardContext.keyboardCase
         let autoCap = keyboardContext.settings.isAutocapitalizationEnabled
 
@@ -100,7 +103,7 @@ extension ActionHandler {
         } else {
             // Non-composing char (punctuation, symbols, etc.) → commit then output (D14).
             // With Space Picks First Candidate on, the commit is the first candidate's.
-            let wasWrittenWithCandidate = commitFirstCandidate(before: processedChar)
+            let wasWrittenWithCandidate = picksFirstCandidate && commitFirstCandidate(before: processedChar)
             let wasComposing = composingManager.isComposing
             if wasComposing {
                 commitCompositionWithLeadingHyphenSwallow()

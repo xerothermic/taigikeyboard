@@ -29,6 +29,11 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
         settings.isSpacePickEnabled = true
     }
 
+    /// What the strip lists first now.
+    private var firstCandidate: String? {
+        handler.composingManager.fetchContinuousCandidates().first?.displayText
+    }
+
     override func tearDown() async throws {
         try await super.tearDown()
         restoreCandidateSettings()
@@ -125,6 +130,44 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
         XCTAssertFalse(proxy.fullDocument.contains("g"), proxy.fullDocument)
     }
 
+    /// 真 makes 濟 the likelier word for `tsue`, for ten seconds (§56). The strip lists the candidates of the
+    /// moment the last letter was typed, and that is what Space picks, however long the user looks at them.
+    func testSpace_afterAPause_writesTheCandidateOnScreen() throws {
+        startOver()
+        type("tsin")
+        inOneTurn { tap(.space) }
+        XCTAssertEqual(proxy.fullDocument, "真")
+        type("tsue")
+        let shown = try XCTUnwrap(firstCandidate)
+
+        handler.composingManager.currentTimeMs = { Int64(Date().timeIntervalSince1970 * 1000) + 11000 }
+        XCTAssertEqual(firstCandidate, shown)
+        inOneTurn { tap(.space) }
+        XCTAssertEqual(proxy.fullDocument, "真" + shown)
+    }
+
+    /// The letters of an address mean themselves.
+    func testSpaceAndMarks_inAnAddressField_writeTheLettersAsTyped() {
+        let context = controller.state.keyboardContext
+        defer { context.textInputType = .text }
+        for field in [Keyboard.TextInputType.emailAddress, .url] {
+            context.textInputType = field
+            XCTAssertEqual(document(afterTyping: "taigi", then: .space), "taigi ")
+            for mark in ["@", ".", "/"] {
+                XCTAssertEqual(document(afterTyping: "taigi", then: .character(mark)), "taigi" + mark)
+            }
+        }
+    }
+
+    /// An address may be typed there as well as a word.
+    func testWebSearch_onlySpacePicks() {
+        let context = controller.state.keyboardContext
+        context.textInputType = .webSearch
+        defer { context.textInputType = .text }
+        XCTAssertEqual(document(afterTyping: "taigi", then: .space), "台語")
+        XCTAssertEqual(document(afterTyping: "taigi", then: .character(".")), "taigi.")
+    }
+
     func testSpace_withoutACandidate_writesTheLettersAsTyped() {
         XCTAssertEqual(document(afterTyping: "xyz", then: .space), "xyz ")
     }
@@ -172,10 +215,15 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
     // MARK: - Marks, symbols and emoji
 
     func testMark_writesTheFirstCandidateInFrontOfItself() {
-        for mark in ["，", "。", "？", "!", "（", "@"] {
+        for mark in ["，", "。", "？", "!", "（", "/"] {
             XCTAssertEqual(document(afterTyping: "taigi", then: .character(mark)), "台語" + mark)
             XCTAssertFalse(handler.composingManager.isComposing)
         }
+    }
+
+    /// What stands before `@` is a name, in any field.
+    func testAt_writesTheLettersAsTyped() {
+        XCTAssertEqual(document(afterTyping: "taigi", then: .character("@")), "taigi@")
     }
 
     func testMark_isSpacedAsAfterAPickedCandidate() {
@@ -188,10 +236,34 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
         XCTAssertEqual(document(afterTyping: "taigi", then: .character(",")), "tâi-gí,")
     }
 
-    /// What the candidate leaves over goes in as typed: the mark ends the composition.
-    func testMark_onAWordThatLeavesLetters_writesThemAsTyped() {
-        XCTAssertEqual(document(afterTyping: "taigig", then: .character("，")), "台語g，")
-        XCTAssertFalse(handler.composingManager.isComposing)
+    /// The mark ends the composition. A slip or a word of another language, of which a candidate takes in the
+    /// first letters only, stays as it is: half of it in Hanji could not be looked at again.
+    func testMark_onAWordThatLeavesLetters_writesTheLettersAsTyped() {
+        for word in ["taigig", "hello"] {
+            XCTAssertEqual(document(afterTyping: word, then: .character("，")), word + "，")
+            XCTAssertFalse(handler.composingManager.isComposing)
+        }
+    }
+
+    /// The letters a Space left over are a composition of their own, and the mark picks for them.
+    func testMark_afterASpaceThatLeftLetters_picksForThoseLetters() {
+        startOver()
+        type("taigig")
+        inOneTurn { tap(.space) }
+        XCTAssertEqual(proxy.fullDocument, "台語g")
+        inOneTurn { tap(.character("，")) }
+        XCTAssertEqual(proxy.fullDocument.count, 4, proxy.fullDocument)
+        XCTAssertFalse(proxy.fullDocument.contains("g"), proxy.fullDocument)
+    }
+
+    /// The grid picks itself: what its candidate leaves over goes in as typed.
+    func testGridMark_picksNothingBesideTheGridsOwnCandidate() throws {
+        startOver()
+        type("taigig")
+        let candidates = handler.composingManager.fetchContinuousCandidates()
+        let suggestion = try XCTUnwrap(TaigiAutocompleteService.buildContinuousSuggestions(from: candidates).first)
+        inOneTurn { handler.insertGridMark("，", committing: suggestion) }
+        XCTAssertEqual(proxy.fullDocument, "台語g，")
     }
 
     func testMark_withoutACandidate_writesTheLettersAsTyped() {
@@ -206,6 +278,28 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
             XCTAssertEqual(proxy.fullDocument, "台語" + pick)
             XCTAssertFalse(handler.composingManager.isComposing)
         }
+    }
+
+    /// A full stop from the panel ends the sentence as one typed on a key does (§40): the word before it says
+    /// nothing about the next one, and no pair is learned across it.
+    func testPanelFullStop_endsTheSentenceForTheNextWord() throws {
+        startOver()
+        type("tsue")
+        let alone = try XCTUnwrap(firstCandidate)
+
+        startOver()
+        type("tsin")
+        inOneTurn { handler.insertExternalText("。") }
+        XCTAssertEqual(proxy.fullDocument, "真。")
+        type("tsue")
+        XCTAssertEqual(firstCandidate, alone)
+
+        startOver()
+        type("tsin")
+        inOneTurn { tap(.space) }
+        inOneTurn { handler.insertExternalText("。") }
+        type("tsue")
+        XCTAssertEqual(firstCandidate, alone, "behind a word that is written already")
     }
 
     // MARK: - What stays
