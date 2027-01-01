@@ -1,0 +1,94 @@
+name: iOS tests (personal Mac)
+
+# PERSONAL, NOT FOR UPSTREAM: builds this branch and runs the iOS unit tests on the fork owner's
+# own Mac, without signing or uploading anything. Drop it together with the branch's push
+# triggers in ios.yml and android.yml.
+
+on:
+  push:
+    branches: ['claude/laughing-feynman-ioug6c']
+    paths:
+      - 'ios/**'
+      - 'engine/**'
+      - 'i18n/**'
+      - 'assets/**'
+      - 'dictionary/**'
+      - 'tools/**'
+      - '.github/workflows/personal-ios-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-ios-tests
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: TaigiKeyboardTests on the owner's Mac
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    env:
+      # As in ios.yml: the simulator slice alone, linked quickly.
+      TAIGI_IOS_TARGETS: aarch64-apple-ios-sim
+      CARGO_PROFILE_RELEASE_LTO: "thin"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Keeps the engine's build folder between pushes.
+          clean: false
+
+      - name: Pick Xcode and tools
+        run: |
+          set -euo pipefail
+          for dir in "$HOME/.cargo/bin" /opt/homebrew/bin; do
+            if [ -d "$dir" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+          done
+          best=""; bestv=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
+            if [ -z "$bestv" ] || [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
+          done
+          if [ -z "$best" ]; then echo "::error::No Xcode found in /Applications."; exit 1; fi
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $best ($bestv)"
+
+      - name: Install protoc
+        uses: ./.github/actions/setup-protoc
+
+      - name: Install the toolchain (engine/rust-toolchain.toml)
+        working-directory: engine
+        run: rustup toolchain install --no-self-update
+
+      - name: Generate the iOS word lists
+        run: make ios-lexicons
+
+      - name: Build the engine for the simulator
+        run: bash engine/scripts/build-xcframework.sh --dev
+
+      - name: Build and run the iOS unit tests
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')"
+          echo "Simulator: $device"
+          rm -rf "$RUNNER_TEMP/tests.xcresult"
+          set +e
+          bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
+            -resultBundlePath "$RUNNER_TEMP/tests.xcresult" > "$RUNNER_TEMP/xctest.log" 2>&1
+          status=$?
+          set -e
+          echo "--- compiler errors"
+          grep -E '(error|fatal error):' "$RUNNER_TEMP/xctest.log" | sort -u | head -80 || true
+          echo "--- failed tests"
+          grep -E "^Test Case .*failed|^ios-test:|Restarting after|crashed" "$RUNNER_TEMP/xctest.log" | head -80 || true
+          echo "--- totals"
+          grep -E '^(\s*Executed|\*\* TEST)' "$RUNNER_TEMP/xctest.log" | tail -4 || true
+          if [ "$status" -ne 0 ]; then
+            echo "--- last 60 lines"
+            tail -60 "$RUNNER_TEMP/xctest.log"
+          fi
+          exit "$status"
