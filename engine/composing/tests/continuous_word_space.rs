@@ -324,6 +324,32 @@ fn backspace_crosses_the_space_one_keystroke_at_a_time() {
     assert_eq!(commit_text(&again.response).as_deref(), Some("tâi-gí"));
 }
 
+// The word after a pick is deleted and another typed behind a space: that space
+// is the one between the two, an annotated pick adds none of its own.
+#[test]
+fn a_space_typed_behind_a_pick_is_not_doubled() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    for (both, hanji_first, written) in [
+        (false, false, "tâi-gí an"),
+        (false, true, "台語 an"),
+        (true, false, "tâi-gí (台語) an"),
+        (true, true, "台語 (tâi-gí) an"),
+    ] {
+        let cfg = AppConfig {
+            output_both_scripts: both,
+            ..output(hanji_first)
+        };
+        let mut engine = continuous_engine(&cfg, "taigi a");
+        pick(&mut engine, &cfg, "台語");
+        backspace(&mut engine, &cfg);
+        let typed = engine.apply(Intent::Append { ch: " an".into() }, &cfg);
+        assert_eq!(preedit(&typed), Some(written));
+        let committed = engine.apply(Intent::CommitRaw, &cfg);
+        assert_eq!(commit_text(&committed).as_deref(), Some(written));
+    }
+}
+
 #[test]
 fn a_space_typed_in_one_step_with_the_next_word_reads_the_same() {
     let _lock = engine_install_lock();

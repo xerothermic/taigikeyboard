@@ -656,9 +656,11 @@ pub(crate) fn join_nailed_prefix_and_tail(
     // tail (the tail is the next word). Same edge-script predicate +
     // trailing-`-` suppression as the inter-segment join; a tail that opens
     // with a typed `-` run carries its own boundary (`tńg--lai`, not
-    // `tńg --lai`).
+    // `tńg --lai`), and so does one that opens with a typed word space (§67).
     let han_lo_auto_space = config.effective_han_lo_auto_space();
-    if !s.is_empty() && !derived.is_empty() && !s.ends_with('-') {
+    let typed_word_space =
+        derived.starts_with(' ') && crate::derived::space_ends_a_word(derived, config);
+    if !s.is_empty() && !derived.is_empty() && !s.ends_with('-') && !typed_word_space {
         let word_space = has_word_space_boundary_with_han_lo(
             &s,
             derived,
@@ -1256,12 +1258,27 @@ mod tests {
         assert_eq!(typed_separator_run(" --tai"), "--");
     }
 
-    // A space typed in front of the tail is the boundary: no second one.
+    // A space typed in front of the tail is the boundary: no second one, the
+    // word space of an annotated pick included.
     #[test]
     fn a_tail_opening_with_a_space_keeps_the_one_typed() {
         let c = cfg("tl", false, false);
         assert_eq!(combined_display(&[seg("tâi-gí")], " an", &c), "tâi-gí an");
         assert_eq!(combined_display(&[seg("台語")], " an", &c), "台語 an");
+
+        let both = cfg("tl", false, true);
+        let annotated = [seg("tâi-gí (台語)")];
+        for (raw, expected) in [
+            ("an", "tâi-gí (台語) an"),
+            (" an", "tâi-gí (台語) an"),
+            (" ", "tâi-gí (台語) "),
+            ("  an", "tâi-gí (台語)  an"),
+            (" --ah", "tâi-gí (台語) --ah"),
+        ] {
+            let (display, tail_start) = combined_display_with_tail(&annotated, raw, &both);
+            assert_eq!(display, expected, "{raw:?}");
+            assert_eq!(&display[tail_start..], raw);
+        }
     }
 
     #[test]
