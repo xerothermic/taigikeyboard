@@ -71,6 +71,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/windows-arm64-roadmap.md` | Windows on Arm64 — Arm64X forwarder, universal installer | Done |
 | `architecture/linux-arm64-roadmap.md` | Linux arm64 packages on an Arm runner | Active |
 | `architecture/mobile-beta-roadmap.md` | Mobile beta builds — fastlane to Play internal testing + TestFlight internal | Active |
+| `architecture/ios-english-typing.md` | iOS English typing — touches of typed letters, what the strip shows, what Space, marks and Return write, taking it back; the reading itself is `engine/touch.md` | Active |
 | `architecture/ios-swipe-typing.md` | iOS swipe typing (experimental) — capture, tap or swipe, writing the word, bundled data, known limits; the reading itself is `engine/touch.md` | Active |
 | `architecture/bracket-annotation-roadmap.md` | Annotate in Brackets on every platform — D1–D4 | Done |
 | `architecture/auto-space-revamp-roadmap.md` | Engine-level auto-space and Han-Lo spacing revamp — 3-switch cascade, word-aware in-entry formatting, engine provenance FSM, host context (D1–D14) | Active |

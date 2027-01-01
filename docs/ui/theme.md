@@ -131,7 +131,7 @@ A user theme renders **light-only**: iOS `ThemeId.forcedColorScheme` / Android `
 - Each mirrored derivation carries a `CROSS-PLATFORM INVARIANT` comment citing the other platform.
 - Tier 3 fixed colors are not themed; the Android caps-lock accent only stops key text from overriding it.
 
-The English autocorrect highlight is deliberately absent: neither platform emits an autocorrect suggestion (iOS `EnglishAutocompleteService` builds `AutocompleteSuggestion(text:)` only), so there is nothing to theme.
+The word that Space writes in English (iOS `EnglishCandidateRow`) has the highlight of the first Taigi candidate. Android writes none, so its English strip has no highlight.
 
 **Tier 1 — USER-adjustable (the six roles above):** background, key fill, key text, candidate text, candidate highlight, GoodTaigi highlight (the wheel's center and picked letter or slice, the bubble, the caret and candidate marks, and at 9 % opacity the switched-on ABC / 123 keys).
 

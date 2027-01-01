@@ -2,6 +2,17 @@
 
 import Foundation
 
+/// What the keyboard may do unasked to an English word when a space or a mark ends it.
+struct EnglishAutoEdits: OptionSet {
+    let rawValue: Int
+
+    /// An obvious typo gives way to the word that was meant (Auto-Correction).
+    static let corrections = EnglishAutoEdits(rawValue: 1 << 0)
+    /// The beginning of a word is finished (Space Picks First Candidate).
+    static let completions = EnglishAutoEdits(rawValue: 1 << 1)
+    static let all: EnglishAutoEdits = [.corrections, .completions]
+}
+
 /// The English word in front of the caret and the edit a suggestion tap makes on it. The strip
 /// (`EnglishAutocompleteService`) and the tap (`ActionHandler.englishPickEdit`) read the same
 /// rule, so a pick always replaces the word its suggestion was made for.
@@ -118,32 +129,72 @@ enum EnglishWordEdit {
         return Replacement(deleteCount: 0, insertText: pick, appendsSpace: endsLine)
     }
 
-    // MARK: - Auto-correction on Space
+    // MARK: - Words written unasked
 
-    /// A correction Space made: what the user typed and what was written instead.
-    struct Autocorrection: Equatable {
+    /// A word the keyboard wrote by itself in place of a typed one, when a space or a mark was typed
+    /// behind it: a correction (`teh` → `the`), the rest of a word (`tomor` → `tomorrow`) or the user's
+    /// text replacement (`omw` → `On my way!`).
+    struct Substitution: Equatable {
         let typed: String
-        let corrected: String
+        let written: String
+        /// The space or the mark behind it.
+        var ending = " "
+
+        /// The typed letters stand as they are and the word goes on after them.
+        var isCompletion: Bool {
+            written.count > typed.count && written.lowercased().hasPrefix(typed.lowercased())
+        }
+
+        /// Whether `text`, the text before the caret, still ends in what was written. The host may have
+        /// turned the space at its end into U+00A0.
+        func ends(_ text: String) -> Bool {
+            HostTextWriter.hasSuffixOrOwnTrailingNbsp(text, written + ending)
+        }
     }
 
-    /// The word a Space pressed now would finish, or nil when the caret does not end one: it
-    /// follows a space or a mark, or stands inside a word.
-    static func wordFinishedBySpace(textBeforeCaret: String?, textAfterCaret: String?) -> String? {
-        let fragment = Self.fragment(before: textBeforeCaret ?? "")
+    /// The word that a space or a mark typed at the end of `textBeforeCaret` would finish; nil behind a
+    /// space or a mark, and for part of an address, a path, a tag or a formula (`example.com`, `@name`),
+    /// whose letters mean themselves.
+    static func wordFinishedBySpace(textBeforeCaret: String) -> String? {
+        let fragment = Self.fragment(before: textBeforeCaret)
         guard !fragment.word.isEmpty, fragment.tail.isEmpty else { return nil }
-        if let next = (textAfterCaret ?? "").first, isWordCharacter(next) {
+        if let before = textBeforeCaret.dropLast(fragment.word.count).last, before == "." || isLink(before) {
             return nil
         }
         return fragment.word
     }
 
-    /// The edit a Backspace makes right after `autocorrection`: the corrected word and its space
-    /// give way to the typed word and a space, so typing goes on and Space does not correct the
-    /// word again. Nil when the text before the caret is no longer that correction.
-    static func revert(_ autocorrection: Autocorrection, textBeforeCaret: String?) -> Replacement? {
-        let written = autocorrection.corrected + " "
-        guard let text = textBeforeCaret, HostTextWriter.hasSuffixOrOwnTrailingNbsp(text, written) else { return nil }
-        return Replacement(deleteCount: written.count, insertText: autocorrection.typed + " ", appendsSpace: false)
+    /// Whether `text`, typed behind a word, finishes it: a space, a mark, an emoji; not one more letter,
+    /// nor what goes on with an address, a path or a formula, nor an opening bracket.
+    static func endsWord(_ text: String) -> Bool {
+        guard let first = text.first else { return false }
+        return !isWordCharacter(first) && !isLink(first) && !"([{<*^|\u{201C}\u{2018}".contains(first)
+    }
+
+    /// The edit that writes `word` in place of `typed` at the end of the text. What the two begin with
+    /// stays where it is.
+    static func edit(from typed: String, to word: String) -> Replacement {
+        let common = zip(typed, word).prefix { $0 == $1 }.count
+        return Replacement(
+            deleteCount: typed.count - common,
+            insertText: String(word.dropFirst(common)),
+            appendsSpace: false,
+        )
+    }
+
+    /// The edit that brings the typed letters back right after `substitution`, in place of the word and
+    /// what ended it. With `keepsEnding` the ending is written back behind them. Nil when the text before
+    /// the caret is no longer that word.
+    static func revert(
+        _ substitution: Substitution,
+        textBeforeCaret: String?,
+        keepsEnding: Bool,
+    ) -> Replacement? {
+        guard let textBeforeCaret, substitution.ends(textBeforeCaret) else { return nil }
+        return edit(
+            from: substitution.written + substitution.ending,
+            to: substitution.typed + (keepsEnding ? substitution.ending : ""),
+        )
     }
 
     // MARK: - Case
@@ -176,6 +227,11 @@ enum EnglishWordEdit {
     /// What may stand between a finished word and the caret.
     private static func isTailCharacter(_ character: Character) -> Bool {
         character.isWhitespace || ".,!?;:".contains(character)
+    }
+
+    /// Joins words into something that is none: an address, a path, a tag, a formula.
+    private static func isLink(_ character: Character) -> Bool {
+        "@#/\\_=&%$+~".contains(character)
     }
 
     /// Joins the letters of one word (`don't`, `well-known`) but does not start one.

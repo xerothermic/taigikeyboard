@@ -121,7 +121,7 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsLiteralRomanCandidate), isOn: $literalRomanCandidateEnabled) {
                         SharedSettings.shared.isLiteralRomanCandidateEnabled = $0
                     }
-                    // Read live at each Space and mark (`ActionHandler.firstCandidatePick`).
+                    // Read live at each Space and mark (`ActionHandler.firstCandidatePick`, `allowedEnglishEdits`).
                     settingsToggle(lang.string(.settingsSpacePick), isOn: $isSpacePickEnabled) {
                         SharedSettings.shared.isSpacePickEnabled = $0
                     }
@@ -186,7 +186,7 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
                         SharedSettings.shared.isSwipeTypingEnabled = $0
                     }
-                    // Read live at each Space (`ActionHandler.applyEnglishAutocorrection`).
+                    // Read live at each Space, mark and Return (`ActionHandler.allowedEnglishEdits`).
                     settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
                         SharedSettings.shared.isEnglishAutocorrectEnabled = $0
                     }

@@ -26,6 +26,8 @@ final class HostTextWriter {
     private let now: () -> TimeInterval
     private let performAsSelfCommit: (@escaping () -> Void) -> Void
     private let schedule: (@escaping () -> Void) -> Void
+    /// Follows the literal text, all that is ever written in English.
+    private let typedTouches: TypedTouches?
     private let logger = DebugLogger(category: "HostTextWriter")
 
     /// A stale `true` only turns the next commit into replace-and-unmark at
@@ -99,11 +101,13 @@ final class HostTextWriter {
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         performAsSelfCommit: @escaping (@escaping () -> Void) -> Void = { $0() },
         schedule: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
+        typedTouches: TypedTouches? = nil,
     ) {
         self.proxy = proxy
         self.now = now
         self.performAsSelfCommit = performAsSelfCommit
         self.schedule = schedule
+        self.typedTouches = typedTouches
     }
 
     // MARK: - Event scope
@@ -421,6 +425,7 @@ final class HostTextWriter {
     /// and the literal reach the host as one write.
     func insert(_ text: String) {
         flushDeferredWrite()
+        typedTouches?.wrote(text)
         if let held = pendingCommit {
             pendingCommit = held + text
         } else {
@@ -463,6 +468,7 @@ final class HostTextWriter {
     func deleteBackward() {
         flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("deleteBackward")
+        typedTouches?.deletedBackward()
         proxy().deleteBackward()
     }
 

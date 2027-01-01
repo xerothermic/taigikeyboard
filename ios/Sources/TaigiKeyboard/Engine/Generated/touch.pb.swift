@@ -279,6 +279,10 @@ public nonisolated struct Taigi_Engine_ReadTaps: Sendable {
   /// How many readings to answer at most.
   public var limit: UInt32 = 0
 
+  /// Whether a space may write the rest of the word as well (`tomorrow` for
+  /// `tomor`): see `correction`.
+  public var mayFinish: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -294,7 +298,8 @@ public nonisolated struct Taigi_Engine_TapReadings: Sendable {
   public var readings: [Taigi_Engine_TouchReading] = []
 
   /// What a space typed next should write in place of the word; empty to leave
-  /// it. In the case of the word list (`the` for `Teh`).
+  /// it. In the case of the word list (`the` for `Teh`). Where the space may
+  /// finish the word, also one that the letters only begin.
   public var correction: String = String()
 
   /// Whether what was typed is a word as it stands, whatever its capitals: a
@@ -778,7 +783,7 @@ nonisolated extension Taigi_Engine_TouchReading: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Taigi_Engine_ReadTaps: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReadTaps"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}keys\0\u{1}typed\0\u{1}x\0\u{1}y\0\u{3}previous_word\0\u{3}is_finished\0\u{3}known_as\0\u{1}limit\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}keys\0\u{1}typed\0\u{1}x\0\u{1}y\0\u{3}previous_word\0\u{3}is_finished\0\u{3}known_as\0\u{1}limit\0\u{3}may_finish\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -794,6 +799,7 @@ nonisolated extension Taigi_Engine_ReadTaps: SwiftProtobuf.Message, SwiftProtobu
       case 6: try { try decoder.decodeSingularBoolField(value: &self.isFinished) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.knownAs) }()
       case 8: try { try decoder.decodeSingularUInt32Field(value: &self.limit) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.mayFinish) }()
       default: break
       }
     }
@@ -824,6 +830,9 @@ nonisolated extension Taigi_Engine_ReadTaps: SwiftProtobuf.Message, SwiftProtobu
     if self.limit != 0 {
       try visitor.visitSingularUInt32Field(value: self.limit, fieldNumber: 8)
     }
+    if self.mayFinish != false {
+      try visitor.visitSingularBoolField(value: self.mayFinish, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -836,6 +845,7 @@ nonisolated extension Taigi_Engine_ReadTaps: SwiftProtobuf.Message, SwiftProtobu
     if lhs.isFinished != rhs.isFinished {return false}
     if lhs.knownAs != rhs.knownAs {return false}
     if lhs.limit != rhs.limit {return false}
+    if lhs.mayFinish != rhs.mayFinish {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

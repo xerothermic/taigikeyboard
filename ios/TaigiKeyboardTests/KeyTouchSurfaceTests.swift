@@ -1,0 +1,92 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import UIKit
+import XCTest
+
+/// The keyboard as it is drawn says where its letter keys are, for as long as anybody asks where the fingers
+/// come down (`KeyTouchSurface.isNeeded`).
+@MainActor
+final class KeyTouchSurfaceTests: XCTestCase {
+    private static let alphabet = "abcdefghijklmnopqrstuvwxyz"
+
+    private var window: UIWindow!
+    private var controller: KeyboardViewController!
+    private var restoreSettings: () -> Void = {}
+
+    override func setUp() async throws {
+        let settings = SharedSettings.shared
+        let inputMode = settings.inputMode
+        let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
+        restoreSettings = {
+            settings.inputMode = inputMode
+            settings.isSwipeTypingEnabled = isSwipeTypingEnabled
+        }
+        settings.inputMode = .english
+        settings.isSwipeTypingEnabled = false
+        // A window without a scene never lays the keys out.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        window = UIWindow(windowScene: scene)
+        controller = KeyboardViewController()
+        window.rootViewController = controller
+        window.isHidden = false
+    }
+
+    override func tearDown() async throws {
+        window.isHidden = true
+        window.rootViewController = nil
+        controller = nil
+        window = nil
+        restoreSettings()
+    }
+
+    /// The letters whose keys are reported, once there are `count` of them or five seconds are over.
+    private func letters(count: Int) -> String {
+        let deadline = Date().addingTimeInterval(5)
+        repeat {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        } while controller.keyTouchSurface.keys.count != count && Date() < deadline
+        return controller.keyTouchSurface.keys.map(\.letter).sorted().joined()
+    }
+
+    private func change(to inputMode: InputMode) {
+        SharedSettings.shared.inputMode = inputMode
+        controller.syncSettings()
+    }
+
+    func testEnglish_reportsItsLetterKeysWithSwipeTypingOff() throws {
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        XCTAssertNotNil(controller.keyTouches, "someone watches the touches")
+
+        let surface = controller.keyTouchSurface
+        let anchor = try XCTUnwrap(surface.anchorView)
+        XCTAssertTrue(anchor.isDescendant(of: controller.view))
+        for key in surface.keys {
+            XCTAssertGreaterThan(key.frame.width, 20, key.letter)
+            XCTAssertGreaterThan(key.frame.height, 20, key.letter)
+            XCTAssertTrue(anchor.bounds.contains(CGPoint(x: key.frame.midX, y: key.frame.midY)), key.letter)
+        }
+        let first = try XCTUnwrap(surface.keys.first { $0.letter == "q" })
+        let second = try XCTUnwrap(surface.keys.first { $0.letter == "w" })
+        XCTAssertEqual(first.frame.maxX, second.frame.minX, accuracy: 1, "the keys leave no gap")
+    }
+
+    /// Another page has no letter keys, and none of the last one may be left behind.
+    func testSymbolPage_reportsNone() {
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        controller.state.keyboardContext.keyboardType = .numeric
+        XCTAssertEqual(letters(count: 0), "")
+        controller.state.keyboardContext.keyboardType = .alphabetic
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+    }
+
+    /// Taigi asks for the touches only where swipes are read.
+    func testTaigi_reportsNoneWithSwipeTypingOff() {
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        change(to: .tl)
+        XCTAssertEqual(letters(count: 0), "")
+        XCTAssertNil(controller.keyTouches, "nobody watches the touches")
+        change(to: .english)
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        XCTAssertNotNil(controller.keyTouches)
+    }
+}

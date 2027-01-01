@@ -1,6 +1,6 @@
-// Swipe typing: what the SwiftUI keyboard tells the UIKit swipe recogniser — where the
-// keys of the letter page are, and whether a panel covers them. A plain reference object, not SwiftUI state:
-// writing it never re-renders the keyboard.
+// What the SwiftUI keyboard tells the UIKit touch watcher — where the keys of the letter page are,
+// and whether a panel covers them. A plain reference object, not SwiftUI state: writing it never
+// re-renders the keyboard.
 
 import KeyboardKit
 import SwiftUI
@@ -9,6 +9,12 @@ import UIKit
 /// Shared between `TaigiKeyboardView` (writes) and `KeyTouchController` (reads). The view holds
 /// this object, never the controller (`docs/contributing/ios-guidelines.md` § Keyboard-extension memory).
 final class KeyTouchSurface {
+    /// Whether anything asks where the fingers come down: swipe typing, and English, whose typed
+    /// words are read by it (`TypedTouches`). Otherwise the keys measure nothing.
+    static func isNeeded(inputMode: InputMode, isSwipeTypingEnabled: Bool) -> Bool {
+        isSwipeTypingEnabled || inputMode == .english
+    }
+
     /// Coordinate space the key frames are in: the bounds of `anchorView`.
     static let coordinateSpaceName = "keyTouchSurface"
 
@@ -23,7 +29,7 @@ final class KeyTouchSurface {
     /// there would write another word.
     var otherKeys: [SwipePath.Key] = []
 
-    /// A toolbar panel or the expanded candidate grid is open: no swipe starts.
+    /// A toolbar panel or the expanded candidate grid is open: no touch is on a key.
     var isPanelOpen = false
 
     /// A view that fills the area `keys` are measured in, so a touch converts into the same
@@ -57,9 +63,10 @@ struct TouchedKeyFrames: PreferenceKey {
     }
 }
 
-/// Makes a key one that swipes start on or pass through: publishes its frame, and opens its long-press
-/// callout only under a finger that rests. Changes nothing for a key that types no character, nor for any
-/// key where `action` is nil: with swipe typing off, and off the letter page.
+/// A key of the letter page whose touches are watched: publishes its frame. One that swipes start on
+/// or pass through also opens its long-press callout only under a finger that rests. Changes nothing
+/// for a key that types no character, nor for any key where `action` is nil: nobody watches, or not
+/// the letter page.
 struct TouchedKey: ViewModifier {
     /// How far the finger may wander, in points, for the press still to become a long one: the
     /// system's own limit (`UILongPressGestureRecognizer.allowableMovement`) where KeyboardKit has
@@ -67,22 +74,32 @@ struct TouchedKey: ViewModifier {
     private static let gestures = GestureButtonConfiguration(longPressMaxDragDistance: 10)
 
     let action: KeyboardAction?
+    let isSwiped: Bool
 
     func body(content: Content) -> some View {
         if let action, Self.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue {
-            content
-                .keyboardGestureConfiguration(Self.gestures)
-                .background(GeometryReader { proxy in
-                    Color.clear.preference(
-                        key: TouchedKeyFrames.self,
-                        value: Self.frames(
-                            of: action,
-                            in: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)),
-                        ),
-                    )
-                })
+            if isSwiped {
+                content
+                    .keyboardGestureConfiguration(Self.gestures)
+                    .background(frameReporter(of: action))
+            } else {
+                content
+                    .background(frameReporter(of: action))
+            }
         } else {
             content
+        }
+    }
+
+    private func frameReporter(of action: KeyboardAction) -> some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: TouchedKeyFrames.self,
+                value: Self.frames(
+                    of: action,
+                    in: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)),
+                ),
+            )
         }
     }
 

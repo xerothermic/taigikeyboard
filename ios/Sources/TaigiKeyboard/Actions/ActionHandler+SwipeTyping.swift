@@ -8,20 +8,25 @@ import UIKit
 extension ActionHandler {
     /// Writes the word `path` likely means, given the word before it; nothing when it means none.
     func writeSwipe(_ path: SwipePath) {
-        let isEnglish = settings.inputMode == .english
         writeSwipedWords(RustEngineBridge.readSwipe(
             path,
-            previousWord: isEnglish
-                ? SwipeTypingText.previousWord(
-                    textBeforeCaret: controllerContext.textDocumentProxy.documentContextBeforeInput,
-                )
-                : "",
+            previousWord: settings.inputMode == .english ? englishWordBeforeSwipe() : "",
             takenBack: takenBackSwipes,
             limit: 1 + SwipeAlternatives.maxCount,
             nowMs: Int64(Date().timeIntervalSince1970 * 1000),
             settings: settings,
             generation: composingManager.currentGeneration,
         ))
+    }
+
+    /// The word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes
+    /// the space behind it.
+    private func englishWordBeforeSwipe() -> String {
+        var text = controllerContext.textDocumentProxy.documentContextBeforeInput ?? ""
+        if let typedWord = pendingEnglishSubstitution() {
+            text = text.dropLast(typedWord.typed.count) + typedWord.written
+        }
+        return SwipeTypingText.previousWord(textBeforeCaret: text)
     }
 
     /// Writes the likeliest word of a swipe and keeps the others as alternatives. `readings` are those
@@ -78,7 +83,8 @@ extension ActionHandler {
     }
 
     /// English: the word goes straight to the document under the keyboard's case, with a space
-    /// before it when it would run into the text there. After it comes the keyboard's own space,
+    /// before it when it would run into the text there, which ends a typed word as a pressed one
+    /// does (`pendingEnglishSubstitution`). After it comes the keyboard's own space,
     /// as after an English pick (`writeEnglishWord`), unless the text after the caret already
     /// spaces it. The alternatives hold while the word is still the one before the caret
     /// (`EnglishAutocompleteService`). A Backspace pressed next takes the word and the spaces
@@ -95,12 +101,16 @@ extension ActionHandler {
                 let hasTrailingSpace = SwipeTypingText.needsTrailingSpace(
                     textAfterCaret: proxy.documentContextAfterInput,
                 )
+                let typedWordEdit = (hasLeadingSpace ? pendingEnglishSubstitution() : nil)
+                    .map { EnglishWordEdit.edit(from: $0.typed, to: $0.written) }
+                let typedWordRest = typedWordEdit?.insertText ?? ""
                 let written = writeEnglishWord(
-                    (hasLeadingSpace ? " " : "") + best,
-                    over: 0,
+                    typedWordRest + (hasLeadingSpace ? " " : "") + best,
+                    over: typedWordEdit?.deleteCount ?? 0,
                     appendsSpace: hasTrailingSpace,
                 )
-                noteSwipedText(.document(written), of: word, keepsArmBefore: !written.hasPrefix(" "))
+                let swiped = String(written.dropFirst(typedWordRest.count))
+                noteSwipedText(.document(swiped), of: word, keepsArmBefore: !swiped.hasPrefix(" "))
             }
         }
         // Then the case follows the text.

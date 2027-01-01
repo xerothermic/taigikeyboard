@@ -2,7 +2,7 @@
 
 > **Type**: Feature
 > **Keywords**: `swipe typing`, `auto-correction`, `touch crate`, `ReadSwipe`, `ReadTaps`, `PrepareTouch`, `CTC`, `noisy channel`, `swipe_network.kvsw`
-> **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
+> **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md and ../architecture/ios-english-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
 > **Status**: Active. iOS is the only caller; the request is platform-neutral.
 
 ---

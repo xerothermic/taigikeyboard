@@ -1,7 +1,8 @@
-// Swipe typing: captures a swipe across the letter keys without breaking taps, long-press
+// Touches on the letter keys: notes where each one goes down, for the word typed by them to be
+// read by (`TypedTouches`), and captures a swipe across the keys without breaking taps, long-press
 // callouts, the space drag, the split keyboard or one-handed mode, and hands it on to be read.
 //
-// Flow: `KeyTouchRecognizer` (touches) → `SwipeTypingTracker` (tap or swipe?) → on a swipe,
+// A swipe: `KeyTouchRecognizer` (touches) → `SwipeTypingTracker` (tap or swipe?) → on a swipe,
 // `ActionHandler.beginSwipeTyping(end:)` keeps the start key from being typed and callouts away,
 // `SwipeTypingTrailView` draws the path, and once the finger lifts or another one goes down
 // `ActionHandler.endSwipeTyping(_:)` has the engine read the path and writes the word.
@@ -12,7 +13,8 @@ import UIKit
 /// everything it needs from the controller comes through weak-capturing closures.
 final class KeyTouchController: KeyTouchObserver {
     struct Dependencies {
-        /// Whether a swipe may start now (input mode, letter page); the panel state is the surface's.
+        /// Whether a swipe may start now (the setting, input mode, letter page); the panel state is
+        /// the surface's.
         let isSwipeAllowed: () -> Bool
         /// Whether a long-press callout is open, in which the finger then picks.
         let isCalloutOpen: () -> Bool
@@ -78,8 +80,9 @@ final class KeyTouchController: KeyTouchObserver {
         dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
         guard let anchor = surface.anchorView, anchor.window != nil else { return }
         let point = touch.location(in: anchor)
-        // The settings read behind `isSwipeAllowed` is skipped for a touch that is on none of the keys.
-        guard let key = surface.key(at: point), !surface.isPanelOpen, dependencies.isSwipeAllowed() else { return }
+        guard let key = surface.key(at: point), !surface.isPanelOpen else { return }
+        dependencies.actionHandler()?.typedTouches.fingerCameDown(on: key, at: point, of: surface.keys)
+        guard dependencies.isSwipeAllowed() else { return }
         tracker.begin(on: key, at: point, time: touch.timestamp)
         touchDownTime = touch.timestamp
         path = SwipePath(keys: surface.keys)

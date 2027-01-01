@@ -3,14 +3,14 @@
 > **Type**: Reference
 > **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `TouchReadingData`, `ios-lexicons`, `experimental`
 > **Status**: Experimental, off by default (Settings: Swipe Typing). English is the more mature mode; Tâi-lô and Pe̍h-ōe-jī are alpha.
-> **Related**: ../engine/touch.md (how the path is read), ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), ../BUILDING.md §4–5
+> **Related**: ../engine/touch.md (how the path is read), ios-english-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), ../BUILDING.md §4–5
 
 ---
 
 ## Summary
 
 - With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
-- With the setting off nothing is installed or loaded: no gesture recogniser, no trail view, no key-frame measuring, no word data.
+- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS no gesture recogniser is installed and no key is measured either; English always notes where a typed letter's finger came down (ios-english-typing.md).
 - iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
 ## Capture
@@ -22,7 +22,7 @@
 | `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
 | `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
 | `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |
-| `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; hands the end of a swipe to `ActionHandler.endSwipeTyping(_:)` |
+| `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; tells `TypedTouches` where each finger came down, and hands the end of a swipe to `ActionHandler.endSwipeTyping(_:)` |
 | `SwipeTypingTrailView` | same | The line that follows the finger |
 
 Keys are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom layouts are read as drawn; there is no fixed QWERTY table. A letter the split keyboard draws in both halves is the one the finger came nearer to. `o͘` is a key of its own.
@@ -52,7 +52,7 @@ When a touch becomes a swipe its key preview goes, and until it ends no callout 
 ## Writing the word
 
 - **Taigi.** The letters go into the pre-edit as one event, with the result of typing them one by one, so Shift and the engine's candidates behave as if they had been tapped. The swipe's other readings follow the engine's top candidate in the strip; a tap swaps the swiped letters for the alternative, in the case they stand in.
-- **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there, and the keyboard's own space after it as after an English pick. The strip shows the word kept, the other readings, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
+- **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there (which ends a typed word as Space does, ios-english-typing.md § What Space writes), and the keyboard's own space after it as after an English pick. The strip shows the word kept, the other readings, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
 - **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the swiped letters of the pre-edit. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always.
 
 ## Bundled data

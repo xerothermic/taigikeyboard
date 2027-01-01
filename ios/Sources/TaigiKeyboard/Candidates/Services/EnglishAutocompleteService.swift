@@ -1,41 +1,52 @@
-// English-mode autocomplete service — Apple UITextChecker, the bundled word frequency list and the system's user lexicon; no Taigi dictionary or composing.
+// English-mode autocomplete service — the engine's tap reader, the system's spell checker and user lexicon; no Taigi dictionary or composing.
 
 import Foundation
 import KeyboardKit
 import UIKit
 
-/// Provides English completions and spelling corrections: `UITextChecker` says which words
-/// exist and guesses at a misspelled one, `EnglishWordFrequencies` adds the common words a slip
-/// away and how common every word is, `EnglishTypoModel` ranks and lays them out,
-/// `EnglishUserLexicon` keeps the user's own words (contact names, text replacements) from
-/// being corrected. After a word with nothing to correct and its space, `EnglishNextWords`
-/// offers the words likely to come next, when the setting is on.
+/// What the English strip shows, and what Space writes in place of a typed word.
+///
+/// The engine reads the word before the caret by where the fingers came down, the word before it and how
+/// common each word is (`RustEngineBridge.readTaps`, `docs/engine/touch.md`). `UITextChecker` and
+/// `EnglishUserLexicon` only say whether a word that the bundled list does not have is one all the same.
+/// After a finished word and its space, `EnglishNextWords` offers the words likely to come next, when the
+/// setting is on.
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
-    private static let maxSuggestions = 3
     /// The cells of the strip right after a swipe (`swipeStrip`).
     private static let swipeCellCount = 4
-    /// How many words the frequency list is asked for; the checker then drops its misspellings.
-    private static let maxListedWords = 8
-    /// How many two-word readings of a word typed without its space are offered.
-    private static let maxSpaceSplits = 2
+    /// How many readings the engine is asked for: a few cells' worth may be the typed word itself, or the
+    /// same word as another once cased.
+    private static let readingLimit = EnglishStrip.cellCount + 3
+    /// The bundled list has every shorter word; what the checker lets pass of one or two letters is mostly
+    /// none.
+    private static let shortestCheckedWord = 3
 
     private let checker = UITextChecker()
     private let language: String
+    private let settings: EngineSettingsProvider
 
-    /// Set from the main thread once the system answers, read wherever `autocomplete` runs.
-    private let lexiconLock = NSLock()
     private var lexicon = EnglishUserLexicon.empty
+    private var nextWordStartsCapitalized = false
+
+    /// The last word read: Space asks again for the one the strip has just shown.
+    private var lastRead: (question: Question, answer: RustEngineBridge.TapReadings)?
+
+    private struct Question: Equatable {
+        let word: TypedTouches.Word
+        let previousWord: String
+        let isFinished: Bool
+        let mayFinish: Bool
+    }
 
     /// Whether the strip offers the words likely to follow a finished word (`EnglishNextWords`);
     /// a live read of the setting (`KeyboardEnvironment.isEnglishNextWordEnabled`).
     var isNextWordEnabled: () -> Bool = { false }
 
-    /// Set from the main thread after every event (`ActionHandler.syncEnglishKeyboardCase`),
-    /// read wherever `autocomplete` runs.
-    private let caseLock = NSLock()
-    private var nextWordStartsCapitalized = false
+    /// How the word was typed and what Space may do to it. Without one no touch is known and nothing is
+    /// written unasked.
+    weak var typing: (any EnglishTypingStateProvider)?
 
     /// Swipe typing: the other words the last swipe could have meant, offered in place of
     /// completions while the swiped word is still the one before the caret (`swipeStrip`).
@@ -43,128 +54,170 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     // MARK: - Initialization
 
-    init(language: String = "en_US") {
+    init(language: String = "en_US", settings: EngineSettingsProvider = SharedSettings.shared) {
         self.language = language
-        // Read off the main thread, so neither the first strip nor the first Space waits for it.
+        self.settings = settings
+        // Read off the main thread, so the first strip does not wait for it.
         DispatchQueue.global(qos: .userInitiated).async {
-            _ = EnglishWordFrequencies.bundled
             _ = EnglishNextWords.bundled
         }
     }
 
     /// The user's own words (`UIInputViewController.requestSupplementaryLexicon`).
     func setUserLexicon(_ lexicon: EnglishUserLexicon) {
-        lexiconLock.lock()
-        defer { lexiconLock.unlock() }
         self.lexicon = lexicon
+        lastRead = nil
+        TouchReadingData.setOwnWords(lexicon.names)
     }
 
     /// Whether the next letter starts a capitalised word, as auto-capitalisation decides it:
     /// the next words are offered in that case.
     func setNextWordStartsCapitalized(_ startsCapitalized: Bool) {
-        caseLock.lock()
-        defer { caseLock.unlock() }
         nextWordStartsCapitalized = startsCapitalized
     }
 
     // MARK: - KeyboardKit Protocol Methods
 
     func autocomplete(text: String, in _: Locale) async throws -> AutocompleteResult {
-        let suggestions = getSuggestions(for: text)
-        return AutocompleteResult(
-            inputText: text,
-            suggestions: suggestions,
+        AutocompleteResult(inputText: text, suggestions: suggestions(for: text))
+    }
+
+    // MARK: - What Space writes
+
+    /// The word that a space, or a mark, typed behind `textBeforeCaret` writes in place of the one there;
+    /// nil to leave it. The strip highlights the same word, but Space does not wait for the strip: it is
+    /// built a moment after each key and may still show an earlier prefix.
+    func substitution(
+        atEndOf textBeforeCaret: String,
+        allowing edits: EnglishAutoEdits,
+    ) -> EnglishWordEdit.Substitution? {
+        guard !edits.isEmpty else { return nil }
+        let fragment = EnglishWordEdit.fragment(before: textBeforeCaret)
+        let readings = tapReadings(of: fragment, in: textBeforeCaret, allowing: edits)
+        return wordForSpace(after: fragment, readings: readings, allowing: edits)
+            .map { EnglishWordEdit.Substitution(typed: fragment.word, written: $0) }
+    }
+
+    /// A shortcut's text goes in as the system has it. A word is cased as it was typed, and without
+    /// corrections allowed it must go on from the typed letters.
+    private func wordForSpace(
+        after fragment: EnglishWordEdit.Fragment,
+        readings: RustEngineBridge.TapReadings,
+        allowing edits: EnglishAutoEdits,
+    ) -> String? {
+        guard !edits.isEmpty, !fragment.word.isEmpty, !fragment.isWordFinished else { return nil }
+        if let text = lexicon.replacement(for: fragment.word) {
+            return text
+        }
+        guard let meant = readings.correction else { return nil }
+        let word = EnglishWordEdit.matchingCase(meant, typed: fragment.word)
+        let isAllowed = edits.contains(.corrections)
+            || EnglishWordEdit.Substitution(typed: fragment.word, written: word).isCompletion
+        return isAllowed && word != fragment.word ? word : nil
+    }
+
+    // MARK: - Reading the word
+
+    /// What the engine makes of the word of `fragment`, which ends `text`; nothing until its words are
+    /// loaded. The checker is asked only about a word the bundled list does not have.
+    private func tapReadings(
+        of fragment: EnglishWordEdit.Fragment,
+        in text: String,
+        allowing edits: EnglishAutoEdits,
+    ) -> RustEngineBridge.TapReadings {
+        guard !fragment.word.isEmpty, TouchReadingData.isEnglishReady else { return .none }
+        let word = typing?.typedTouches.word(fragment.word, before: fragment.tail)
+            ?? TypedTouches.Word(text: fragment.word, points: fragment.word.unicodeScalars.map { _ in nil }, keys: [])
+        let textBefore = String(text.dropLast(fragment.word.count + fragment.tail.count))
+        let question = Question(
+            word: word,
+            previousWord: SwipeTypingText.previousWord(textBeforeCaret: textBefore),
+            isFinished: fragment.isWordFinished,
+            mayFinish: edits.contains(.completions),
+        )
+        if let lastRead, lastRead.question == question {
+            return lastRead.answer
+        }
+        var answer = read(question, knownAs: nil)
+        if !answer.isWord, let spelling = knownSpelling(of: fragment.word) {
+            answer = read(question, knownAs: spelling)
+        }
+        lastRead = (question, answer)
+        return answer
+    }
+
+    private func read(_ question: Question, knownAs: String?) -> RustEngineBridge.TapReadings {
+        RustEngineBridge.readTaps(
+            question.word,
+            previousWord: question.previousWord,
+            isFinished: question.isFinished,
+            mayFinish: question.mayFinish,
+            knownAs: knownAs,
+            limit: Self.readingLimit,
+            settings: settings.current,
         )
     }
 
-    // MARK: - Auto-correction
-
-    /// The word Space writes in place of `word`, or nil to leave it (`EnglishTypoModel.autocorrection`).
-    /// Answered at once, from the word as it stands when Space is pressed: the strip is built
-    /// asynchronously and may still show an earlier prefix.
-    func autocorrection(for word: String) -> String? {
-        let found = guesses(for: word, lexicon: currentLexicon())
-        let frequencies = EnglishWordFrequencies.bundled
-        return EnglishTypoModel.autocorrection(
-            typed: word,
-            guesses: found.checked,
-            listed: found.listed,
-            rarity: frequencies.rarity(of:),
-            spelling: frequencies.capitalizedSpelling(of: word),
-        )
+    /// How the user or the system writes `word`: as an entry of the user's lexicon has it, as it was typed,
+    /// or with a capital (`kaohsiung` → `Kaohsiung`); nil when neither knows it. A word the user taught the
+    /// system is none the checker reports.
+    private func knownSpelling(of word: String) -> String? {
+        if let spelling = lexicon.spelling(of: word) {
+            return spelling
+        }
+        guard word.count >= Self.shortestCheckedWord, !word.contains(where: \.isNumber) else { return nil }
+        if isSpelledRight(word) {
+            return word
+        }
+        let capitalized = word.prefix(1).uppercased() + word.dropFirst()
+        return capitalized != word && isSpelledRight(capitalized) ? capitalized : nil
     }
 
-    // MARK: - Private Helpers
+    private func isSpelledRight(_ word: String) -> Bool {
+        checker.rangeOfMisspelledWord(
+            in: word,
+            range: NSRange(0 ..< word.utf16.count),
+            startingAt: 0,
+            wrap: false,
+            language: language,
+        ).location == NSNotFound
+    }
 
-    /// Suggestions for the word a pick replaces (`EnglishWordEdit`): the one being typed, or the
-    /// one just finished when a space or a mark follows it, which then gets corrections only,
-    /// or the next words when it is a word as it stands.
-    private func getSuggestions(for text: String) -> [AutocompleteSuggestion] {
+    // MARK: - The strip
+
+    /// The strip for the word a pick replaces (`EnglishWordEdit`): the one being typed, or the one just
+    /// finished when a space or a mark follows it, which gets other words only when it is none as it stands,
+    /// and else the next words.
+    private func suggestions(for text: String) -> [AutocompleteSuggestion] {
         let fragment = EnglishWordEdit.fragment(before: text)
-        let word = fragment.word
-        guard !word.isEmpty else { return [] }
+        guard !fragment.word.isEmpty else { return [] }
 
-        if let swiped = swipeAlternatives?.current, swiped.isEnd(of: word) {
+        if let swiped = swipeAlternatives?.current, swiped.isEnd(of: fragment.word) {
             return Self.swipeStrip(swiped, nextWords: nextWordSuggestions(after: fragment))
         }
-
-        let lexicon = currentLexicon()
-        let isWordFinished = fragment.isWordFinished
-        let range = NSRange(0 ..< word.utf16.count)
-
-        let frequencies = EnglishWordFrequencies.bundled
-        let spellingGuesses = guesses(for: word, lexicon: lexicon)
-        // A word with a digit the checker may let pass: read as letters, it is a word (`h3llo`).
-        let isNumberRowSlip = word.contains(where: \.isNumber) && !spellingGuesses.listed.isEmpty
-        let isKnownWord = !isNumberRowSlip
-            && (EnglishTypoModel.isKnownWord(word, rarity: frequencies.rarity(of:)) || !spelledRight([word]).isEmpty)
-        var names: [String] = []
-        var completions: [String] = []
-        var continuations: [String] = []
-        var contractions: [String] = []
-        if !isWordFinished {
-            names = lexicon.completions(for: word, limit: Self.maxSuggestions)
-            // The common words first: the checker's completions come in no order of likelihood.
-            completions = spelledRight(frequencies.completions(of: word, limit: Self.maxListedWords))
-                + (checker.completions(forPartialWordRange: range, in: word, language: language) ?? [])
-            // `its` is a word, and it's is no completion of it: offered on their own account.
-            contractions = frequencies.contractions(of: word)
-            // Few words continue the typed letters: they may be a slip of another beginning,
-            // unless they are a word as they stand.
-            if completions.count < Self.maxSuggestions, !isKnownWord,
-               EnglishTypoModel.isCorrectable(word), !lexicon.contains(word)
-            {
-                continuations = spelledRight(frequencies.continuations(ofMistyped: word, limit: Self.maxListedWords))
-            }
+        if let substitution = typing?.englishSubstitution, substitution.ends(text) {
+            let typed = EnglishStrip.Cell(text: substitution.typed, role: .replaced)
+            let nextWords = nextWordSuggestions(after: fragment).prefix(EnglishStrip.cellCount - 1)
+            return [Self.suggestion(typed, for: fragment.word)] + nextWords
         }
 
-        let words = EnglishTypoModel.suggestions(
-            typed: word,
-            isWordFinished: isWordFinished,
-            isKnownWord: isKnownWord,
-            expansion: lexicon.expansion(for: word),
-            names: names,
-            completions: completions,
-            guesses: EnglishTypoModel.pooled(spellingGuesses.checked, with: spellingGuesses.listed),
-            continuations: continuations,
-            contractions: contractions,
-            rarity: frequencies.rarity(of:),
-            spelling: frequencies.capitalizedSpelling(of: word),
-            limit: Self.maxSuggestions,
-        )
-        guard words.isEmpty else {
-            return words.map { Self.suggestion($0, for: word) }
+        let edits = typing?.allowedEnglishEdits(atEndOf: text) ?? []
+        let readings = tapReadings(of: fragment, in: text, allowing: edits)
+        if fragment.isWordFinished, readings.isWord {
+            return nextWordSuggestions(after: fragment)
         }
-        // Nothing to correct in a finished word (a known word never has anything:
-        // `EnglishTypoModel.suggestions`): the strip offers the words likely to come next.
-        return nextWordSuggestions(after: fragment)
+        return EnglishStrip.cells(
+            for: fragment.word,
+            pending: wordForSpace(after: fragment, readings: readings, allowing: edits),
+            readings: readings.words,
+        ).map { Self.suggestion($0, for: fragment.word) }
     }
 
     private func nextWordSuggestions(after fragment: EnglishWordEdit.Fragment) -> [AutocompleteSuggestion] {
         Self.nextWordStrip(
             after: fragment,
             isEnabled: isNextWordEnabled(),
-            startsCapitalized: currentNextWordStartsCapitalized(),
+            startsCapitalized: nextWordStartsCapitalized,
             nextWords: .bundled,
         ).map { Self.nextWordSuggestion($0, after: fragment.word) }
     }
@@ -180,7 +233,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         nextWords: EnglishNextWords,
     ) -> [String] {
         guard isEnabled, EnglishWordEdit.takesNextWords(fragment) else { return [] }
-        let words = nextWords.next(after: fragment.word, limit: maxSuggestions)
+        let words = nextWords.next(after: fragment.word, limit: EnglishStrip.cellCount)
         return EnglishNextWords.cased(words, startsCapitalized: startsCapitalized)
     }
 
@@ -197,65 +250,20 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     /// A suggestion that names the word it was made for, so that a tap replaces that word and
     /// no other (`ActionHandler.englishPickEdit`).
-    static func suggestion(_ text: String, for word: String) -> AutocompleteSuggestion {
-        AutocompleteSuggestion(
-            text: text,
-            title: text,
+    static func suggestion(_ cell: EnglishStrip.Cell, for word: String) -> AutocompleteSuggestion {
+        var info = [EnglishWordEdit.wordInfoKey: word]
+        info[EnglishStrip.roleInfoKey] = cell.role?.rawValue
+        let isQuoted = cell.role == .typed || cell.role == .replaced
+        return AutocompleteSuggestion(
+            text: cell.text,
+            title: isQuoted ? "\u{201C}\(cell.text)\u{201D}" : cell.text,
             subtitle: nil,
-            additionalInfo: [EnglishWordEdit.wordInfoKey: word],
+            additionalInfo: info,
         )
-    }
-
-    /// Spelling guesses for `word`, both empty when it is spelled right: the checker's own
-    /// (`checked`, in its order) and the common words a slip away (`listed`, likeliest first;
-    /// `EnglishWordFrequencies`), which the checker often does not think of, then the two words
-    /// it may be run together (`spaceSplits`: `ofthe` → `of the`). The user's own words and
-    /// spellings (`isCorrectable`) and the list's most common words
-    /// (`EnglishTypoModel.isKnownWord`, `ok` the checker may not know) are never corrected; a
-    /// word the user taught the system is not reported misspelled in the first place. A word
-    /// with a digit gets only the words it spells with the digits read as the letters under
-    /// them (`numberRowReadings`: `h3llo` → hello), as `listed`.
-    private func guesses(for word: String, lexicon: EnglishUserLexicon) -> (checked: [String], listed: [String]) {
-        if word.contains(where: \.isNumber) {
-            guard !lexicon.contains(word) else { return ([], []) }
-            return ([], spelledRight(EnglishWordFrequencies.bundled.numberRowReadings(of: word)))
-        }
-        guard EnglishTypoModel.isCorrectable(word), !lexicon.contains(word),
-              !EnglishTypoModel.isKnownWord(word, rarity: EnglishWordFrequencies.bundled.rarity(of:))
-        else { return ([], []) }
-        let range = NSRange(0 ..< word.utf16.count)
-        let misspelledRange = checker.rangeOfMisspelledWord(
-            in: word,
-            range: range,
-            startingAt: 0,
-            wrap: false,
-            language: language,
-        )
-        guard misspelledRange.location != NSNotFound else { return ([], []) }
-        let checked = checker.guesses(forWordRange: misspelledRange, in: word, language: language) ?? []
-        let frequencies = EnglishWordFrequencies.bundled
-        let listed = spelledRight(
-            frequencies.corrections(for: word, limit: Self.maxListedWords)
-                + frequencies.spaceSplits(of: word, limit: Self.maxSpaceSplits),
-        )
-        return (checked, listed)
-    }
-
-    /// The words of `words` the checker accepts: the frequency list holds some misspellings.
-    private func spelledRight(_ words: [String]) -> [String] {
-        words.filter { word in
-            checker.rangeOfMisspelledWord(
-                in: word,
-                range: NSRange(0 ..< word.utf16.count),
-                startingAt: 0,
-                wrap: false,
-                language: language,
-            ).location == NSNotFound
-        }
     }
 
     /// The strip while a swiped word is still the one before the caret: the word itself first,
-    /// so the strip shows which word was kept (the system keyboard does the same), then the
+    /// highlighted, so the strip shows which word was kept (the system keyboard does the same), then the
     /// other words the swipe could have meant, likeliest first, and in the cells these leave the
     /// next words (`nextWordStrip`): a swipe read with certainty leaves most of them. A cell of the
     /// swipe names its word under `SwipeAlternatives.infoKey`, so a tap replaces the swiped word
@@ -266,25 +274,10 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     ) -> [AutocompleteSuggestion] {
         let words = ([swiped.word] + swiped.alternatives).prefix(swipeCellCount)
         let others = nextWords.filter { !words.contains($0.text) }.prefix(swipeCellCount - words.count)
-        return words.map { word in
-            AutocompleteSuggestion(
-                text: word,
-                title: word,
-                subtitle: nil,
-                additionalInfo: [SwipeAlternatives.infoKey: word],
-            )
+        return words.enumerated().map { index, word in
+            var info = [SwipeAlternatives.infoKey: word]
+            info[EnglishStrip.roleInfoKey] = index == 0 ? EnglishStrip.Role.chosen.rawValue : nil
+            return AutocompleteSuggestion(text: word, title: word, subtitle: nil, additionalInfo: info)
         } + others
-    }
-
-    private func currentLexicon() -> EnglishUserLexicon {
-        lexiconLock.lock()
-        defer { lexiconLock.unlock() }
-        return lexicon
-    }
-
-    private func currentNextWordStartsCapitalized() -> Bool {
-        caseLock.lock()
-        defer { caseLock.unlock() }
-        return nextWordStartsCapitalized
     }
 }

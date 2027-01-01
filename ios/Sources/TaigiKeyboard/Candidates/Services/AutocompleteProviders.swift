@@ -11,6 +11,16 @@ protocol ComposingStateProvider: AnyObject {
     var composingText: String { get }
 }
 
+/// What the English strip needs to know of the typing, without coupling to `ActionHandler`.
+protocol EnglishTypingStateProvider: AnyObject {
+    /// How the letters before the caret were typed.
+    var typedTouches: TypedTouches { get }
+    /// What the last key wrote unasked in place of a typed word; nil when it wrote nothing of the kind.
+    var englishSubstitution: EnglishWordEdit.Substitution? { get }
+    /// What Space may do to the word that ends `textBeforeCaret`; nothing where that is no word just typed.
+    func allowedEnglishEdits(atEndOf textBeforeCaret: String) -> EnglishAutoEdits
+}
+
 /// Synchronous Continuous-input candidate fetch surface (v3.5.8 Phase 7B).
 /// Kept distinct from `ComposingStateProvider` because it carries
 /// `RustEngineBridge.ContinuousCandidate` and is therefore not Foundation-only.

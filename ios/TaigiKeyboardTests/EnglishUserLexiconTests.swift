@@ -8,38 +8,31 @@ final class EnglishUserLexiconTests: XCTestCase {
         .init(userInput: "omw", documentText: "On my way!"),
         .init(userInput: "gregory", documentText: "Gregory"),
         .init(userInput: "Bîng Lîm-Ông", documentText: "Bîng Lîm-Ông"),
-        .init(userInput: "gretchen", documentText: "Gretchen"),
+        .init(userInput: "jose", documentText: "José"),
         .init(userInput: "omw", documentText: "Second entry loses"),
         .init(userInput: "", documentText: "ignored"),
     ])
 
-    func testContains_shortcutsNamesAndTheirWords_whateverTheCase() {
-        XCTAssertTrue(lexicon.contains("omw"))
-        XCTAssertTrue(lexicon.contains("OMW"))
-        XCTAssertTrue(lexicon.contains("Gregory"))
-        XCTAssertTrue(lexicon.contains("bîng"))
-        XCTAssertTrue(lexicon.contains("lîm-ông"))
-        XCTAssertTrue(lexicon.contains("way"), "a word of a replacement is the user's own too")
-        XCTAssertFalse(lexicon.contains("teh"))
-        XCTAssertFalse(lexicon.contains("ignored"))
-        XCTAssertFalse(EnglishUserLexicon.empty.contains("omw"))
+    /// Names read as they are typed, but for capitals and accents; a shortcut does not.
+    func testNames_areTheEntriesThatReadAsTyped() {
+        XCTAssertEqual(lexicon.names, ["Gregory", "Bîng Lîm-Ông", "José"])
+        XCTAssertEqual(EnglishUserLexicon.empty.names, [])
     }
 
-    func testExpansion_wholeWordOnly_andNotWhenItReadsAsTyped() {
-        XCTAssertEqual(lexicon.expansion(for: "omw"), "On my way!")
-        XCTAssertEqual(lexicon.expansion(for: "Omw"), "On my way!")
-        XCTAssertEqual(lexicon.expansion(for: "gregory"), "Gregory")
-        XCTAssertNil(lexicon.expansion(for: "Gregory"))
-        XCTAssertNil(lexicon.expansion(for: "om"))
-        XCTAssertNil(lexicon.expansion(for: "teh"))
+    func testReplacement_ofAWholeShortcutWhateverItsCase() {
+        XCTAssertEqual(lexicon.replacement(for: "omw"), "On my way!")
+        XCTAssertEqual(lexicon.replacement(for: "OMW"), "On my way!")
+        for other in ["om", "omws", "gregory", "Gregory", "teh", ""] {
+            XCTAssertNil(lexicon.replacement(for: other), other)
+        }
     }
 
-    func testCompletions_entriesThePrefixBegins_inTheSystemsOrder() {
-        XCTAssertEqual(lexicon.completions(for: "gre", limit: 3), ["Gregory", "Gretchen"])
-        XCTAssertEqual(lexicon.completions(for: "GRE", limit: 1), ["Gregory"])
-        XCTAssertEqual(lexicon.completions(for: "om", limit: 3), ["On my way!", "Second entry loses"])
-        XCTAssertEqual(lexicon.completions(for: "gregory", limit: 3), [], "a finished entry is an expansion")
-        XCTAssertEqual(lexicon.completions(for: "g", limit: 3), [], "one letter would list every contact")
-        XCTAssertEqual(lexicon.completions(for: "zz", limit: 3), [])
+    func testSpelling_ofEveryWordOfTheEntries() {
+        XCTAssertEqual(lexicon.spelling(of: "gregory"), "Gregory")
+        XCTAssertEqual(lexicon.spelling(of: "bîng"), "Bîng")
+        XCTAssertEqual(lexicon.spelling(of: "LÎM-ÔNG"), "Lîm-Ông")
+        XCTAssertEqual(lexicon.spelling(of: "way"), "way", "a word of a replacement is the user's own too")
+        XCTAssertNil(lexicon.spelling(of: "omw"), "the shortcut itself is no word")
+        XCTAssertNil(lexicon.spelling(of: "ignored"))
     }
 }

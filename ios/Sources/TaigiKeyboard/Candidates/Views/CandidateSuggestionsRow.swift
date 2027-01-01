@@ -1,10 +1,10 @@
-// Candidate scroll row — LazyHStack + expand chevron in Taigi mode; KeyboardKit's own view in English mode.
+// Candidate scroll row — LazyHStack + expand chevron in Taigi mode, `EnglishCandidateRow` in English mode.
 
 import KeyboardKit
 import SwiftUI
 
-/// Horizontal candidate list plus the expand chevron. Empty suggestions render a spacer;
-/// English mode falls back to KeyboardKit's default candidate view.
+/// Horizontal candidate list plus the expand chevron, or the words of English mode. Empty suggestions
+/// render a spacer.
 struct CandidateSuggestionsRow: View {
     let suggestions: [AutocompleteSuggestion]
     let selectedCandidateIndex: Int
@@ -13,7 +13,6 @@ struct CandidateSuggestionsRow: View {
     let candidateDisplayMode: CandidateDisplayMode
     let isTPSLayout: Bool
     let currentInputMode: InputMode
-    let englishAutocompleteView: AnyView?
 
     @EnvironmentObject private var expandState: CandidateExpandState
     @Environment(\.candidateTheme) private var theme
@@ -26,10 +25,8 @@ struct CandidateSuggestionsRow: View {
         HStack(spacing: 0) {
             if suggestions.isEmpty {
                 Spacer()
-            } else if currentInputMode == .english, let englishView = englishAutocompleteView {
-                englishView
-                    .frame(maxHeight: .infinity)
-                    .autocompleteToolbarStyle(englishCandidateToolbarStyle)
+            } else if currentInputMode == .english {
+                EnglishCandidateRow(suggestions: suggestions, onSuggestionTap: onSuggestionTap)
             } else {
                 taigiCandidateList
 
@@ -47,29 +44,6 @@ struct CandidateSuggestionsRow: View {
                 }
             }
         }
-    }
-
-    /// English (En-mode) suggestions render through KeyboardKit's own autocomplete
-    /// toolbar, which paints item text with a system-adaptive color that ignores the
-    /// active app theme — so on a themed gradient the words night-flip (white on a light
-    /// gradient in system dark mode, dark on the Catppuccin dark gradient in light mode).
-    /// Push the theme's candidate text role into the toolbar item style so En-mode words
-    /// match the Taigi candidates. The toolbar re-applies its `style.item` to every item,
-    /// so the toolbar-level style (NOT `.autocompleteToolbarItemStyle`, which the toolbar
-    /// overrides) is the lever that wins. `candidateTextColor` nil (Default adaptive) keeps
-    /// `theme.primaryTextColor` == `Color(.label)`, preserving the prior adaptive behavior.
-    /// Mirrors Android's role-first `EnglishCandidateCell` (#425).
-    private var englishCandidateToolbarStyle: AutocompleteToolbarStyle {
-        var style = AutocompleteToolbarStyle.standard
-        style.item.titleColor = theme.primaryTextColor
-        style.item.subtitleColor = theme.secondaryTextColor
-        // Word dividers follow the candidate text like the Taigi grid lines (KK API:
-        // Autocomplete.ToolbarStyle.separator / ToolbarSeparatorStyle.color).
-        // CROSS-PLATFORM INVARIANT — mirrors android .../candidates/CandidateStrip.kt EnglishDivider.
-        if let lineColor = theme.gridLineColor {
-            style.separator.color = lineColor
-        }
-        return style
     }
 
     private static let expandSlotWidth: CGFloat = 42

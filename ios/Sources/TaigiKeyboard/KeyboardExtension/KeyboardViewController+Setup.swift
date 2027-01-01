@@ -171,14 +171,15 @@ extension KeyboardViewController {
     /// Connects the Taigi composing provider to `TaigiAutocompleteService`. Called from
     /// `setupCoreServices()` once the handler exists, and again from
     /// `setupAutocompleteServiceForCurrentMode()` when a settings change rebuilds the service.
-    /// The English service gets no composing provider; the handler takes it as the one that
-    /// answers auto-corrections on Space, and drops it when a Taigi service comes in.
+    /// The English service gets no composing provider but the handler's typing state; the handler takes
+    /// it as the one that answers what Space writes, and drops it when a Taigi service comes in.
     func wireTaigiAutocompleteProviders(
         from service: any KeyboardKit.AutocompleteService,
         to handler: ActionHandler,
     ) {
         let englishService = service as? EnglishAutocompleteService
-        handler.englishAutocorrector = englishService
+        handler.englishService = englishService
+        englishService?.typing = handler
         englishService?.swipeAlternatives = handler.swipeAlternatives
         guard let taigiService = service as? TaigiAutocompleteService else { return }
         taigiService.setComposingManager(handler.composingManager)

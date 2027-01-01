@@ -33,7 +33,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
         performAsSelfCommit: { [unowned self] body in
             composingManager.performAsSelfCommit(body)
         },
+        typedTouches: typedTouches,
     )
+
+    /// English: where the fingers came down for the letters written last.
+    let typedTouches = TypedTouches()
 
     /// Tracks engine `idle_arm` space state (`RomanSpace` / `BracketSpace`)
     /// so idle keys only call `ResolveIdleKey` when armed (roadmap D9).
@@ -113,14 +117,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The clock key gestures are timed on; tests set their own.
     var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
-    /// English auto-correction: the service that answers what Space writes in place of a typo
-    /// (`applyEnglishAutocorrection`). Set while the English service is the active one.
-    weak var englishAutocorrector: EnglishAutocompleteService?
-    /// The correction the current event's Space made, or nil. Event-scoped like the arm: only a
-    /// Backspace that comes right after it brings the typed word back.
-    private var englishAutocorrection: EnglishWordEdit.Autocorrection?
-    private var englishAutocorrectionAtEventStart: EnglishWordEdit.Autocorrection?
-    /// Words whose correction the user took back: left as typed until the keyboard goes away.
+    /// English: the service that answers what Space writes in place of a typed word
+    /// (`substituteEnglishWord(before:)`). Set while the English service is the active one.
+    weak var englishService: EnglishAutocompleteService?
+    /// The word the current event wrote unasked in place of a typed one, or nil. Event-scoped like the
+    /// arm: only a Backspace that comes right after it, or a tap on the typed letters in the strip,
+    /// brings them back.
+    private(set) var englishSubstitution: EnglishWordEdit.Substitution?
+    private var englishSubstitutionAtEventStart: EnglishWordEdit.Substitution?
+    /// Words in lower case that the user wanted as typed: left alone until the keyboard goes away.
     private var keptEnglishWords: Set<String> = []
 
     /// English: what the current event's Backspace did to the text before the caret, or nil.
@@ -198,8 +203,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceUptime = nil
         plainSpaceWasOwnNbspAtEventStart = plainSpaceWasOwnNbsp
         plainSpaceWasOwnNbsp = false
-        englishAutocorrectionAtEventStart = englishAutocorrection
-        englishAutocorrection = nil
+        englishSubstitutionAtEventStart = englishSubstitution
+        englishSubstitution = nil
         englishBackspaceEdit = nil
         swipeTakeBackAtEventStart = swipeTakeBack
         swipeTakeBack = nil
@@ -248,6 +253,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         performInputEvent {
             if !composingManager.isComposing, insertPunctuationOverEnglishSpace(text) {
                 return
+            }
+            if settings.inputMode == .english {
+                substituteEnglishWord(before: text)
             }
             // A full stop from the panel ends the sentence for the next-word learning as one typed on a key does (§40).
             defer {
@@ -397,7 +405,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         compositionCaretMatchesArm = false
         plainSpaceUptime = nil
         plainSpaceWasOwnNbsp = false
-        englishAutocorrection = nil
+        englishSubstitution = nil
+        typedTouches.forgetText()
         swipeTakeBack = nil
         takenBackSwipes = []
         hostText.cancelDeferredWrite()
@@ -968,7 +977,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
             }
             swipeAlternatives.current = nil
             performInputEvent {
-                insertEnglishPick(suggestion)
+                switch EnglishStrip.role(of: suggestion) {
+                case .replaced:
+                    _ = takeBackEnglishSubstitution(keepsEnding: true)
+                case .typed:
+                    keptEnglishWords.insert(suggestion.text.lowercased())
+                    insertEnglishPick(suggestion)
+                case .chosen, nil:
+                    insertEnglishPick(suggestion)
+                }
             }
             syncEnglishKeyboardCase()
             keyboardController?.performAutocomplete()
@@ -1108,54 +1125,103 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return resolution.action == .idleAutoSpacePrependLeadingSpaceToText ? resolution.replacementText : word
     }
 
-    // MARK: - English Auto-correction
+    // MARK: - English: what Space writes
 
-    /// Space in English, before the space is written: an obvious typo before the caret gives
-    /// way to its correction (`teh` → `the`), as the system keyboard corrects on Space. Only
-    /// with the setting on, in a field that has not turned auto-correction off, with nothing
-    /// selected and the caret at the end of a word the user has not taken a correction back
-    /// for. The service is asked now, for the word as it stands: the strip may lag behind.
-    func applyEnglishAutocorrection() {
-        guard settings.isEnglishAutocorrectEnabled, let service = englishAutocorrector else { return }
+    /// What Space may do to the word that ends `textBeforeCaret`, by the settings. Nothing in a field that
+    /// has turned auto-correction off or takes an address, with text selected, inside a word, and for one
+    /// that no key has just typed (the caret was moved there, a pick or a swipe wrote it) or that the user
+    /// wanted as it is.
+    func allowedEnglishEdits(atEndOf textBeforeCaret: String) -> EnglishAutoEdits {
+        var edits: EnglishAutoEdits = []
+        if settings.isEnglishAutocorrectEnabled {
+            edits.insert(.corrections)
+        }
+        if settings.isSpacePickEnabled {
+            edits.insert(.completions)
+        }
+        guard !edits.isEmpty, typedTouches.hasTypedEnd(of: textBeforeCaret),
+              let word = EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: textBeforeCaret),
+              !keptEnglishWords.contains(word.lowercased())
+        else { return [] }
         let proxy = controllerContext.textDocumentProxy
         let isAllowed = Self.allowsEnglishAutocorrection(
             autocorrectionType: proxy.autocorrectionType,
             keyboardType: proxy.keyboardType,
         )
-        guard isAllowed, (proxy.selectedText ?? "").isEmpty else { return }
-        let word = EnglishWordEdit.wordFinishedBySpace(
-            textBeforeCaret: proxy.documentContextBeforeInput,
-            textAfterCaret: proxy.documentContextAfterInput,
-        )
-        guard let typed = word, !keptEnglishWords.contains(typed) else { return }
-        guard let corrected = service.autocorrection(for: typed) else { return }
-        for _ in 0 ..< typed.count {
-            hostText.deleteBackward()
-        }
-        hostText.insert(corrected)
-        englishAutocorrection = EnglishWordEdit.Autocorrection(typed: typed, corrected: corrected)
-        logger.debug("[AUTOCORRECT] applied typedLength=\(typed.count) correctedLength=\(corrected.count)")
+        let isInsideWord = proxy.documentContextAfterInput?.first.map(EnglishWordEdit.isWordCharacter) ?? false
+        guard isAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
+        return edits
     }
 
-    /// Backspace right after an auto-correction: the typed word comes back, with its space, and
-    /// is left alone from then on. False when the previous event corrected nothing, or the text
-    /// before the caret is no longer that correction; Backspace then deletes as always.
-    func revertEnglishAutocorrection() -> Bool {
-        guard let autocorrection = englishAutocorrectionAtEventStart else { return false }
+    /// What a space typed now writes in place of the word before the caret: the word the strip highlights.
+    func pendingEnglishSubstitution(allowing allowed: EnglishAutoEdits = .all) -> EnglishWordEdit.Substitution? {
+        guard let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput else { return nil }
+        return englishService?.substitution(
+            atEndOf: textBeforeCaret,
+            allowing: allowedEnglishEdits(atEndOf: textBeforeCaret).intersection(allowed),
+        )
+    }
+
+    /// English, before `ending` is written: a space, a mark, a line break or an emoji ends the word before
+    /// the caret, which then gives way to its correction (`teh` → `the`) or to the word it begins (`tomor` →
+    /// `tomorrow`). Nothing for a letter, nor for a mark in the field of a web search, where an address may
+    /// go on with it, nor for a full stop behind a single letter, which may be the first of `i.e.`. Return
+    /// only corrects: whoever sends a message wants no more words in it than they typed, and the letters it
+    /// replaced are not offered again, for the message may be gone.
+    func substituteEnglishWord(before ending: String) {
+        guard EnglishWordEdit.endsWord(ending),
+              ending.first?.isWhitespace == true || keyboardContext.textInputType != .webSearch
+        else { return }
+        let isReturn = ending == "\n"
+        guard var substitution = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all),
+              ending != "." || substitution.typed.count > 1
+        else { return }
+        substitution.ending = ending
+        write(EnglishWordEdit.edit(from: substitution.typed, to: substitution.written))
+        englishSubstitution = isReturn ? nil : substitution
+        logger.debug(
+            "[AUTOCORRECT] applied typedLength=\(substitution.typed.count) writtenLength=\(substitution.written.count)",
+        )
+    }
+
+    /// Right after `substituteEnglishWord(before:)`: the typed letters come back, and are left alone from
+    /// then on. With `keepsEnding` what ended the word is written back behind them. False when the
+    /// previous event replaced no word, or the text before the caret is no longer that word.
+    func takeBackEnglishSubstitution(keepsEnding: Bool) -> Bool {
         let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput
-        guard let edit = EnglishWordEdit.revert(autocorrection, textBeforeCaret: textBeforeCaret) else { return false }
-        for _ in 0 ..< edit.deleteCount {
-            hostText.deleteBackward()
-        }
-        hostText.insert(edit.insertText)
+        guard let substitution = englishSubstitutionAtEventStart,
+              let edit = EnglishWordEdit.revert(
+                  substitution,
+                  textBeforeCaret: textBeforeCaret,
+                  keepsEnding: keepsEnding,
+              )
+        else { return false }
+        write(edit)
         if let textBeforeCaret {
             noteBackspaceEdit(
                 EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
             )
         }
-        keptEnglishWords.insert(autocorrection.typed)
-        logger.debug("[AUTOCORRECT] reverted")
+        keptEnglishWords.insert(substitution.typed.lowercased())
+        logger.debug("[AUTOCORRECT] taken back")
         return true
+    }
+
+    /// Backspace right after the keyboard replaced a word. A word finished too soon goes back to the
+    /// letters it began with, to type on from; a corrected one is as it was typed, with the space or mark
+    /// behind it.
+    func takeBackEnglishSubstitutionByBackspace() -> Bool {
+        guard let substitution = englishSubstitutionAtEventStart else { return false }
+        return takeBackEnglishSubstitution(keepsEnding: !substitution.isCompletion)
+    }
+
+    private func write(_ edit: EnglishWordEdit.Replacement) {
+        for _ in 0 ..< edit.deleteCount {
+            hostText.deleteBackward()
+        }
+        if !edit.insertText.isEmpty {
+            hostText.insert(edit.insertText)
+        }
     }
 
     /// Whether the field takes auto-correction: not one that turned it off (user names,
@@ -1190,7 +1256,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         englishBackspaceEdit = nil
         guard settings.inputMode == .english else { return }
         var startsCapitalized = false
-        defer { englishAutocorrector?.setNextWordStartsCapitalized(startsCapitalized) }
+        defer { englishService?.setNextWordStartsCapitalized(startsCapitalized) }
         guard keyboardContext.settings.isAutocapitalizationEnabled,
               keyboardContext.keyboardCase != .capsLocked
         else { return }
@@ -1317,6 +1383,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
 }
 
 // MARK: - AutocompleteContextUpdater
+
+extension ActionHandler: EnglishTypingStateProvider {}
 
 extension ActionHandler: AutocompleteContextUpdater {
     /// Engine-side predictions arrive here and are mapped to KeyboardKit

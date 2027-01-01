@@ -21,7 +21,6 @@ struct CandidateView: View {
     let onKeyboardButtonLongPress: () -> Void
     let currentInputMode: InputMode
     let onInputModeChange: (InputMode) -> Void
-    let englishAutocompleteView: AnyView?
     /// Whether the engine is currently composing (used to auto-collapse toolbar)
     let isComposing: Bool
     /// TPS layout — affects candidate rendering and commit logic.
@@ -55,7 +54,6 @@ struct CandidateView: View {
                     candidateDisplayMode: candidateDisplayMode,
                     isTPSLayout: isTPSLayout,
                     currentInputMode: currentInputMode,
-                    englishAutocompleteView: englishAutocompleteView,
                 )
                 .transition(.move(edge: .top))
             }

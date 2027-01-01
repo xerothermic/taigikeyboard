@@ -49,9 +49,13 @@ extension ActionHandler {
         logger.debug("[AUTOCAP][INPUT] processedChar='\(processedChar)'")
 
         // English mode: insert directly, skip composing; punctuation still swaps
-        // with an auto space a suggestion pick wrote (`hello ` + `,` → `hello, `).
+        // with an auto space a suggestion pick wrote (`hello ` + `,` → `hello, `). A mark
+        // ends the word as a space does.
         if settings.inputMode == .english {
-            insertNonComposingCharacter(processedChar)
+            substituteEnglishWord(before: processedChar)
+            typedTouches.typing(processedChar) {
+                insertNonComposingCharacter(processedChar)
+            }
             // Reset single-shift (preserve Caps Lock)
             if keyboardContext.keyboardCase == .uppercased {
                 keyboardContext.keyboardCase = .lowercased
@@ -321,9 +325,9 @@ extension ActionHandler {
 
     // Do not add drag detection here — ActionHandler.handle intercepts the spacebar drag gesture first.
     func handleSpaceAction() -> Bool {
-        // English mode: correct an obvious typo, then insert the space directly
+        // English mode: write the word the strip highlights, then insert the space directly
         if settings.inputMode == .english {
-            applyEnglishAutocorrection()
+            substituteEnglishWord(before: " ")
             insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: false)
             return true
         }
@@ -498,9 +502,9 @@ extension ActionHandler {
             return true
         }
 
-        // English mode: take back the auto-correction just made, or delete directly
+        // English mode: take back the word just written unasked, or delete directly
         if settings.inputMode == .english {
-            if !revertEnglishAutocorrection() {
+            if !takeBackEnglishSubstitutionByBackspace() {
                 deleteInDocument(wholeWord: deletesWord)
             }
             let caseAfter = String(describing: keyboardContext.keyboardCase)
@@ -556,8 +560,9 @@ extension ActionHandler {
     // MARK: - Return
 
     func handleReturnAction() -> Bool {
-        // English mode: insert newline directly
+        // English mode: correct the word, then insert the newline directly
         if settings.inputMode == .english {
+            substituteEnglishWord(before: "\n")
             hostText.insert("\n")
             return true
         }

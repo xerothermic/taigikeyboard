@@ -179,47 +179,89 @@ final class EnglishWordEditTests: XCTestCase {
         XCTAssertEqual(replacement("don't", before: "don\u{2019}t")?.deleteCount, 5)
     }
 
-    // MARK: - Auto-correction on Space
+    // MARK: - Words written unasked
 
     func testWordFinishedBySpace_isTheWordTheCaretEnds() {
-        XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "say teh", textAfterCaret: nil), "teh")
-        XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "(teh", textAfterCaret: ")"), "teh")
-        XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "teh", textAfterCaret: " world"), "teh")
+        for text in ["teh", "say teh", "(teh", "\u{201C}teh", "我teh", "say, teh"] {
+            XCTAssertEqual(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: text), "teh", text)
+        }
     }
 
-    func testWordFinishedBySpace_noneAfterASpaceAMarkOrInsideAWord() {
-        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "say teh ", textAfterCaret: nil))
-        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "teh,", textAfterCaret: nil))
-        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "te", textAfterCaret: "h"))
-        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: "teh😀", textAfterCaret: nil))
-        XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: nil, textAfterCaret: nil))
+    func testWordFinishedBySpace_noneAfterASpaceAMarkOrAnEmoji() {
+        for text in ["", "say teh ", "teh,", "teh😀", "("] {
+            XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: text), text)
+        }
     }
 
-    func testRevert_bringsBackTheTypedWordAndItsSpace() {
-        let autocorrection = EnglishWordEdit.Autocorrection(typed: "teh", corrected: "the")
+    /// The letters of an address, a path, a tag or a formula mean themselves.
+    func testWordFinishedBySpace_noneInAnAddressAPathOrATag() {
+        for text in ["example.tomor", "me@tomor", "#tomor", "/tmp/tomor", "a_tomor", "x=tomor", "~tomor"] {
+            XCTAssertNil(EnglishWordEdit.wordFinishedBySpace(textBeforeCaret: text), text)
+        }
+    }
 
+    func testEndsWord_aSpaceAMarkOrAnEmojiDoes() {
+        for text in [" ", "\n", ",", ".", "!", "?", ":", ";", ")", "\"", "\u{201D}", "…", "。", "😀"] {
+            XCTAssertTrue(EnglishWordEdit.endsWord(text), text)
+        }
+    }
+
+    func testEndsWord_notWhatTheWordMayGoOnWith_norAnOpeningMark() {
+        for text in ["", "a", "é", "1", "'", "\u{2019}", "-", "@", "/", "_", "#", "(", "[", "\u{201C}"] {
+            XCTAssertFalse(EnglishWordEdit.endsWord(text), text)
+        }
+    }
+
+    /// Only what differs is written anew: the letters in front stay in the document.
+    func testEdit_leavesWhatTheTwoWordsBeginWith() {
         XCTAssertEqual(
-            EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the "),
-            Replacement(deleteCount: 4, insertText: "teh ", appendsSpace: false),
+            EnglishWordEdit.edit(from: "tomor", to: "tomorrow"),
+            Replacement(deleteCount: 0, insertText: "row", appendsSpace: false),
         )
         XCTAssertEqual(
-            EnglishWordEdit.revert(.init(typed: "dont", corrected: "don't"), textBeforeCaret: "don't "),
-            Replacement(deleteCount: 6, insertText: "dont ", appendsSpace: false),
+            EnglishWordEdit.edit(from: "teh", to: "the"),
+            Replacement(deleteCount: 2, insertText: "he", appendsSpace: false),
         )
         XCTAssertEqual(
-            EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the\u{00A0}"),
-            Replacement(deleteCount: 4, insertText: "teh ", appendsSpace: false),
-            "a web editor may turn the space at the end into U+00A0",
+            EnglishWordEdit.edit(from: "omw", to: "On my way!"),
+            Replacement(deleteCount: 3, insertText: "On my way!", appendsSpace: false),
+        )
+        XCTAssertEqual(
+            EnglishWordEdit.edit(from: "the", to: "the"),
+            Replacement(deleteCount: 0, insertText: "", appendsSpace: false),
         )
     }
 
-    /// The text is no longer what the correction wrote: Backspace deletes as always.
-    func testRevert_declinedWhenTheCorrectionIsNotBeforeTheCaret() {
-        let autocorrection = EnglishWordEdit.Autocorrection(typed: "teh", corrected: "the")
+    func testSubstitution_isCompletionWhenTheTypedLettersStand() {
+        XCTAssertTrue(EnglishWordEdit.Substitution(typed: "tomor", written: "tomorrow").isCompletion)
+        XCTAssertTrue(EnglishWordEdit.Substitution(typed: "engl", written: "English").isCompletion)
+        XCTAssertFalse(EnglishWordEdit.Substitution(typed: "teh", written: "the").isCompletion)
+        XCTAssertFalse(EnglishWordEdit.Substitution(typed: "i", written: "I").isCompletion)
+        XCTAssertFalse(EnglishWordEdit.Substitution(typed: "omw", written: "On my way!").isCompletion)
+    }
 
-        XCTAssertNil(EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the"))
-        XCTAssertNil(EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the. "))
-        XCTAssertNil(EnglishWordEdit.revert(autocorrection, textBeforeCaret: nil))
+    func testRevert_bringsBackTheTypedLetters() {
+        let correction = EnglishWordEdit.Substitution(typed: "teh", written: "the", ending: ",")
+        XCTAssertEqual(
+            EnglishWordEdit.revert(correction, textBeforeCaret: "say the,", keepsEnding: true),
+            Replacement(deleteCount: 3, insertText: "eh,", appendsSpace: false),
+        )
+        let completion = EnglishWordEdit.Substitution(typed: "tomor", written: "tomorrow", ending: " ")
+        for text in ["see you tomorrow ", "see you tomorrow\u{00A0}"] {
+            XCTAssertEqual(
+                EnglishWordEdit.revert(completion, textBeforeCaret: text, keepsEnding: false),
+                Replacement(deleteCount: 4, insertText: "", appendsSpace: false),
+                "a web editor may turn the space at the end into U+00A0",
+            )
+        }
+    }
+
+    /// The text is no longer what the keyboard wrote: Backspace deletes as always.
+    func testRevert_declinedWhenTheWordIsNotBeforeTheCaret() {
+        let correction = EnglishWordEdit.Substitution(typed: "teh", written: "the")
+        for text in [nil, "", "say the", "say the. ", "the b"] {
+            XCTAssertNil(EnglishWordEdit.revert(correction, textBeforeCaret: text, keepsEnding: true), text ?? "nil")
+        }
     }
 
     // MARK: - Case

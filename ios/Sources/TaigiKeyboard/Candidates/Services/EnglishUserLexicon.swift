@@ -2,9 +2,9 @@
 
 import Foundation
 
-/// The user's own words as `UILexicon` hands them to a keyboard: contact names and the Text
-/// Replacement shortcuts of Settings. A word in it is never offered a spelling correction; a
-/// shortcut is offered its replacement, and a name its completion.
+/// The user's own words as `UILexicon` hands them to a keyboard: the names of their contacts and the
+/// Text Replacement shortcuts of Settings. The names are words like any other, and a shortcut gives way
+/// to its replacement.
 struct EnglishUserLexicon {
     /// One `UILexiconEntry`: what the user types and what the document should read.
     struct Entry: Equatable {
@@ -14,60 +14,46 @@ struct EnglishUserLexicon {
 
     static let empty = EnglishUserLexicon(entries: [])
 
-    /// Shortest prefix a name is completed from; one letter would list every contact.
-    static let minimumPrefixLength = 2
+    /// The entries that read as they are typed, but for capitals and accents, in the system's order.
+    let names: [String]
+    /// What stands for a shortcut, by the shortcut in lower case.
+    private let replacements: [String: String]
+    /// How the words of all entries are written, by the word in lower case.
+    private let spellings: [String: String]
 
-    /// Entries with their input lowercased once, in the system's order.
-    private let entries: [(key: String, text: String)]
-    private let expansions: [String: String]
-    private let knownWords: Set<String>
-
+    /// The first entry for an input wins, as the system lists it first.
     init(entries: [Entry]) {
-        var keyed: [(key: String, text: String)] = []
-        var expansions: [String: String] = [:]
-        var knownWords: Set<String> = []
+        var names: [String] = []
+        var replacements: [String: String] = [:]
+        var spellings: [String: String] = [:]
         for entry in entries where !entry.userInput.isEmpty && !entry.documentText.isEmpty {
-            let key = entry.userInput.lowercased()
-            keyed.append((key: key, text: entry.documentText))
-            // The first entry for an input wins, as the system lists it first.
-            if expansions[key] == nil {
-                expansions[key] = entry.documentText
+            if Self.isSame(entry.userInput, entry.documentText) {
+                names.append(entry.documentText)
+            } else if replacements[entry.userInput.lowercased()] == nil {
+                replacements[entry.userInput.lowercased()] = entry.documentText
             }
-            knownWords.insert(key)
-            for token in entry.documentText.split(whereSeparator: { !EnglishWordEdit.isWordCharacter($0) }) {
-                knownWords.insert(token.lowercased())
-            }
-        }
-        self.entries = keyed
-        self.expansions = expansions
-        self.knownWords = knownWords
-    }
-
-    /// Whether `word` is a shortcut, a name or a word of either, whatever its case.
-    func contains(_ word: String) -> Bool {
-        knownWords.contains(word.lowercased())
-    }
-
-    /// What the system would write for `word` typed whole (`omw` → `On my way!`, `gregory` →
-    /// `Gregory`); nil when there is no entry or it reads exactly as typed.
-    func expansion(for word: String) -> String? {
-        guard let text = expansions[word.lowercased()], text != word else { return nil }
-        return text
-    }
-
-    /// The entries `prefix` begins and does not finish, as the document should read them.
-    func completions(for prefix: String, limit: Int) -> [String] {
-        guard prefix.count >= Self.minimumPrefixLength else { return [] }
-        let key = prefix.lowercased()
-        var seen: Set<String> = []
-        var result: [String] = []
-        for entry in entries where entry.key.count > key.count && entry.key.hasPrefix(key) {
-            guard seen.insert(entry.text).inserted else { continue }
-            result.append(entry.text)
-            if result.count == limit {
-                break
+            for word in entry.documentText.split(whereSeparator: { !EnglishWordEdit.isWordCharacter($0) }) {
+                if spellings[word.lowercased()] == nil {
+                    spellings[word.lowercased()] = String(word)
+                }
             }
         }
-        return result
+        self.names = names
+        self.replacements = replacements
+        self.spellings = spellings
+    }
+
+    /// What the system writes for the shortcut `word` (`omw` → `On my way!`); nil when it is none.
+    func replacement(for word: String) -> String? {
+        replacements[word.lowercased()]
+    }
+
+    /// How `word` is written in an entry, whatever its case (`gregory` → `Gregory`); nil when none has it.
+    func spelling(of word: String) -> String? {
+        spellings[word.lowercased()]
+    }
+
+    private static func isSame(_ input: String, _ text: String) -> Bool {
+        input.compare(text, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 }

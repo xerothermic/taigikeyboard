@@ -8,11 +8,7 @@ import XCTest
 @MainActor
 final class SwipeReadingTests: KeyGestureTestCase {
     private func prepare(_ inputMode: InputMode) throws {
-        let files = try XCTUnwrap(TouchReadingData.files(in: .main))
-        XCTAssertTrue(RustEngineBridge.prepareTouch(
-            files: files,
-            config: RustEngineBridge.continuousAppConfig(StubEngineSettings(inputMode: inputMode)),
-        ))
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: inputMode)))
     }
 
     private func read(

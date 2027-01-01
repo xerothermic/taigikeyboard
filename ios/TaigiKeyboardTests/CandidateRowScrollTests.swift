@@ -26,7 +26,6 @@ final class CandidateRowScrollTests: XCTestCase {
                 candidateDisplayMode: .sideBySide,
                 isTPSLayout: false,
                 currentInputMode: .tl,
-                englishAutocompleteView: nil,
             )
             .frame(height: 50)
             .environmentObject(CandidateExpandState())

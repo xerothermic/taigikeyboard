@@ -1,12 +1,13 @@
-// Swipe typing: a gesture recogniser that only watches. It never recognises, cancels or
+// Touches on the keys: a gesture recogniser that only watches. It never recognises, cancels or
 // delays anything, so KeyboardKit's key gestures (tap, long-press callout, space drag) see every
 // touch exactly as without it.
 
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// Receives the touch a swipe may come from: always the newest one. Two thumbs take turns, so
-/// what an older finger still does after the next one went down is no part of any swipe.
+/// Receives the touches on the keyboard: where each one goes down, and how the newest one goes on,
+/// which a swipe may come from. Two thumbs take turns, so what an older finger still does after the
+/// next one went down is no part of any swipe.
 protocol KeyTouchObserver: AnyObject {
     /// A finger went down. An older one still on the keyboard is reported no further.
     func keyTouchBegan(_ touch: UITouch)

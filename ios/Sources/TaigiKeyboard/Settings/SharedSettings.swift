@@ -883,7 +883,8 @@ final class SharedSettings {
     // MARK: - Space picks the first candidate
 
     /// While composing in Taigi, Space writes the first candidate instead of the letters as typed, and
-    /// so does a mark in front of itself (`ActionHandler.firstCandidatePick`). Off by default.
+    /// so does a mark in front of itself (`ActionHandler.firstCandidatePick`). In English both finish the
+    /// word whose first letters were typed (`ActionHandler.allowedEnglishEdits`). Off by default.
     var isSpacePickEnabled: Bool {
         get { userDefaults.value(for: Self.isSpacePickEnabledKey) }
         set { userDefaults.set(newValue, for: Self.isSpacePickEnabledKey) }
@@ -901,9 +902,9 @@ final class SharedSettings {
 
     // MARK: - English auto-correction
 
-    /// In English, Space replaces an obvious typo with its correction, and a Backspace right
-    /// after it brings the typed word back (`ActionHandler.applyEnglishAutocorrection`). Off by
-    /// default.
+    /// In English, Space, a mark or Return replaces a mistyped word with the one that was meant, and a
+    /// Backspace right after it brings the typed letters back (`ActionHandler.substituteEnglishWord`).
+    /// Off by default.
     var isEnglishAutocorrectEnabled: Bool {
         get { userDefaults.value(for: Self.isEnglishAutocorrectEnabledKey) }
         set { userDefaults.set(newValue, for: Self.isEnglishAutocorrectEnabledKey) }

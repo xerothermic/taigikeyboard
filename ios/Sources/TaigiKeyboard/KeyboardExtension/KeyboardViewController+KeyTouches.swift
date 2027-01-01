@@ -1,40 +1,50 @@
-// Swipe typing (experimental): starts and stops the touch watcher with the
-// Swipe Typing setting, and has the engine load what swipes are read with. With the setting off
-// nothing is installed or loaded — no recogniser, no trail view, no key-frame measuring, no word
-// data — so the keyboard is exactly what it was.
+// Touches on the letter keys: starts and stops the watcher with what needs it, swipe typing
+// (experimental) and English, whose typed words are read by where the fingers came down, and has the
+// engine load what both are read with. Where nothing needs it, no recogniser is installed, no key
+// measures itself and no word data is loaded.
 
 import KeyboardKit
 import SwiftUI
 import UIKit
 
 extension KeyboardViewController {
-    /// Follows the setting, the input mode and the dictionary switches: called on every settings
+    /// Follows the settings, the input mode and the dictionary switches: called on every settings
     /// sync (`syncSettings()`), next to nothing when none of them changed.
     func refreshKeyTouchesIfNeeded() {
         guard !isCleanedUp else { return }
-        let isEnabled = keyboardSettings.isSwipeTypingEnabled
-        if isEnabled {
-            TouchReadingData.load(for: SharedSettings.shared.current)
-        }
-        if isEnabled, keyTouches == nil {
-            let controller = KeyTouchController(
-                surface: keyTouchSurface,
-                dependencies: KeyTouchController.Dependencies(
-                    isSwipeAllowed: { [weak self] in self?.isSwipeTypingAllowedNow ?? false },
-                    // `secondaryActions` is public to read and filled while KeyboardKit's long-press
-                    // callout is up (KeyboardKit 11.3.2, `KeyboardCalloutContext`).
-                    isCalloutOpen: { [weak self] in
-                        self?.state.calloutContext.secondaryActions.isEmpty == false
-                    },
-                    actionHandler: { [weak self] in self?.actionHandler },
-                    trailColor: { [weak self] in self?.swipeTrailColor ?? .label },
-                ),
-            )
-            controller.install(in: view)
-            keyTouches = controller
-        } else if !isEnabled, keyTouches != nil {
+        let isSwipeTypingEnabled = keyboardSettings.isSwipeTypingEnabled
+        let isNeeded = KeyTouchSurface.isNeeded(
+            inputMode: keyboardSettings.inputMode,
+            isSwipeTypingEnabled: isSwipeTypingEnabled,
+        )
+        guard isNeeded else {
             tearDownKeyTouches()
+            return
         }
+        TouchReadingData.load(
+            for: SharedSettings.shared.current,
+            readsSwipes: isSwipeTypingEnabled,
+            whenEnglishIsReady: { [weak self] in
+                // The strip of a word that was there before its language was.
+                self?.performAutocomplete()
+            },
+        )
+        guard keyTouches == nil else { return }
+        let controller = KeyTouchController(
+            surface: keyTouchSurface,
+            dependencies: KeyTouchController.Dependencies(
+                isSwipeAllowed: { [weak self] in self?.isSwipeAllowedNow ?? false },
+                // `secondaryActions` is public to read and filled while KeyboardKit's long-press
+                // callout is up (KeyboardKit 11.3.2, `KeyboardCalloutContext`).
+                isCalloutOpen: { [weak self] in
+                    self?.state.calloutContext.secondaryActions.isEmpty == false
+                },
+                actionHandler: { [weak self] in self?.actionHandler },
+                trailColor: { [weak self] in self?.swipeTrailColor ?? .label },
+            ),
+        )
+        controller.install(in: view)
+        keyTouches = controller
     }
 
     /// Removes the touch watcher and the trail. Safe from `deinit`: it never touches `view`.
@@ -45,8 +55,8 @@ extension KeyboardViewController {
 
     /// Swipes write Latin letters: a Tâi-lô / Pe̍h-ōe-jī / English letter page. Panels are the
     /// keyboard view's to report (`KeyTouchSurface.isPanelOpen`).
-    private var isSwipeTypingAllowedNow: Bool {
-        SwipeTypingKeys.isAllowed(
+    private var isSwipeAllowedNow: Bool {
+        keyboardSettings.isSwipeTypingEnabled && SwipeTypingKeys.isAllowed(
             inputMode: keyboardSettings.inputMode,
             isAlphabeticPage: state.keyboardContext.keyboardType == .alphabetic,
             isPanelOpen: keyTouchSurface.isPanelOpen,

@@ -221,7 +221,7 @@ fun EnglishCandidateStrip(
             )
             if (slot < 2) {
                 // Theme candidate text at full opacity, like the expanded-grid lines.
-                // CROSS-PLATFORM INVARIANT — mirrors iOS CandidateSuggestionsRow englishCandidateToolbarStyle separator.
+                // CROSS-PLATFORM INVARIANT — mirrors iOS EnglishCandidateRow divider.
                 EnglishDivider(
                     color = display.candidateTextColor?.let { Color(it) } ?: Color(display.themePressedHighlightColor),
                 )
