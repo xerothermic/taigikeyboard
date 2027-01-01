@@ -62,10 +62,12 @@ const CAPITAL: f32 = 3.0;
 /// A word with `'s` after it, on top of the word, and the least the word itself costs then.
 const POSSESSIVE: f32 = 4.5;
 const COMMONEST_OWNER: f32 = 7.0;
-/// How likely another word must be to be written in place of letters that are no word, and in
-/// place of a word.
+/// How likely another word must be to be written in place of letters that are no word, in place
+/// of a word, and, among the words on the same keys, in place of one that lacks only its
+/// apostrophe (`its`).
 const LIKELY_ENOUGH: f32 = 0.7;
 const OVER_A_WORD: f32 = 0.95;
+const OVER_A_TWIN: f32 = 0.9;
 /// A word left unfinished for the space to write the rest of it, and how likely that word must
 /// be.
 const STOPPED: f32 = 3.0;
@@ -484,19 +486,20 @@ impl Words<'_> {
         [&self.english.words, self.own]
     }
 
-    /// The word that `letters` (a-z) spell, as it is written, and its cost.
+    /// The words that `letters` (a-z) spell (`its` and `it's`), as they are written, with their
+    /// costs.
+    fn spelled<'b>(&'b self, letters: &'b str) -> impl Iterator<Item = (String, f32)> + 'b {
+        let of_one_letter = ONE_LETTER_WORDS
+            .iter()
+            .filter(move |(key, ..)| letters.chars().eq([*key]))
+            .map(|&(_, text, cost)| (text.to_owned(), cost));
+        let listed = self.vocabularies().into_iter();
+        of_one_letter.chain(listed.flat_map(move |words| words.spelled(letters)))
+    }
+
+    /// The likeliest of them.
     fn find(&self, letters: &str) -> Option<(String, f32)> {
-        let mut all = letters.chars();
-        if let (Some(letter), None) = (all.next(), all.next()) {
-            return ONE_LETTER_WORDS
-                .iter()
-                .find(|(key, ..)| *key == letter)
-                .map(|&(_, text, cost)| (text.to_owned(), cost));
-        }
-        self.vocabularies()
-            .into_iter()
-            .filter_map(|words| words.find(letters))
-            .min_by(|a, b| a.1.total_cmp(&b.1))
+        self.spelled(letters).min_by(|a, b| a.1.total_cmp(&b.1))
     }
 }
 
@@ -546,13 +549,17 @@ impl Typed<'_> {
         plain(text) == plain(self.text)
     }
 
+    /// Whether `text` has the keys of the word typed, whatever its capitals and apostrophes, which
+    /// take a key of another page.
+    fn has_keys_of(&self, text: &str) -> bool {
+        plain(text).replace('\'', "") == plain(self.text).replace('\'', "")
+    }
+
     /// Whether what was typed is a word as it stands: a listed one, or one the checker knows.
     pub fn is_word(&self, words: &Words) -> bool {
-        let touches = self.touches;
+        let letters = self.touches.letters(0..self.touches.len());
         !self.known_as.is_empty() && self.known_as == self.text
-            || words
-                .find(&touches.letters(0..touches.len()))
-                .is_some_and(|(text, _)| self.is(&text))
+            || words.spelled(&letters).any(|(text, _)| self.is(&text))
     }
 }
 
@@ -695,23 +702,32 @@ fn possessives(typed: &Typed, words: &Words) -> Costs {
 /// words it may be, `readings`, where it is likely enough to be written unasked.
 fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<String> {
     let best = readings.first()?;
-    if typed.is_deliberate() {
+    let has_capital = |text: &str| text.contains(char::is_uppercase);
+    let wants_capital = !has_capital(typed.text) && has_capital(&best.text);
+    let is_same = typed.is(&best.text);
+    let is_word = typed.is_word(words);
+    // A word in capitals is meant as it is (`ID` is no `I'd`).
+    let is_in_capitals = !typed.text.contains(char::is_lowercase);
+    if typed.is_deliberate() || is_same && !wants_capital || is_word && is_in_capitals {
         return None;
     }
-    let has_capital = |text: &str| text.contains(char::is_uppercase);
-    let is_sure = if typed.is(&best.text) {
-        // The word is right; it may want its capital (`monday`), if it is likelier written with
-        // one (`hunter` is a word and may be the name of a contact).
-        let same = readings.iter().filter(|reading| typed.is(&reading.text));
-        let all: f32 = same.map(|reading| reading.probability).sum();
-        let wants_capital = !has_capital(typed.text) && has_capital(&best.text);
-        wants_capital && best.probability >= LIKELY_ENOUGH * all
-    } else if typed.is_word(words) {
-        typed.touches.len() > 1 && best.probability >= OVER_A_WORD
+    // Where all the keys are right, the question is only how the word is written: with a capital
+    // (`monday`, but `hunter` is a word and may be the name of a contact) or with an apostrophe
+    // (`its`).
+    let has_keys = typed.has_keys_of(&best.text);
+    let rivals = readings
+        .iter()
+        .filter(|reading| !has_keys || typed.has_keys_of(&reading.text));
+    let all: f32 = rivals.map(|reading| reading.probability).sum();
+    let needed = if is_same || !is_word {
+        LIKELY_ENOUGH
+    } else if has_keys {
+        OVER_A_TWIN
     } else {
-        typed.touches.len() > 1 && best.probability >= LIKELY_ENOUGH
+        OVER_A_WORD
     };
-    is_sure.then(|| best.text.clone())
+    let is_sure = best.probability >= needed * all;
+    (is_sure && (has_keys || typed.touches.len() > 1)).then(|| best.text.clone())
 }
 
 /// What a space that may write the rest of a word is to write in its place, if anything: of the
@@ -1073,6 +1089,48 @@ mod tests {
         assert!(case.words(true).contains(&"be".to_owned()));
     }
 
+    /// `its` and `it's` have the same keys, and both are words.
+    #[test]
+    fn the_word_before_decides_whether_an_apostrophe_was_left_out() {
+        let list = "they\t5000\nit's\t8000\nits\t350\nwe're\t1200\nwere\t1400\n";
+        let pairs = [
+            ("of", "its", 1_700),
+            ("of", "", -1_200),
+            ("think", "they", 2_000),
+            ("think", "", -1_200),
+        ];
+        let english = open(list, &pair_file(&pairs)).unwrap();
+        let words = Words {
+            english: &english,
+            own: &Vocabulary::default(),
+        };
+        for (previous, text, wanted) in [
+            // 96 in 100 of them are `it's`.
+            ("", "its", Some("it's")),
+            ("think", "its", Some("it's")),
+            // 2410 `it's` to 1916 `its`.
+            ("of", "its", None),
+            ("of", "it's", None),
+            ("", "were", None),
+            // 8867 `we're` to 422 `were`.
+            ("think", "were", Some("we're")),
+            ("think", "Were", Some("we're")),
+            ("think", "WERE", None),
+        ] {
+            let typed = Typed {
+                text,
+                touches: &touches(text, None),
+                previous,
+                known_as: "",
+            };
+            for finished in [true, false] {
+                let meanings = read(&typed, finished, &words);
+                assert_eq!(meanings.correction.as_deref(), wanted, "{previous} {text}");
+                assert_eq!(meanings.completion.as_deref(), wanted, "{previous} {text}");
+            }
+        }
+    }
+
     #[test]
     fn a_name_is_kept_where_its_capital_or_the_checker_says_so() {
         let change = |typed, previous, known_as| {
@@ -1115,7 +1173,9 @@ mod tests {
                 own: &own,
             })
         };
-        for word in ["the", "The", "monday", "don't", "ragland", "a", "i"] {
+        for word in [
+            "the", "The", "monday", "don't", "ragland", "a", "i", "its", "it's",
+        ] {
             assert!(is_word(word, ""), "{word}");
         }
         for word in ["dont", "teh", "hebert", "u", ""] {
@@ -1160,7 +1220,7 @@ mod tests {
         }
         for typed in [
             // Words as they stand.
-            "he", "hell", "ten", "field", "Monday", //
+            "he", "hell", "ten", "field", "Monday", "its", //
             // Like no word.
             "xkcd", "u", //
             // Written on purpose.
@@ -1277,7 +1337,8 @@ mod tests {
                 let costs = distinct.iter().filter_map(|word| {
                     let path = WordPath::of_letters(word).unwrap();
                     let slips = as_part(touches.cost_as(&path, f32::INFINITY));
-                    (slips < most_slips).then(|| words.find(word).unwrap().1 + slips)
+                    let (_, cost) = words.spelled(word).next()?;
+                    (slips < most_slips).then_some(cost + slips)
                 });
                 let mut costs: Vec<f32> = costs.collect();
                 costs.sort_by(f32::total_cmp);

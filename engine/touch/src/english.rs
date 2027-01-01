@@ -89,18 +89,22 @@ fn tail(word: &str) -> &str {
         .map_or(word, |(_, full)| full)
 }
 
-/// The word a contraction begins with: `don't` follows what `do` follows.
+/// The word that follows what a contraction follows: `don't` stands where `do` does. One that
+/// begins a clause stands where `they` does, not where its own first word does: `it` and `there`
+/// stand elsewhere as well (`of it`, `over there`).
 fn head(word: &str) -> &str {
-    match word {
-        "won't" => "will",
-        "can't" => "can",
-        "shan't" => "shall",
-        "ain't" => "is",
-        _ => match word.strip_suffix("n't") {
-            Some(verb) => verb,
-            None => word.split('\'').next().unwrap_or(word),
-        },
-    }
+    let verb = match word {
+        "won't" => Some("will"),
+        "can't" => Some("can"),
+        "shan't" => Some("shall"),
+        "ain't" => Some("is"),
+        _ => word.strip_suffix("n't"),
+    };
+    verb.unwrap_or_else(|| match word.split_once('\'') {
+        Some(("i" | "you" | "he" | "she" | "it" | "we" | "there" | "here" | "let", _)) => "they",
+        Some((first, _)) => first,
+        None => word,
+    })
 }
 
 /// The word list: a word and its count on each line, lines with `#` aside.
@@ -325,7 +329,7 @@ pub(crate) mod tests {
             ("garcia", "Garc\u{ed}a"),
             ("anna", "Anna"),
         ] {
-            let (found, cost) = own.find(letters).unwrap();
+            let (found, cost) = own.spelled(letters).next().unwrap();
             assert_eq!(found, text);
             assert!((cost - 400f32.ln()).abs() < 1e-2, "{cost}");
         }
@@ -398,7 +402,9 @@ pub(crate) mod tests {
             ("i", "do", 3_000),
             ("i", "can", 4_000),
             ("i", "will", 5_000),
-            ("yes", "it", 6_000),
+            ("yes", "they", 6_000),
+            ("of", "it", 7_000),
+            ("what", "that", 8_000),
         ];
         let english = open("to\t1\n", &pair_file(&pairs)).unwrap();
         for (previous, word, gain) in [
@@ -409,6 +415,10 @@ pub(crate) mod tests {
             ("I", "can't", 4.0),
             ("I", "won't", 5.0),
             ("yes", "it's", 6.0),
+            ("yes", "there's", 6.0),
+            ("of", "it", 7.0),
+            ("of", "it's", 0.0),
+            ("what", "that's", 8.0),
         ] {
             assert_eq!(english.gain(previous, word), gain, "{previous} {word}");
         }

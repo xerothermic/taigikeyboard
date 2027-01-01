@@ -49,7 +49,7 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 
 One exact branch-and-bound search of the word tree finds the words that cost least, those the touches may be all of and those they may be the beginning of; the softmax over them is a probability. Words that cost 7 nats more than the best one, and touches with more than about three slips, are not followed up.
 
-`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word. Never for a word written on purpose (digits, capitals inside it, an apostrophe in front or behind) and never for a single letter but `i`. A word spelled right gets its capital (`monday`) only if it is likelier written with one.
+`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word. Never for what was written on purpose (digits, capitals inside it, a word in capitals, an apostrophe in front or behind) and never for a single letter but `i`. Where every key is right and only the writing is in question, the readings on the same keys count alone: a capital (`monday`) is written at 0.7 of them, an apostrophe that makes another word of it (`its`, `were`) at 0.9. Which of those it is the word before tells, so `of its` and `think we're` both come out right.
 
 With `may_finish` a space also writes the rest of a word (`tomor` → `tomorrow`). To stop early costs 3 nats, and the word must come out at 0.6 among everything the letters may be, or may be the beginning of. A word as it stands is never gone on with (`he` stays), and letters that are likelier the beginning of a word than all of it are not corrected to another (`tomor` is no `tumor`).
 
@@ -69,7 +69,7 @@ About 0.3 ms a word, 2–3 ms for letters that are no word, 30 ms at worst, on o
 
 | Mode | Words | Word before |
 |---|---|---|
-| English | `english_words.txt` (86,000 words: SymSpell's list, with the words, capitals and counts of a phone; `text<TAB>count`) and the user's own (`SetOwnWords`) | `previous_word` of the request, by `english_bigrams.bin` |
+| English | `english_words.txt` (86,000 words: SymSpell's list, with the words, capitals and counts of a phone; `text<TAB>count`) and the user's own (`SetOwnWords`) | `previous_word` of the request, by `english_bigrams.bin`. The pairs hold no contraction; one leads on like its last word (`don't` like `not`) and stands where its verb does (`don't`: `do`) or, if it begins a clause, where `they` does (`it's`: not after `of`) |
 | TL / POJ | `lexicon::for_each_reading`: every toneless reading of the words a sentence may use under the user's dictionary switches (the switched-on dictionaries and `SENTENCE_SOURCES`), and every syllable | `composing::Engine::preceding`: the last pending word, else the last nailed or committed one; `lexicon::gains_after` by the walker's bigram |
 
 A reading's probability is that of all its words together. An open previous reading counts as the words it may be, by their share. A hyphen at the end of the pending text means the swipe goes on with that word: no word before.

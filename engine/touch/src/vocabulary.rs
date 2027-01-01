@@ -341,16 +341,21 @@ impl Vocabulary {
         }
     }
 
-    /// The likeliest word that `letters` (a-z) spell, as it is written, and its cost.
-    pub(crate) fn find(&self, letters: &str) -> Option<(String, f32)> {
-        let path = WordPath::of_letters(letters)?;
-        let mut place = self.root();
-        for unit in path.units() {
-            place = self.steps(place).find(|step| step.unit == unit)?.to;
-        }
-        self.words_at(place)
-            .find(|&(word, _)| self.path(word, &path) == path)
-            .map(|(word, cost)| (self.text(word, &path), cost))
+    /// The words that `letters` (a-z) spell (`its` and `it's`), as they are written, with their
+    /// costs, likeliest first.
+    pub(crate) fn spelled(&self, letters: &str) -> impl Iterator<Item = (String, f32)> + '_ {
+        let found = WordPath::of_letters(letters).and_then(|path| {
+            let mut place = self.root();
+            for unit in path.units() {
+                place = self.steps(place).find(|step| step.unit == unit)?.to;
+            }
+            Some((path, place))
+        });
+        found.into_iter().flat_map(move |(path, place)| {
+            self.words_at(place)
+                .filter(move |&(word, _)| self.path(word, &path) == path)
+                .map(move |(word, cost)| (self.text(word, &path), cost))
+        })
     }
 
     pub(crate) fn root(&self) -> Place {
@@ -505,6 +510,18 @@ pub(crate) mod tests {
         assert_eq!(path("thookha").unwrap().letters(), "thookha");
         assert_eq!(path("ho"), None, "no oo in it");
         assert_eq!(path("oo"), None, "one key is a tap");
+    }
+
+    #[test]
+    fn words_on_the_same_keys_are_found_together_the_likeliest_first() {
+        let words = vocabulary(&[("well", 6.0), ("we'll", 7.5), ("wel", 9.0), ("its", 4.0)]);
+        let spelled = |letters| words.spelled(letters).collect::<Vec<_>>();
+        let both = [("well".to_owned(), 6.0), ("we'll".to_owned(), 7.5)];
+        assert_eq!(spelled("well"), both);
+        assert_eq!(spelled("wel"), [("wel".to_owned(), 9.0)]);
+        for letters in ["", "we", "wells", "welll"] {
+            assert_eq!(spelled(letters), [], "{letters}");
+        }
     }
 
     #[test]
