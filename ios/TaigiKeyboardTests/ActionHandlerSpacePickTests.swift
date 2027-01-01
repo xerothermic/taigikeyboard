@@ -41,11 +41,18 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
         handler.hostText.flushDeferredWrite()
     }
 
-    /// The document after `letters` and `action`, from an empty one.
-    private func document(afterTyping letters: String, then action: KeyboardAction) -> String {
+    /// An empty document, with no word before it: after 台語 the engine reads `taigig` as 台 and `gig`.
+    private func startOver() {
         proxy.reset()
         handler.clearSpaceMarks()
         handler.composingManager.bumpGeneration()
+        handler.nextWordController.resetAndClearUI()
+        controller.autocompleteRequests = []
+    }
+
+    /// The document after `letters` and `action`, from an empty one.
+    private func document(afterTyping letters: String, then action: KeyboardAction) -> String {
+        startOver()
         type(letters)
         inOneTurn { tap(action) }
         return proxy.fullDocument
@@ -155,6 +162,7 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
         inOneTurn { tap(.space) }
         XCTAssertEqual(controller.autocompleteRequests, [])
 
+        startOver()
         type("taigig")
         controller.autocompleteRequests = []
         inOneTurn { tap(.space) }

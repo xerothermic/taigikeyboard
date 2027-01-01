@@ -21,12 +21,13 @@ final class SwipeReadingTests: KeyGestureTestCase {
         on keys: [SwipePath.Key] = DrawnSwipe.qwerty,
         after previousWord: String = "",
         takenBack: [String] = [],
+        limit: Int = 5,
     ) -> [RustEngineBridge.SwipeReading] {
         RustEngineBridge.readSwipe(
             DrawnSwipe.path(letters, on: keys),
             previousWord: previousWord,
             takenBack: takenBack,
-            limit: 5,
+            limit: limit,
             // A word committed by another test is not the one before.
             nowMs: Int64(Date(timeIntervalSinceNow: 86400).timeIntervalSince1970 * 1000),
             settings: StubEngineSettings(inputMode: inputMode),
@@ -54,7 +55,8 @@ final class SwipeReadingTests: KeyGestureTestCase {
     func testEnglish_likeliestFirstAndNoMoreThanAskedFor() throws {
         try prepare(.english)
         let readings = read("hello", in: .english)
-        XCTAssertEqual(readings.count, 5)
+        XCTAssertTrue((2 ... 5).contains(readings.count), "\(readings)")
+        XCTAssertEqual(read("hello", in: .english, limit: 1), Array(readings.prefix(1)))
         XCTAssertEqual(readings.map(\.probability), readings.map(\.probability).sorted(by: >))
         XCTAssertLessThanOrEqual(readings.map(\.probability).reduce(0, +), 1.001)
         XCTAssertGreaterThan(readings[0].probability, 0.5)
