@@ -567,12 +567,6 @@ impl Typed<'_> {
         plain(text) == plain(self.text)
     }
 
-    /// Whether `text` has the keys of the word typed, whatever its capitals and apostrophes, which
-    /// take a key of another page.
-    fn has_keys_of(&self, text: &str) -> bool {
-        plain(text).replace('\'', "") == plain(self.text).replace('\'', "")
-    }
-
     /// Whether what was typed is a word as it stands: a listed one, drawn out or not, or one the
     /// checker knows.
     pub fn is_word(&self, words: &Words) -> bool {
@@ -733,23 +727,30 @@ fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<Stri
     if typed.is_deliberate() || is_same && !wants_capital || is_word && is_in_capitals {
         return None;
     }
-    // Where all the keys are right, the question is only how the word is written: with a capital
-    // (`monday`, but `hunter` is a word and may be the name of a contact) or with an apostrophe
-    // (`its`).
-    let has_keys = typed.has_keys_of(&best.text);
-    let rivals = readings
-        .iter()
-        .filter(|reading| !has_keys || typed.has_keys_of(&reading.text));
-    let all: f32 = rivals.map(|reading| reading.probability).sum();
-    let needed = if is_same || !is_word {
-        LIKELY_ENOUGH
-    } else if has_keys {
-        OVER_A_TWIN
+    let keys = on_keys_of(&best.text, readings);
+    let is_sure = if same_keys(typed.text, &best.text) {
+        // The question is only how the word is written: with a capital (`monday`, but `hunter` is
+        // a word and may be the name of a contact) or with an apostrophe (`its`).
+        let needed = if is_same || !is_word {
+            LIKELY_ENOUGH
+        } else {
+            OVER_A_TWIN
+        };
+        best.probability >= needed * keys
     } else {
-        OVER_A_WORD
+        // `its` and `it's` count together: either is better than `itd`.
+        let needed = if is_word { OVER_A_WORD } else { LIKELY_ENOUGH };
+        typed.touches.len() > 1 && keys >= needed
     };
-    let is_sure = best.probability >= needed * all;
-    (is_sure && (has_keys || typed.touches.len() > 1)).then(|| best.text.clone())
+    is_sure.then(|| best.text.clone())
+}
+
+/// How likely the word meant has the keys of `text`, with whatever capitals and apostrophes.
+fn on_keys_of(text: &str, readings: &[Reading]) -> f32 {
+    let on_keys = readings
+        .iter()
+        .filter(|reading| same_keys(&reading.text, text));
+    on_keys.map(|reading| reading.probability).sum()
 }
 
 /// What a space that may write the rest of a word is to write in its place, if anything: of the
@@ -781,7 +782,7 @@ fn completion(
     }
     let readings = ranked(whole.into_iter().chain(begun));
     let best = readings.first()?;
-    (best.probability >= SURE_TO_FINISH).then(|| best.text.clone())
+    (on_keys_of(&best.text, &readings) >= SURE_TO_FINISH).then(|| best.text.clone())
 }
 
 /// The plain apostrophe and the one of print.
@@ -812,6 +813,12 @@ fn undrawn(letters: &str) -> Vec<String> {
 /// `text` in lower case, its apostrophes plain.
 fn plain(text: &str) -> String {
     text.to_lowercase().replace('\u{2019}', "'")
+}
+
+/// Whether two words have the same letter keys: capitals and apostrophes take others.
+fn same_keys(a: &str, b: &str) -> bool {
+    let keys = |text: &str| plain(text).replace('\'', "");
+    keys(a) == keys(b)
 }
 
 /// The readings as two listed words whose space was left out, or came out as the letter above
@@ -1147,7 +1154,7 @@ mod tests {
     fn the_word_before_decides_whether_an_apostrophe_was_left_out() {
         let list = "they\t5000\nit's\t8000\nits\t350\nwe're\t1200\nwere\t1400\n";
         let pairs = [
-            ("of", "its", 1_700),
+            ("of", "its", 2_200),
             ("of", "", -1_200),
             ("think", "they", 2_000),
             ("think", "", -1_200),
@@ -1161,10 +1168,13 @@ mod tests {
             // 96 in 100 of them are `it's`.
             ("", "its", Some("it's")),
             ("think", "its", Some("it's")),
-            // 2410 `it's` to 1916 `its`.
+            // 2410 `it's` to 3159 `its`.
             ("of", "its", None),
             ("of", "it's", None),
+            // Either is better than no word.
+            ("of", "itd", Some("its")),
             ("", "were", None),
+            ("", "wrre", Some("were")),
             // 8867 `we're` to 422 `were`.
             ("think", "were", Some("we're")),
             ("think", "Were", Some("we're")),
