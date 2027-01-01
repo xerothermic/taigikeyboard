@@ -81,7 +81,7 @@ User-writable state is four SQLite files, **owned by the engine crate `userdata`
 
 ## 2. Engine crate dependency graph
 
-Canonical crate graph. Thirteen-member Cargo workspace (`engine/Cargo.toml`). Edges point **caller → callee** and flow one way only — the layering rule is `docs/contributing/rust-best-practices.md` §1a. `taigi-desktop-core` (`desktop/` workspace) depends on `dispatch` + `protos` by path and is not an engine member. Every workspace sets `unsafe_code = "forbid"`; only `mmap-host`, the two engine FFI crates, `taigi-macos-ffi`, `taigi-windows-tsf`, `taigi-windows-platform`, `taigi-windows-update` and `taigi-linux-ffi` override it in their own manifests (`rust-ffi-safety.md`).
+Canonical crate graph. Fourteen-member Cargo workspace (`engine/Cargo.toml`). Edges point **caller → callee** and flow one way only — the layering rule is `docs/contributing/rust-best-practices.md` §1a. `taigi-desktop-core` (`desktop/` workspace) depends on `dispatch` + `protos` by path and is not an engine member. Every workspace sets `unsafe_code = "forbid"`; only `mmap-host`, the two engine FFI crates, `taigi-macos-ffi`, `taigi-windows-tsf`, `taigi-windows-platform`, `taigi-windows-update` and `taigi-linux-ffi` override it in their own manifests (`rust-ffi-safety.md`).
 
 ```mermaid
 graph TD
@@ -100,6 +100,7 @@ graph TD
     dispatch --> lexicon
     dispatch --> nextword
     dispatch --> ranking
+    dispatch --> touch
     dispatch --> userdata
     dispatch --> phonetics
     dispatch -. wasm only .-> mmaphost
@@ -110,6 +111,7 @@ graph TD
     lexicon --> phonetics
     lexicon --> mmaphost["mmap-host"]
     nextword --> phonetics
+    touch --> mmaphost
     userdata --> phonetics
     fstbuilder["build-helpers/fst-builder<br/>(offline)"] --> phonetics
 
@@ -119,7 +121,7 @@ graph TD
     class phonetics,mmaphost leaf;
 ```
 
-Omitted for readability: **`protos`** (prost-generated message types; the leaf every crate depends on except `ranking`, `mmap-host`, `test-support` and `fst-builder`); external crates (`swift-bridge` / `jni` in the adapters; `fst` in `lexicon`, `fst-builder` and `test-support`; `memmap2` in `mmap-host`; `rusqlite` (bundled SQLite) in `userdata`, which only the `dispatch/user-data` feature pulls in — `taigi-desktop-core` reaches the stores only through `dispatch`'s user-data ops, so a build without that feature stays C-free); **`test-support`** (dev-dependency of `phonetics`, `composing`, `lexicon`, `userdata`, `dispatch`; no engine edge). Layers: **adapters** (`swift-ffi`, `android-jni`, `taigi-desktop-core`, `taigi-web`) → **use-case** (`dispatch`) → **domain** (`composing`, `lexicon`, `ranking`, `nextword`, `userdata`) → **leaf kernel** (`phonetics`, `protos`, `mmap-host`). `dispatch/src/trace.rs` is the test-build-only JSONL trace behind the `e2e-trace` feature ([`e2e-trace-schema.md`](e2e-trace-schema.md)).
+Omitted for readability: **`protos`** (prost-generated message types; the leaf every crate depends on except `ranking`, `mmap-host`, `test-support` and `fst-builder`); external crates (`swift-bridge` / `jni` in the adapters; `fst` in `lexicon`, `touch`, `fst-builder` and `test-support`; `memmap2` in `mmap-host`; `rusqlite` (bundled SQLite) in `userdata`, which only the `dispatch/user-data` feature pulls in — `taigi-desktop-core` reaches the stores only through `dispatch`'s user-data ops, so a build without that feature stays C-free); **`test-support`** (dev-dependency of `phonetics`, `composing`, `lexicon`, `userdata`, `dispatch`; no engine edge). Layers: **adapters** (`swift-ffi`, `android-jni`, `taigi-desktop-core`, `taigi-web`) → **use-case** (`dispatch`) → **domain** (`composing`, `lexicon`, `ranking`, `nextword`, `touch`, `userdata`) → **leaf kernel** (`phonetics`, `protos`, `mmap-host`). `dispatch/src/trace.rs` is the test-build-only JSONL trace behind the `e2e-trace` feature ([`e2e-trace-schema.md`](e2e-trace-schema.md)).
 
 Crates above the graph: `desktop/` = `taigi-desktop-core` (engine bridge, composing coordinator + intent executor, the input session, keys, settings model, strings), `taigi-desktop-storage` (settings file + writer, fonts, data directory), `taigi-desktop-update` (update check; Windows only — `taigi-windows-update`, `taigi-windows-settings`), and `taigi-desktop-soak` (test-only typing soak and oracle suite); `macos/crates/` = `taigi-macos-ffi` (the one static library the Mac links: the desktop shell seam `desktop_request_bytes` and logger sink over `taigi-desktop-core` and `dispatch`); `windows/crates/` = `taigi-windows-tsf` (COM DLL), `taigi-windows-platform` (Win32 helpers), `taigi-windows-settings` (WinUI 3 window), `taigi-windows-update` (installer download + verify); `linux/crates/` = `taigi-linux-core` (raw key entry, launches, menu over `taigi-desktop-core::session`), `taigi-linux-platform` (XDG paths, key translation, locale, launcher), `taigi-linux-ffi` (Fcitx5 C ABI), `taigikeyboard-ibus`, `taigikeyboard-popup` (the X11 candidate window both shells spawn), `taigikeyboard-settings`; `web/crates/` = `taigi-web` (the wasm session, key translation and page settings the page, the ChromeOS IME and the browser extension share). Other trees: `e2e/` (end-to-end scenarios, analyzer, drivers), `emoji/` (own `CLAUDE.md`), `assets/` (dictionaries, fonts, symbols), `windows/installer/`, `linux/packaging/`, `macos/updates/`, `tools/release/`.
 

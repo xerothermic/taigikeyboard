@@ -4,7 +4,7 @@
 //! that `requests.rs` and external crates consume.
 
 pub use crate::conversion::{Conversion, ConversionFrequency, ConvertedSegment};
-use crate::handle::{ListContext, PendingSnapshot};
+use crate::handle::{ListContext, PendingSnapshot, Preceding};
 use crate::nailed::combined_display;
 pub use crate::nailed::NailedSegment;
 use crate::WordListStart;
@@ -663,6 +663,34 @@ impl Engine {
             listed_raw,
             context,
         }
+    }
+
+    /// What a word written at the end of the composition would follow: the
+    /// last letters of the pending tail, or — with nothing pending — the last
+    /// nailed segment, or the last committed word when nothing is composed.
+    /// A hyphen at the end joins the word to what stands before it: no word
+    /// of its own comes before then.
+    pub fn preceding(&self) -> Preceding {
+        let Phase::Continuous { raw, nailed, .. } = &self.state.phase else {
+            return Preceding::Settled(ListContext::Committed);
+        };
+        let pending = raw.trim_end_matches(' ');
+        if let Some(last) = pending.rsplit([' ', '-']).next() {
+            if !last.is_empty() {
+                return Preceding::Pending(last.to_owned());
+            }
+        }
+        if !pending.is_empty() {
+            return Preceding::Settled(ListContext::Cut);
+        }
+        Preceding::Settled(match nailed.last() {
+            None => ListContext::Committed,
+            Some(segment) => segment
+                .context_word()
+                .map_or(ListContext::Cut, |(word, roman)| {
+                    ListContext::Word(word, roman)
+                }),
+        })
     }
 
     /// Where the list of the word before the caret starts — in the pending

@@ -60,8 +60,12 @@ no Font Awesome font file is bundled.
 | SymSpell `frequency_dictionary_en_82_765.txt`, filtered | `android/app/src/main/assets/english_freq.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | The same list, its 12 000 most frequent words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_words_english.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | SymSpell `frequency_bigramdictionary_en_243_342.txt`, the likeliest next words of the words above | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| KeyVox swipe encoder `swipe_encoder.kvsw`, unchanged (SHA-256 `6aea857c…cdc6`) | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_network.kvsw` | MIT © 2026 Dominic Esposito (<https://github.com/macmixing/keyvox>, commit `dae848d9`); licence text beside it in `swipe_network.license` |
 
-Drives English-mode autocomplete on Android. Frequencies derive from Google
+The swipe encoder is the network behind swipe typing (`docs/engine/touch.md`);
+its author trained it on the swipes of <https://swipe.futo.org> (MIT).
+
+The first SymSpell list drives English-mode autocomplete on Android. Frequencies derive from Google
 Books Ngram + SCOWL. Regenerate with `android/tools/build_english_freq.py`.
 The iOS lists (English suggestions and swipe typing) are cut from the Android
 one and from the bigram dictionary below by `ios/tools/build_swipe_lexicons.py`

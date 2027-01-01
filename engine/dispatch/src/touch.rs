@@ -1,0 +1,182 @@
+//! Swipes (`engine/touch`) meet the dictionary and the composition here: which
+//! Taigi words there are to write, and which word comes before.
+
+use std::sync::Arc;
+
+use composing::Preceding;
+use lexicon::PreviousWord;
+use phonetics::{InputMode, KeyFamily};
+use protos::engine::{
+    touch_request::Method, touch_response::Result as Answer, AppConfig, ErrorCode, PrepareTouch,
+    PrepareTouchResult, ReadSwipe, SwipeReadings, TouchRequest, TouchResponse,
+};
+use touch::swipe::{candidates, contenders, rank, SHORTLIST};
+use touch::vocabulary::{Entry, Vocabulary, WordPath};
+use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
+
+/// Answers one touch request — the `Touch` arm of `crate::run`.
+pub(crate) fn handle(
+    request: &TouchRequest,
+    config: &AppConfig,
+    generation: u64,
+) -> Result<TouchResponse, TouchError> {
+    let answer = match request.method.as_ref().ok_or(TouchError::MissingMethod)? {
+        Method::Prepare(files) => Answer::PrepareResult(prepare(files, config)?),
+        Method::ReadSwipe(swipe) => Answer::SwipeReadings(read_swipe(swipe, config, generation)?),
+    };
+    Ok(TouchResponse {
+        result: Some(answer),
+    })
+}
+
+/// The wire code of a failure.
+pub(crate) fn error_code(err: &TouchError) -> ErrorCode {
+    match err {
+        TouchError::File(_) => ErrorCode::FailIo,
+        TouchError::Network(_) | TouchError::MalformedEnglish(_) => ErrorCode::FailParse,
+        TouchError::Dictionary(_) => ErrorCode::FailInternal,
+        TouchError::MissingMethod
+        | TouchError::NotPrepared
+        | TouchError::MalformedSwipe(_)
+        | TouchError::UnsupportedMode => ErrorCode::FailInvariant,
+    }
+}
+
+fn prepare(files: &PrepareTouch, config: &AppConfig) -> Result<PrepareTouchResult, TouchError> {
+    let handle = EngineHandle::instance();
+    handle.set_files(Files {
+        network: files.network_path.as_str().into(),
+        english_words: files.english_words_path.as_str().into(),
+        english_bigrams: files.english_bigrams_path.as_str().into(),
+    });
+    handle.network()?;
+    match Language::of(config)? {
+        Language::English => drop(handle.english()?),
+        Language::Taigi(taigi) => drop(taigi.words(handle)?),
+    }
+    Ok(PrepareTouchResult {})
+}
+
+fn read_swipe(
+    swipe: &ReadSwipe,
+    config: &AppConfig,
+    generation: u64,
+) -> Result<SwipeReadings, TouchError> {
+    let handle = EngineHandle::instance();
+    let language = Language::of(config)?;
+    let network = handle.network()?;
+    let (keyboard, samples) = requests::swipe(swipe)?;
+    let read = |words: &Vocabulary| candidates(&network, &keyboard, &samples, words, SHORTLIST);
+    let (found, gains) = match &language {
+        Language::English => {
+            let english = handle.english()?;
+            let found = read(&english.words);
+            let gains = contenders(&found)
+                .iter()
+                .map(|word| english.gain(&swipe.previous_word, &word.text))
+                .collect();
+            (found, gains)
+        }
+        Language::Taigi(taigi) => {
+            let found = read(taigi.words(handle)?.as_ref());
+            let readings: Vec<String> = contenders(&found)
+                .iter()
+                .map(|word| word.text.clone())
+                .collect();
+            let gains = match previous_word(config, generation, swipe.now_ms) {
+                Some(previous) => {
+                    lexicon::gains_after(&previous, &readings, taigi.mode, taigi.sources)
+                        .map_err(dictionary)?
+                }
+                None => Vec::new(),
+            };
+            (found, gains)
+        }
+    };
+    let mut readings = rank(found, &gains, &swipe.taken_back);
+    readings.truncate(swipe.limit as usize);
+    Ok(requests::readings(readings))
+}
+
+/// What a swipe writes.
+enum Language {
+    English,
+    Taigi(Taigi),
+}
+
+/// The Taigi words of a request: the readings of a romanization, from the
+/// dictionaries switched on.
+struct Taigi {
+    mode: InputMode,
+    sources: u32,
+}
+
+impl Language {
+    fn of(config: &AppConfig) -> Result<Self, TouchError> {
+        match phonetics::api::parse_input_mode(&config.input_mode) {
+            InputMode::English => Ok(Self::English),
+            mode @ (InputMode::Tl | InputMode::Poj) => Ok(Self::Taigi(Taigi {
+                mode,
+                sources: lexicon::api::source_filter_bitmask(config),
+            })),
+            InputMode::Tps => Err(TouchError::UnsupportedMode),
+        }
+    }
+}
+
+impl Taigi {
+    fn words(&self, handle: &EngineHandle) -> Result<Arc<Vocabulary>, TouchError> {
+        let poj = self.mode == InputMode::Poj;
+        let scope = TaigiScope {
+            poj,
+            sources: self.sources,
+            installation: lexicon::EngineHandle::installation(),
+        };
+        handle.taigi(scope, || {
+            let readings = lexicon::readings(self.mode, self.sources).map_err(dictionary)?;
+            let mut entries = Vec::with_capacity(readings.len());
+            for (reading, cost) in &readings {
+                // `oo` is two touches of `o`, or one of the key POJ layouts have for it.
+                let with_key = poj
+                    .then(|| WordPath::of_letters_with_o_dot_key(reading))
+                    .flatten();
+                for path in WordPath::of_letters(reading).into_iter().chain(with_key) {
+                    entries.push(Entry {
+                        path,
+                        cost: *cost,
+                        written: None,
+                    });
+                }
+            }
+            Ok(Vocabulary::new(entries))
+        })
+    }
+}
+
+fn dictionary(err: lexicon::LexiconError) -> TouchError {
+    TouchError::Dictionary(err.to_string())
+}
+
+/// The word a swipe written now follows: the last one of the pending text,
+/// which may still be any word of its reading, else the last one settled on
+/// (§56). None where the swipe goes on with a word, and where nothing is known.
+fn previous_word(config: &AppConfig, generation: u64, now_ms: i64) -> Option<PreviousWord> {
+    let composition = composing::EngineHandle::instance().engine_at(generation)?;
+    match composition.preceding() {
+        Preceding::Pending(letters) => open_word(&letters, config),
+        Preceding::Settled(context) => {
+            let (hanji, tl) = crate::context::settled_word(&context, now_ms)?;
+            Some(PreviousWord::Written { hanji, tl })
+        }
+    }
+}
+
+/// `typed` in the letters of the dictionary's toneless readings.
+fn open_word(typed: &str, config: &AppConfig) -> Option<PreviousWord> {
+    let family = KeyFamily::for_input_mode(phonetics::api::parse_input_mode(&config.input_mode));
+    let reading: String = family.search_key(typed)[family.prefix().len()..]
+        .chars()
+        .filter(|letter| !letter.is_ascii_digit())
+        .collect();
+    (!reading.is_empty()).then_some(PreviousWord::Open(reading))
+}

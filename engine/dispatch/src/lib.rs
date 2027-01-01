@@ -2,7 +2,7 @@
 //!
 //! Decodes a `taigi.engine.Request`, routes by its `payload` oneof variant
 //! to the matching module crate (`phonetics`, `composing`, `lexicon`,
-//! `nextword`), re-encodes the response, and returns the byte buffer.
+//! `nextword`, `touch`), re-encodes the response, and returns the byte buffer.
 //!
 //! Wrapped in `catch_unwind` per `docs/contributing/rust-ffi-safety.md` §1.2 so panics
 //! anywhere in the decode → dispatch → encode pipeline surface as a
@@ -24,6 +24,7 @@ mod context;
 mod fetch;
 mod next_word_handshake;
 mod predict;
+mod touch;
 #[cfg(feature = "e2e-trace")]
 pub mod trace;
 mod user_data;
@@ -286,6 +287,19 @@ fn run(bytes: &[u8]) -> Response {
             }
         }
         request::Payload::UserData(user_data_req) => user_data::respond(id, &user_data_req),
+        request::Payload::Touch(touch_req) => {
+            match touch::handle(&touch_req, &config, generation) {
+                Ok(touch_resp) => Response {
+                    id,
+                    error: ErrorCode::Ok as i32,
+                    payload: Some(response::Payload::Touch(touch_resp)),
+                },
+                Err(err) => {
+                    log::warn!("touch dispatch failed (id={id}): {err}");
+                    error_response(id, touch::error_code(&err))
+                }
+            }
+        }
     }
 }
 

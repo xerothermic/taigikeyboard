@@ -27,6 +27,7 @@ public  final class Request extends
     NEXTWORD(13),
     CASE_TRANSFORM(14),
     USER_DATA(15),
+    TOUCH(16),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -48,6 +49,7 @@ public  final class Request extends
         case 13: return NEXTWORD;
         case 14: return CASE_TRANSFORM;
         case 15: return USER_DATA;
+        case 16: return TOUCH;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -463,6 +465,56 @@ public  final class Request extends
    */
   private void clearUserData() {
     if (payloadCase_ == 15) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int TOUCH_FIELD_NUMBER = 16;
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   */
+  @java.lang.Override
+  public boolean hasTouch() {
+    return payloadCase_ == 16;
+  }
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.TouchRequest getTouch() {
+    if (payloadCase_ == 16) {
+       return (com.siansiansu.taigikeyboard.engine.proto.TouchRequest) payload_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.TouchRequest.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   */
+  private void setTouch(com.siansiansu.taigikeyboard.engine.proto.TouchRequest value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 16;
+  }
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   */
+  private void mergeTouch(com.siansiansu.taigikeyboard.engine.proto.TouchRequest value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 16 &&
+        payload_ != com.siansiansu.taigikeyboard.engine.proto.TouchRequest.getDefaultInstance()) {
+      payload_ = com.siansiansu.taigikeyboard.engine.proto.TouchRequest.newBuilder((com.siansiansu.taigikeyboard.engine.proto.TouchRequest) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 16;
+  }
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   */
+  private void clearTouch() {
+    if (payloadCase_ == 16) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -968,6 +1020,54 @@ public  final class Request extends
       return this;
     }
 
+    /**
+     * <code>.taigi.engine.TouchRequest touch = 16;</code>
+     */
+    @java.lang.Override
+    public boolean hasTouch() {
+      return instance.hasTouch();
+    }
+    /**
+     * <code>.taigi.engine.TouchRequest touch = 16;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.TouchRequest getTouch() {
+      return instance.getTouch();
+    }
+    /**
+     * <code>.taigi.engine.TouchRequest touch = 16;</code>
+     */
+    public Builder setTouch(com.siansiansu.taigikeyboard.engine.proto.TouchRequest value) {
+      copyOnWrite();
+      instance.setTouch(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.TouchRequest touch = 16;</code>
+     */
+    public Builder setTouch(
+        com.siansiansu.taigikeyboard.engine.proto.TouchRequest.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTouch(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.TouchRequest touch = 16;</code>
+     */
+    public Builder mergeTouch(com.siansiansu.taigikeyboard.engine.proto.TouchRequest value) {
+      copyOnWrite();
+      instance.mergeTouch(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.TouchRequest touch = 16;</code>
+     */
+    public Builder clearTouch() {
+      copyOnWrite();
+      instance.clearTouch();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.Request)
   }
   @java.lang.Override
@@ -996,10 +1096,12 @@ public  final class Request extends
             com.siansiansu.taigikeyboard.engine.proto.NextWordRequest.class,
             com.siansiansu.taigikeyboard.engine.proto.CaseRequest.class,
             com.siansiansu.taigikeyboard.engine.proto.UserDataRequest.class,
+            com.siansiansu.taigikeyboard.engine.proto.TouchRequest.class,
           };
           java.lang.String info =
-              "\u0000\t\u0001\u0001\u0001\u000f\t\u0000\u0000\u0000\u0001\u000b\u0003\u1009\u0000" +
-              "\u0004\u0003\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000";
+              "\u0000\n\u0001\u0001\u0001\u0010\n\u0000\u0000\u0000\u0001\u000b\u0003\u1009\u0000" +
+              "\u0004\u0003\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010" +
+              "<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

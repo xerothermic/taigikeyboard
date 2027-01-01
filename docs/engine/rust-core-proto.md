@@ -10,7 +10,7 @@
 
 ## 1. Scope
 
-The request envelope, the per-request settings and generation rules, and the Phonetics, Composing and Case slices. Lexicon, NextWord and user-data ops are listed in §4 and documented with their own crates (`../architecture/nextword-engine-boundary.md`, `../architecture/user-data-engine-roadmap.md`).
+The request envelope, the per-request settings and generation rules, and the Phonetics, Composing and Case slices. Lexicon, NextWord, user-data and touch ops are listed in §4 and documented with their own crates (`../architecture/nextword-engine-boundary.md`, `../architecture/user-data-engine-roadmap.md`, `touch.md`).
 
 ---
 
@@ -53,6 +53,7 @@ Panic catching, the request-size cap, locking, the error channel and the other e
 | 13 | NextWord | `nextword.proto` | `NextWordRequest` | 8 |
 | 14 | Case | `case.proto` | `CaseRequest` (field `case_transform` — `case` is a Swift keyword) | 2 |
 | 15 | User data | `user_data.proto` | `UserDataRequest` | 13 |
+| 16 | Touch | `touch.proto` | `TouchRequest` | 2 |
 
 Each slice dispatches on its own `oneof method` and answers through `oneof result` (Composing: a `ComposingResponse`). Removed ops keep their tags and names `reserved`.
 
@@ -139,7 +140,7 @@ Tags 4, 8 and 11 are reserved. Host API mapping per platform: [continuous-commit
 
 - **No platform UI semantics** in any message: no layout or styling types, no platform text-region types (`NSRange`, `ExtractedText`). Candidate navigation and highlight stay platform-side (khiin-rs `protos/src/command.proto`: "App should decide how to show and navigate candidates").
 - **No candidate ids.** A pick is `CommitContinuous` naming `consumed_bytes` and a `script`; the engine resolves the text.
-- **No raw SQL or file paths** beyond `OpenUserData`: user-data SQLite is engine-owned (`engine/userdata`, `docs/contributing/rust-migration-policy.md` §6) behind typed `UserDataRequest` ops.
+- **No raw SQL or file paths** beyond `OpenUserData` and the bundled data files of `InstallRequest` and `PrepareTouch`: user-data SQLite is engine-owned (`engine/userdata`, `docs/contributing/rust-migration-policy.md` §6) behind typed `UserDataRequest` ops.
 - **No UniFFI.**
 
 ---

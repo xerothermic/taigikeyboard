@@ -9,7 +9,7 @@ use composing::CommitScript;
 
 use crate::common::{config_tl, fetch_at_pos_response, fetch_cells, Fetch};
 use composing::api::Engine;
-use composing::{Intent, ListContext};
+use composing::{Intent, ListContext, Preceding};
 use ranking::{ContextRanks, CONTEXT_RANK_BUNDLED};
 
 /// The bundled continuations of 真/tsin that read `tse`: 濟 under both its
@@ -166,4 +166,51 @@ fn pending_context_is_the_last_nailed_segment() {
     );
     let response = fetch_at_pos_response(&config, "tse", Fetch::default());
     assert!(response.continuous.is_some(), "the fixture still fetches");
+}
+
+// A word written at the end of the composition (a swipe) follows the last
+// letters typed, then the last nailed segment, then the last committed word.
+#[test]
+fn a_word_at_the_end_follows_the_last_one_there_is() {
+    let config = config_tl();
+    let mut engine = Engine::new();
+    let typed = |engine: &mut Engine, text: &str| {
+        engine.apply(Intent::Reset, &config);
+        let text = text.to_string();
+        engine.apply(Intent::Start { text }, &config);
+        engine.preceding()
+    };
+    let pending = |letters: &str| Preceding::Pending(letters.to_string());
+    assert_eq!(
+        engine.preceding(),
+        Preceding::Settled(ListContext::Committed)
+    );
+    assert_eq!(typed(&mut engine, "gua2beh"), pending("gua2beh"));
+    assert_eq!(typed(&mut engine, "gua beh"), pending("beh"));
+    assert_eq!(typed(&mut engine, "gua beh "), pending("beh"));
+    assert_eq!(typed(&mut engine, "tai5-uan5"), pending("uan5"));
+    assert_eq!(
+        typed(&mut engine, "gua beh-"),
+        Preceding::Settled(ListContext::Cut)
+    );
+
+    typed(&mut engine, "tsina");
+    engine.apply(
+        Intent::CommitContinuous {
+            canonical_text: "真".to_string(),
+            association_tl: "tsin".to_string(),
+            hanji: Some("真".to_string()),
+            consumed_bytes: 4,
+            syllable_count: 1,
+            script: Some(CommitScript::Roman),
+            roman: "真".to_string(),
+        },
+        &config,
+    );
+    assert_eq!(engine.preceding(), pending("a"));
+    engine.apply(Intent::DeleteBackward, &config);
+    assert_eq!(
+        engine.preceding(),
+        Preceding::Settled(ListContext::Word("真".to_string(), "tsin".to_string()))
+    );
 }

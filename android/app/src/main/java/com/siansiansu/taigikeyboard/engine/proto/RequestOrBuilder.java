@@ -99,5 +99,16 @@ public interface RequestOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.UserDataRequest getUserData();
 
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   * @return Whether the touch field is set.
+   */
+  boolean hasTouch();
+  /**
+   * <code>.taigi.engine.TouchRequest touch = 16;</code>
+   * @return The touch.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.TouchRequest getTouch();
+
   public com.siansiansu.taigikeyboard.engine.proto.Request.PayloadCase getPayloadCase();
 }

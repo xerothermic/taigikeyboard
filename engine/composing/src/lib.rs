@@ -36,7 +36,7 @@ pub use api::{
     UserRows,
 };
 pub use conversion::WordListStart;
-pub use handle::{EngineHandle, ListContext, PendingSnapshot};
+pub use handle::{EngineHandle, ListContext, PendingSnapshot, Preceding};
 
 // Compile-time guarantee: `Engine` must remain `Send` so the static
 // `OnceCell<EngineHandle>` in dispatch can wrap it in `Mutex<Engine>` and

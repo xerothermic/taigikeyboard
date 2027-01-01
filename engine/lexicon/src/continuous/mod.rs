@@ -80,6 +80,7 @@ pub use abbrev::{
     fetch_abbrev_candidates, AbbrevLeadingBoundary, AbbrevQuery, AbbrevSegment, AbbrevSegments,
 };
 pub use compound::{compound_hanji_exists, find_dictionary_reading, reading_is_dictionary_word};
+pub(crate) use edge::sentence_filter;
 pub use edge::{
     best_candidate_for_key_with_barriers, edge_words_for_key_with_barriers,
     homophone_words_for_key, EdgeBest, EdgePlace, EdgeUserRows,

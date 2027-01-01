@@ -44,6 +44,16 @@ pub struct PendingSnapshot {
     pub context: ListContext,
 }
 
+/// What a word written at the end of the composition would follow
+/// (`Engine::preceding`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Preceding {
+    /// Letters still pending, as typed, up to the last space or hyphen.
+    Pending(String),
+    /// A word of the composition or the last committed one.
+    Settled(ListContext),
+}
+
 /// The word a fetch's list follows (§56).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListContext {

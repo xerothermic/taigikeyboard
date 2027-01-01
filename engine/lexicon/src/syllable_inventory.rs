@@ -122,6 +122,24 @@ impl SyllableInventory {
         self.set.search(&pattern).into_stream().next().is_some()
     }
 
+    /// Hands every toneless syllable of `family` spelled in the letters a-z to
+    /// `on_syllable`, in byte order.
+    pub(crate) fn for_each_toneless(&self, family: KeyFamily, mut on_syllable: impl FnMut(&str)) {
+        use fst::{automaton::Str, Automaton, IntoStreamer, Streamer};
+        let prefix = family.prefix();
+        let mut keys = self
+            .set
+            .search(Str::new(prefix).starts_with())
+            .into_stream();
+        while let Some(key) = keys.next() {
+            let syllable = &key[prefix.len()..];
+            if !syllable.is_empty() && syllable.iter().all(u8::is_ascii_lowercase) {
+                // ASCII, so always valid.
+                on_syllable(std::str::from_utf8(syllable).unwrap_or_default());
+            }
+        }
+    }
+
     /// Internal helper: probe the underlying fst::Set for `<prefix><syllable>`
     /// without allocating a new String when the syllable is short enough
     /// to land on the stack. We currently always allocate; callers stay

@@ -3,9 +3,10 @@
 
 # Payload copies staged into the macOS bundle and the Windows installer. Binary
 # by extension already, but named so a checkout cannot apply text conversion to
-# a dictionary index or a font.
+# a dictionary index or a font. `*.kvsw`: the network behind swipe typing.
 *.bin -text
 *.fst -text
+*.kvsw -text
 *.ttf -text
 *.otf -text
 

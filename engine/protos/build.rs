@@ -13,6 +13,7 @@ fn main() -> Result<()> {
             "proto/nextword.proto",
             "proto/case.proto",
             "proto/user_data.proto",
+            "proto/touch.proto",
         ],
         &["proto"],
     )?;

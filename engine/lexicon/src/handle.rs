@@ -9,6 +9,7 @@
 //! `with_state` borrows the active state under a read lock, runs the
 //! caller's closure, and returns; only `install` waits for readers.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::RwLock;
 
 use once_cell::sync::Lazy;
@@ -44,6 +45,9 @@ pub struct EngineState {
 pub struct EngineHandle;
 
 static STATE: Lazy<RwLock<Option<EngineState>>> = Lazy::new(|| RwLock::new(None));
+
+/// How many times `install` put a state in place.
+static INSTALLATIONS: AtomicU64 = AtomicU64::new(0);
 
 // Post-install stats, surfaced to the platform UI and health checks.
 #[derive(Debug, Clone, Copy)]
@@ -83,8 +87,15 @@ impl EngineHandle {
             .write()
             .map_err(|_| LexiconError::Internal("install: state lock poisoned".into()))?;
         *guard = Some(new_state);
+        INSTALLATIONS.fetch_add(1, Ordering::Release);
 
         Ok(stats)
+    }
+
+    /// Which installation is in place, for a caller that keeps something it
+    /// made from the dictionary: another number means another dictionary.
+    pub fn installation() -> u64 {
+        INSTALLATIONS.load(Ordering::Acquire)
     }
 
     /// Runs `f` against the installed `EngineState` under a shared read lock (or returns [`LexiconError::NotInitialized`]).

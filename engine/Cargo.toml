@@ -5,6 +5,7 @@ members = [
     "nextword",
     "protos",
     "ranking",
+    "touch",
     "dispatch",
     "swift-ffi",
     "android-jni",
@@ -48,6 +49,7 @@ fst = "0.4"
 memmap2 = "0.9"
 mmap-host = { path = "./mmap-host" }
 lexicon = { path = "./lexicon" }
+touch = { path = "./touch" }
 userdata = { path = "./userdata" }
 test-support = { path = "./test-support" }
 # User-data stores (userdata): one SQLite build and dialect on every platform,

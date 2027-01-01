@@ -1,0 +1,176 @@
+//! `EngineHandle`: what reading swipes needs, loaded once and shared by every
+//! thread. A part is loaded under its own lock, so a swipe that comes while
+//! the background still loads waits for that load instead of starting one.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use mmap_host::MmapHandle;
+use once_cell::sync::OnceCell;
+
+use crate::english::English;
+use crate::error::TouchError;
+use crate::network::Network;
+use crate::vocabulary::Vocabulary;
+
+/// The bundled data files.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Files {
+    /// The network that reads a path.
+    pub network: PathBuf,
+    /// The English words.
+    pub english_words: PathBuf,
+    /// The English word pairs.
+    pub english_bigrams: PathBuf,
+}
+
+/// The dictionary a Taigi vocabulary was made from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TaigiScope {
+    /// Whether its readings are POJ rather than TL.
+    pub poj: bool,
+    /// The dictionary sources switched on.
+    pub sources: u32,
+    /// Which installation of the dictionary.
+    pub installation: u64,
+}
+
+/// The loaded parts; [`EngineHandle::instance`] is the process's one.
+#[derive(Default)]
+pub struct EngineHandle {
+    files: Mutex<Option<Files>>,
+    network: Slot<PathBuf, Network>,
+    english: Slot<(PathBuf, PathBuf), English>,
+    taigi: Slot<TaigiScope, Vocabulary>,
+}
+
+impl EngineHandle {
+    /// The process-wide handle, made on first use.
+    pub fn instance() -> &'static Self {
+        static HANDLE: OnceCell<EngineHandle> = OnceCell::new();
+        HANDLE.get_or_init(Self::default)
+    }
+
+    /// Names the data files; each is opened when it is first needed.
+    pub fn set_files(&self, files: Files) {
+        *self.files.lock().expect("touch files mutex poisoned") = Some(files);
+    }
+
+    fn files(&self) -> Result<Files, TouchError> {
+        self.files
+            .lock()
+            .expect("touch files mutex poisoned")
+            .clone()
+            .ok_or(TouchError::NotPrepared)
+    }
+
+    /// The network.
+    pub fn network(&self) -> Result<Arc<Network>, TouchError> {
+        self.network.get(self.files()?.network, |path: &PathBuf| {
+            Ok(Network::from_bytes(
+                MmapHandle::open_readonly(Path::new(path))?.as_slice(),
+            )?)
+        })
+    }
+
+    /// The English words.
+    pub fn english(&self) -> Result<Arc<English>, TouchError> {
+        let files = self.files()?;
+        self.english.get(
+            (files.english_words, files.english_bigrams),
+            |(words, pairs)| English::open(words, pairs),
+        )
+    }
+
+    /// The Taigi readings of `scope`, made by `make` where the last ones were of another.
+    pub fn taigi(
+        &self,
+        scope: TaigiScope,
+        make: impl FnOnce() -> Result<Vocabulary, TouchError>,
+    ) -> Result<Arc<Vocabulary>, TouchError> {
+        self.taigi.get(scope, |_| make())
+    }
+}
+
+/// One loaded part, and what it was loaded from.
+struct Slot<K, T>(Mutex<Option<(K, Arc<T>)>>);
+
+impl<K, T> Default for Slot<K, T> {
+    fn default() -> Self {
+        Self(Mutex::new(None))
+    }
+}
+
+impl<K: PartialEq, T> Slot<K, T> {
+    fn get(
+        &self,
+        key: K,
+        load: impl FnOnce(&K) -> Result<T, TouchError>,
+    ) -> Result<Arc<T>, TouchError> {
+        let mut slot = self.0.lock().expect("touch slot mutex poisoned");
+        if let Some((loaded, part)) = &*slot {
+            if *loaded == key {
+                return Ok(Arc::clone(part));
+            }
+        }
+        // The old part goes first: two at once would double the memory.
+        *slot = None;
+        let part = Arc::new(load(&key)?);
+        *slot = Some((key, Arc::clone(&part)));
+        Ok(part)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn scope(sources: u32) -> TaigiScope {
+        TaigiScope {
+            poj: false,
+            sources,
+            installation: 1,
+        }
+    }
+
+    #[test]
+    fn nothing_is_read_before_the_files_are_named() {
+        let handle = EngineHandle::default();
+        assert!(matches!(handle.network(), Err(TouchError::NotPrepared)));
+        assert!(matches!(handle.english(), Err(TouchError::NotPrepared)));
+        handle.set_files(Files {
+            network: "/no/such/file".into(),
+            ..Files::default()
+        });
+        assert!(matches!(handle.network(), Err(TouchError::File(_))));
+    }
+
+    #[test]
+    fn a_part_is_made_once_for_what_it_is_made_from() {
+        let handle = EngineHandle::default();
+        let made = Cell::new(0);
+        let words = |sources| {
+            let make = || {
+                made.set(made.get() + 1);
+                Ok(Vocabulary::default())
+            };
+            handle.taigi(scope(sources), make).unwrap();
+            made.get()
+        };
+        assert_eq!(
+            [words(1), words(1), words(2), words(2), words(1)],
+            [1, 1, 2, 2, 3]
+        );
+    }
+
+    #[test]
+    fn a_failed_load_is_tried_again() {
+        let handle = EngineHandle::default();
+        let failed = handle.taigi(scope(1), || {
+            Err(TouchError::Dictionary("closed".to_owned()))
+        });
+        assert!(failed.is_err());
+        assert!(handle.taigi(scope(1), || Ok(Vocabulary::default())).is_ok());
+    }
+}

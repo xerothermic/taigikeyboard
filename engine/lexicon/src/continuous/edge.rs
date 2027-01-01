@@ -128,11 +128,11 @@ pub fn edge_words_for_key_with_barriers(
 ) -> Vec<EdgeBest> {
     let filter = Filter::from_enabled_bitmask(ctx.enabled_sources_bitmask);
     let mut homophones: Vec<RawCandidate> = Vec::new();
-    let mut wide = filter;
-    // Every dictionary off means none in a sentence either (§57).
-    if !meets_khinsiann && !wide.all_enabled && wide.enabled_mask != 0 {
-        wide.enabled_mask |= SENTENCE_SOURCES;
-    }
+    let wide = if meets_khinsiann {
+        filter
+    } else {
+        sentence_filter(filter)
+    };
     let mut auto_words: Vec<RawCandidate> = Vec::new();
     exact_candidates_for_key(
         key,
@@ -285,6 +285,16 @@ pub fn edge_words_for_key_with_barriers(
 /// Their words can complete a sentence; the candidate list keeps to the user's
 /// switches.
 const SENTENCE_SOURCES: u16 = ITAIGI_BIT | SITBUT_BIT | TAIHOA_BIT | TAIJIT_BIT;
+
+/// The words a sentence may use: those of the user's switches, and
+/// [`SENTENCE_SOURCES`].
+pub(crate) fn sentence_filter(mut filter: Filter) -> Filter {
+    // Every dictionary off means none in a sentence either (§57).
+    if !filter.all_enabled && filter.enabled_mask != 0 {
+        filter.enabled_mask |= SENTENCE_SOURCES;
+    }
+    filter
+}
 
 /// How many homophones an edge offers the sentence walk. Past eight the gain
 /// on held-out sentences is within noise and every one costs a lookup.

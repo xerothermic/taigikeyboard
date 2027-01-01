@@ -1,0 +1,24 @@
+[package]
+name = "touch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+# No runnable doc examples; skip the rustdoc pass.
+doctest = false
+
+[dependencies]
+fst = { workspace = true }
+mmap-host = { workspace = true }
+once_cell = { workspace = true }
+protos = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

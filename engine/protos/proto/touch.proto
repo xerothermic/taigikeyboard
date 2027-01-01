@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package taigi.engine;
+
+option java_package = "com.siansiansu.taigikeyboard.engine.proto";
+option java_multiple_files = true;
+
+// Typing by touch rather than key by key: a finger drawn across the letter
+// keys writes a word (`docs/engine/touch.md`). The language is
+// `AppConfig.input_mode`: "english", "tl" or "poj"; no swipe writes TPS.
+
+message TouchRequest {
+  oneof method {
+    PrepareTouch prepare = 1;
+    ReadSwipe read_swipe = 2;
+  }
+}
+
+message TouchResponse {
+  oneof result {
+    PrepareTouchResult prepare_result = 1;
+    SwipeReadings swipe_readings = 2;
+  }
+}
+
+// Loads what the swipes of the request's input mode need and is not loaded
+// yet: the network, and the mode's words. Sent before the first swipe and
+// again when the input mode or the dictionary switches change, always off the
+// main thread: the words take tenths of a second.
+message PrepareTouch {
+  // Absolute paths of the bundled data files.
+  string network_path = 1;
+  string english_words_path = 2;
+  string english_bigrams_path = 3;
+}
+
+message PrepareTouchResult {}
+
+// One swipe.
+message ReadSwipe {
+  // The letter keys as they are laid out, in any one coordinate system.
+  repeated LetterKey keys = 1;
+  // The touch samples in order: where, in the coordinates of `keys`, and
+  // when, in seconds from any moment.
+  repeated float x = 2;
+  repeated float y = 3;
+  repeated float time = 4;
+  // English: the word before the cursor, when spaces alone part it from what
+  // the swipe writes; else empty. Under TL / POJ the engine knows it itself.
+  string previous_word = 5;
+  // Readings the user has just taken back: not offered first again.
+  repeated string taken_back = 6;
+  // How many readings to answer at most.
+  uint32 limit = 7;
+  // The time, for the last committed word's association window.
+  int64 now_ms = 8;
+}
+
+message LetterKey {
+  // What the key types: a letter a-z in either case, or POJ's `o͘`.
+  string text = 1;
+  // Its touch area.
+  float x = 2;
+  float y = 3;
+  float width = 4;
+  float height = 5;
+}
+
+// What the swipe may mean, likeliest first; empty for a touch that did not
+// move or meets no word.
+message SwipeReadings {
+  repeated SwipeReading readings = 1;
+}
+
+message SwipeReading {
+  // English: the word as it is written (`don't`, `Monday`). TL / POJ: the
+  // letters of its reading, without tones and hyphens (`taiuan`).
+  string text = 1;
+  // How likely it is what was meant, from 0 to 1.
+  float probability = 2;
+}

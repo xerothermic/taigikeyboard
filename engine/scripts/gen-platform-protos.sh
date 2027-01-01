@@ -123,7 +123,8 @@ mkdir -p "$SWIFT_OUT" "$JAVA_OUT"
     "$PROTO_DIR/lexicon.proto" \
     "$PROTO_DIR/nextword.proto" \
     "$PROTO_DIR/case.proto" \
-    "$PROTO_DIR/user_data.proto"
+    "$PROTO_DIR/user_data.proto" \
+    "$PROTO_DIR/touch.proto"
 
 # Java output: --java_out=lite for protobuf-javalite runtime. The
 # `option java_package` in the .proto files puts files under
@@ -137,7 +138,8 @@ protoc \
     "$PROTO_DIR/lexicon.proto" \
     "$PROTO_DIR/nextword.proto" \
     "$PROTO_DIR/case.proto" \
-    "$PROTO_DIR/user_data.proto"
+    "$PROTO_DIR/user_data.proto" \
+    "$PROTO_DIR/touch.proto"
 
 # Post-process generated Java: protoc-gen-java emits trailing whitespace and
 # an extra blank line at EOF that fail `git diff --check` and dirty the tree

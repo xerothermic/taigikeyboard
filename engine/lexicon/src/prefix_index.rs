@@ -337,6 +337,30 @@ impl PrefixIndex {
             .collect()
     }
 
+    /// Hands every fused, toneless reading of `family` in the letters a-z
+    /// (`taiuan`) to `on_entry`, once per word it stands for. The entries of
+    /// one reading come one after the other.
+    pub(crate) fn for_each_fused_reading(
+        &self,
+        family: phonetics::KeyFamily,
+        mut on_entry: impl FnMut(&str, u32),
+    ) {
+        let prefix = family.prefix();
+        let readings = FusedReading {
+            family: prefix.as_bytes(),
+        };
+        let mut stream = self.set.search(readings).into_stream();
+        while let Some(entry) = stream.next() {
+            let Some((key, rowid)) = split_wire_entry(entry) else {
+                continue;
+            };
+            // ASCII by the automaton, so always valid.
+            if let Ok(reading) = std::str::from_utf8(&key[prefix.len()..]) {
+                on_entry(reading, rowid);
+            }
+        }
+    }
+
     fn scan_from(&self, lo: &[u8]) -> Vec<u32> {
         let mut stream = self.set.range().ge(lo).into_stream();
         decode_rowids(&mut stream, lo.len())
@@ -370,6 +394,55 @@ impl PrefixIndex {
             }
         }
         out
+    }
+}
+
+/// Accepts the wire entries of one key family whose key is spelled in the
+/// letters a-z alone: the fused, toneless readings. The toned keys beside them
+/// carry a digit, so the walk leaves each at its first one.
+struct FusedReading {
+    family: &'static [u8],
+}
+
+#[derive(Clone, Copy)]
+enum FusedReadingAt {
+    /// This many bytes of the family prefix matched.
+    Family(usize),
+    Letters,
+    /// This many rowid bytes past the separator.
+    Rowid(usize),
+    Elsewhere,
+}
+
+impl Automaton for FusedReading {
+    type State = FusedReadingAt;
+
+    fn start(&self) -> FusedReadingAt {
+        FusedReadingAt::Family(0)
+    }
+
+    fn is_match(&self, at: &FusedReadingAt) -> bool {
+        matches!(at, FusedReadingAt::Rowid(4))
+    }
+
+    fn can_match(&self, at: &FusedReadingAt) -> bool {
+        !matches!(at, FusedReadingAt::Elsewhere)
+    }
+
+    fn accept(&self, at: &FusedReadingAt, byte: u8) -> FusedReadingAt {
+        match *at {
+            FusedReadingAt::Family(matched) if self.family.get(matched) == Some(&byte) => {
+                if matched + 1 == self.family.len() {
+                    FusedReadingAt::Letters
+                } else {
+                    FusedReadingAt::Family(matched + 1)
+                }
+            }
+            FusedReadingAt::Letters if byte.is_ascii_lowercase() => FusedReadingAt::Letters,
+            FusedReadingAt::Letters if byte == SEPARATOR => FusedReadingAt::Rowid(0),
+            FusedReadingAt::Rowid(read) if read < 4 => FusedReadingAt::Rowid(read + 1),
+            _ => FusedReadingAt::Elsewhere,
+        }
     }
 }
 

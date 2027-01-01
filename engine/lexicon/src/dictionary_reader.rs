@@ -135,6 +135,19 @@ pub struct DictionaryRecord {
     pub walker_cost: u16,
 }
 
+/// A `dictionary.bin` record as it lies in the file: [`DictionaryRecord`]
+/// without the copies, for walks over every record of a key family.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RecordRef<'a> {
+    pub(crate) bitmask: u16,
+    pub(crate) frequency: u32,
+    pub(crate) hanji: Option<&'a str>,
+    pub(crate) tl: &'a str,
+    pub(crate) syllable_count: u8,
+    pub(crate) kautian_subtag: u16,
+    pub(crate) walker_cost: u16,
+}
+
 /// One previous word's continuations, behind the walker's conditional
 /// `p(next | previous)` (`docs/architecture/bigram-lm-roadmap.md` D6),
 /// `taigi_typing` held out. Resolved once per previous edge; each next
@@ -389,6 +402,21 @@ impl DictionaryReader {
     /// Read a record by 1-based rowid. Returns `None` if rowid is out of
     /// range or the record bytes are malformed.
     pub fn record(&self, rowid: u32) -> Option<DictionaryRecord> {
+        let record = self.record_ref(rowid)?;
+        Some(DictionaryRecord {
+            rowid,
+            bitmask: record.bitmask,
+            frequency: record.frequency,
+            hanji: record.hanji.map(str::to_string),
+            tl: record.tl.to_string(),
+            syllable_count: record.syllable_count,
+            kautian_subtag: record.kautian_subtag,
+            walker_cost: record.walker_cost,
+        })
+    }
+
+    /// [`Self::record`] without copying the texts.
+    pub(crate) fn record_ref(&self, rowid: u32) -> Option<RecordRef<'_>> {
         if rowid == NO_ROWID || rowid > self.record_count {
             return None;
         }
@@ -431,26 +459,14 @@ impl DictionaryReader {
         if pos + hanzi_len + tl_len > record_end {
             return None;
         }
-        let hanji = if hanzi_len == 0 {
-            None
-        } else {
-            std::str::from_utf8(&bytes[pos..pos + hanzi_len])
-                .ok()
-                .map(str::to_string)
-        };
-        if hanzi_len > 0 && hanji.is_none() {
-            return None;
-        }
+        let hanji = std::str::from_utf8(&bytes[pos..pos + hanzi_len]).ok()?;
         pos += hanzi_len;
-        let tl = std::str::from_utf8(&bytes[pos..pos + tl_len])
-            .ok()?
-            .to_string();
+        let tl = std::str::from_utf8(&bytes[pos..pos + tl_len]).ok()?;
 
-        Some(DictionaryRecord {
-            rowid,
+        Some(RecordRef {
             bitmask,
             frequency,
-            hanji,
+            hanji: (!hanji.is_empty()).then_some(hanji),
             tl,
             syllable_count,
             kautian_subtag,

@@ -14,7 +14,12 @@ pub(crate) const CONTEXT_ROWS: usize = nextword::api::DEFAULT_PREDICTION_LIMIT;
 /// when the list starts the composition — the last committed word inside its
 /// association window (§56).
 pub(crate) fn context_word(snapshot: &PendingSnapshot, now_ms: i64) -> Option<(String, String)> {
-    match &snapshot.context {
+    settled_word(&snapshot.context, now_ms)
+}
+
+/// The word and reading `context` stands for.
+pub(crate) fn settled_word(context: &ListContext, now_ms: i64) -> Option<(String, String)> {
+    match context {
         ListContext::Word(word, roman) => Some((word.clone(), roman.clone())),
         ListContext::Committed => nextword::EngineHandle::instance().context_snapshot(now_ms),
         ListContext::Cut => None,
