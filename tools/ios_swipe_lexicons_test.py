@@ -150,16 +150,19 @@ class PairTests(unittest.TestCase):
             ],
         )
 
-    def test_a_contraction_follows_what_its_first_word_follows(self) -> None:
+    def test_a_contraction_follows_what_its_verb_or_a_clause_follows(self) -> None:
         # The Rust reader (engine/touch/src/english.rs) has the same rules.
-        heads = "don't>do it's>it we'll>we can't>can won't>will shan't>shall ain't>is its>its"
-        for pair in heads.split():
+        heads = (
+            "don't>do can't>can won't>will shan't>shall ain't>is it's>they I'll>they let's>they "
+            "there's>they that's>that what's>what girl's>girl y'all>y its>its"
+        )
+        for pair in heads.lower().split():
             word, head = pair.split(">")
             self.assertEqual(lexicons.head(word), head)
 
     def test_words_on_one_swipe_path_are_told_apart(self) -> None:
         words = [("it's", 8000), ("its", 350), ("girls", 132), ("girl's", 3)]
-        gains = {"of ": -100, "of it": 500, "and ": -900, "and it": 1000, "and its": 4000}
+        gains = {"of ": -100, "of they": 500, "and ": -900, "and they": 1000, "and its": 4000}
         gains |= {"good ": -200, "good girl": 5000, "my ": -300, "my girl": 4000, "by its": 9000}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "by_hand.txt"

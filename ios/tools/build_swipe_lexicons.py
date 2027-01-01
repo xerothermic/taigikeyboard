@@ -110,8 +110,10 @@ BEFORE_ONE = frozenset(
     a an another each every her his its last my next no one our that the their this ur which your
     """.split()
 )
-# The contractions that hide the word they begin with.
+# The contractions that hide the word they begin with, and the first words of those that begin a
+# clause.
 CONTRACTED = {"won't": "will", "can't": "can", "shan't": "shall", "ain't": "is"}
+OF_A_CLAUSE = frozenset("i you he she it we there here let".split())
 
 # Words typed this often in a million have next words, this many at most; the strip shows three.
 NEXT_WORDS_USES = 1
@@ -295,9 +297,13 @@ def pairs_by_hand() -> dict[tuple[str, str], bool]:
 
 
 def head(word: str) -> str:
-    """The word a contraction begins with: the engine reads its pairs for the contraction
-    (`head` in engine/touch/src/english.rs)."""
-    return CONTRACTED.get(word, word.removesuffix("n't").partition("'")[0])
+    """The word whose pairs the engine reads for a contraction (`head` in
+    engine/touch/src/english.rs): the verb of one with `not`, `they` for one that begins a clause,
+    and the first word of the others."""
+    if word.endswith("n't"):
+        return CONTRACTED.get(word, word.removesuffix("n't"))
+    first, mark, _ = word.partition("'")
+    return "they" if mark and first in OF_A_CLAUSE else first
 
 
 def told_apart(gains: dict[str, int], words: list[tuple[str, int]]) -> dict[str, int]:
