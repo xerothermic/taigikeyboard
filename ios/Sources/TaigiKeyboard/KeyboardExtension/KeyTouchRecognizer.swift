@@ -7,19 +7,19 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// Receives the touch a swipe may come from: always the newest one. Two thumbs take turns, so
 /// what an older finger still does after the next one went down is no part of any swipe.
-protocol SwipeTypingTouchObserver: AnyObject {
+protocol KeyTouchObserver: AnyObject {
     /// A finger went down. An older one still on the keyboard is reported no further.
-    func swipeTouchBegan(_ touch: UITouch)
+    func keyTouchBegan(_ touch: UITouch)
     /// It moved; `touches` are the coalesced samples in order.
-    func swipeTouchMoved(_ touches: [UITouch])
+    func keyTouchMoved(_ touches: [UITouch])
     /// It lifted, or the system cancelled it.
-    func swipeTouchFinished(_ touch: UITouch, cancelled: Bool)
+    func keyTouchFinished(_ touch: UITouch, cancelled: Bool)
 }
 
 /// Stays in `.possible` for the whole touch and fails when the last finger lifts.
 /// API: `UIGestureRecognizer` subclassing (`UIGestureRecognizerSubclass`), `UIEvent.coalescedTouches(for:)`.
-final class SwipeTypingRecognizer: UIGestureRecognizer {
-    weak var observer: SwipeTypingTouchObserver?
+final class KeyTouchRecognizer: UIGestureRecognizer {
+    weak var observer: KeyTouchObserver?
 
     /// The newest finger; nil once it lifted, also while an older one is still down.
     private var trackedTouch: UITouch?
@@ -34,13 +34,13 @@ final class SwipeTypingRecognizer: UIGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             trackedTouch = touch
-            observer?.swipeTouchBegan(touch)
+            observer?.keyTouchBegan(touch)
         }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch = trackedTouch, touches.contains(touch) else { return }
-        observer?.swipeTouchMoved(event.coalescedTouches(for: touch) ?? [touch])
+        observer?.keyTouchMoved(event.coalescedTouches(for: touch) ?? [touch])
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -69,7 +69,7 @@ final class SwipeTypingRecognizer: UIGestureRecognizer {
     private func finish(_ touches: Set<UITouch>, with event: UIEvent, cancelled: Bool) {
         if let touch = trackedTouch, touches.contains(touch) {
             trackedTouch = nil
-            observer?.swipeTouchFinished(touch, cancelled: cancelled)
+            observer?.keyTouchFinished(touch, cancelled: cancelled)
         }
         let isAnyFingerDown = (event.allTouches ?? []).contains { $0.phase != .ended && $0.phase != .cancelled }
         if !isAnyFingerDown {

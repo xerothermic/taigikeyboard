@@ -186,8 +186,8 @@ final class SwipeTypingTests: XCTestCase {
     /// A swipe that begins on a key of several letters would be read without them.
     func testKeyFrames_swipesBeginOnLettersDigitsAndMarks_notOnKeysOfSeveralLetters() {
         let frame = CGRect(x: 1, y: 2, width: 3, height: 4)
-        func frames(of character: String) -> SwipeTypingKeyFrames.Value {
-            SwipeTypingKey.frames(of: .character(character), in: frame)
+        func frames(of character: String) -> TouchedKeyFrames.Value {
+            TouchedKey.frames(of: .character(character), in: frame)
         }
         XCTAssertEqual(frames(of: "G"), .init(letters: [SwipePath.Key(letter: "g", frame: frame)]))
         XCTAssertEqual(frames(of: "o\u{0358}"), .init(letters: [SwipePath.Key(letter: "o\u{0358}", frame: frame)]))
@@ -198,7 +198,7 @@ final class SwipeTypingTests: XCTestCase {
             XCTAssertEqual(frames(of: several), .init(), several)
         }
         XCTAssertEqual(
-            SwipeTypingKey.frames(of: .characterMargin("a"), in: frame),
+            TouchedKey.frames(of: .characterMargin("a"), in: frame),
             .init(others: [SwipePath.Key(letter: "a", frame: frame)]),
         )
     }

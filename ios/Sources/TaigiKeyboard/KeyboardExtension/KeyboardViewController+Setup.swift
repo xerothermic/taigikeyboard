@@ -275,7 +275,7 @@ extension KeyboardViewController {
         // settings panel.
         refreshSpaceFlickIfNeeded()
         // The experimental Swipe Typing switch, likewise.
-        refreshSwipeTypingIfNeeded()
+        refreshKeyTouchesIfNeeded()
 
         // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
         // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.

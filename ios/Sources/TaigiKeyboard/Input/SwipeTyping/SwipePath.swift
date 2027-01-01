@@ -15,7 +15,7 @@ enum SwipeTypingEnd: Equatable {
 
 /// A finger's path across the letter keys: where the keys were, and where the finger was when.
 struct SwipePath: Equatable {
-    /// A key as it was drawn: a letter key, or one beside the letters (`SwipeTypingSurface.otherKeys`).
+    /// A key as it was drawn: a letter key, or one beside the letters (`KeyTouchSurface.otherKeys`).
     struct Key: Equatable {
         /// What it types, a letter in lower case (`SwipeTypingKeys.letter(forCharacter:)`).
         let letter: String

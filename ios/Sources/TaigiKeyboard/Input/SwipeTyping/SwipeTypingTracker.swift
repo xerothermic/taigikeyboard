@@ -1,6 +1,6 @@
 // Swipe typing: decides whether a touch is a tap or a swipe across the letter keys. Pure value
 // logic — no UIKit, no clock: the recogniser feeds it keys, points and timestamps
-// (`SwipeTypingRecognizer`).
+// (`KeyTouchRecognizer`).
 
 import Foundation
 

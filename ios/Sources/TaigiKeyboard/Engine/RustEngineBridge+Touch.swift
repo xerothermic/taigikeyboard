@@ -10,14 +10,14 @@ extension RustEngineBridge {
     // MARK: - Synthesized value types
 
     /// The bundled files swipes are read with, as absolute paths.
-    struct SwipeFiles: Equatable, Sendable {
+    struct TouchFiles: Equatable, Sendable {
         let network: String
         let englishWords: String
         let englishBigrams: String
     }
 
     /// One word a swipe may mean.
-    struct SwipeReading: Equatable, Sendable {
+    struct TouchReading: Equatable, Sendable {
         /// English: the word as it is written (`don't`, `Monday`). TL / POJ: the letters of its
         /// reading, without tones and hyphens (`taiuan`).
         let word: String
@@ -32,12 +32,12 @@ extension RustEngineBridge {
     /// lexicon is installed, whose words the TL / POJ swipes write. Returns whether all of it is
     /// loaded.
     @discardableResult
-    static func prepareSwipes(files: SwipeFiles, config: Taigi_Engine_AppConfig) -> Bool {
+    static func prepareTouch(files: TouchFiles, config: Taigi_Engine_AppConfig) -> Bool {
         var payload = Taigi_Engine_PrepareTouch()
         payload.networkPath = files.network
         payload.englishWordsPath = files.englishWords
         payload.englishBigramsPath = files.englishBigrams
-        return touchDispatch(method: .prepare(payload), op: "prepareSwipes", generation: 0, config: config) != nil
+        return touchDispatch(method: .prepare(payload), op: "prepareTouch", generation: 0, config: config) != nil
     }
 
     /// The words `path` may mean, likeliest first and at most `limit`; none when it meets no word.
@@ -54,7 +54,7 @@ extension RustEngineBridge {
         nowMs: Int64,
         settings: EngineSettings,
         generation: UInt64,
-    ) -> [SwipeReading] {
+    ) -> [TouchReading] {
         var payload = Taigi_Engine_ReadSwipe()
         payload.keys = path.keyOfEachLetter.map { key in
             var proto = Taigi_Engine_LetterKey()
@@ -82,7 +82,7 @@ extension RustEngineBridge {
             recordFailure(op: "readSwipe", message: "missing swipe readings")
             return []
         }
-        return result.readings.map { SwipeReading(word: $0.text, probability: Double($0.probability)) }
+        return result.readings.map { TouchReading(word: $0.text, probability: Double($0.probability)) }
     }
 
     /// Encode → FFI roundtrip → decode for the touch slice.

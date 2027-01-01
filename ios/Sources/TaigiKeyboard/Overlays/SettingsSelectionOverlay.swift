@@ -182,7 +182,7 @@ struct SettingsSelectionOverlay: View {
                         SharedSettings.shared.isSpaceFlickEnabled = $0
                     }
                     // Experimental. The write reaches `syncSettings()` like Split Keyboard's, which
-                    // starts or stops the swipe recogniser (`refreshSwipeTypingIfNeeded()`).
+                    // starts or stops the swipe recogniser (`refreshKeyTouchesIfNeeded()`).
                     settingsToggle(lang.string(.settingsSwipeTyping), isOn: $isSwipeTypingEnabled) {
                         SharedSettings.shared.isSwipeTypingEnabled = $0
                     }

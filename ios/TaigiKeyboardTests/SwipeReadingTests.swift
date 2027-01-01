@@ -8,8 +8,8 @@ import XCTest
 @MainActor
 final class SwipeReadingTests: KeyGestureTestCase {
     private func prepare(_ inputMode: InputMode) throws {
-        let files = try XCTUnwrap(SwipeReadingData.files(in: .main))
-        XCTAssertTrue(RustEngineBridge.prepareSwipes(
+        let files = try XCTUnwrap(TouchReadingData.files(in: .main))
+        XCTAssertTrue(RustEngineBridge.prepareTouch(
             files: files,
             config: RustEngineBridge.continuousAppConfig(StubEngineSettings(inputMode: inputMode)),
         ))
@@ -22,7 +22,7 @@ final class SwipeReadingTests: KeyGestureTestCase {
         after previousWord: String = "",
         takenBack: [String] = [],
         limit: Int = 5,
-    ) -> [RustEngineBridge.SwipeReading] {
+    ) -> [RustEngineBridge.TouchReading] {
         RustEngineBridge.readSwipe(
             DrawnSwipe.path(letters, on: keys),
             previousWord: previousWord,

@@ -10,17 +10,17 @@ import UIKit
 extension KeyboardViewController {
     /// Follows the setting, the input mode and the dictionary switches: called on every settings
     /// sync (`syncSettings()`), next to nothing when none of them changed.
-    func refreshSwipeTypingIfNeeded() {
+    func refreshKeyTouchesIfNeeded() {
         guard !isCleanedUp else { return }
         let isEnabled = keyboardSettings.isSwipeTypingEnabled
         if isEnabled {
-            SwipeReadingData.load(for: SharedSettings.shared.current)
+            TouchReadingData.load(for: SharedSettings.shared.current)
         }
-        if isEnabled, swipeTyping == nil {
-            let controller = SwipeTypingController(
-                surface: swipeTypingSurface,
-                dependencies: SwipeTypingController.Dependencies(
-                    isAllowed: { [weak self] in self?.isSwipeTypingAllowedNow ?? false },
+        if isEnabled, keyTouches == nil {
+            let controller = KeyTouchController(
+                surface: keyTouchSurface,
+                dependencies: KeyTouchController.Dependencies(
+                    isSwipeAllowed: { [weak self] in self?.isSwipeTypingAllowedNow ?? false },
                     // `secondaryActions` is public to read and filled while KeyboardKit's long-press
                     // callout is up (KeyboardKit 11.3.2, `KeyboardCalloutContext`).
                     isCalloutOpen: { [weak self] in
@@ -31,25 +31,25 @@ extension KeyboardViewController {
                 ),
             )
             controller.install(in: view)
-            swipeTyping = controller
-        } else if !isEnabled, swipeTyping != nil {
-            tearDownSwipeTyping()
+            keyTouches = controller
+        } else if !isEnabled, keyTouches != nil {
+            tearDownKeyTouches()
         }
     }
 
     /// Removes the touch watcher and the trail. Safe from `deinit`: it never touches `view`.
-    func tearDownSwipeTyping() {
-        swipeTyping?.uninstall()
-        swipeTyping = nil
+    func tearDownKeyTouches() {
+        keyTouches?.uninstall()
+        keyTouches = nil
     }
 
     /// Swipes write Latin letters: a Tâi-lô / Pe̍h-ōe-jī / English letter page. Panels are the
-    /// keyboard view's to report (`SwipeTypingSurface.isPanelOpen`).
+    /// keyboard view's to report (`KeyTouchSurface.isPanelOpen`).
     private var isSwipeTypingAllowedNow: Bool {
         SwipeTypingKeys.isAllowed(
             inputMode: keyboardSettings.inputMode,
             isAlphabeticPage: state.keyboardContext.keyboardType == .alphabetic,
-            isPanelOpen: swipeTypingSurface.isPanelOpen,
+            isPanelOpen: keyTouchSurface.isPanelOpen,
         )
     }
 

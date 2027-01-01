@@ -874,7 +874,7 @@ final class SharedSettings {
     // MARK: - Swipe typing
 
     /// Experimental: a finger slid across the letter keys writes the word its path matches
-    /// (`SwipeTypingController`). Off by default.
+    /// (`KeyTouchController`). Off by default.
     var isSwipeTypingEnabled: Bool {
         get { userDefaults.value(for: Self.isSwipeTypingEnabledKey) }
         set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }

@@ -26,7 +26,7 @@ extension ActionHandler {
 
     /// Writes the likeliest word of a swipe and keeps the others as alternatives. `readings` are those
     /// the engine finds worth showing, likeliest first.
-    func writeSwipedWords(_ readings: [RustEngineBridge.SwipeReading]) {
+    func writeSwipedWords(_ readings: [RustEngineBridge.TouchReading]) {
         guard let best = readings.first else {
             logger.debug("[SWIPE] no word")
             return

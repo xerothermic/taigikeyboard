@@ -28,7 +28,7 @@ struct TaigiKeyboardView: View {
     var spaceFlickSurface: SpaceFlickSurface?
     /// Where the keys of the letter page report their frames for swipe typing; nil where no swipe is taken
     /// (the theme preview). Used only while the Swipe Typing setting is on.
-    var swipeSurface: SwipeTypingSurface?
+    var keyTouchSurface: KeyTouchSurface?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
     /// settings panel offers the Split Keyboard toggle only then.
     var isSplitEligible: Bool
@@ -72,7 +72,7 @@ struct TaigiKeyboardView: View {
         initialInputMode: InputMode? = nil,
         showsGoodTaigi: Bool? = nil,
         spaceFlickSurface: SpaceFlickSurface? = nil,
-        swipeSurface: SwipeTypingSurface? = nil,
+        keyTouchSurface: KeyTouchSurface? = nil,
         isSplitEligible: Bool = false,
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
@@ -94,7 +94,7 @@ struct TaigiKeyboardView: View {
         self.initialInputMode = initialInputMode
         self.showsGoodTaigi = showsGoodTaigi
         self.spaceFlickSurface = spaceFlickSurface
-        self.swipeSurface = swipeSurface
+        self.keyTouchSurface = keyTouchSurface
         self.isSplitEligible = isSplitEligible
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
@@ -408,8 +408,8 @@ struct TaigiKeyboardView: View {
         // The space bar measures itself only while the flick is on: nil with the setting off.
         let activeFlickSurface = settings.isSpaceFlickEnabled ? spaceFlickSurface : nil
         // Swipe typing (experimental), likewise: with the setting off the keys measure nothing.
-        let activeSwipeSurface = settings.isSwipeTypingEnabled ? swipeSurface : nil
-        let isSwipePage = activeSwipeSurface != nil && SwipeTypingKeys.isAllowed(
+        let activeTouchSurface = settings.isSwipeTypingEnabled ? keyTouchSurface : nil
+        let isTouchPage = activeTouchSurface != nil && SwipeTypingKeys.isAllowed(
             inputMode: p.settings.inputMode,
             isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,
             isPanelOpen: false,
@@ -449,7 +449,7 @@ struct TaigiKeyboardView: View {
                     isSpaceBar: activeFlickSurface != nil && params.item.action == .space,
                 )
                 // Likewise, so the keys tile each row.
-                let swipeKey = SwipeTypingKey(action: isSwipePage ? params.item.action : nil)
+                let touchedKey = TouchedKey(action: isTouchPage ? params.item.action : nil)
                 if areKeyRowsCovered {
                     // The rows hold their height and draw no key, because a key that is only transparent
                     // keeps its whole view tree in the extension's memory.
@@ -465,11 +465,11 @@ struct TaigiKeyboardView: View {
                             .padding(params.item.edgeInsets),
                     )
                     .modifier(spaceBarFrame)
-                    .modifier(swipeKey)
+                    .modifier(touchedKey)
                 } else {
                     params.view
                         .modifier(spaceBarFrame)
-                        .modifier(swipeKey)
+                        .modifier(touchedKey)
                 }
             },
             collapsedView: { $0.view },
@@ -594,8 +594,8 @@ struct TaigiKeyboardView: View {
             // The grid covers the space bar too, and its bottom row takes sideways drags itself.
             isPanelOpen: panels.isAnyOpen || expandState.isExpanded || isGoodTaigiGridUp,
         ))
-        .modifier(SwipeTypingSurfaceHost(
-            surface: activeSwipeSurface,
+        .modifier(KeyTouchSurfaceHost(
+            surface: activeTouchSurface,
             isPanelOpen: panels.isAnyOpen || expandState.isExpanded || isGoodTaigiGridUp,
         ))
         .overlay {

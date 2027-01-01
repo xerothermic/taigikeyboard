@@ -1,7 +1,7 @@
 // Swipe typing: captures a swipe across the letter keys without breaking taps, long-press
 // callouts, the space drag, the split keyboard or one-handed mode, and hands it on to be read.
 //
-// Flow: `SwipeTypingRecognizer` (touches) → `SwipeTypingTracker` (tap or swipe?) → on a swipe,
+// Flow: `KeyTouchRecognizer` (touches) → `SwipeTypingTracker` (tap or swipe?) → on a swipe,
 // `ActionHandler.beginSwipeTyping(end:)` keeps the start key from being typed and callouts away,
 // `SwipeTypingTrailView` draws the path, and once the finger lifts or another one goes down
 // `ActionHandler.endSwipeTyping(_:)` has the engine read the path and writes the word.
@@ -10,10 +10,10 @@ import UIKit
 
 /// Owns the recogniser and the trail for one `KeyboardViewController`, which owns this object;
 /// everything it needs from the controller comes through weak-capturing closures.
-final class SwipeTypingController: SwipeTypingTouchObserver {
+final class KeyTouchController: KeyTouchObserver {
     struct Dependencies {
         /// Whether a swipe may start now (input mode, letter page); the panel state is the surface's.
-        let isAllowed: () -> Bool
+        let isSwipeAllowed: () -> Bool
         /// Whether a long-press callout is open, in which the finger then picks.
         let isCalloutOpen: () -> Bool
         let actionHandler: () -> ActionHandler?
@@ -21,9 +21,9 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         let trailColor: () -> UIColor
     }
 
-    private let surface: SwipeTypingSurface
+    private let surface: KeyTouchSurface
     private let dependencies: Dependencies
-    private let recognizer = SwipeTypingRecognizer(target: nil, action: nil)
+    private let recognizer = KeyTouchRecognizer(target: nil, action: nil)
     private let trailView = SwipeTypingTrailView(frame: .zero)
     private weak var hostView: UIView?
 
@@ -37,7 +37,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
     /// The open swipe's end when another finger went down, until the key under that one is known.
     private var overtakenEnd: SwipeTypingEnd?
 
-    init(surface: SwipeTypingSurface, dependencies: Dependencies) {
+    init(surface: KeyTouchSurface, dependencies: Dependencies) {
         self.surface = surface
         self.dependencies = dependencies
         recognizer.observer = self
@@ -60,9 +60,9 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         TaigiCallouts.isSwipeTypingActive = false
     }
 
-    // MARK: - SwipeTypingTouchObserver
+    // MARK: - KeyTouchObserver
 
-    func swipeTouchBegan(_ touch: UITouch) {
+    func keyTouchBegan(_ touch: UITouch) {
         writeOvertakenSwipe()
         let endBefore = endTouch(at: touch.timestamp)
         if isSwipeOpen {
@@ -78,15 +78,15 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
         guard let anchor = surface.anchorView, anchor.window != nil else { return }
         let point = touch.location(in: anchor)
-        // The settings read behind `isAllowed` is skipped for a touch that is on none of the keys.
-        guard let key = surface.key(at: point), !surface.isPanelOpen, dependencies.isAllowed() else { return }
+        // The settings read behind `isSwipeAllowed` is skipped for a touch that is on none of the keys.
+        guard let key = surface.key(at: point), !surface.isPanelOpen, dependencies.isSwipeAllowed() else { return }
         tracker.begin(on: key, at: point, time: touch.timestamp)
         touchDownTime = touch.timestamp
         path = SwipePath(keys: surface.keys)
         path.add(point, at: 0)
     }
 
-    func swipeTouchMoved(_ touches: [UITouch]) {
+    func keyTouchMoved(_ touches: [UITouch]) {
         writeOvertakenSwipe()
         guard tracker.phase != .idle, let anchor = surface.anchorView else { return }
         for touch in touches {
@@ -94,7 +94,7 @@ final class SwipeTypingController: SwipeTypingTouchObserver {
         }
     }
 
-    func swipeTouchFinished(_ touch: UITouch, cancelled: Bool) {
+    func keyTouchFinished(_ touch: UITouch, cancelled: Bool) {
         writeOvertakenSwipe()
         if cancelled {
             tracker.cancel()

@@ -633,7 +633,7 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         lift(.character("I"))
         handler.beginSwipeTyping { _ in }
         handler.endSwipeTyping(.abandoned)
-        handler.writeSwipedWords([RustEngineBridge.SwipeReading(word: "hello", probability: 1)])
+        handler.writeSwipedWords([RustEngineBridge.TouchReading(word: "hello", probability: 1)])
         lift(.character("h"))
         XCTAssertEqual(proxy.fullDocument.lowercased(), "i hello ")
         tap(.backspace)

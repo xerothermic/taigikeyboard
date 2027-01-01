@@ -124,7 +124,7 @@ final class ActionHandlerBackspaceSlideTests: KeyGestureTestCase {
 
     func testBackspaceSlide_afterASwipe_goesOnFromTheWordTakenBack() {
         startEnglish(with: "say ")
-        handler.writeSwipedWords([RustEngineBridge.SwipeReading(word: "hello", probability: 1)])
+        handler.writeSwipedWords([RustEngineBridge.TouchReading(word: "hello", probability: 1)])
         let swiped = proxy.fullDocument
         XCTAssertTrue(swiped.hasPrefix("say hello"))
         press(.backspace)

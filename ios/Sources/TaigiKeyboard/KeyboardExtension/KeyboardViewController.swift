@@ -63,9 +63,9 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
     /// the touch watcher, which exists only while the setting is on
-    /// (`KeyboardViewController+SwipeTyping.swift`).
-    let swipeTypingSurface = SwipeTypingSurface()
-    var swipeTyping: SwipeTypingController?
+    /// (`KeyboardViewController+KeyTouches.swift`).
+    let keyTouchSurface = KeyTouchSurface()
+    var keyTouches: KeyTouchController?
 
     /// Tells the action handler whether a finger is on the keyboard.
     let touchPresence = TouchPresenceRecognizer(target: nil, action: nil)
@@ -265,7 +265,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 performAutocomplete()
             },
             spaceFlickSurface: spaceFlickSurface,
-            swipeSurface: swipeTypingSurface,
+            keyTouchSurface: keyTouchSurface,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,

@@ -9,7 +9,7 @@ import XCTest
 final class ActionHandlerSwipeTypingTests: KeyGestureTestCase {
     /// Writes a swipe that may mean `words`, likeliest first.
     private func swipe(_ words: String...) {
-        handler.writeSwipedWords(words.map { RustEngineBridge.SwipeReading(word: $0, probability: 0.2) })
+        handler.writeSwipedWords(words.map { RustEngineBridge.TouchReading(word: $0, probability: 0.2) })
     }
 
     /// One main-thread turn, as the host receives it on iOS 27.

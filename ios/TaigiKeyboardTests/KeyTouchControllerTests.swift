@@ -3,11 +3,11 @@ import KeyboardKit
 import UIKit
 import XCTest
 
-/// Fingers on the keys, from the touch to the text: `SwipeTypingRecognizer` with its controller and
+/// Fingers on the keys, from the touch to the text: `KeyTouchRecognizer` with its controller and
 /// `ActionHandler`, fed the way UIKit and KeyboardKit feed them. Which of the two hears of a finger
 /// first is not documented, so what two fingers do is tested in both orders.
 @MainActor
-final class SwipeTypingControllerTests: KeyGestureTestCase {
+final class KeyTouchControllerTests: KeyGestureTestCase {
     private final class Finger: UITouch {
         var point = CGPoint.zero
         var time: TimeInterval = 0
@@ -23,10 +23,10 @@ final class SwipeTypingControllerTests: KeyGestureTestCase {
 
     private var window: UIWindow!
     private var anchor: UIView!
-    private var surface: SwipeTypingSurface!
-    private var swipes: SwipeTypingController!
-    private var recognizer: SwipeTypingRecognizer!
-    private var isAllowed = true
+    private var surface: KeyTouchSurface!
+    private var swipes: KeyTouchController!
+    private var recognizer: KeyTouchRecognizer!
+    private var isSwipeAllowed = true
     private var isCalloutOpen = false
 
     override func setUp() async throws {
@@ -34,22 +34,22 @@ final class SwipeTypingControllerTests: KeyGestureTestCase {
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         anchor = UIView(frame: CGRect(x: 0, y: 0, width: 393, height: 216))
         window.addSubview(anchor)
-        surface = SwipeTypingSurface()
+        surface = KeyTouchSurface()
         surface.anchorView = anchor
         surface.keys = DrawnSwipe.qwerty
-        isAllowed = true
+        isSwipeAllowed = true
         isCalloutOpen = false
-        swipes = SwipeTypingController(
+        swipes = KeyTouchController(
             surface: surface,
-            dependencies: SwipeTypingController.Dependencies(
-                isAllowed: { [unowned self] in isAllowed },
+            dependencies: KeyTouchController.Dependencies(
+                isSwipeAllowed: { [unowned self] in isSwipeAllowed },
                 isCalloutOpen: { [unowned self] in isCalloutOpen },
                 actionHandler: { [weak self] in self?.handler },
                 trailColor: { .black },
             ),
         )
         swipes.install(in: window)
-        recognizer = try XCTUnwrap(window.gestureRecognizers?.compactMap { $0 as? SwipeTypingRecognizer }.first)
+        recognizer = try XCTUnwrap(window.gestureRecognizers?.compactMap { $0 as? KeyTouchRecognizer }.first)
         startEnglish()
     }
 
@@ -191,7 +191,7 @@ final class SwipeTypingControllerTests: KeyGestureTestCase {
 
     func testSwipe_offTheLetterPageOrBehindAPanel_isNone() {
         for reason in ["page", "panel"] {
-            isAllowed = reason != "page"
+            isSwipeAllowed = reason != "page"
             surface.isPanelOpen = reason == "panel"
             let finger = down(on: "h")
             draw(finger, over: "hello")
@@ -292,7 +292,7 @@ final class SwipeTypingControllerTests: KeyGestureTestCase {
 
     // MARK: - Recogniser
 
-    private final class Observer: SwipeTypingTouchObserver {
+    private final class Observer: KeyTouchObserver {
         var events: [String] = []
         private var names: [ObjectIdentifier: String] = [:]
 
@@ -300,22 +300,22 @@ final class SwipeTypingControllerTests: KeyGestureTestCase {
             names[ObjectIdentifier(touch)] = name
         }
 
-        func swipeTouchBegan(_ touch: UITouch) {
+        func keyTouchBegan(_ touch: UITouch) {
             events.append("began \(names[ObjectIdentifier(touch)] ?? "?")")
         }
 
-        func swipeTouchMoved(_ touches: [UITouch]) {
+        func keyTouchMoved(_ touches: [UITouch]) {
             events.append("moved \(names[ObjectIdentifier(touches[0])] ?? "?")")
         }
 
-        func swipeTouchFinished(_ touch: UITouch, cancelled: Bool) {
+        func keyTouchFinished(_ touch: UITouch, cancelled: Bool) {
             events.append("\(cancelled ? "cancelled" : "ended") \(names[ObjectIdentifier(touch)] ?? "?")")
         }
     }
 
     /// The newest finger is the one that may swipe; an older one is heard of no more.
     func testRecognizer_followsTheNewestFinger() {
-        let recognizer = SwipeTypingRecognizer(target: nil, action: nil)
+        let recognizer = KeyTouchRecognizer(target: nil, action: nil)
         let observer = Observer()
         recognizer.observer = observer
         let (first, second, third) = (Finger(), Finger(), Finger())

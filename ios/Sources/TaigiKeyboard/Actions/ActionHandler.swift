@@ -172,7 +172,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var endOpenSwipe: ((_ writes: Bool) -> Void)?
 
     /// Swipe typing: swallows a character release that no key claims (`HeldKeys`) while a touch is
-    /// a swipe, which KeyboardKit still tracks as a press of its start key (`SwipeTypingController`).
+    /// a swipe, which KeyboardKit still tracks as a press of its start key (`KeyTouchController`).
     private var swipeReleaseGate = SwipeTypingReleaseGate()
 
     /// Runs one user event — a key, a backspace repeat, a candidate tap, an
@@ -825,7 +825,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// The swipe is over (`SwipeTypingController`): its word is written, or what the end says.
+    /// The swipe is over (`KeyTouchController`): its word is written, or what the end says.
     func endSwipeTyping(_ end: SwipeTypingEnd) {
         endOpenSwipe = nil
         swipeReleaseGate.end(at: uptime())
