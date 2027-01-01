@@ -704,7 +704,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         to currentLocation: CGPoint,
     ) {
         guard action == .backspace else {
-            heldKeys.hear(action, at: uptime())
+            heldKeys.hear(action.pressedKey, at: uptime())
             super.handleDrag(on: action, from: startLocation, to: currentLocation)
             return
         }

@@ -97,7 +97,6 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "x a ")
     }
 
-    /// The letter is written when the other thumb goes down, not when its own lifts.
     func testRoomBesideAShortRow_typesTheLetterNextToIt() {
         startEnglish()
         tap(.characterMargin("a"))
@@ -105,6 +104,7 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "al")
     }
 
+    /// The letter is written when the other thumb goes down, not when its own lifts.
     func testHeldKeys_heldLetter_isWrittenOnTheSecondTouchDown() {
         startEnglish()
         press(.character("a"))
@@ -410,14 +410,16 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
 
     /// A finger that moves is there, however long it has been down.
     func testHeldKeys_fingerRestingOnAKey_isWrittenBeforeALaterKey() {
-        startEnglish()
-        press(.character("b"))
-        hold(.character("b"), since: time, until: time + 2)
-        drag(.character("b"), left: 1)
-        tap(.character("y"))
-        XCTAssertEqual(proxy.fullDocument, "by")
-        lift(.character("b"))
-        XCTAssertEqual(proxy.fullDocument, "by")
+        for key in [KeyboardAction.character("a"), .characterMargin("a")] {
+            startEnglish()
+            press(key)
+            hold(key, since: time, until: time + 2)
+            drag(key, left: 1)
+            tap(.character("y"))
+            XCTAssertEqual(proxy.fullDocument, "ay", "\(key)")
+            lift(key)
+            XCTAssertEqual(proxy.fullDocument, "ay", "\(key)")
+        }
     }
 
     // MARK: - Long press
