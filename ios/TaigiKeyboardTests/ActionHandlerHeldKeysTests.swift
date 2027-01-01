@@ -265,6 +265,15 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(handler.composingManager.rawInput, "ta")
     }
 
+    /// KeyboardKit sends a finger that slid far from its key an end without a release.
+    func testHeldKeys_fingerLiftedFarFromItsKey_writesNothing() {
+        startEnglish()
+        press(.character("a"))
+        handler.handle(.end, on: .character("a"))
+        tap(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "b")
+    }
+
     /// A key of the GoodTaigi grid, whose touches never come through KeyboardKit.
     func testHeldKeys_actionRunByCode_writesAtOnce() {
         startEnglish()
@@ -363,6 +372,19 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
             XCTAssertFalse(controller.state.keyboardContext.isSpacebarDragGestureActive)
             XCTAssertEqual(feedback.events, [])
         }
+    }
+
+    /// The long press says that the finger is there still.
+    func testHeldKeys_longPressedKey_isWrittenBeforeALaterKey() {
+        startEnglish()
+        press(.character("b"))
+        time += 0.5
+        longPress(.character("b"))
+        time += 0.5
+        tap(.character("y"))
+        XCTAssertEqual(proxy.fullDocument, "by")
+        lift(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "by")
     }
 
     /// A finger that moves is there, however long it has been down.
@@ -529,6 +551,11 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "x")
         lift(.character("a"))
         XCTAssertEqual(proxy.fullDocument, "xa")
+
+        handler.handle(.end, on: .space)
+        controller.state.keyboardContext.isSpacebarDragGestureActive = false
+        tap(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "xab", "the finger on the space bar is gone")
     }
 
     /// A touch that may be a flick is held back; called off, it is a space again, once.
@@ -564,6 +591,15 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         time += 1
         lift(.character("h"))
         XCTAssertEqual(proxy.fullDocument, "x")
+    }
+
+    /// A swipe is over with its finger, also one whose start key KeyboardKit never reported.
+    func testHeldKeys_swipeOfAnUnreportedKey_leavesTheNextKeyAlone() {
+        startEnglish()
+        handler.beginSwipeTyping { _ in }
+        handler.endSwipeTyping(.abandoned)
+        tap(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "a")
     }
 
     func testHeldKeys_swipeRightAfterATap_writesBothInOrder() {

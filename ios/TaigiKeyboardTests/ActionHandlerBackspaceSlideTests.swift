@@ -172,6 +172,24 @@ final class ActionHandlerBackspaceSlideTests: KeyGestureTestCase {
         lift(.backspace)
     }
 
+    /// Shift goes by the text the slide left, also while the host still reports the one before it.
+    func testBackspaceSlide_lateHost_shiftFollowsTheTextLeft() {
+        let context = controller.state.keyboardContext
+        context.settings.isAutocapitalizationEnabled = true
+        startEnglish(with: "One two")
+        press(.backspace)
+        proxy.lateContextBeforeInput = "One tw"
+        drag(.backspace, left: 60)
+        XCTAssertEqual(proxy.fullDocument, "")
+        XCTAssertEqual(context.keyboardCase, .uppercased)
+        proxy.lateContextBeforeInput = ""
+        drag(.backspace, left: 30)
+        XCTAssertEqual(proxy.fullDocument, "One ")
+        XCTAssertEqual(context.keyboardCase, .lowercased)
+        proxy.lateContextBeforeInput = nil
+        lift(.backspace)
+    }
+
     func testBackspaceSlide_lift_refreshesTheEnglishStrip() {
         startEnglish(with: "hello there friend")
         press(.backspace)
