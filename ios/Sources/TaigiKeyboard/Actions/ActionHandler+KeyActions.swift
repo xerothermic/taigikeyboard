@@ -528,14 +528,12 @@ extension ActionHandler {
             hostText.deleteBackward()
         }
         guard let textBeforeCaret else { return }
-        let edit = EnglishBackspaceEdit(deleting: hasSelection ? 0 : deleteCount, from: textBeforeCaret)
-        backspaceHold.noteDelete(before: edit.before, after: edit.after)
-        noteEnglishBackspaceEdit(edit)
+        noteBackspaceEdit(EnglishBackspaceEdit(deleting: hasSelection ? 0 : deleteCount, from: textBeforeCaret))
     }
 
     /// Re-predict NextWord after backspace based on last remaining character.
     /// Extracts context from text proxy, then delegates to NextWordController.
-    private func handleBackspaceForNextWord() {
+    func handleBackspaceForNextWord() {
         let reported = controllerContext.textDocumentProxy.documentContextBeforeInput
         let textBeforeCursor = backspaceHold.textBeforeCaret(reported: reported) ?? ""
         let trimmedText = textBeforeCursor.trimmingCharacters(in: .whitespacesAndNewlines)

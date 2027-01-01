@@ -6,7 +6,7 @@ import UIKit
 ///
 /// **Action flow** (gesture → output):
 /// 1. `handle(_:on:)` — KeyboardKit entry point: a key acts on its release, or when another key goes
-///    down first (`HeldKeys`); Backspace on touch-down and on repeats (`handleBackspace`)
+///    down first (`HeldKeys`); Backspace on touch-down, on repeats and on a slide (`handleBackspace`)
 /// 2. `handleTaigiSpecificAction` — dispatches by action type
 /// 3. Per-action handlers (in extension files):
 ///    - `handleCharacterInput` → composing / direct output  (KeyActions)
@@ -564,6 +564,22 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
+    /// The finger that went down on `action`'s key at `startLocation` is at `currentLocation`. Only the way
+    /// between the two counts, whatever coordinates they are in. KeyboardKit's last open-source version (9.9)
+    /// reports it on every move, for every key. That 11.3.2, a binary, still does is to be verified on a device:
+    /// without it Backspace has no slide.
+    override public func handleDrag(
+        on action: KeyboardAction,
+        from startLocation: CGPoint,
+        to currentLocation: CGPoint,
+    ) {
+        guard action == .backspace else {
+            super.handleDrag(on: action, from: startLocation, to: currentLocation)
+            return
+        }
+        slideBackspace(from: startLocation, to: currentLocation)
+    }
+
     /// KeyboardKit gives a custom action no click and no haptic; `台` and `ABC` of the GoodTaigi grid have those of
     /// the other page keys.
     override public func tryTriggerFeedback(for gesture: Keyboard.Gesture, on action: KeyboardAction) {
@@ -728,7 +744,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             for _ in 0 ..< count {
                 hostText.deleteBackward()
             }
-            noteEnglishBackspaceEdit(EnglishBackspaceEdit(deleting: count, from: textBefore))
+            noteBackspaceEdit(EnglishBackspaceEdit(deleting: count, from: textBefore))
             let remaining = textBefore.dropLast(count)
             if swiped.wasArmedBefore, remaining.last == " " {
                 armEnglishAutoSpace(textBefore: String(remaining.dropLast()), written: " ", textAfter: textAfter)
@@ -992,7 +1008,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         hostText.insert(edit.insertText)
         if let textBeforeCaret {
-            noteEnglishBackspaceEdit(
+            noteBackspaceEdit(
                 EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
             )
         }
@@ -1056,9 +1072,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// English Backspace (one character, an auto-correction taken back): the text it left,
-    /// for the case to follow (`syncEnglishKeyboardCase`).
-    func noteEnglishBackspaceEdit(_ edit: EnglishBackspaceEdit) {
+    /// Backspace in the document (a character, a word, an auto-correction or a swiped word taken
+    /// back): the text it left, for the rest of its touch (`BackspaceHold`), and in English for the
+    /// case to follow (`syncEnglishKeyboardCase`).
+    func noteBackspaceEdit(_ edit: EnglishBackspaceEdit) {
+        backspaceHold.noteEdit(before: edit.before, after: edit.after)
         guard settings.inputMode == .english else { return }
         englishBackspaceEdit = edit
     }

@@ -133,8 +133,8 @@ final class BackspaceHoldTests: XCTestCase {
 
     func testBackspaceHold_textBeforeCaret_isWhatTheDeletesLeftWhileTheHostIsLate() {
         var hold = heldKey()
-        hold.noteDelete(before: "one two", after: "one tw")
-        hold.noteDelete(before: "one tw", after: "one t")
+        hold.noteEdit(before: "one two", after: "one tw")
+        hold.noteEdit(before: "one tw", after: "one t")
         XCTAssertEqual(hold.textBeforeCaret(reported: "one two"), "one t")
         XCTAssertEqual(hold.textBeforeCaret(reported: "one tw"), "one t")
         XCTAssertEqual(hold.textBeforeCaret(reported: "one t"), "one t")
@@ -142,20 +142,20 @@ final class BackspaceHoldTests: XCTestCase {
 
     func testBackspaceHold_textBeforeCaret_isWhatTheDeletesLeftWhenTheHostReportsNone() {
         var hold = heldKey()
-        hold.noteDelete(before: "a", after: "")
+        hold.noteEdit(before: "a", after: "")
         XCTAssertEqual(hold.textBeforeCaret(reported: nil), "")
     }
 
     /// A host that reports one line at a time has the line before once the break is gone.
     func testBackspaceHold_textBeforeCaret_takesANewReport() {
         var hold = heldKey()
-        hold.noteDelete(before: "\n", after: "")
+        hold.noteEdit(before: "\n", after: "")
         XCTAssertEqual(hold.textBeforeCaret(reported: "the line before"), "the line before")
     }
 
     func testBackspaceHold_textBeforeCaret_forgetsWithTheTouch() {
         var hold = heldKey()
-        hold.noteDelete(before: "one", after: "on")
+        hold.noteEdit(before: "one", after: "on")
         _ = hold.lift()
         XCTAssertEqual(hold.textBeforeCaret(reported: "one"), "one")
     }

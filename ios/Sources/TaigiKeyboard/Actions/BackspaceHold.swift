@@ -1,6 +1,6 @@
-// A held Backspace: what each repeat of the key deletes, and how much of the text one step of
-// whole-word deletion takes. Pure value logic — no KeyboardKit, no clock: the action handler feeds
-// it the key's gestures with their times (`ActionHandler+Backspace`).
+// A held Backspace: what each repeat of the key and each move of the finger on it deletes, and how
+// much of the text one step of whole-word deletion takes. Pure value logic — no KeyboardKit, no
+// clock: the action handler feeds it the key's gestures with their times (`ActionHandler+Backspace`).
 
 import Foundation
 
@@ -14,6 +14,10 @@ import Foundation
 /// `compositionPause`. What stands before it in the document was finished earlier, and a finger
 /// that clears a syllable is still down when the syllable is gone. Staying down through the pause
 /// is meant for the document: there the hold starts over, with characters first.
+///
+/// A finger that slides to the left takes words by its travel instead (`BackspaceSlide`). The first of
+/// the two decides the touch: one that has repeated does not slide, and one that slides does not repeat.
+/// A slide is for the document only, so a touch that went down on a composition has none.
 struct BackspaceHold: Equatable {
     /// What one repeat deletes.
     enum Step: Equatable {
@@ -32,8 +36,8 @@ struct BackspaceHold: Equatable {
     /// before KeyboardKit's first repeat, so that a finger about to lift has the time to.
     static let compositionPause: TimeInterval = 0.75
 
-    /// A late report is told from a new one among this many deletes: a second of them.
-    private static let rememberedDeleteCount = 10
+    /// A late report is told from a new one among this many edits: a second of repeats.
+    private static let rememberedEditCount = 10
 
     private struct Touch: Equatable {
         /// Touch-down, or the delete that emptied the composition: `wordDelay` counts from it.
@@ -42,10 +46,11 @@ struct BackspaceHold: Equatable {
         var resumeTime: TimeInterval
         var lastWordTime: TimeInterval?
         var hasRepeated = false
+        var slide: BackspaceSlide?
         var isInterrupted = false
-        /// What the last delete in the document left before the caret.
+        /// What the last edit in the document left before the caret.
         var textLeft: String?
-        /// What the latest deletes found there, oldest first.
+        /// What the latest edits found there, oldest first.
         var textsFound: [String] = []
     }
 
@@ -60,7 +65,8 @@ struct BackspaceHold: Equatable {
     /// KeyboardKit repeated the key. A repeat can still arrive after the lift: it deletes nothing.
     /// `takesWords`: the caret is in the document, behind text the host reports.
     mutating func repeatStep(at time: TimeInterval, takesWords: Bool) -> Step {
-        guard let current = touch, !current.isInterrupted, time >= current.resumeTime else { return .nothing }
+        guard let current = touch, !current.isInterrupted, current.slide == nil, time >= current.resumeTime
+        else { return .nothing }
         let deletesWord = takesWords && time - current.startTime >= Self.wordDelay
         if deletesWord {
             if let lastWordTime = current.lastWordTime, time - lastWordTime < Self.minimumWordInterval {
@@ -70,6 +76,29 @@ struct BackspaceHold: Equatable {
         }
         touch?.hasRepeated = true
         return deletesWord ? .word : .character
+    }
+
+    /// The finger is `travel` points to the left of where it went down, and `drift` points above or below it.
+    /// Returns what that writes, if anything. `reported`: the text before the caret as the host has it now.
+    /// Where the host has another text than the slide knows, the touch writes nothing more.
+    mutating func slide(to travel: Double, drift: Double, reported: () -> String?) -> BackspaceSlide.Edit? {
+        guard let current = touch, !current.isInterrupted, !current.hasRepeated else { return nil }
+        var slide: BackspaceSlide
+        if let started = current.slide {
+            slide = started
+        } else {
+            guard BackspaceSlide.begins(at: travel, drift: drift),
+                  let found = current.textsFound.first, let left = current.textLeft
+            else { return nil }
+            slide = BackspaceSlide(found: found, left: left)
+        }
+        guard let edit = slide.move(to: travel) else { return nil }
+        guard slide.knows(reported()) else {
+            touch?.isInterrupted = true
+            return nil
+        }
+        touch?.slide = slide
+        return edit
     }
 
     /// The last delete emptied the composition.
@@ -83,25 +112,25 @@ struct BackspaceHold: Equatable {
         touch?.isInterrupted = true
     }
 
-    /// The finger lifted. Whether it had deleted on repeats as well as on touch-down.
+    /// The finger lifted. Whether it had written anything after the touch-down.
     mutating func lift() -> Bool {
         defer { touch = nil }
-        return touch?.hasRepeated ?? false
+        return touch.map { $0.hasRepeated || $0.slide != nil } ?? false
     }
 
     // MARK: - Text
 
-    /// A delete in the document turned the text before the caret from `before` into `after`.
-    mutating func noteDelete(before: String, after: String) {
+    /// An edit of this touch in the document turned the text before the caret from `before` into `after`.
+    mutating func noteEdit(before: String, after: String) {
         touch?.textLeft = after
         touch?.textsFound.append(before)
-        if let count = touch?.textsFound.count, count > Self.rememberedDeleteCount {
+        if let count = touch?.textsFound.count, count > Self.rememberedEditCount {
             touch?.textsFound.removeFirst()
         }
     }
 
     /// The text before the caret, given what the host reports. A host reports late: for a moment
-    /// it still has the text as a delete of this touch found it, or nothing once the field is empty.
+    /// it still has the text as an edit of this touch found it, or nothing once the field is empty.
     func textBeforeCaret(reported: String?) -> String? {
         guard let touch, let textLeft = touch.textLeft else { return reported }
         guard let reported, !touch.textsFound.contains(reported) else { return textLeft }
@@ -142,6 +171,15 @@ enum BackspaceWord {
             break
         }
         return text.count - rest.count
+    }
+
+    /// Whether typing `character` puts it back as it was. An attachment cannot be typed, and a typed line
+    /// break can send the message.
+    static func canBeWrittenBack(_ character: Character) -> Bool {
+        switch kind(of: character) {
+        case .lineBreak, .attachment: false
+        default: true
+        }
     }
 
     private enum Kind {

@@ -138,6 +138,13 @@ class KeyGestureTestCase: XCTestCase {
         time = end
     }
 
+    /// The finger that is down on `action` moves to `travel` points left of where it went down, and
+    /// `drift` points below it.
+    func drag(_ action: KeyboardAction, left travel: CGFloat, drift: CGFloat = 0) {
+        let start = CGPoint(x: 24, y: 20)
+        handler.handleDrag(on: action, from: start, to: CGPoint(x: start.x - travel, y: start.y + drift))
+    }
+
     // MARK: - Document
 
     /// An English document with the caret at its end.

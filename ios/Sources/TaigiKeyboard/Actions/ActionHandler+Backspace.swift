@@ -1,5 +1,6 @@
 // ActionHandler extension: the Backspace key. It deletes on touch-down and then on KeyboardKit's
-// repeats for as long as it is held (`BackspaceHold`), as the system keyboard's does.
+// repeats for as long as it is held (`BackspaceHold`), as the system keyboard's does. A finger that
+// slides from it to the left deletes by words (`BackspaceSlide`).
 
 import Foundation
 import KeyboardKit
@@ -19,12 +20,48 @@ extension ActionHandler {
             repeatBackspace()
         case .release, .end:
             heldKeys.end(.backspace)
-            // The repeats leave the English strip alone; the Taigi one follows the engine.
+            // Repeats and slides leave the English strip alone; the Taigi one follows the engine.
             if backspaceHold.lift(), settings.inputMode == .english {
                 keyboardController?.performAutocomplete()
             }
         default:
             break
+        }
+    }
+
+    /// The finger that went down on Backspace at `start` is at `point`.
+    func slideBackspace(from start: CGPoint, to point: CGPoint) {
+        let proxy = controllerContext.textDocumentProxy
+        let edit = backspaceHold.slide(
+            to: start.x - point.x,
+            drift: abs(start.y - point.y),
+            reported: { proxy.documentContextBeforeInput },
+        )
+        guard let edit else { return }
+        if feedbackContext.settings.isHapticFeedbackEnabled {
+            triggerHapticFeedback(.selectionChanged)
+        }
+        TraceContext.with(TraceId.next()) {
+            logger.debug("[INPUT] fn=slideBackspace deletes=\(edit.deleteCount) restores=\(edit.insertedText.count)")
+            performInputEvent { writeSlide(edit) }
+            syncEnglishKeyboardCase()
+        }
+    }
+
+    private func writeSlide(_ edit: BackspaceSlide.Edit) {
+        for _ in 0 ..< edit.deleteCount {
+            hostText.deleteBackward()
+        }
+        if !edit.insertedText.isEmpty {
+            hostText.insert(edit.insertedText)
+        }
+        noteBackspaceEdit(EnglishBackspaceEdit(
+            deleting: edit.deleteCount,
+            from: edit.textBefore,
+            inserting: edit.insertedText,
+        ))
+        if settings.inputMode != .english {
+            handleBackspaceForNextWord()
         }
     }
 
