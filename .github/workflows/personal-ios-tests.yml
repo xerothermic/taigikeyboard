@@ -63,6 +63,36 @@ jobs:
         working-directory: engine
         run: rustup toolchain install --no-self-update
 
+      # The container this branch is written in has no protoc-gen-swift. Where the committed Swift
+      # bindings are behind the .proto files, regenerate them with the repository's own script and
+      # print the difference for the branch to commit.
+      - name: Swift bindings of the engine's messages
+        run: |
+          set -euo pipefail
+          generated=ios/Sources/TaigiKeyboard/Engine/Generated
+          stale=0
+          for proto in engine/protos/proto/*.proto; do
+            [ -f "$generated/$(basename "$proto" .proto).pb.swift" ] || stale=1
+            for message in $(sed -n 's/^message \([A-Za-z]*\).*/\1/p' "$proto"); do
+              grep -q "struct Taigi_Engine_$message:" "$generated"/*.pb.swift || stale=1
+            done
+          done
+          if [ "$stale" = 0 ]; then echo "up to date"; exit 0; fi
+          tool="$(find "$HOME/.local/share/mise/installs" -name protoc-gen-swift -type f 2>/dev/null | head -1 || true)"
+          if [ -z "$tool" ]; then
+            package="$(find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 4 -type d -path '*/SourcePackages/checkouts/swift-protobuf' 2>/dev/null | head -1 || true)"
+            [ -n "$package" ] || { echo "::error::no swift-protobuf checkout"; exit 1; }
+            scratch="$RUNNER_TEMP/protoc-gen-swift"
+            swift build -c release --product protoc-gen-swift --package-path "$package" --scratch-path "$scratch" 2>&1 | tail -3
+            tool="$(swift build -c release --show-bin-path --package-path "$package" --scratch-path "$scratch")/protoc-gen-swift"
+          fi
+          echo "generator: $("$tool" --version)"
+          PATH="$(dirname "$tool"):$PATH" bash engine/scripts/gen-platform-protos.sh > /dev/null
+          git add -N "$generated"
+          echo "--- bindings begin"
+          git diff -- "$generated" | gzip -9 | base64
+          echo "--- bindings end"
+
       - name: Generate the iOS word lists
         run: make ios-lexicons
 
