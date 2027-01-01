@@ -640,6 +640,14 @@ public nonisolated struct Taigi_Engine_Request: @unchecked Sendable {
     set {_uniqueStorage()._payload = .userData(newValue)}
   }
 
+  public var touch: Taigi_Engine_TouchRequest {
+    get {
+      if case .touch(let v)? = _storage._payload {return v}
+      return Taigi_Engine_TouchRequest()
+    }
+    set {_uniqueStorage()._payload = .touch(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Payload: Equatable, Sendable {
@@ -649,6 +657,7 @@ public nonisolated struct Taigi_Engine_Request: @unchecked Sendable {
     case nextword(Taigi_Engine_NextWordRequest)
     case caseTransform(Taigi_Engine_CaseRequest)
     case userData(Taigi_Engine_UserDataRequest)
+    case touch(Taigi_Engine_TouchRequest)
 
   }
 
@@ -716,6 +725,14 @@ public nonisolated struct Taigi_Engine_Response: Sendable {
     set {payload = .userData(newValue)}
   }
 
+  public var touch: Taigi_Engine_TouchResponse {
+    get {
+      if case .touch(let v)? = payload {return v}
+      return Taigi_Engine_TouchResponse()
+    }
+    set {payload = .touch(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Payload: Equatable, Sendable {
@@ -725,6 +742,7 @@ public nonisolated struct Taigi_Engine_Response: Sendable {
     case nextword(Taigi_Engine_NextWordResponse)
     case caseTransform(Taigi_Engine_CaseResponse)
     case userData(Taigi_Engine_UserDataResponse)
+    case touch(Taigi_Engine_TouchResponse)
 
   }
 
@@ -1101,7 +1119,7 @@ nonisolated extension Taigi_Engine_HanjiConversion: SwiftProtobuf.Message, Swift
 
 nonisolated extension Taigi_Engine_Request: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Request"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{4}\u{2}config_snapshot\0\u{1}generation\0\u{2}\u{6}phonetics\0\u{1}composing\0\u{1}lexicon\0\u{1}nextword\0\u{3}case_transform\0\u{3}user_data\0\u{b}type\0\u{c}\u{2}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{4}\u{2}config_snapshot\0\u{1}generation\0\u{2}\u{6}phonetics\0\u{1}composing\0\u{1}lexicon\0\u{1}nextword\0\u{3}case_transform\0\u{3}user_data\0\u{1}touch\0\u{b}type\0\u{c}\u{2}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: UInt32 = 0
@@ -1221,6 +1239,19 @@ nonisolated extension Taigi_Engine_Request: SwiftProtobuf.Message, SwiftProtobuf
             _storage._payload = .userData(v)
           }
         }()
+        case 16: try {
+          var v: Taigi_Engine_TouchRequest?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .touch(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .touch(v)
+          }
+        }()
         default: break
         }
       }
@@ -1267,6 +1298,10 @@ nonisolated extension Taigi_Engine_Request: SwiftProtobuf.Message, SwiftProtobuf
         guard case .userData(let v)? = _storage._payload else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
       }()
+      case .touch?: try {
+        guard case .touch(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+      }()
       case nil: break
       }
     }
@@ -1293,7 +1328,7 @@ nonisolated extension Taigi_Engine_Request: SwiftProtobuf.Message, SwiftProtobuf
 
 nonisolated extension Taigi_Engine_Response: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Response"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}error\0\u{2}\u{8}phonetics\0\u{1}composing\0\u{1}lexicon\0\u{1}nextword\0\u{3}case_transform\0\u{3}user_data\0\u{b}generation\0\u{c}\u{3}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}error\0\u{2}\u{8}phonetics\0\u{1}composing\0\u{1}lexicon\0\u{1}nextword\0\u{3}case_transform\0\u{3}user_data\0\u{1}touch\0\u{b}generation\0\u{c}\u{3}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1381,6 +1416,19 @@ nonisolated extension Taigi_Engine_Response: SwiftProtobuf.Message, SwiftProtobu
           self.payload = .userData(v)
         }
       }()
+      case 16: try {
+        var v: Taigi_Engine_TouchResponse?
+        var hadOneofValue = false
+        if let current = self.payload {
+          hadOneofValue = true
+          if case .touch(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.payload = .touch(v)
+        }
+      }()
       default: break
       }
     }
@@ -1421,6 +1469,10 @@ nonisolated extension Taigi_Engine_Response: SwiftProtobuf.Message, SwiftProtobu
     case .userData?: try {
       guard case .userData(let v)? = self.payload else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
+    }()
+    case .touch?: try {
+      guard case .touch(let v)? = self.payload else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
     }()
     case nil: break
     }
