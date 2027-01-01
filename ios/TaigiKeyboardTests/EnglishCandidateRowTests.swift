@@ -68,9 +68,10 @@ final class EnglishCandidateRowTests: XCTestCase {
         let column = pixels.width / 3
         for index in 0 ..< 2 {
             let word = ink(in: pixels, from: index * column, to: (index + 1) * column)
-            XCTAssertGreaterThan(word.count, column / 2, "the word is there")
-            XCTAssertGreaterThan(try XCTUnwrap(word.first), index * column + 2)
-            XCTAssertLessThan(try XCTUnwrap(word.last), (index + 1) * column - 3)
+            let first = try XCTUnwrap(word.first), last = try XCTUnwrap(word.last)
+            XCTAssertGreaterThan(last - first, column / 2, "the word is there")
+            XCTAssertGreaterThan(first, index * column + 2)
+            XCTAssertLessThan(last, (index + 1) * column - 3)
         }
     }
 }

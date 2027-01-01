@@ -14,13 +14,15 @@ final class EnglishTypingTests: KeyGestureTestCase {
         try await super.setUp()
         let settings = StubEngineSettings(inputMode: .english)
         XCTAssertTrue(TouchReadingData.loadNow(for: settings))
+        SharedSettings.shared.isEnglishAutocorrectEnabled = true
+        SharedSettings.shared.isSpacePickEnabled = true
+        startEnglish()
+        // The keyboard makes a service of its own a moment after the input mode changed.
+        try await Task.sleep(nanoseconds: 20_000_000)
         service = EnglishAutocompleteService(settings: StubEngineSettingsProvider(settings))
         service.typing = handler
         service.swipeAlternatives = handler.swipeAlternatives
         handler.englishService = service
-        SharedSettings.shared.isEnglishAutocorrectEnabled = true
-        SharedSettings.shared.isSpacePickEnabled = true
-        startEnglish()
     }
 
     override func tearDown() async throws {
@@ -30,9 +32,13 @@ final class EnglishTypingTests: KeyGestureTestCase {
         try await super.tearDown()
     }
 
-    /// Types `text` with the finger in the middle of each letter key, or `offset` points right of it.
+    /// Types `text` with the finger in the middle of each letter key, or `offset` points right of it, and
+    /// with Shift before each capital.
     private func typeOnKeys(_ text: String, right offset: CGFloat = 0) {
         for character in text {
+            if character.isUppercase {
+                controller.state.keyboardContext.keyboardCase = .uppercased
+            }
             if let key = DrawnSwipe.qwerty.first(where: { $0.letter == character.lowercased() }) {
                 let center = DrawnSwipe.center(of: Character(key.letter))
                 let point = CGPoint(x: center.x + offset, y: center.y)

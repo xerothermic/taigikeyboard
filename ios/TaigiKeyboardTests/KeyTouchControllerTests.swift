@@ -31,6 +31,7 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         anchor = UIView(frame: CGRect(x: 0, y: 0, width: 393, height: 216))
         window.addSubview(anchor)

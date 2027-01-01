@@ -39,12 +39,17 @@ final class KeyTouchSurfaceTests: XCTestCase {
         restoreSettings()
     }
 
-    /// The letters whose keys are reported, once there are `count` of them or five seconds are over.
-    private func letters(count: Int) -> String {
+    /// Gives the keyboard up to five seconds until `isReached`.
+    private func wait(until isReached: () -> Bool) {
         let deadline = Date().addingTimeInterval(5)
         repeat {
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        } while controller.keyTouchSurface.keys.count != count && Date() < deadline
+        } while !isReached() && Date() < deadline
+    }
+
+    /// The letters whose keys are reported, once there are `count` of them.
+    private func letters(count: Int) -> String {
+        wait { controller.keyTouchSurface.keys.count == count }
         return controller.keyTouchSurface.keys.map(\.letter).sorted().joined()
     }
 
@@ -55,6 +60,7 @@ final class KeyTouchSurfaceTests: XCTestCase {
 
     func testEnglish_reportsItsLetterKeysWithSwipeTypingOff() throws {
         XCTAssertEqual(letters(count: 26), Self.alphabet)
+        wait { controller.keyTouches != nil }
         XCTAssertNotNil(controller.keyTouches, "someone watches the touches")
 
         let surface = controller.keyTouchSurface
