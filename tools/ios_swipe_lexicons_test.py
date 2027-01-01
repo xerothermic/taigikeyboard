@@ -216,14 +216,16 @@ class PairTests(unittest.TestCase):
             path.write_text("# note\n\nits < of by\nits - and or\n", encoding="utf-8")
             with mock.patch.object(lexicons, "PAIRS_BY_HAND", path):
                 moved = lexicons.told_apart(gains, words)
-        rate, lead = 1000 * lexicons.RATE_IN_GAIN, 1000 * lexicons.PATH_LEAD
-        commoner = rate * math.log(8000 / 350)
+        # The word is to lead by either weight of the rate, and the other not by any.
+        low, high = (1000 * rate for rate in lexicons.RATE_IN_GAIN)
+        lead = 1000 * lexicons.PATH_LEAD
+        commoner = math.log(8000 / 350)
         self.assertEqual(
             {key: gain for key, gain in moved.items() if gains.get(key) != gain},
             {
-                "of its": round(500 + commoner + lead),
-                "and its": round(1000 + commoner - lead),
-                "good girls": round(5000 - rate * math.log(132 / 3) + lead),
+                "of its": round(500 + high * commoner + lead),
+                "and its": round(1000 + low * commoner - lead),
+                "good girls": round(5000 - low * math.log(132 / 3) + lead),
             },
         )
 
@@ -462,25 +464,39 @@ class RepositoryListTests(unittest.TestCase):
         self.assertLess(self.gains[lexicons.fnv1a("thank ")], 0)
         self.assertNotIn(lexicons.fnv1a("thank thank"), self.gains)
 
+    def likeliest(self, words: list[str], previous: str, rate: float, gain: float) -> str:
+        """The one of `words` that is written after `previous` where its rate and its gain decide
+        alone, with these weights."""
+        anywhere = self.gains.get(lexicons.fnv1a(f"{previous} "), 0)
+
+        def score(text: str) -> float:
+            key = lexicons.fnv1a(f"{previous} {lexicons.head(text.lower())}")
+            return rate * math.log(self.counts[text]) + gain * self.gains.get(key, anywhere) / 1000
+
+        return max(words, key=score)
+
     def first_of_path(self, previous: str, word: str) -> str:
         """The word that a swipe for `word` writes after `previous`: the shape tells nothing of
         the words on one path, so what the decoder weighs is their rate and their gain
         (engine/touch/src/swipe.rs)."""
         source = (ROOT / "engine/touch/src/swipe.rs").read_text(encoding="utf-8")
         weights = dict(re.findall(r"pub const (COST|GAIN): f32 = -?([\d.]+);", source))
-        rate, gain = float(weights["COST"]), float(weights["GAIN"]) / 1000
-        anywhere = self.gains.get(lexicons.fnv1a(f"{previous} "), 0)
+        on_path = self.by_path[lexicons.swipe_path(word)]
+        return self.likeliest(on_path, previous, float(weights["COST"]), float(weights["GAIN"]))
 
-        def score(text: str) -> float:
-            key = lexicons.fnv1a(f"{previous} {lexicons.head(text.lower())}")
-            return rate * math.log(self.counts[text]) + gain * self.gains.get(key, anywhere)
+    def first_of_keys(self, previous: str, word: str) -> str | None:
+        """The one that taps on the letters of `word` write after `previous`, where the two weigh
+        the same (engine/touch/src/taps.rs); None if no other word has these letters."""
+        letters = word.lower().replace("'", "")
+        on_path = self.by_path[lexicons.swipe_path(word)]
+        on_keys = [text for text in on_path if text.lower().replace("'", "") == letters]
+        return self.likeliest(on_keys, previous, 1.0, 1.0) if len(on_keys) > 1 else None
 
-        return max(self.by_path[lexicons.swipe_path(word)], key=score)
-
-    def test_the_word_before_decides_between_the_words_of_a_path(self) -> None:
+    def test_the_word_before_decides_between_words_on_one_path_or_the_same_keys(self) -> None:
         for (previous, word), leads in lexicons.pairs_by_hand().items():
-            first = self.first_of_path(previous, word)
-            self.assertEqual(first.lower() == word, leads, f"{previous} {word}: {first}")
+            for first in (self.first_of_path(previous, word), self.first_of_keys(previous, word)):
+                if first:
+                    self.assertEqual(first.lower() == word, leads, f"{previous} {word}: {first}")
         phrases = (
             "of its, and it's, and I'll, am ill, oh my, my god, a good, is off, lots of, is too, "
             "too loose, to lose, good girls, big dogs, two weeks, my sister's, this year's, "
@@ -489,6 +505,7 @@ class RepositoryListTests(unittest.TestCase):
         for phrase in phrases.split(", "):
             previous, word = phrase.split(" ")
             self.assertEqual(self.first_of_path(previous, word), word, phrase)
+            self.assertIn(self.first_of_keys(previous, word), (word, None), phrase)
 
     def test_pairs_by_hand_name_a_pair_once_and_only_words_of_the_list(self) -> None:
         lines = lexicons.PAIRS_BY_HAND.read_text(encoding="utf-8").splitlines()

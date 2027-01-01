@@ -6,8 +6,8 @@
 #   word < previous previous ...   after these it is meant more often than the others on its path
 #   word - previous previous ...   after these one of the others is
 # A contraction stands here as the word it ends with (`am` for `I'm`, `is` for `it's`). None has a
-# line of its own, since it shares the pairs of the word it begins with: `others - each` is for
-# `each other's`.
+# line of its own, since it shares the pairs of another word (`other's` those of `other`):
+# `others - each` is for `each other's`.
 
 ad < a an facebook google job my new newspaper our that the their this tv video your
 adds < always everything never really who
