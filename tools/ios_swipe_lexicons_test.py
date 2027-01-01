@@ -324,6 +324,17 @@ class RepositoryListTests(unittest.TestCase):
         words = "the Monday English don't it's I'm ok gonna mom favorite favourite covid emoji wifi"
         self.assertEqual([word for word in words.split() if word not in self.common], [])
 
+    def test_everyday_words_are_not_left_out_or_at_the_count_of_the_web(self) -> None:
+        new = (
+            "onwards ish cyber grande dev okok byebye nonbinary stepmum doula starship congee acai "
+            "KTV GPT NHS HD OG UFO UV SPF Brexit Steph Izzy Geoff Aidan Conor Zac Liv Wes Dani"
+        )
+        self.assertEqual([word for word in new.split() if word not in self.counts], [])
+        # The source has `cannot` as often as `halyard`.
+        self.assertGreater(self.counts["cannot"], self.counts["can't"] / 30)
+        for word in "terrified tiring distract ruining bailed disrespectful ungrateful".split():
+            self.assertGreaterEqual(self.counts[word], lexicons.COUNT_PER_USE, word)
+
     def test_a_twin_lends_its_pairs_to_a_word_without_any(self) -> None:
         pairs = lexicons.english_pairs(lexicons.BIGRAMS)
         self.assertEqual(len(pairs), 242_342)
