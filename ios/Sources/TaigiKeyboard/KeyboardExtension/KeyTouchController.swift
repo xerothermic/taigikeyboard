@@ -55,11 +55,16 @@ final class KeyTouchController: KeyTouchObserver {
     func uninstall() {
         recognizer.view?.removeGestureRecognizer(recognizer)
         trailView.removeFromSuperview()
+        forgetTouch()
+        // Also when the action handler is already gone: the flag outlives every controller.
+        TaigiCallouts.isSwipeTypingActive = false
+    }
+
+    /// The finger that is down means something else: it writes nothing and draws nothing.
+    func forgetTouch() {
         tracker.cancel()
         overtakenEnd = nil
         closeSwipe(.abandoned)
-        // Also when the action handler is already gone: the flag outlives every controller.
-        TaigiCallouts.isSwipeTypingActive = false
     }
 
     // MARK: - KeyTouchObserver
@@ -80,12 +85,12 @@ final class KeyTouchController: KeyTouchObserver {
         dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
         guard let anchor = surface.anchorView, anchor.window != nil else { return }
         let point = touch.location(in: anchor)
-        guard let key = surface.key(at: point), !surface.isPanelOpen else { return }
-        dependencies.actionHandler()?.typedTouches.fingerCameDown(on: key, at: point, of: surface.keys)
+        guard let touched = surface.touchedPlace(at: point), !surface.isPanelOpen else { return }
+        dependencies.actionHandler()?.typedTouches.fingerCameDown(on: touched.key, at: touched.point, of: surface.keys)
         guard dependencies.isSwipeAllowed() else { return }
-        tracker.begin(on: key, at: point, time: touch.timestamp)
+        tracker.begin(on: touched.key, width: touched.drawnWidth, at: point, time: touch.timestamp)
         touchDownTime = touch.timestamp
-        path = SwipePath(keys: surface.keys)
+        path = SwipePath(keys: surface.keys, bend: surface.bend)
         path.add(point, at: 0)
     }
 
@@ -157,7 +162,7 @@ final class KeyTouchController: KeyTouchObserver {
         switch tracker.end(at: time) {
         case .notSwiped: .abandoned
         case let .brushed(character): .tap(character: character)
-        case .swiped: .path(path)
+        case .swiped: .path(path.straightened)
         }
     }
 

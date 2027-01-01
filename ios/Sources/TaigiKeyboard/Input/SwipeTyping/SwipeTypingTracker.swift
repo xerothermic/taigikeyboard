@@ -60,8 +60,8 @@ struct SwipeTypingTracker: Equatable {
     private var lastLetterTime = -TimeInterval.infinity
 
     /// A finger went down on `key`, or on nothing a swipe starts from (nil). The touch before it is
-    /// forgotten: `end(at:)` says what it was.
-    mutating func begin(on key: SwipePath.Key?, at point: CGPoint, time: TimeInterval) {
+    /// forgotten: `end(at:)` says what it was. `width` is that of the key as drawn, where it is not its own.
+    mutating func begin(on key: SwipePath.Key?, width: CGFloat? = nil, at point: CGPoint, time: TimeInterval) {
         phase = .idle
         guard let key, key.frame.size.width > 0 else { return }
         phase = .pending
@@ -69,7 +69,7 @@ struct SwipeTypingTracker: Equatable {
         startLetter = SwipeTypingKeys.letter(forCharacter: key.letter)
         startPoint = point
         startTime = time
-        keyWidth = key.frame.size.width
+        keyWidth = width ?? key.frame.size.width
         farthestTravel = 0
     }
 

@@ -35,6 +35,8 @@ struct SwipePath: Equatable {
     /// The letter keys as they were when the finger went down. A split keyboard draws one letter
     /// in both halves.
     let keys: [Key]
+    /// Where the keys are drawn when their rows are bent; `keys` are then those of the straight keyboard.
+    var bend: BentKeys?
     private(set) var samples: [Sample] = []
 
     /// The finger is at `point`, `time` seconds after it went down. A path that has reached the most
@@ -48,7 +50,14 @@ struct SwipePath: Equatable {
 
     /// The letter key under `point`, nil between and off the keys.
     func key(at point: CGPoint) -> Key? {
-        Self.key(at: point, of: keys)
+        guard let bend else { return Self.key(at: point, of: keys) }
+        return bend.place(of: point).flatMap { Self.key(at: $0, of: keys) }
+    }
+
+    /// The same path across the straight keyboard, where the engine reads it.
+    var straightened: SwipePath {
+        guard let bend else { return self }
+        return SwipePath(keys: keys, samples: bend.straightened(samples))
     }
 
     /// An edge shared by two keys belongs to the one right of it or below it.
