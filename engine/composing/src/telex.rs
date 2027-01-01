@@ -60,10 +60,10 @@ fn ends_in_stop_coda(letters: &str) -> bool {
 }
 
 /// Apply one Telex key to the pending tail `raw`. `None` means the key
-/// changes nothing (unknown key, a tone on an empty or hyphen-ended tail, the
-/// same tone twice) — the transition answers with a no-op. While composing
-/// the platform swallows such a key; only from Idle does a tone letter reach
-/// the host as text.
+/// changes nothing (unknown key, a tone on an empty tail, after a hyphen or
+/// after a word space (§67), the same tone twice) — the transition answers
+/// with a no-op. While composing the platform swallows such a key; only from
+/// Idle does a tone letter reach the host as text.
 ///
 /// A tone on a tail that already ends in a different digit replaces it;
 /// the same digit is left alone so a held key cannot flip-flop (Backspace
@@ -72,7 +72,7 @@ fn ends_in_stop_coda(letters: &str) -> bool {
 pub fn apply_telex_key(raw: &str, key: &str) -> Option<String> {
     let TelexKey { open, checked } = resolve(key)?;
     let last = raw.chars().last()?;
-    if last == '-' {
+    if matches!(last, '-' | ' ') {
         return None;
     }
     let letters = raw
@@ -182,6 +182,16 @@ mod tests {
     fn tone_on_empty_or_hyphen_tail_is_noop() {
         assert_eq!(apply_telex_key("", "v"), None);
         assert_eq!(apply_telex_key("tai-", "v"), None);
+    }
+
+    // §67: the space ended the word, so there is no syllable left to tone.
+    #[test]
+    fn tone_after_a_word_space_is_noop() {
+        assert_eq!(apply_telex_key("tai ", "v"), None);
+        assert_eq!(apply_telex_key(" ", "v"), None);
+        // The word after it takes its own tone; a stop coda reads as usual.
+        assert_eq!(apply_telex_key("tai gi", "v"), Some("tai gi2".into()));
+        assert_eq!(apply_telex_key("tai tsit", "x"), Some("tai tsit4".into()));
     }
 
     #[test]

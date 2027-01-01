@@ -365,7 +365,7 @@ message CommitResolution {
   // `document_text` carries romanization (behavioral-invariants §23).
   bool wrote_romanization = 3;
   // Descriptive legacy verdict: FINALIZED && wrote_romanization &&
-  // `document_text` does not end in `-`. Platforms follow
+  // `document_text` does not end in `-` or a typed space. Platforms follow
   // `appends_trailing_space` (and `next_arm`), resolved by the engine from
   // `AppConfig` tags 23-25 and `host_cursor` (behavioral-invariants §23).
   bool earns_auto_space   = 4;

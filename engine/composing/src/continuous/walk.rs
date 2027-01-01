@@ -244,8 +244,10 @@ pub(crate) fn walk_buffer(
             // with its tone is that syllable: `ue5` is 鞋, never 有的. Without a tone
             // it stays open (`mau` can be 嘛有) and the prices decide. The tone is a
             // digit or a TPS mark, which the toneless key drops, or the space that
-            // closes a TPS syllable; a leading `-` pins the edge without one.
-            let tone_typed = toneless.len() < shadow.len() || barriers.contains(&shadow.len());
+            // closes a TPS syllable; a leading `-` pins the edge without one, and a
+            // TL / POJ space ends a word, of one syllable or more (§67).
+            let tone_typed = toneless.len() < shadow.len()
+                || (mode == phonetics::InputMode::Tps && barriers.contains(&shadow.len()));
             let one_toned_syllable = whole_input
                 && tone_typed
                 && edge_tone_pin != lexicon::TonePin::None
@@ -343,8 +345,8 @@ pub(crate) fn walk_buffer(
             // Q1/Q2 OK); if the edge/provider invariant is ever
             // broken, fail-closed by dropping the edge — the buffer
             // is still spanned via finer edges.
-            // §52: an OOV reading is the span's letters as one blob,
-            // so an edge crossing a typed `-` would render `a-i` as
+            // §52, §67: an OOV reading is the span's letters as one blob,
+            // so an edge crossing a typed `-` or space would render `a-i` as
             // `ai`. Drop it — the single-syllable edges either side
             // still span the buffer and take the typed join.
             let oov_barriers = crate::shadow::oov_reading_barriers(barriers, start, end, mode);

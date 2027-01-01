@@ -11,7 +11,10 @@ use phonetics::{InputMode, KeyFamily};
 
 use crate::lattice::Lattice;
 use crate::syllabifier::tl::is_tl_tone_digit;
-use crate::syllabifier::valid_span_endings_lowered_with_barriers;
+use crate::syllabifier::{
+    typed_hyphen_is_boundary, valid_span_endings_lowered_in_segments,
+    valid_span_endings_lowered_with_barriers,
+};
 
 use super::lattice::{build_shadow_lattice_with_barriers, ShadowLattice};
 use super::{fused_shadow, fused_shadow_with_barriers, lookup_form, strip_tones_for_mode};
@@ -192,7 +195,7 @@ pub(crate) fn fst_body_for_span(span: &str, mode: InputMode, barriers: &[usize])
 /// `requests::build_continuous_keys_with_inventory` test seam, so the
 /// two cannot drift. Empty `final_only` for TL / POJ / English — their
 /// pipeline strips no ambiguity glyph; `barriers` there are the typed
-/// hyphens (§52).
+/// hyphens (§52) and, under TL / POJ, the word spaces (§67).
 pub(crate) struct ContinuousKeys {
     pub keys: Vec<(ConsumedSpan, String)>,
     pub final_only: Vec<Vec<usize>>,
@@ -206,7 +209,7 @@ pub(crate) struct ContinuousKeys {
     pub shadow_to_raw_end: Vec<usize>,
     pub lattice: Lattice,
     pub barriers: Vec<usize>,
-    /// The TPS separator (Space) barriers among them.
+    /// [`ShadowLattice::space_barriers`].
     pub space_barriers: Vec<usize>,
     /// The typed `-` runs among them, `(shadow offset, run length)`.
     pub hyphen_runs: Vec<(usize, usize)>,
@@ -260,7 +263,7 @@ pub(crate) fn build_continuous_keys(
 /// v3.5.9 A1 — extracted from the pre-A1 key-building
 /// loop. Emit ONLY the lattice's left-anchored (`start == 0`)
 /// projection as keys, byte-identical to the pre-S1 single-start
-/// `valid_span_endings(shadow, 0, …)` output (`build_lattice_with_barriers` sorts
+/// `valid_span_endings(shadow, 0, …)` output (`build_lattice` sorts
 /// edges so the `start == 0` ones come first in ascending-`end`
 /// order), so the span-local candidate / commit path is unchanged
 /// from S1.
@@ -284,7 +287,7 @@ pub(crate) fn build_continuous_keys(
 /// immediately before a stripped separator / hyphen barrier — and its §41
 /// tone pin. The barriers are shadow coordinates from
 /// [`build_shadow_lattice_with_barriers`]; for TL/POJ/English they are the
-/// typed hyphens (§52).
+/// typed hyphens (§52), under TL/POJ the word spaces too (§67).
 pub(crate) fn left_anchored_keys_and_restrictions(
     shadow_lattice: &ShadowLattice,
     inv: &SyllableInventory,
@@ -302,7 +305,7 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // v3.5.9 B-2 — `mode` selects the FST key family the emitted keys are
     // namespaced into ([`span_key`]). The lattice itself was already built
     // against the matching `SyllableInventory` family
-    // ([`build_shadow_lattice_with_barriers`] → `build_lattice_with_barriers`), so the
+    // ([`build_shadow_lattice_with_barriers`] → `build_lattice`), so the
     // syllabification and the key namespace come from a single mode
     // parameter — they cannot drift.
 
@@ -316,10 +319,10 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // explicit-tone case (§17).
     //
     // The single-syllable ends are recomputed via the SAME `max_syllables = 1`
-    // primitive `build_lattice_with_barriers` chains (`lattice.edges()` flattens depth, so a
+    // primitive `build_lattice` chains (`lattice.edges()` flattens depth, so a
     // `(0, end)` edge cannot be told apart from a chain reaching `end` —
     // re-running the depth-1 walk is the only way to isolate true single
-    // syllables). Lowercasing once mirrors `build_lattice_with_barriers`, which also
+    // syllables). Lowercasing once mirrors `build_lattice`, which also
     // re-lowercases the shadow before walking.
     //
     // An end is suppressed only when it is (a) a single-syllable end, (b) not
@@ -366,8 +369,18 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     // "single syllable" that fuses across the user's separator (`ㄍㄚ`␣`ㄉ`
     // mid-typing: a barrier-blind recompute reads ㄍㄚㆵ as the longest
     // single and wrongly suppresses the legitimate ㄍㄚ).
-    let mut single_ends =
-        valid_span_endings_lowered_with_barriers(&lowered, 0, inv, mode, 1, barriers);
+    let single_ends_from = |start: usize| {
+        valid_span_endings_lowered_in_segments(
+            &lowered,
+            start,
+            inv,
+            mode,
+            1,
+            barriers,
+            one_syllable_segments,
+        )
+    };
+    let mut single_ends = single_ends_from(0);
     let has_phrase_reading = |end: usize| lattice.edges().iter().any(|&(s, e)| e == end && s > 0);
     // `ㆤ` + the `ㄫ` key is a single syllable only as TL `eng` (§35); typed as
     // is it is two (`ㆤ|ㆭˊ`). Where the two-syllable reading holds, the span
@@ -402,13 +415,11 @@ pub(crate) fn left_anchored_keys_and_restrictions(
     debug_assert!(single_ends.is_empty() || anchor_single_end.is_some());
     let is_straddled_prefix = |end: usize| {
         matches!(mode, InputMode::Tps)
-            && valid_span_endings_lowered_with_barriers(&lowered, end, inv, mode, 1, barriers)
-                .into_iter()
-                .any(|next_end| {
-                    Some(next_end) > anchor_single_end
-                        && !is_closed_dead_end(next_end)
-                        && !is_two_syllables_as_typed(end, next_end)
-                })
+            && single_ends_from(end).into_iter().any(|next_end| {
+                Some(next_end) > anchor_single_end
+                    && !is_closed_dead_end(next_end)
+                    && !is_two_syllables_as_typed(end, next_end)
+            })
     };
 
     let mut out = Vec::with_capacity(lattice.edges().len());
@@ -506,8 +517,8 @@ fn remainder_has_closed_syllable(
     };
     let barrier_after_end = || barriers.iter().any(|&b| b > end && b <= until);
     match mode {
-        // §52: a typed `-` past `end` closes the syllable before it the
-        // way a tone digit does (`iah-` can no longer grow past `h`).
+        // §52, §67: a typed `-` or space past `end` closes the syllable before
+        // it the way a tone digit does (`iah-` can no longer grow past `h`).
         InputMode::Tl | InputMode::Poj => {
             remainder.bytes().any(is_tl_tone_digit) || barrier_after_end()
         }
@@ -565,11 +576,13 @@ pub(crate) fn span_key(
     let final_only = key_final_only_offsets(span, &body, mode, &span_barriers, prefix.len());
     // §52 — the typed runs this span answers to: each interior / trailing
     // barrier with its kind, plus the run typed right before the span
-    // (`at: 0`), which only a reading that itself opens with `--` reads.
+    // (`at: 0`), which only a reading that itself opens with `--` reads. A
+    // TL / POJ word space is no such run: `span_tone_pin` asks for it apart.
     let leading = barriers.contains(&start).then_some(start);
     let boundaries: Vec<TypedBoundary> = leading
         .into_iter()
         .chain(span_barriers.iter().map(|b| b + start))
+        .filter(|at| !typed_hyphen_is_boundary(mode) || !space_barriers.contains(at))
         .map(|at| TypedBoundary {
             at: at - start,
             khinsiann: hyphen_runs.iter().any(|&(b, run)| b == at && run >= 2),
@@ -634,7 +647,8 @@ fn span_local_barriers(barriers: &[usize], start: usize, end: usize) -> Vec<usiz
 ///   1); the pin re-applies the typed digits after the lookup either
 ///   way, and is what keeps a toneless-matched custom entry honest for a
 ///   fully-toned span. A span with neither stays unpinned — the "show
-///   all tones" affordance.
+///   all tones" affordance. A word space (`space_barriers`) strictly inside
+///   the span wraps that pin in [`TonePin::TypedWords`] (§67).
 /// - **TPS**: a span carrying a tone mark or a keyboard space pins every
 ///   syllable close it typed — [`TonePin::TpsTyped`] over the toneless
 ///   body with [`tps_span_closes`] (§17 case 4, §41). The lookup body is
@@ -650,14 +664,32 @@ pub(crate) fn span_tone_pin(
     one_syllable_stretches: Vec<(usize, usize)>,
 ) -> TonePin {
     match mode {
-        InputMode::Tl | InputMode::Poj
-            if span.bytes().any(|b| b.is_ascii_digit()) || !boundaries.is_empty() =>
-        {
-            TonePin::TypedTones {
-                mode,
-                typed: span.to_owned(),
-                boundaries,
-                one_syllable_stretches,
+        InputMode::Tl | InputMode::Poj => {
+            let typed_tones = if span.bytes().any(|b| b.is_ascii_digit()) || !boundaries.is_empty()
+            {
+                TonePin::TypedTones {
+                    mode,
+                    typed: span.to_owned(),
+                    boundaries,
+                    one_syllable_stretches,
+                }
+            } else {
+                TonePin::None
+            };
+            let word_ends: Vec<usize> = space_barriers
+                .iter()
+                .copied()
+                .filter(|&at| at < span.len())
+                .collect();
+            if word_ends.is_empty() {
+                typed_tones
+            } else {
+                TonePin::TypedWords {
+                    mode,
+                    typed: span.to_owned(),
+                    word_ends,
+                    within: Box::new(typed_tones),
+                }
             }
         }
         InputMode::Tps => {
@@ -671,7 +703,7 @@ pub(crate) fn span_tone_pin(
                 }
             }
         }
-        _ => TonePin::None,
+        InputMode::English => TonePin::None,
     }
 }
 
@@ -733,11 +765,12 @@ fn push_tps_close(closes: &mut Vec<TpsClose>, body_end: usize, kind: TpsCloseKin
 /// instead. One projection of [`whole_buffer_span_key`], so it is
 /// exactly the pin a span-local key over the whole buffer would carry:
 /// a TL/POJ buffer with a typed digit or a typed `-` anywhere →
-/// [`TonePin::TypedTones`]; a TPS buffer carrying a tone mark, a keyboard
+/// [`TonePin::TypedTones`], with a word space between two words →
+/// [`TonePin::TypedWords`]; a TPS buffer carrying a tone mark, a keyboard
 /// space, or a strictly interior typed `-` → [`TonePin::TpsTyped`] over the
-/// fused toneless body (§17 case 4, §41, §52); English, TL/POJ with neither
-/// and a TPS buffer with none of those → none. `inv` reads which typed-`-`
-/// stretches are one syllable (§52);
+/// fused toneless body (§17 case 4, §41, §52); English, TL/POJ with none of
+/// its three and a TPS buffer with none of those → none. `inv` reads which
+/// typed-`-` stretches are one syllable (§52);
 /// `None` marks none.
 pub(crate) fn whole_buffer_tone_pin(
     raw: &str,
@@ -752,8 +785,9 @@ pub(crate) fn whole_buffer_tone_pin(
 /// The whole buffer as ONE span through [`span_key`]: the
 /// [`fused_shadow_with_barriers`] pipeline (the same passes the lattice
 /// path runs, offset maps discarded) and the tone rule of every other
-/// key site. Shared by [`build_partial_prefix_key`] (takes the key) and
-/// [`whole_buffer_tone_pin`] (takes the pin) so the two cannot drift.
+/// key site. Shared by [`whole_buffer_key`] / [`build_partial_prefix_key`]
+/// (take the key) and [`whole_buffer_tone_pin`] (takes the pin) so they
+/// cannot drift.
 /// `None` when the tone-ruled body is empty (empty / digit-only /
 /// bare-tone-mark / space-only buffer).
 fn whole_buffer_span_key(
@@ -768,7 +802,15 @@ fn whole_buffer_span_key(
         hyphen_runs,
     } = fused_shadow_with_barriers(raw, mode);
     let one_syllable_segments = inv
-        .map(|inv| crate::syllabifier::one_syllable_segments(&shadow, inv, mode, &barriers))
+        .map(|inv| {
+            crate::syllabifier::one_syllable_segments(
+                &shadow,
+                inv,
+                mode,
+                &barriers,
+                &space_barriers,
+            )
+        })
         .unwrap_or_default();
     span_key(
         &shadow,
@@ -878,7 +920,7 @@ pub(crate) fn greedy_longest_syllabification(
 /// the **guaranteed** syllable count of `shadow_span`: the minimum
 /// number of single-syllable hops to cover it. Each hop is one valid
 /// syllable from `valid_span_endings_lowered(.., max_syllables = 1)` —
-/// the same per-syllable step `lattice::builder::build_lattice_with_barriers` relies
+/// the same per-syllable step `lattice::builder::build_lattice` relies
 /// on (it calls `valid_span_endings_lowered(.., max_syllables = 8)`,
 /// whose internal BFS itself advances exactly one valid syllable per
 /// depth level, so an emitted edge is a chain of these single hops).
@@ -895,7 +937,7 @@ pub(crate) fn greedy_longest_syllabification(
 /// span still lattice-syllabifiable via a *non-greedy* split, and the
 /// old `unwrap_or(1)` then under-counted a multi-syllable OOV span. A
 /// min-hop BFS over the builder's own single-syllable steps cannot
-/// dead-end on a real lattice edge: `build_lattice_with_barriers` emits
+/// dead-end on a real lattice edge: `build_lattice` emits
 /// `(start, end)` only by chaining exactly those hops, so a hop-path
 /// `0 → len` provably exists and the BFS returns `Some(>= 1)`. Min-hop
 /// (not greedy / not max) is the fewest-syllable valid reading — it is
@@ -903,7 +945,7 @@ pub(crate) fn greedy_longest_syllabification(
 /// (correct), never collapsing a genuinely multi-syllable span to `1`.
 ///
 /// `None` only if `len` is not single-syllable-reachable at all —
-/// impossible for an edge this same `build_lattice_with_barriers` produced over the
+/// impossible for an edge this same `build_lattice` produced over the
 /// same `shadow`/`inv` (Codex pre-impl Q1/Q2 OK); the caller treats
 /// `None` as a broken edge/provider invariant and fail-closed **drops
 /// the edge** rather than mispricing it (the buffer is still spanned
@@ -925,8 +967,8 @@ pub(crate) fn span_min_syllable_count(
     // single-hop primitive the lattice builder chains under the same
     // `mode`. v3.5.9 B-2 plumbs `mode` through here so a POJ shadow
     // walks the `poj:` family for hop counts, matching the family used
-    // by `build_lattice_with_barriers` to produce the edge in the first place; the
-    // hop-count invariant (`build_lattice_with_barriers` emits `(start, end)` only by
+    // by `build_lattice` to produce the edge in the first place; the
+    // hop-count invariant (`build_lattice` emits `(start, end)` only by
     // chaining single hops) holds per-family.
     use std::collections::{BTreeMap, VecDeque};
     let mut dist: BTreeMap<usize, usize> = BTreeMap::new();
@@ -986,14 +1028,14 @@ pub(crate) fn span_min_syllable_count(
 /// **Stored readings fold the word space.** A stored row's reading may
 /// separate its words with a space — a custom roman committed from a
 /// multi-word candidate (`tshì-giām sû`), a learned phrase's multi-word
-/// dictionary TL (`iā sī`, §50). Between syllables of one stored reading
-/// that space is the same boundary a hyphen is, so under TL / POJ /
-/// English it folds to `-` before the shadow pipeline and keys like the
-/// unspaced typed span (`tl:tshigiamsu`). Without the fold the space
-/// survives the TL / POJ separator pass and fails the body gate, so the
-/// row never reaches the walker. This is a rule for STORED readings only:
-/// a typed TL / POJ space stays a word boundary in the lattice. TPS keeps
-/// its own space handling (the separator pass strips it).
+/// dictionary TL (`iā sī`, §50). The key carries no separator at all, so
+/// under TL / POJ / English the space folds to `-` before the shadow pipeline
+/// and keys like the unspaced typed span (`tl:tshigiamsu`). Under English,
+/// whose space the separator pass keeps, it would otherwise fail the body
+/// gate, and the row would never reach the walker. Where the reading parts
+/// its words is asked of the reading itself, by the pin of a span with a typed
+/// space in it ([`TonePin::TypedWords`], §67). TPS keeps its own space
+/// handling (the separator pass strips it).
 pub(crate) fn custom_toneless_key(roman: &str, mode: InputMode) -> Option<String> {
     let reading = match mode {
         // A TL / POJ stored reading is keyed by its Bopomofo face — what a
@@ -1087,10 +1129,16 @@ fn toneless_edge_key_of(reading: &str, mode: InputMode) -> Option<String> {
 /// candidates always final-commit per Q15.4 (the offset maps from
 /// Items 8 + 9 are intentionally discarded here because there is no
 /// per-syllable mid-commit semantics to preserve).
+///
+/// Also `None` when a typed space ended the last word ([`ends_in_word_space`]):
+/// nothing extends it.
 pub(crate) fn build_partial_prefix_key(
     raw: &str,
     mode: InputMode,
 ) -> Option<(ConsumedSpan, String)> {
+    if ends_in_word_space(raw, mode) {
+        return None;
+    }
     // Explicit-tone fix — tone-aware body, same [`span_key`] rule as
     // `left_anchored_keys_and_restrictions` / the walker edge: a fully-toned
     // whole buffer (`tai5`) yields the verbatim `tl:tai5` prefix so the
@@ -1106,8 +1154,25 @@ pub(crate) fn build_partial_prefix_key(
     // key. The §35 / §41 metadata of the key is discarded here — the
     // whole buffer is one span; [`whole_buffer_tone_pin`] carries the pin,
     // so no inventory is needed for it here.
-    let key = whole_buffer_span_key(raw, mode, None)?.key;
+    let key = whole_buffer_key(raw, mode)?;
     Some(((0u32, raw.len() as u32), key))
+}
+
+/// The key of the whole buffer as one span — what a custom entry is measured
+/// against (`ContinuousFetchCtx.whole_buffer_key`).
+pub(crate) fn whole_buffer_key(raw: &str, mode: InputMode) -> Option<String> {
+    whole_buffer_span_key(raw, mode, None).map(|span| span.key)
+}
+
+/// Whether a typed space ends the last word of a TL / POJ buffer (§67): not
+/// one typed after a `-`, which still joins, nor under TPS, whose trailing
+/// Space closes a syllable of a word still being typed.
+pub(crate) fn ends_in_word_space(raw: &str, mode: InputMode) -> bool {
+    let words = raw.trim_end_matches(' ');
+    typed_hyphen_is_boundary(mode)
+        && words.len() < raw.len()
+        && !words.is_empty()
+        && !words.ends_with('-')
 }
 
 /// Whole-buffer abbreviation query (`tl-abbrev:ss`, `tl-abbrev:kip` for
@@ -2352,6 +2417,101 @@ mod tests {
                 .tone_pin,
             TonePin::None
         );
+    }
+
+    fn typed_words(mode: InputMode, typed: &str, word_end: usize, within: TonePin) -> TonePin {
+        TonePin::TypedWords {
+            mode,
+            typed: typed.to_owned(),
+            word_ends: vec![word_end],
+            within: Box::new(within),
+        }
+    }
+
+    // §67 — a word space strictly inside the span pins it to readings that
+    // part two words there. One at either end of the span asks nothing of it.
+    #[test]
+    fn span_key_pins_the_word_end_inside_a_tl_poj_span() {
+        for mode in [InputMode::Tl, InputMode::Poj] {
+            // trace: `taigi an` → shadow `taigian`, space barrier 5.
+            let pin = |start, end| {
+                span_key("taigian", start, end, mode, &[5], &[5], &[], &[])
+                    .expect("body")
+                    .tone_pin
+            };
+            assert_eq!(pin(0, 7), typed_words(mode, "taigian", 5, TonePin::None));
+            assert_eq!(pin(3, 7), typed_words(mode, "gian", 2, TonePin::None));
+            assert_eq!(pin(0, 5), TonePin::None);
+            assert_eq!(pin(0, 3), TonePin::None);
+            assert_eq!(pin(5, 7), TonePin::None);
+        }
+    }
+
+    #[test]
+    fn whole_buffer_pin_keeps_word_ends_apart_from_digits_and_hyphens() {
+        let typed_tones = |typed: &str, boundaries: Vec<usize>| TonePin::TypedTones {
+            mode: InputMode::Tl,
+            typed: typed.to_owned(),
+            boundaries: boundaries
+                .into_iter()
+                .map(|at| TypedBoundary {
+                    at,
+                    khinsiann: false,
+                })
+                .collect(),
+            one_syllable_stretches: Vec::new(),
+        };
+        let words = |typed, word_end, within| typed_words(InputMode::Tl, typed, word_end, within);
+        for (raw, expected) in [
+            ("tai gi", words("taigi", 3, TonePin::None)),
+            ("tai   gi", words("taigi", 3, TonePin::None)),
+            // A digit or a `-` of the same buffer pins inside the words.
+            (
+                "tai5 gi2",
+                words("tai5gi2", 4, typed_tones("tai5gi2", vec![])),
+            ),
+            (
+                "tai-gi an",
+                words("taigian", 5, typed_tones("taigian", vec![3])),
+            ),
+            // `-` beside the space is the boundary, and no word ends there.
+            ("tai -gi", typed_tones("taigi", vec![3])),
+            ("tai- gi", typed_tones("taigi", vec![3])),
+            // A space at either end of the buffer parts no two words.
+            (" taigi ", TonePin::None),
+        ] {
+            assert_eq!(
+                whole_buffer_tone_pin(raw, InputMode::Tl, None),
+                expected,
+                "{raw:?}"
+            );
+        }
+    }
+
+    // §67 — nothing extends a word the user ended; a `-` still joins, and
+    // TPS's Space closes a syllable, not a word.
+    #[test]
+    fn a_trailing_word_space_leaves_no_prefix_to_extend() {
+        for mode in [InputMode::Tl, InputMode::Poj] {
+            for raw in ["taigi ", "taigi  ", "taigi5 ", " tai gi "] {
+                assert!(ends_in_word_space(raw, mode), "{raw:?}");
+                assert_eq!(build_partial_prefix_key(raw, mode), None, "{raw:?}");
+                assert!(whole_buffer_key(raw, mode).is_some(), "{raw:?}");
+            }
+            for raw in [
+                "taigi", " taigi", "tai gi", "taigi -", "taigi- ", "taigi - ",
+            ] {
+                assert!(!ends_in_word_space(raw, mode), "{raw:?}");
+                assert!(build_partial_prefix_key(raw, mode).is_some(), "{raw:?}");
+            }
+            for raw in ["", " ", "- ", " -"] {
+                assert!(!ends_in_word_space(raw, mode), "{raw:?}");
+                assert_eq!(build_partial_prefix_key(raw, mode), None, "{raw:?}");
+            }
+        }
+        assert!(!ends_in_word_space("ㄒㄧ ", InputMode::Tps));
+        assert!(build_partial_prefix_key("ㄒㄧ ", InputMode::Tps).is_some());
+        assert!(!ends_in_word_space("tai ", InputMode::English));
     }
 
     #[test]

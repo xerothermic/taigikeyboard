@@ -59,8 +59,8 @@ pub use syllable::{
     canonicalize_poj_syllable, canonicalize_syllable, canonicalize_tl_syllable, is_stop_coda,
     is_valid_syllable, nasal_oo_alias_spelling, normalize_to_poj, normalize_to_tl,
     poj_num_syllable_ends_from_tl, reading_opens_khinsiann, strip_tone_mark,
-    tl_num_syllable_ends_from_tl, tl_syllable_khinsiann_flags, typed_syllable_walk,
-    TypedSyllableWalk, NASAL_OO_ALIAS_SPELLING, NORMALIZE_TO_POJ_GLYPH_RULES,
+    tl_num_syllable_ends_from_tl, tl_syllable_khinsiann_flags, tl_syllable_word_space_flags,
+    typed_syllable_walk, TypedSyllableWalk, NASAL_OO_ALIAS_SPELLING, NORMALIZE_TO_POJ_GLYPH_RULES,
     NORMALIZE_TO_POJ_RULES, NORMALIZE_TO_TL_RULES, TL_ENCODING_RULES,
 };
 pub use tl::to_tl;

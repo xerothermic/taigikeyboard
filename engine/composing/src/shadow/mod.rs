@@ -11,8 +11,9 @@ mod lattice;
 
 pub(crate) use keys::{
     abbrev_query, build_continuous_keys, build_partial_prefix_key, custom_toneless_key,
-    greedy_longest_syllabification, oov_reading_barriers, span_key, span_min_syllable_count,
-    tl_literal_toneless_key, whole_buffer_tone_pin, ContinuousKeys, SpanKey,
+    ends_in_word_space, greedy_longest_syllabification, oov_reading_barriers, span_key,
+    span_min_syllable_count, tl_literal_toneless_key, whole_buffer_key, whole_buffer_tone_pin,
+    ContinuousKeys, SpanKey,
 };
 pub(crate) use lattice::{build_shadow_lattice_with_barriers, ShadowLattice};
 
@@ -55,10 +56,10 @@ pub(crate) fn lookup_form(raw: &str) -> String {
 }
 
 /// The separator layers of a canonical shadow: the compound-hyphen strip, the
-/// TPS space strip, and their barriers merged into final-shadow
-/// coordinates. One body for the lattice pipeline and the whole-buffer
-/// key (`fused_shadow_with_barriers`) so a typed `-` pins both the same
-/// way (§52).
+/// space strip (TPS tone-1 Space, TL / POJ word space), and their barriers
+/// merged into final-shadow coordinates. One body for the lattice pipeline
+/// and the whole-buffer key (`fused_shadow_with_barriers`) so a typed
+/// separator pins both the same way (§52, §67).
 struct SeparatorLayers {
     /// hyphenless byte → canonical byte.
     hyphenless_to_canonical: Vec<usize>,
@@ -67,8 +68,10 @@ struct SeparatorLayers {
     shadow_to_hyphenless: Vec<usize>,
     /// Hyphen + space barriers, shadow coordinates, sorted.
     barriers: Vec<usize>,
-    /// The TPS space barriers alone — the §41 Space-closed pin signal (merged
-    /// with strictly interior hyphen barriers in [`fused_shadow_with_barriers`]).
+    /// The stripped-space barriers alone. TPS: the §41 Space-closed pin signal
+    /// (merged with strictly interior hyphen barriers in
+    /// [`fused_shadow_with_barriers`]). TL / POJ: where the user ended a word
+    /// (§67), less the offsets that also hold a typed `-`.
     space_barriers: Vec<usize>,
     /// The hyphen barriers with their run length, `(shadow offset, run)`:
     /// two or more is the khinsiann `--` the §52 pin tells from a plain
@@ -79,15 +82,13 @@ struct SeparatorLayers {
 fn separator_layers(canonical: &str, mode: InputMode) -> SeparatorLayers {
     let (hyphenless, hyphenless_to_canonical, hyphen_barriers) =
         strip_char_shadow_with_barriers(canonical, '-');
-    // TPS-only — the ASCII space is the keyboard's tone-1 / syllable
-    // separator (appended on `space` while composing so the next
-    // dual-form consonant stays an initial), NOT a literal space. Strip
-    // it before lattice construction so a first-tone phrase `ㄍㄠ ㄉㄞ`
-    // produces one cross-space `(0, full)` edge (交代) instead of
-    // dead-ending at the space; the offset map keeps the separator byte
-    // in the full-span commit. No-op for TL/POJ/English (space is a real
-    // word boundary). See `build_separator_shadow`.
-    let (shadow, shadow_to_hyphenless, space_barriers) =
+    // The ASCII space is a zero-width mark in every Taigi mode: TPS's tone-1 /
+    // syllable separator, TL / POJ's word boundary. Stripped before the
+    // lattice is built, so the input after it is read too — `ㄍㄠ ㄉㄞ`
+    // produces one cross-space `(0, full)` edge (交代), `taigi an` the words
+    // 台語 and 安 — while its barrier says what may not cross. No-op for
+    // English. See `build_separator_shadow`.
+    let (shadow, shadow_to_hyphenless, mut space_barriers) =
         build_separator_shadow_with_barriers(&hyphenless, mode);
     // Merge the two barrier layers into final-shadow coordinates. Hyphen
     // barriers are hyphenless offsets; project them through the separator
@@ -117,6 +118,11 @@ fn separator_layers(canonical: &str, mode: InputMode) -> SeparatorLayers {
         }
     }
     barriers.sort_unstable();
+    // §67 — a `-` typed beside the space joins what the space alone would part
+    // (`tai -gi` and `tai- gi` read as `tai-gi`).
+    if crate::syllabifier::typed_hyphen_is_boundary(mode) {
+        space_barriers.retain(|space| !hyphen_runs.iter().any(|(hyphen, _)| hyphen == space));
+    }
     SeparatorLayers {
         hyphenless_to_canonical,
         shadow,
@@ -205,8 +211,8 @@ fn strip_char_shadow_with_barriers(
     (shadow, map, barriers)
 }
 
-/// Mode-aware syllable-separator strip, paired with a shadow→input
-/// byte-offset map (mirrors [`build_hyphen_shadow`]'s shape).
+/// Mode-aware space strip, paired with a shadow→input byte-offset map
+/// (mirrors [`build_hyphen_shadow`]'s shape).
 ///
 /// In TPS the ASCII space (U+0020) is the keyboard's tone-1 / syllable
 /// boundary marker — iOS `ActionHandler+KeyActions` / Android
@@ -223,9 +229,12 @@ fn strip_char_shadow_with_barriers(
 /// `consumed_span` still consumes the separator byte and fully replaces
 /// the preedit.
 ///
-/// TPS-only: for TL/POJ/English a space is a real word boundary / literal
-/// space and MUST stay a hard segment boundary, so this returns the
-/// identity shadow + map (byte-identical to not calling it).
+/// In TL / POJ the space ends a word (§67). It is stripped the same way, so
+/// the words after it are read, and its barrier keeps every syllable and
+/// every word on its own side.
+///
+/// English has no segmentation to help: its space stays a literal one, and
+/// this returns the identity shadow + map.
 ///
 /// Contract mirrors [`build_hyphen_shadow`]: `map` has length
 /// `shadow.len() + 1`; index `k` is the input byte offset right after the
@@ -237,13 +246,13 @@ fn build_separator_shadow(input: &str, mode: InputMode) -> (String, Vec<usize>) 
 }
 
 /// [`build_separator_shadow`] plus the stripped-space barrier offsets
-/// (shadow coordinates). Non-TPS returns the identity shadow and no
+/// (shadow coordinates). English returns the identity shadow and no
 /// barriers.
 fn build_separator_shadow_with_barriers(
     input: &str,
     mode: InputMode,
 ) -> (String, Vec<usize>, Vec<usize>) {
-    if !matches!(mode, InputMode::Tps) {
+    if mode == InputMode::English {
         return (input.to_owned(), (0..=input.len()).collect(), Vec::new());
     }
     let (shadow, map, barriers) = strip_char_shadow_with_barriers(input, ' ');
@@ -288,8 +297,9 @@ fn fused_shadow(raw: &str, mode: InputMode) -> String {
 }
 
 /// [`fused_shadow`] plus the barriers (shadow coordinates) a whole-buffer
-/// key pins on, and the typed `-` runs among them: for TL / POJ the typed `-` boundaries (§52, the custom /
-/// learned / partial-prefix pin); for TPS the stripped-space barriers (§41)
+/// key pins on, and the typed `-` runs among them: for TL / POJ the typed `-`
+/// boundaries (§52, the custom / learned / partial-prefix pin) and word
+/// spaces (§67); for TPS the stripped-space barriers (§41)
 /// plus strictly interior typed hyphen barriers (so `ㄍ-ㄧ-ㄅ` blocks
 /// phonetic partial-prefix leaks while trailing `ㄒㄧ-` and leading `-ㄉㄎ`
 /// leave §41 unpinned).
@@ -297,26 +307,25 @@ fn fused_shadow_with_barriers(raw: &str, mode: InputMode) -> FusedShadow {
     let lower = lookup_form(raw);
     let (canonical, _) = canonicalize_poj_shadow(&lower, mode);
     let layers = separator_layers(&canonical, mode);
-    let (barriers, space_barriers, hyphen_runs) = match mode {
+    let (barriers, hyphen_runs) = match mode {
         InputMode::Tps => {
-            let space_barriers = layers.space_barriers;
-            let mut barriers = space_barriers.clone();
+            let mut barriers = layers.space_barriers.clone();
             for &b in &layers.barriers {
                 if b > 0 && b < layers.shadow.len() && !barriers.contains(&b) {
                     barriers.push(b);
                 }
             }
             barriers.sort_unstable();
-            (barriers, space_barriers, Vec::new())
+            (barriers, Vec::new())
         }
         InputMode::Tl | InputMode::Poj | InputMode::English => {
-            (layers.barriers, Vec::new(), layers.hyphen_runs)
+            (layers.barriers, layers.hyphen_runs)
         }
     };
     FusedShadow {
         shadow: layers.shadow,
         barriers,
-        space_barriers,
+        space_barriers: layers.space_barriers,
         hyphen_runs,
     }
 }
@@ -717,19 +726,51 @@ mod tests {
     }
 
     #[test]
-    fn build_separator_shadow_non_tps_is_identity() {
-        // TL/POJ/English: a space is a real word boundary / literal
-        // space and MUST stay a hard segment boundary — identity shadow
-        // + identity map, byte-identical to the pre-fix pipeline.
-        for mode in [InputMode::Tl, InputMode::Poj, InputMode::English] {
-            let (shadow, map) = build_separator_shadow("tai uan", mode);
-            assert_eq!(shadow, "tai uan", "{mode:?} must not strip space");
-            assert_eq!(
-                map,
-                (0..=7).collect::<Vec<usize>>(),
-                "{mode:?} identity map"
-            );
+    fn build_separator_shadow_english_is_identity() {
+        // English: a space is a literal one — identity shadow + identity map.
+        let (shadow, map) = build_separator_shadow("tai uan", InputMode::English);
+        assert_eq!(shadow, "tai uan");
+        assert_eq!(map, (0..=7).collect::<Vec<usize>>());
+    }
+
+    #[test]
+    fn build_separator_shadow_tl_poj_strips_the_word_space() {
+        // §67: stripped like the TPS one, a run leaving one barrier. The map
+        // is the strip's own: the last word's end stops before a trailing run
+        // (`lattice::tests::a_word_space_goes_with_the_word_it_ends`).
+        for mode in [InputMode::Tl, InputMode::Poj] {
+            let (shadow, map, barriers) = build_separator_shadow_with_barriers("tai uan  ", mode);
+            assert_eq!(shadow, "taiuan", "{mode:?}");
+            assert_eq!(map, vec![0, 1, 2, 3, 5, 6, 7], "{mode:?}");
+            assert_eq!(barriers, vec![3, 6], "{mode:?}");
         }
+    }
+
+    #[test]
+    fn a_typed_hyphen_beside_a_word_space_is_the_boundary() {
+        // §67: `-` joins what the space alone would part, on either side of it;
+        // the run keeps its length, so `khi --ah` is still a khinsiann.
+        for (raw, at, run) in [
+            ("tai -gi", 3, 1),
+            ("tai- gi", 3, 1),
+            ("tai - gi", 3, 1),
+            ("khi --ah", 3, 2),
+        ] {
+            for mode in [InputMode::Tl, InputMode::Poj] {
+                let layers = separator_layers(raw, mode);
+                assert_eq!(layers.barriers, vec![at], "{raw} {mode:?}");
+                assert!(layers.space_barriers.is_empty(), "{raw} {mode:?}");
+                assert_eq!(layers.hyphen_runs, vec![(at, run)], "{raw} {mode:?}");
+            }
+        }
+        // Only the space beside it: the other one still ends a word.
+        let layers = separator_layers("tai -gi an", InputMode::Tl);
+        assert_eq!(layers.barriers, vec![3, 5]);
+        assert_eq!(layers.space_barriers, vec![5]);
+        // TPS keeps both facts of the offset (§41).
+        let layers = separator_layers("ㄍㄠ -ㄉㄞ", InputMode::Tps);
+        assert_eq!(layers.space_barriers, vec![6]);
+        assert_eq!(layers.hyphen_runs, vec![(6, 1)]);
     }
 
     #[test]

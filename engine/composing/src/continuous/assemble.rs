@@ -12,7 +12,7 @@ use super::walk::{
     sentence_roman_with_khinsiann_spaces, synth_consumed_span, synth_cut, walker_slot0, SynthCut,
 };
 
-use crate::shadow::{build_continuous_keys, build_partial_prefix_key, ContinuousKeys};
+use crate::shadow::{build_continuous_keys, ends_in_word_space, whole_buffer_key, ContinuousKeys};
 use lexicon::dictionary_reader::NO_ROWID;
 use lexicon::{
     fetch_candidates_for_keys_with_barriers, fetch_partial_prefix_candidates,
@@ -321,7 +321,7 @@ pub(crate) fn assemble_candidates(
                 // span-local path — the same whole-buffer key the
                 // partial-prefix paths answer.
                 whole_buffer_key: (!custom.is_empty())
-                    .then(|| build_partial_prefix_key(raw, mode).map(|(_, key)| key))
+                    .then(|| whole_buffer_key(raw, mode))
                     .flatten(),
                 khinsiann_in_hanji,
                 han_lo_in_word_joiner,
@@ -378,8 +378,12 @@ pub(crate) fn assemble_candidates(
         // ahead of the retained prefix reading.
         let mut absorbed_prefix_rows: Vec<RawCandidate> = Vec::new();
 
-        // ---- Step 2: empty-keys partial-prefix vs span-local fetch.
-        let mut candidates: Vec<RawCandidate> = if keys.is_empty() {
+        // ---- Step 2: empty-keys partial-prefix vs span-local fetch. Nothing
+        // extends a word the user ended with a space (§67), so that buffer
+        // takes the exact arm with or without a key: a custom `iPhone` answers
+        // `iphone ` there.
+        let mut candidates: Vec<RawCandidate> = if keys.is_empty() && !ends_in_word_space(raw, mode)
+        {
             // v3.5.8 Phase 9 Item 10 — partial-prefix fallthrough.
             // The syllabifier produced no valid ending (e.g. `raw =
             // "gu"`, `"t"`, `"ㄉ"`), so the lookup-exact path is dead.
@@ -509,7 +513,7 @@ pub(crate) fn assemble_candidates(
             // shadow path). The unified `valid_span_endings_lowered`
             // dispatcher routes TPS through its own inventory-gated
             // scanner inside the same `build_shadow_lattice_with_barriers` /
-            // `build_lattice_with_barriers` call, so the walker sees a real DAG and
+            // `build_lattice` call, so the walker sees a real DAG and
             // can emit a slot-0 whole-sentence best path for TPS too.
             //
             // A2 D1 fold: the walker receives the pre-built

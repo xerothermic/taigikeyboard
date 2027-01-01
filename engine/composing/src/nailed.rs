@@ -110,7 +110,8 @@ pub(crate) fn has_word_space_boundary_with_han_lo(
 ///   engine's `commit_text::should_append_space`);
 /// - else, find the **longest run** `[j, j+n)` (`n >= 2`) starting at
 ///   the current position such that every member is an eligible single-syllable
-///   romanization segment AND `is_compound(Σ canonical_text, Σ association_tl, n)`
+///   romanization segment, no typed word space parts two of them (§67), AND
+///   `is_compound(Σ canonical_text, Σ association_tl, n)`
 ///   is true (#772: the same Hanji and reading, from a source the user has on).
 ///   If found, emit `joiner` (`-`, or the Syllable Separator's `""` / `" "`)
 ///   between run members;
@@ -344,10 +345,27 @@ fn push_boundary(
     }
 }
 
-/// The ASCII `-` run a raw segment opens with (`--lai` → `--`).
+/// The ASCII `-` run a raw segment opens with (`--lai` → `--`), past a word
+/// space typed in front of it (§67: the `-` is the separator of the two). A
+/// TPS Space closes a syllable, and a run after it is not the segment's first.
 pub(crate) fn typed_separator_run(raw_text: &str) -> &str {
-    let n = raw_text.bytes().take_while(|&b| b == b'-').count();
-    &raw_text[..n]
+    let opening = if phonetics::api::contains_tps(raw_text) {
+        raw_text
+    } else {
+        raw_text.trim_start_matches(' ')
+    };
+    let n = opening.bytes().take_while(|&b| b == b'-').count();
+    &opening[..n]
+}
+
+/// Whether a space typed between the raw slices `left` and `right` parts two
+/// words (§67). Not one beside a typed `-`, nor under TPS, where it closes a
+/// syllable.
+fn typed_word_space_between(left: &str, right: &str) -> bool {
+    (left.ends_with(' ') || right.starts_with(' '))
+        && !left.trim_end_matches(' ').ends_with('-')
+        && typed_separator_run(right).is_empty()
+        && !phonetics::api::contains_tps(left)
 }
 
 /// Neutral-tone continuation context entering a segment whose raw slice is
@@ -405,7 +423,8 @@ fn is_compound_member(seg: &NailedSegment, text: SegmentText) -> bool {
 }
 
 /// Largest `n` in `2..=MAX_COMPOUND_RUN` such that `segs[..n]` are all
-/// eligible single-syllable romanization segments ([`is_compound_member`]) AND
+/// eligible single-syllable romanization segments ([`is_compound_member`]) the
+/// user typed no word space between ([`typed_word_space_between`]) AND
 /// `is_compound(Σ canonical_text, Σ association_tl, n)` is true — the
 /// run's Hanji and its picked reading (a segment without a reading leaves
 /// the run's reading short, so it matches no record). Returns `1` when no
@@ -422,8 +441,12 @@ fn longest_compound_run<F: Fn(&str, &str, u8) -> bool>(
 ) -> usize {
     let max_n = segs
         .iter()
+        .enumerate()
         .take(MAX_COMPOUND_RUN)
-        .take_while(|s| is_compound_member(s, text))
+        .take_while(|&(i, s)| {
+            is_compound_member(s, text)
+                && (i == 0 || !typed_word_space_between(&segs[i - 1].raw_text, &s.raw_text))
+        })
         .count();
     if max_n < 2 {
         return 1;
@@ -666,7 +689,7 @@ mod tests {
 
     use super::{
         combined_display, combined_display_with_tail, nailed_ends_in_khinsiann, nailed_prefix,
-        nailed_prefix_with_oracle, AppConfig, NailedSegment, SegmentText,
+        nailed_prefix_with_oracle, typed_separator_run, AppConfig, NailedSegment, SegmentText,
     };
 
     fn seg(display: &str) -> NailedSegment {
@@ -1176,6 +1199,69 @@ mod tests {
             nailed_prefix_with_oracle(&n, SegmentText::Display, false, None, compound),
             "tńg-lâi"
         );
+    }
+
+    // §67 — a space typed between two picks keeps them two words, however the
+    // dictionary writes them together; one beside a typed `-` parts nothing.
+    #[test]
+    fn typed_word_space_parts_a_compound_run() {
+        let compound = |h: &str, _: &str, _: u8| matches!(h, "台語" | "台語文" | "去矣");
+        let join = |segments: &[NailedSegment], text| {
+            nailed_prefix_with_oracle(segments, text, false, None, compound)
+        };
+        let taigi = |tai: &str, gi: &str| {
+            let segments = [seg_raw("tâi", "台", tai), seg_raw("gí", "語", gi)];
+            join(&segments, SegmentText::Display)
+        };
+        assert_eq!(taigi("tai", "gi"), "tâi-gí");
+        for (tai, gi) in [("tai ", "gi"), ("tai  ", "gi"), ("tai", " gi")] {
+            assert_eq!(taigi(tai, gi), "tâi gí", "{tai:?} {gi:?}");
+        }
+        for (tai, gi) in [("tai ", "-gi"), ("tai", "- gi"), ("tai ", "- gi")] {
+            assert_eq!(taigi(tai, gi), "tâi-gí", "{tai:?} {gi:?}");
+        }
+        let ah = [seg_raw("khì", "去", "khi "), seg_raw("ah", "矣", "--ah")];
+        assert_eq!(join(&ah, SegmentText::Display), "khì--ah");
+
+        // The run stops at the space: 台語 still joins in front of 文.
+        let bun = [
+            seg_raw("tâi", "台", "tai"),
+            seg_raw("gí", "語", "gi "),
+            seg_raw("bûn", "文", "bun"),
+        ];
+        assert_eq!(join(&bun, SegmentText::Display), "tâi-gí bûn");
+
+        // §50 learns the same separators.
+        let learned =
+            [("tai ", "tâi", "台"), ("gi", "gí", "語")].map(|(raw, tl, hanji)| NailedSegment {
+                association_tl: tl.to_owned(),
+                ..seg_raw(tl, hanji, raw)
+            });
+        assert_eq!(join(&learned, SegmentText::AssociationTl), "tâi gí");
+    }
+
+    // The TPS Space closes a syllable of one word (§41): it parts no compound,
+    // and the run behind it is not read as the segment's own.
+    #[test]
+    fn tps_space_parts_no_compound_run() {
+        let kau_tai = |tai: &str| {
+            let segments = [seg_raw("kau", "交", "ㄍㄠ"), seg_raw("tāi", "代", tai)];
+            nailed_prefix_with_oracle(&segments, SegmentText::Display, false, None, |h, _, _| {
+                h == "交代"
+            })
+        };
+        assert_eq!(kau_tai(" ㄉㄞ˫"), "kau-tāi");
+        assert_eq!(typed_separator_run(" --ㄉㄞ˫"), "");
+        assert_eq!(typed_separator_run("--ㄉㄞ˫"), "--");
+        assert_eq!(typed_separator_run(" --tai"), "--");
+    }
+
+    // A space typed in front of the tail is the boundary: no second one.
+    #[test]
+    fn a_tail_opening_with_a_space_keeps_the_one_typed() {
+        let c = cfg("tl", false, false);
+        assert_eq!(combined_display(&[seg("tâi-gí")], " an", &c), "tâi-gí an");
+        assert_eq!(combined_display(&[seg("台語")], " an", &c), "台語 an");
     }
 
     #[test]

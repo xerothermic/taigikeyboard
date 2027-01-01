@@ -99,6 +99,7 @@ An external clear of the composing region (field / app switch) is a hard abort: 
 | Backspace, pending tail non-empty | The char before the caret drops; the composition re-renders. Nothing is deleted from the document |
 | Backspace, pending empty, ≥ 1 nailed (**unnail**) | The last segment pops; its `raw_text` becomes the pending tail (never a display-char count, which can desync under swap / TPS). NextWord last-selected rolls back to the prior segment, or clears |
 | Partial prefix below the first syllable ending (`gu`) | Pre-edit shows `gu`; the strip shows partial-prefix candidates ([continuous-candidate-display.md](continuous-candidate-display.md) §15.3.D, ordered per §15.5); Enter commits `gu` |
+| Space in a TL / POJ tail | Ends a word (behavioral-invariants §67): a pick consumes it with the word it ended, Enter writes it as typed |
 | Enter after nails | Commits `Σ nailed.display_text` + derived tail in one write |
 | Reset / abort | `[ClearPreeditWithoutCommit, ClearCandidates, NextWordClearForNewComposing]`, all nailed dropped, nothing reaches the document (`transition::reset`) |
 | Hanji in the composing buffer | Pre-edit shows it; the engine returns no candidates (§15.3.E); Enter commits it as the tail |

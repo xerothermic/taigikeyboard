@@ -45,6 +45,28 @@ pub(crate) fn buffer_input_mode(raw: &str, config: &AppConfig) -> phonetics::Inp
     }
 }
 
+/// Whether an ASCII space in `raw` ends a word (§67): TL / POJ. Under the TPS
+/// layout it closes a syllable, in a slice without a glyph too; in English it
+/// is a character like any other.
+pub(crate) fn space_ends_a_word(raw: &str, config: &AppConfig) -> bool {
+    use phonetics::InputMode;
+    !config.is_tps_layout()
+        && matches!(
+            buffer_input_mode(raw, config),
+            InputMode::Tl | InputMode::Poj
+        )
+}
+
+/// `raw` without the word spaces typed at either end of it, which are part of
+/// no word (§67).
+pub(crate) fn trim_word_spaces<'a>(raw: &'a str, config: &AppConfig) -> &'a str {
+    if space_ends_a_word(raw, config) {
+        raw.trim_matches(' ')
+    } else {
+        raw
+    }
+}
+
 /// §41 — drop the TPS separator markers from `raw`.
 ///
 /// The keyboard's ASCII space in a TPS buffer is the tone-1 /
@@ -372,6 +394,48 @@ mod tests {
         let preedit = response.preedit.unwrap();
         assert_eq!(preedit.display_text, "ábt2");
         assert_eq!(preedit.caret_utf16, 3);
+    }
+
+    // §67 — the space under the TPS layout closes a syllable, in a slice with
+    // no glyph of its own too, and English keeps it as a character.
+    #[test]
+    fn only_a_tl_or_poj_space_ends_a_word() {
+        let mode = |input_mode: &str| AppConfig {
+            input_mode: input_mode.to_owned(),
+            ..config_tl()
+        };
+        for input_mode in ["tl", "poj"] {
+            let config = mode(input_mode);
+            assert!(space_ends_a_word(" taigi an ", &config), "{input_mode}");
+            assert_eq!(trim_word_spaces("  taigi an ", &config), "taigi an");
+            assert_eq!(trim_word_spaces(" ", &config), "");
+        }
+        for (input_mode, raw) in [
+            ("tps", " ㄍㄚ "),
+            ("tps", " "),
+            ("tl", " ㄍㄚ "),
+            ("english", " new york "),
+        ] {
+            let config = mode(input_mode);
+            assert!(!space_ends_a_word(raw, &config), "{input_mode} {raw:?}");
+            assert_eq!(trim_word_spaces(raw, &config), raw);
+        }
+    }
+
+    // §67 — a typed space is one caret step, and the `n`s on either side of it
+    // are no double tap.
+    #[test]
+    fn display_caret_word_space_is_one_step_and_no_fold() {
+        for config in [config_tl(), config_poj_doubletap()] {
+            let (display, map) = caret_map("khin na", &config);
+            assert_eq!(display, "khin na");
+            assert_eq!(map, [0, 1, 2, 3, 4, 5, 6, 7]);
+        }
+        // trace: `tai5 gi2` → `tâi gí`; each digit shares the offset after its
+        // syllable, the space takes its own step.
+        let (display, map) = caret_map("tai5 gi2", &config_tl());
+        assert_eq!(display, "tâi gí");
+        assert_eq!(map, [0, 1, 2, 3, 3, 4, 5, 6, 6]);
     }
 
     #[test]

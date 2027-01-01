@@ -37,7 +37,7 @@ use crate::commit_text::{
 use crate::conversion::{next_raw_span, PreviousTail, WordListStart};
 use crate::derived::{
     buffer_input_mode, derived_display, display_caret_utf16, learning_text,
-    strip_tps_separator_markers,
+    strip_tps_separator_markers, trim_word_spaces,
 };
 use crate::nailed::{combined_display, join_nailed_prefix_and_tail, nailed_prefix};
 use protos::engine::composing_response::Preedit;
@@ -918,7 +918,9 @@ fn commit_raw_continuous(
     // mode-independent, v3.5.8 Phase 9 Bug 1 Option A / decision b). Every
     // nailed segment before it rides along as `preceding` — the only place
     // NextWord learns a nailed segment (behavioral-invariants §40).
-    let terminal_nextword = if !raw.is_empty() {
+    // A space typed at either end of the tail is part of no word (§67).
+    let typed = trim_word_spaces(&raw, config);
+    let terminal_nextword = if !typed.is_empty() {
         // §41 — both fields drop the separator marker. `text` is the tail's
         // learning text (§34: the literal candidate's key, not its permissive
         // rendering); `roman` is the raw tail, which for TPS still
@@ -929,16 +931,14 @@ fn commit_raw_continuous(
         // NextWord learns `roman` as sent, so the tail is put in canonical
         // TL form here: POJ folds to TL, TL keeps its `eng` / `ek` finals,
         // TPS and English pass through.
-        let tail_text = learning_text(&raw, config);
+        let tail_text = learning_text(typed, config);
         let tail_roman = phonetics::api::canonical_tl_form(
-            &strip_tps_separator_markers(&raw),
-            buffer_input_mode(&raw, config),
+            &strip_tps_separator_markers(typed),
+            buffer_input_mode(typed, config),
         );
         next_word_terminal(tail_text, tail_roman, &nailed, config.learning_paused)
     } else {
-        // raw empty → all input is nailed; the last nailed segment is the
-        // final word. `nailed` is non-empty here (combined non-empty with
-        // empty raw implies a nailed segment exists).
+        // No word in the tail → the last nailed segment is the final word.
         next_word_nailed_terminal(&nailed)
     };
     finalize_composition(state, combined, terminal_nextword, config, host_cursor)

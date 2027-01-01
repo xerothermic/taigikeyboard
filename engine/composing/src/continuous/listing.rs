@@ -345,7 +345,8 @@ fn adopt_collapsed_dict_identity(
 /// literal learning key (except the dictionary identity inherited under a
 /// single-script display — `adopt_collapsed_dict_identity`)
 /// — WYSIWYG with the underline (§30 literal-no-fold: tone marks only, no spelling fold). It
-/// mirrors the preedit EXACTLY. Each tone digit closes a segment: a valid
+/// mirrors the preedit EXACTLY, less the spaces typed at either end of the
+/// buffer, which are part of no word (§67). Each tone digit closes a segment: a valid
 /// syllable takes its usual mark, anything else marks its last vowel
 /// cluster (`tai5gi2` → `tâigí`, `taigi2` → `taigí`).
 /// Tones 1 and 4 consume their digits without a visible mark. It
@@ -359,19 +360,29 @@ fn literal_roman_candidate(
     if !matches!(mode, phonetics::InputMode::Tl | phonetics::InputMode::Poj) {
         return None;
     }
-    if raw.bytes().all(|b| b == b'-') {
+    let typed = crate::derived::trim_word_spaces(raw, config);
+    let spaces_part_words = crate::derived::space_ends_a_word(raw, config);
+    if typed
+        .bytes()
+        .all(|b| b == b'-' || (spaces_part_words && b == b' '))
+    {
         return None;
     }
-    let literal = crate::derived::derived_display(raw, config);
+    let literal = crate::derived::derived_display(typed, config);
     if literal.is_empty() {
         return None;
     }
-    let learning_text = crate::derived::learning_text(raw, config);
+    let learning_text = crate::derived::learning_text(typed, config);
     let canonical_tl = phonetics::api::canonical_tl_form(&learning_text, mode);
+    let syllables: usize = literal
+        .split(' ')
+        .filter(|word| !word.is_empty())
+        .map(|word| word.split('-').count())
+        .sum();
     Some(RawCandidate {
         rowid: NO_ROWID,
         consumed_span: (0, raw.len() as u32),
-        syllable_count: literal.split('-').count().min(u8::MAX as usize) as u8,
+        syllable_count: syllables.clamp(1, u8::MAX as usize) as u8,
         display_text: learning_text,
         roman: literal,
         hanji: None,
@@ -701,6 +712,34 @@ pub(crate) mod tests {
         let cfg = config_tl();
         let cand = literal_roman_candidate("tai5-", &cfg, phonetics::InputMode::Tl).unwrap();
         assert_eq!(cand.roman, crate::derived::derived_display("tai5-", &cfg));
+    }
+
+    // §67 — the spaces at either end are part of no word, and the row still
+    // consumes them; one between two words stays as typed, and each word takes
+    // its own tone mark in the learning key too.
+    #[test]
+    fn literal_roman_candidate_reads_the_words_between_the_outer_spaces() {
+        let cfg = config_tl();
+        for (raw, text, syllable_count) in [
+            ("taigi an", "taigi an", 2),
+            ("taigi ", "taigi", 1),
+            ("  taigi  ", "taigi", 1),
+            ("tai5 gi2", "tâi gí", 2),
+            ("tai5-gi2 an", "tâi-gí an", 3),
+        ] {
+            let cand = literal_roman_candidate(raw, &cfg, phonetics::InputMode::Tl).unwrap();
+            assert_eq!(cand.roman, text, "{raw:?}");
+            assert_eq!(cand.display_text, text, "{raw:?}");
+            assert_eq!(cand.canonical_tl, text, "{raw:?}");
+            assert_eq!(cand.syllable_count, syllable_count, "{raw:?}");
+            assert_eq!(cand.consumed_span, (0, raw.len() as u32), "{raw:?}");
+        }
+        for raw in [" ", "  ", "- ", " --", "- -"] {
+            assert!(
+                literal_roman_candidate(raw, &cfg, phonetics::InputMode::Tl).is_none(),
+                "{raw:?}"
+            );
+        }
     }
 
     #[test]

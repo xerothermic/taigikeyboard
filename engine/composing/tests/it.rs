@@ -29,6 +29,7 @@ mod continuous_slot0_dict_roman;
 mod continuous_slot0_user_selection;
 mod continuous_typed_boundary;
 mod continuous_typed_separator;
+mod continuous_word_space;
 mod dictionary_model_cost;
 mod golden_fetch_at_pos;
 mod han_lo_mixed;

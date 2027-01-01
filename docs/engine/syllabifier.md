@@ -71,7 +71,7 @@ About half of the dictionary's rows (~80,000 of ~159,000) have `tl_num != poj_nu
 
 ## 3. Syllabifier consumption (composing crate)
 
-**`valid_span_endings_lowered_with_barriers(lowered, pos, inv, mode, max_syllables, barriers) -> Vec<usize>`** (`syllabifier/mod.rs`) routes `Tps` → `tps::valid_span_endings_lowered`, `Tl` / `Poj` / `English` → `tl::valid_span_endings_lowered`, so the syllabification family always matches the FST key prefix the same `mode` emits. `barriers` are stripped-separator offsets no single-syllable link may cross: TL / POJ treat a typed `-` as the user's syllable boundary (§52, `khi--ah` is never `khiah`) and never cut inside a closed one-syllable stretch (`siam-` is never `sia|m`); TPS also expands ambiguity families and marks the glyph before a barrier Final-only (§35); English ignores them.
+**`valid_span_endings_lowered_with_barriers(lowered, pos, inv, mode, max_syllables, barriers) -> Vec<usize>`** (`syllabifier/mod.rs`) routes `Tps` → `tps::valid_span_endings_lowered`, `Tl` / `Poj` / `English` → `tl::valid_span_endings_lowered`, so the syllabification family always matches the FST key prefix the same `mode` emits. `barriers` are stripped-separator offsets no single-syllable link may cross: TL / POJ treat a typed `-` or space as the user's syllable boundary (§52, `khi--ah` is never `khiah`; §67, `khi ah` neither) and never cut inside a stretch a `-` closed as one syllable (`siam-` is never `sia|m`); TPS also expands ambiguity families and marks the glyph before a barrier Final-only (§35); English ignores them.
 
 The scanners are FIFO BFS from `pos`: for each char-boundary `end` within `MAX_SYLLABLE_BYTES` (TL 10 = max initial `tsh` + max final `uainnh` + tone digit; TPS 24), accept when the span is in the inventory AND it is not a false toneless boundary AND it is the first arrival. Returns ascending, deduped byte offsets.
 
@@ -80,7 +80,7 @@ The scanners are FIFO BFS from `pos`: for each char-boundary `end` within `MAX_S
 
 **`span_min_syllable_count(span, inv, mode) -> Option<usize>`** (`shadow/keys.rs`) — unweighted shortest path (fewest hops) from 0 to end, each hop one valid single syllable, so a span still syllabifiable via a non-greedy split (`ta`+`nia` when `tan`+`ia` dead-ends) is counted. `None` only when the end is not single-syllable-reachable; the caller fail-closes by dropping that lattice edge. It is the **metadata** syllable sum for the synthesized OOV slot-0 candidate, not a ranking penalty.
 
-**Lattice** — `lattice/builder.rs::build_lattice_with_barriers` pushes every `(start, end)` edge the scanner returns (single-syllable and multi-syllable phrase ends). The display-layer longest-match suppression lives separately (`INVARIANT_CONTINUOUS_LONGEST_MATCH_PREFIX`, behavioral-invariants §18).
+**Lattice** — `lattice/builder.rs::build_lattice` pushes every `(start, end)` edge the scanner returns (single-syllable and multi-syllable phrase ends). The display-layer longest-match suppression lives separately (`INVARIANT_CONTINUOUS_LONGEST_MATCH_PREFIX`, behavioral-invariants §18).
 
 ---
 

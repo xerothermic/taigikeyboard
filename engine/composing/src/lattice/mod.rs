@@ -45,7 +45,7 @@ mod builder;
 mod cost;
 mod walker;
 
-pub(crate) use builder::build_lattice_with_barriers;
+pub(crate) use builder::build_lattice;
 pub(crate) use cost::{whole_input_cost_cap, BigramEvidence, USER_ENTRY_EFFECTIVE_COUNT};
 pub(crate) use walker::{walk_best, BestPath, EdgeChoice, WalkerBigram};
 

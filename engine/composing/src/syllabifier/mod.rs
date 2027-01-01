@@ -40,15 +40,12 @@ pub mod tps;
 use lexicon::SyllableInventory;
 use phonetics::InputMode;
 
-/// The family-correct scanner for `mode`, with the stripped-separator
-/// barriers: no single-syllable link crosses one in either family. TPS (§35) also
-/// expands ambiguity families and marks the glyph before a barrier
-/// Final-only; TL / POJ (§52) refuse the crossing — a typed `-` is
-/// the user's syllable boundary (`khi--ah` is never read `khiah`) — and
-/// any cut inside a closed stretch that is one syllable
-/// ([`one_syllable_segments`]: `siam-` is never `sia|m`);
-/// English ignores them. An empty slice leaves every scanner
-/// byte-identical to its barrier-free form.
+/// [`valid_span_endings_lowered_in_segments`] for a caller that has only the
+/// barriers: every one of them is read as a typed `-`, which makes a stretch
+/// that is one syllable uncuttable ([`one_syllable_segments`]). The fewest-hop
+/// and the longest-syllable readings (`shadow::span_min_syllable_count`,
+/// `shadow::greedy_longest_syllabification`) never cut such a stretch, so for
+/// them a typed space may stand among the barriers.
 pub(crate) fn valid_span_endings_lowered_with_barriers(
     lowered: &str,
     pos: usize,
@@ -56,6 +53,36 @@ pub(crate) fn valid_span_endings_lowered_with_barriers(
     mode: InputMode,
     max_syllables: usize,
     barriers: &[usize],
+) -> Vec<usize> {
+    let one_syllable = one_syllable_segments(lowered, inv, mode, barriers, &[]);
+    valid_span_endings_lowered_in_segments(
+        lowered,
+        pos,
+        inv,
+        mode,
+        max_syllables,
+        barriers,
+        &one_syllable,
+    )
+}
+
+/// The family-correct scanner for `mode`, with the stripped-separator
+/// barriers: no single-syllable link crosses one in either family. TPS (§35) also
+/// expands ambiguity families and marks the glyph before a barrier
+/// Final-only; TL / POJ (§52, §67) refuse the crossing — a typed `-` or space
+/// is the user's syllable boundary (`khi--ah` is never read `khiah`) — and
+/// any cut inside one of `one_syllable`, the closed stretches that are one
+/// syllable ([`one_syllable_segments`]: `siam-` is never `sia|m`);
+/// English ignores them. Empty slices leave every scanner
+/// byte-identical to its barrier-free form.
+pub(crate) fn valid_span_endings_lowered_in_segments(
+    lowered: &str,
+    pos: usize,
+    inv: &SyllableInventory,
+    mode: InputMode,
+    max_syllables: usize,
+    barriers: &[usize],
+    one_syllable: &[(usize, usize)],
 ) -> Vec<usize> {
     match mode {
         InputMode::Tps => {
@@ -67,7 +94,15 @@ pub(crate) fn valid_span_endings_lowered_with_barriers(
             } else {
                 &[]
             };
-            tl::valid_span_endings_lowered(lowered, pos, inv, mode, max_syllables, barriers)
+            tl::valid_span_endings_lowered(
+                lowered,
+                pos,
+                inv,
+                mode,
+                max_syllables,
+                barriers,
+                one_syllable,
+            )
         }
     }
 }
@@ -85,12 +120,15 @@ pub(super) fn crosses_barrier(barriers: &[usize], cur: usize, end: usize) -> boo
 /// syllable. The user's `-` says where that syllable ends, so nothing
 /// inside it is a cut (`siam-` is never `sia|m`, `ai-` never `a|i`). A
 /// stretch that is no single syllable (`taigi-`) and the open tail after
-/// the last barrier constrain nothing. Empty outside TL / POJ.
+/// the last barrier constrain nothing, nor does a stretch that ends at one of
+/// `word_ends` (§67): a typed space ends a word, which may hold several
+/// syllables (`ai an` keeps 阿姨 `a-î`). Empty outside TL / POJ.
 pub(crate) fn one_syllable_segments(
     lowered: &str,
     inv: &SyllableInventory,
     mode: InputMode,
     barriers: &[usize],
+    word_ends: &[usize],
 ) -> Vec<(usize, usize)> {
     if !typed_hyphen_is_boundary(mode) {
         return Vec::new();
@@ -99,7 +137,9 @@ pub(crate) fn one_syllable_segments(
         .chain(barriers.iter().copied())
         .zip(barriers.iter().copied())
         .filter(|&(start, end)| {
-            start < end && tl::is_single_syllable(lowered, inv, mode, start, end, barriers)
+            start < end
+                && !word_ends.contains(&end)
+                && tl::is_single_syllable(lowered, inv, mode, start, end, barriers)
         })
         .collect()
 }
@@ -109,10 +149,10 @@ pub(crate) fn is_inside_any(segments: &[(usize, usize)], at: usize) -> bool {
     segments.iter().any(|&(start, end)| start < at && at < end)
 }
 
-/// §52 policy, authored once: TL / POJ read a typed `-` as a syllable
-/// boundary (scanner, OOV readings, lookup pin); TPS has its own §35
-/// barrier contract in its scanner and keeps its OOV readings blind;
-/// English never pins a boundary, so a one-layer split would surface
+/// §52 / §67 policy, authored once: TL / POJ read a typed `-` and a typed
+/// space as a syllable boundary (scanner, OOV readings, lookup pin); TPS has
+/// its own §35 barrier contract in its scanner and keeps its OOV readings
+/// blind; English never pins a boundary, so a one-layer split would surface
 /// nothing.
 pub(crate) fn typed_hyphen_is_boundary(mode: InputMode) -> bool {
     matches!(mode, InputMode::Tl | InputMode::Poj)

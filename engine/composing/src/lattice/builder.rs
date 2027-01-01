@@ -19,7 +19,7 @@ use super::Lattice;
 // (`InputMode::Tps`) walks `syllabifier::tps::valid_span_endings_lowered`
 // (terminator scan + `SyllableInventory::contains_in(Tps, ..)` gate)
 // while TL/POJ/English keep the FST BFS path. One dispatcher, one mode.
-use crate::syllabifier::valid_span_endings_lowered_with_barriers;
+use crate::syllabifier::valid_span_endings_lowered_in_segments;
 
 /// Build the segmentation lattice for `shadow` (the hyphen-stripped,
 /// mode-canonicalized buffer).
@@ -50,14 +50,17 @@ use crate::syllabifier::valid_span_endings_lowered_with_barriers;
 /// Build the segmentation lattice. `barriers` = stripped-separator /
 /// typed-hyphen offsets forwarded to the family scanner (TPS §35:
 /// mandatory syllable cut + Final-only last glyph at a barrier; TL / POJ
-/// §52: no crossing, no cut inside a one-syllable stretch); callers
-/// without separator context pass `&[]`.
-pub(crate) fn build_lattice_with_barriers(
+/// §52, §67: no syllable crosses one), `one_syllable` the closed stretches
+/// that take no cut inside ([`crate::syllabifier::one_syllable_segments`]).
+/// A chain may run over a barrier: the span's pin (`shadow::span_key`) says
+/// which words it still admits.
+pub(crate) fn build_lattice(
     shadow: &str,
     inv: &SyllableInventory,
     mode: InputMode,
     max_syllables: usize,
     barriers: &[usize],
+    one_syllable: &[(usize, usize)],
 ) -> Lattice {
     // Lowercase the whole shadow ONCE here, then drive the BFS with
     // `valid_span_endings_lowered`. The public `valid_span_endings`
@@ -73,13 +76,14 @@ pub(crate) fn build_lattice_with_barriers(
     queue.push_back(0);
 
     while let Some(start) = queue.pop_front() {
-        for end in valid_span_endings_lowered_with_barriers(
+        for end in valid_span_endings_lowered_in_segments(
             &lowered,
             start,
             inv,
             mode,
             max_syllables,
             barriers,
+            one_syllable,
         ) {
             edges.push((start, end));
             if visited.insert(end) {
@@ -98,6 +102,19 @@ pub(crate) fn build_lattice_with_barriers(
     edges.dedup();
 
     Lattice { edges }
+}
+
+/// [`build_lattice`] over typed hyphens alone.
+#[cfg(test)]
+fn build_lattice_with_barriers(
+    shadow: &str,
+    inv: &SyllableInventory,
+    mode: InputMode,
+    max_syllables: usize,
+    barriers: &[usize],
+) -> Lattice {
+    let one_syllable = crate::syllabifier::one_syllable_segments(shadow, inv, mode, barriers, &[]);
+    build_lattice(shadow, inv, mode, max_syllables, barriers, &one_syllable)
 }
 
 #[cfg(test)]
@@ -203,7 +220,7 @@ mod tests {
 
     #[test]
     fn edges_accessor_returns_left_anchored_first() {
-        // `build_lattice_with_barriers` sorts edges so left-anchored (`start == 0`)
+        // `build_lattice` sorts edges so left-anchored (`start == 0`)
         // come first in ascending-`end` order — the ordering-neutral
         // flatten contract.
         let lattice = Lattice {

@@ -69,6 +69,7 @@ pub fn valid_span_endings(
         mode,
         max_syllables,
         &[],
+        &[],
     )
 }
 
@@ -81,7 +82,9 @@ pub fn valid_span_endings(
 /// identical to [`valid_span_endings`] on already-lowercase ASCII
 /// input; the same early guard is repeated here because this is a
 /// `pub(crate)` entry point (BFS callers pass `pos == lowered.len()`
-/// at chain ends and rely on the guard to terminate).
+/// at chain ends and rely on the guard to terminate). `one_syllable` is
+/// [`super::one_syllable_segments`] of the same `lowered` and `barriers`, built
+/// once for every start of a scan.
 pub(crate) fn valid_span_endings_lowered(
     lowered: &str,
     pos: usize,
@@ -89,6 +92,7 @@ pub(crate) fn valid_span_endings_lowered(
     mode: InputMode,
     max_syllables: usize,
     barriers: &[usize],
+    one_syllable: &[(usize, usize)],
 ) -> Vec<usize> {
     if max_syllables == 0 || pos >= lowered.len() || !lowered.is_char_boundary(pos) {
         return Vec::new();
@@ -97,8 +101,7 @@ pub(crate) fn valid_span_endings_lowered(
     // §52 — no cut inside a typed-`-` segment that is one syllable: a link
     // may neither start nor end strictly inside one (`siam-` is never
     // `sia|m`).
-    let one_syllable = super::one_syllable_segments(lowered, inv, mode, barriers);
-    if super::is_inside_any(&one_syllable, pos) {
+    if super::is_inside_any(one_syllable, pos) {
         return Vec::new();
     }
 
@@ -115,11 +118,10 @@ pub(crate) fn valid_span_endings_lowered(
             if !lowered.is_char_boundary(end) {
                 continue;
             }
-            // §52 — a typed compound / neutral-tone hyphen is an explicit syllable
+            // §52 / §67 — a typed hyphen or space is an explicit syllable
             // boundary: no single syllable crosses it (`khi|ah` is never
             // `khiah`). Chains still meet AT a barrier, as in TPS.
-            if super::crosses_barrier(barriers, cur, end)
-                || super::is_inside_any(&one_syllable, end)
+            if super::crosses_barrier(barriers, cur, end) || super::is_inside_any(one_syllable, end)
             {
                 continue;
             }
@@ -134,7 +136,8 @@ pub(crate) fn valid_span_endings_lowered(
 
 /// `lowered[start..end]` is one syllable of the `mode` family, and not the
 /// toneless half of a syllable whose tone digit follows. A digit after a
-/// typed `-` (`tai-2`) is no tone of the syllable the `-` closed (§52).
+/// typed `-` or space (`tai-2`, `tai 2`) is no tone of the syllable closed
+/// there (§52, §67).
 pub(super) fn is_single_syllable(
     lowered: &str,
     inv: &SyllableInventory,

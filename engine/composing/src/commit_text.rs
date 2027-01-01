@@ -268,12 +268,13 @@ fn lead(roman: &str, hanji: Option<&str>, scripts: &OutputScripts) -> ResolvedCo
 }
 
 /// Whether written text takes a trailing space at all: a trailing hyphen
-/// (a syllable about to be continued) suppresses it. The engine's one copy;
-/// every platform reads it through `CommitResolution.earns_auto_space` (the
-/// phones keep `shouldAppendAutoSpace` only for the English-word pick, which
-/// never reaches the engine).
+/// (a syllable about to be continued) suppresses it, and so does a space the
+/// user typed there (§67). The engine's one copy; every platform reads it
+/// through `CommitResolution.earns_auto_space` (the phones keep
+/// `shouldAppendAutoSpace` only for the English-word pick, which never
+/// reaches the engine).
 pub(crate) fn should_append_space(text: &str) -> bool {
-    !text.is_empty() && !text.ends_with('-')
+    !text.is_empty() && !text.ends_with(['-', ' '])
 }
 
 /// The resolution of a commit that finalized the whole composition as the
@@ -540,6 +541,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(in_word.text, "啥-mih");
+    }
+
+    // §67: `taigi ` written as typed has its space already.
+    #[test]
+    fn a_typed_trailing_space_earns_no_second_one() {
+        let finalized = |text: &str| {
+            commit_resolution(
+                CommitOutcome::Finalized,
+                Some(ResolvedCommit::romanization(text)),
+            )
+        };
+        assert!(finalized("taigi an").earns_auto_space);
+        for text in ["taigi ", "taigi  ", "tai- "] {
+            assert!(!finalized(text).earns_auto_space, "{text:?}");
+        }
     }
 
     #[test]

@@ -46,31 +46,36 @@ pub fn poj_num_syllable_ends_from_tl(record_tl: &str) -> (String, Vec<u32>) {
 /// syllable is preceded by nothing unless the reading itself opens with
 /// `--` (`--ah`).
 pub fn tl_syllable_khinsiann_flags(record_tl: &str) -> Vec<bool> {
+    syllable_separator_flags(record_tl, |separator| {
+        separator.len() - separator.trim_end_matches('-').len() >= 2
+    })
+}
+
+/// For each syllable of a record reading, in the order of
+/// [`tl_syllable_khinsiann_flags`], whether a word space stands in front of it
+/// (`tâi-gí an` → `[false, false, true]`): where the reading itself writes two
+/// words apart.
+pub fn tl_syllable_word_space_flags(record_tl: &str) -> Vec<bool> {
+    syllable_separator_flags(record_tl, |separator| separator.contains([' ', '\t']))
+}
+
+/// One flag per [`crate::tps::tl_syllable_tokens`] token, by the same
+/// separator set, so the flags index the tokens one to one: `flag` of the
+/// separator run in front of it (empty in front of an unmarked first syllable).
+fn syllable_separator_flags(record_tl: &str, flag: impl Fn(&str) -> bool) -> Vec<bool> {
     let mut flags = Vec::new();
-    let mut in_token = false;
-    let mut hyphen_run = 0usize;
-    // One token per [`crate::tps::tl_syllable_tokens`] token, by the same
-    // separator set, so the flags index the tokens one to one.
-    for ch in record_tl.chars() {
-        match ch {
-            '-' => {
-                hyphen_run += 1;
-                in_token = false;
-            }
-            c if crate::tps::TL_SYLLABLE_SEPARATORS.contains(&c) => {
-                hyphen_run = 0;
-                in_token = false;
-            }
-            _ => {
-                if !in_token {
-                    flags.push(hyphen_run >= 2);
-                    in_token = true;
-                }
-                hyphen_run = 0;
-            }
+    let mut rest = record_tl;
+    loop {
+        let syllable = rest.trim_start_matches(crate::tps::TL_SYLLABLE_SEPARATORS);
+        if syllable.is_empty() {
+            return flags;
         }
+        flags.push(flag(&rest[..rest.len() - syllable.len()]));
+        let end = syllable
+            .find(crate::tps::TL_SYLLABLE_SEPARATORS)
+            .unwrap_or(syllable.len());
+        rest = &syllable[end..];
     }
-    flags
 }
 
 /// Whether `record_tl` begins with `--` before its first syllable (`--tńg-khì`,
@@ -1016,7 +1021,7 @@ mod tests {
 
 #[cfg(test)]
 mod khinsiann_flag_tests {
-    use super::tl_syllable_khinsiann_flags;
+    use super::{tl_syllable_khinsiann_flags, tl_syllable_word_space_flags};
 
     #[test]
     fn flags_mark_the_syllable_after_a_double_hyphen() {
@@ -1028,5 +1033,18 @@ mod khinsiann_flag_tests {
         assert_eq!(tl_syllable_khinsiann_flags("--ah"), vec![true]);
         assert_eq!(tl_syllable_khinsiann_flags("khiah"), vec![false]);
         assert!(tl_syllable_khinsiann_flags("").is_empty());
+    }
+
+    #[test]
+    fn flags_mark_the_syllable_after_a_word_space() {
+        assert_eq!(
+            tl_syllable_word_space_flags("tâi-gí an"),
+            vec![false, false, true]
+        );
+        assert_eq!(tl_syllable_word_space_flags("iā sī"), vec![false, true]);
+        // A `-` / `--` is no word space; one beside it still is.
+        assert_eq!(tl_syllable_word_space_flags("kì--khí-lâi"), vec![false; 3]);
+        assert_eq!(tl_syllable_word_space_flags("tsa̍h -sún"), vec![false, true]);
+        assert!(tl_syllable_word_space_flags("").is_empty());
     }
 }

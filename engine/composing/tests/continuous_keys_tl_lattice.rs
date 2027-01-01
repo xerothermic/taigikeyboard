@@ -120,21 +120,56 @@ fn phrase_reachable_shorter_span_survives_suppression() {
 }
 
 #[test]
-fn tl_space_stays_hard_boundary_not_collapsed() {
-    // Scope guard for INVARIANT_TPS_SPACE_SOFT_SEPARATOR — the TPS
-    // space-strip is TPS-ONLY. In TL (and POJ/English) an ASCII space is
-    // a real word boundary / literal space, NOT a syllable separator, so
-    // it must stay a HARD boundary: the lattice must NOT span it. `tai uan`
-    // emits only the first-syllable `tl:tai@(0,3)`; no cross-space
-    // `(0, 7)` phrase key (which would be the TPS behavior leaking into
-    // TL). Pins that `build_separator_shadow` is identity for non-TPS.
+fn tl_poj_space_ends_the_word_before_it() {
+    // §67: the first word takes the space (`tai ` is 4 bytes), and the input
+    // after it is read too. The key over both words matches what a bundled
+    // phrase is filed under (也是 `iā sī`); its pin keeps every one-word reading
+    // out (`continuous_word_space::a_word_of_one_piece_is_not_read_across_a_space`).
+    // English keeps a literal space: nothing is read past it.
     let inv = build_inventory(&["tai5", "uan5"]);
-    let keys = build_continuous_keys_with_inventory("tai uan", &inv, phonetics::InputMode::Tl);
+    for (raw, spans) in [
+        ("tai uan", [(0, 4), (0, 7)]),
+        ("tai  uan", [(0, 5), (0, 8)]),
+        (" tai uan ", [(0, 5), (0, 9)]),
+        ("tai -uan", [(0, 4), (0, 8)]),
+        ("tai- uan", [(0, 3), (0, 8)]),
+    ] {
+        let keys = build_continuous_keys_with_inventory(raw, &inv, phonetics::InputMode::Tl);
+        assert_eq!(
+            mapped(&keys),
+            vec![(spans[0], "tl:tai"), (spans[1], "tl:taiuan")],
+            "{raw:?}",
+        );
+    }
+    let poj = build_poj_inventory(&["tai5", "oan5"]);
+    let keys = build_continuous_keys_with_inventory("tai oan", &poj, phonetics::InputMode::Poj);
     assert_eq!(
         mapped(&keys),
-        vec![((0, 3), "tl:tai")],
-        "TL space must stay a hard boundary; no cross-space phrase key allowed",
+        vec![((0, 4), "poj:tai"), ((0, 7), "poj:taioan")],
     );
+}
+
+#[test]
+fn a_word_space_closes_the_dead_end_before_it() {
+    // §67 — the shape of `iah8` and `iah-` below, closed by a space: `ia`
+    // (end 2) parses as `i`+`a`, but nothing leaves it and no later key can
+    // complete the `h`. trace: `iah an` → shadow `iahan`, the second word
+    // adds `a` (4) and `an` (5).
+    let inv = build_inventory(&["i1", "ia1", "iah4", "iah8", "a1", "ah4", "ah8", "an1"]);
+    for (raw, keys) in [
+        ("iah ", vec![((0, 4), "tl:iah")]),
+        (
+            "iah an",
+            vec![
+                ((0, 4), "tl:iah"),
+                ((0, 5), "tl:iaha"),
+                ((0, 6), "tl:iahan"),
+            ],
+        ),
+    ] {
+        let built = build_continuous_keys_with_inventory(raw, &inv, phonetics::InputMode::Tl);
+        assert_eq!(mapped(&built), keys, "{raw:?}");
+    }
 }
 
 #[test]

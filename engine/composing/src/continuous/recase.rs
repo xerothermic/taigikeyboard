@@ -39,8 +39,34 @@ fn raw_segment_letter_case(raw_seg: &str) -> phonetics::case_transform::LetterCa
 /// The raw span only derives the case intent, never sliced against the
 /// roman, so a toneless-ASCII raw vs tone-diacritic roman length mismatch
 /// is a non-issue (Codex pre-impl 2026-05-18).
+///
+/// A reading written with as many words as were typed between spaces takes
+/// each word's case from its own (§67: `Taigi An` writes `Tâi-gí An`).
 pub(super) fn recase_roman(roman: &str, raw_seg: &str) -> String {
-    phonetics::case_transform::raise_case(roman, raw_segment_letter_case(raw_seg))
+    use phonetics::case_transform::{raise_case, LetterCase};
+    let case = raw_segment_letter_case(raw_seg);
+    let typed_words = || raw_seg.split(' ').filter(|word| !word.is_empty());
+    let words = typed_words().count();
+    if words < 2 || case == LetterCase::CapsLocked || roman.split(' ').count() != words {
+        return raise_case(roman, case);
+    }
+    roman
+        .split(' ')
+        .zip(typed_words())
+        .map(|(word, typed)| {
+            let case = match raw_segment_letter_case(typed) {
+                // One capital of a buffer not typed in capitals opens its word.
+                LetterCase::CapsLocked
+                    if typed.chars().filter(|c| c.is_alphabetic()).count() < 2 =>
+                {
+                    LetterCase::Uppercased
+                }
+                case => case,
+            };
+            raise_case(word, case)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The Taigi romanized words of a dictionary or learned Han-Lo `hanji`
@@ -66,16 +92,15 @@ pub(super) fn recase_hanji<'a>(
     phonetics::api::raise_taigi_roman_case_in_hanji(hanji, raw_segment_letter_case(raw_seg))
 }
 
-/// [`recase_roman`] over a whole batch that shares one raw segment. The
-/// case intent is derived once; a lowercase segment leaves every roman
-/// untouched, so the common path allocates nothing.
+/// [`recase_roman`] over a whole batch that shares one raw segment. A segment
+/// without a capital leaves every roman untouched, so the common path
+/// allocates nothing.
 pub(super) fn recase_all(candidates: &mut [RawCandidate], raw_seg: &str) {
-    let case = raw_segment_letter_case(raw_seg);
-    if case == phonetics::case_transform::LetterCase::Lowercased {
+    if !raw_seg.chars().any(char::is_uppercase) {
         return;
     }
     for candidate in candidates {
-        candidate.roman = phonetics::case_transform::raise_case(&candidate.roman, case);
+        candidate.roman = recase_roman(&candidate.roman, raw_seg);
     }
 }
 
@@ -225,6 +250,27 @@ mod tests {
         // non-issue — raw only derives the case intent).
         assert_eq!(recase_roman("tâi", "Tai"), "Tâi");
         assert_eq!(recase_roman("tâi", "tai"), "tâi");
+    }
+
+    // §67 — one typed word per word of the reading: each takes its own case.
+    #[test]
+    fn recase_roman_reads_each_word_typed_between_spaces() {
+        for (raw, expected) in [
+            ("taigi an", "tâi-gí an"),
+            ("Taigi An", "Tâi-gí An"),
+            ("Taigi an ", "Tâi-gí an"),
+            ("taigi  An", "tâi-gí An"),
+            ("TAIGI an", "TÂI-GÍ an"),
+            ("TAIGI AN", "TÂI-GÍ AN"),
+            // One capital opens its word; a buffer of capitals is Caps Lock.
+            ("Taigi A", "Tâi-gí An"),
+            ("T A", "TÂI-GÍ AN"),
+        ] {
+            assert_eq!(recase_roman("tâi-gí an", raw), expected, "{raw:?}");
+        }
+        // Not as many words as typed: the whole segment's case, as unspaced.
+        assert_eq!(recase_roman("tāi-gī", "Tai Gi"), "Tāi-gī");
+        assert_eq!(recase_roman("tâi-gí an", "Taigian"), "Tâi-gí an");
     }
 
     #[test]

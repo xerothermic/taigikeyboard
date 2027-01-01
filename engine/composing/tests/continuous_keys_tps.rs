@@ -156,7 +156,7 @@ fn tps_lattice_empty_input_yields_no_keys() {
 /// v3.5.9 D / C-3b — Codex post-impl R3 regression pin. Restores the
 /// `build_keys_tps_caps_at_max_syllables` shape from the retired
 /// `build_keys_tps` in-crate test. With the unified shadow-lattice path
-/// the cap is enforced by `build_lattice_with_barriers`'s `max_syllables` arg
+/// the cap is enforced by `build_lattice`'s `max_syllables` arg
 /// (=`shadow::lattice::MAX_SYLLABLES` = 8) flowing into
 /// `syllabifier::tps::valid_span_endings_lowered`'s BFS depth.
 /// A buffer with `MAX_SYLLABLES + 1` well-formed TPS syllables must

@@ -4,7 +4,8 @@
 use lexicon::SyllableInventory;
 use phonetics::InputMode;
 
-use crate::lattice::{build_lattice_with_barriers, Lattice};
+use crate::lattice::{build_lattice, Lattice};
+use crate::syllabifier::{one_syllable_segments, typed_hyphen_is_boundary};
 
 use super::{canonicalize_poj_shadow, lookup_form, separator_layers, SeparatorLayers};
 
@@ -25,8 +26,9 @@ pub(crate) struct ShadowLattice {
     pub lattice: Lattice,
     /// Stripped-separator / hyphen barriers (§35).
     pub barriers: Vec<usize>,
-    /// The TPS separator (Space) barriers among them — where a reading
-    /// without a tone mark was closed (`crate::conversion`).
+    /// The space barriers among them. TPS: where a reading without a tone
+    /// mark was closed (`crate::conversion`); TL / POJ: where the user ended
+    /// a word (§67).
     pub space_barriers: Vec<usize>,
     /// The typed `-` runs among them, `(shadow offset, run length)` (§52 kind,
     /// §55 rendering).
@@ -39,12 +41,12 @@ pub(crate) struct ShadowLattice {
     pub one_syllable_segments: Vec<(usize, usize)>,
 }
 
-/// Run the canonicalize → hyphen-shadow → (TPS-only) space-strip
-/// pipeline and build the segmentation lattice over the resulting
-/// shadow. The TPS space-strip ([`build_separator_shadow`]) folds the
-/// keyboard's tone-1 / syllable-separator space out of the shadow so a
-/// first-tone phrase (`ㄍㄠ ㄉㄞ`) yields a cross-space edge; it is a
-/// no-op for TL/POJ/English.
+/// Run the canonicalize → hyphen-shadow → space-strip pipeline and build
+/// the segmentation lattice over the resulting shadow. The space-strip
+/// ([`build_separator_shadow`]) folds the TPS tone-1 / syllable-separator
+/// space and the TL / POJ word space out of the shadow, so a first-tone
+/// phrase (`ㄍㄠ ㄉㄞ`) yields a cross-space edge and the words after a typed
+/// space are read; it is a no-op for English.
 /// Returns a [`ShadowLattice`] — the shadow, its raw offset map, the
 /// DAG, the stripped-separator / hyphen barrier set in shadow coordinates
 /// (§35) and the `--` subset of it (§52). Shared by [`build_continuous_keys`] (left-anchored projection —
@@ -65,7 +67,7 @@ pub(crate) fn build_shadow_lattice_with_barriers(
 }
 
 /// Builds the lattice over the canonical shadow with the merged barrier set: every shadow
-/// byte offset where a user separator (TPS space) or compound hyphen was
+/// byte offset where a user separator (space) or compound hyphen was
 /// stripped. Barriers gate the §35 ambiguity expansion — a single
 /// syllable may not cross one, and the glyph before one is Final-only —
 /// and the TPS syllabifier receives them so an expanded probe cannot
@@ -119,15 +121,36 @@ fn lattice_from_canonical_with_barriers(
             }
         }
     }
+    // §67 — a TL / POJ space belongs to the word it ends, wherever that word
+    // stands: picking 台語 of `taigi an` consumes `taigi ` and leaves `an`, the
+    // tail the same pick leaves of `taigian`. A hyphen right after the span
+    // stays pending, as without the space (`tai -gi` leaves `-gi`).
+    if typed_hyphen_is_boundary(mode) {
+        for (shadow_end, raw_end) in shadow_to_raw_end.iter_mut().enumerate().skip(1) {
+            let kept_end = hyphenless_to_canonical[shadow_to_hyphenless[shadow_end]];
+            let spaces = canonical.as_bytes()[kept_end..]
+                .iter()
+                .take_while(|&&byte| byte == b' ')
+                .count();
+            *raw_end = canonical_to_raw_end[kept_end + spaces];
+        }
+    }
+    // `shadow` is already lowercase (`lookup_form`).
+    let one_syllable_segments =
+        one_syllable_segments(&shadow, inv, mode, &barriers, &space_barriers);
     // v3.5.9 B-2 — thread `mode` into the lattice builder; the inventory is
     // mode-aware (`SyllableInventory::contains_in(mode, …)`), so a POJ-mode
     // shadow now resolves against the `poj:` family of `syllables.fst` and
     // emits POJ-shaped syllable boundaries (`chiah`, `goa`, …) rather than
     // collapsing onto the TL forms.
-    let lattice = build_lattice_with_barriers(&shadow, inv, mode, MAX_SYLLABLES, &barriers);
-    // `shadow` is already lowercase (`lookup_form`).
-    let one_syllable_segments =
-        crate::syllabifier::one_syllable_segments(&shadow, inv, mode, &barriers);
+    let lattice = build_lattice(
+        &shadow,
+        inv,
+        mode,
+        MAX_SYLLABLES,
+        &barriers,
+        &one_syllable_segments,
+    );
     ShadowLattice {
         shadow,
         shadow_to_raw_end,
@@ -294,6 +317,59 @@ mod tests {
             assert_eq!(shadow, "ㄎㄛㄫ", "{raw}");
             assert_eq!(barriers, vec![6], "{raw}: one barrier after ㄎㄛ");
         }
+    }
+
+    // §67 — every span end a TL / POJ space follows takes the whole run of
+    // spaces with it; a typed `-` there stays pending, as without the space.
+    #[test]
+    fn a_word_space_goes_with_the_word_it_ends() {
+        for (mode, family) in [(InputMode::Tl, "tl"), (InputMode::Poj, "poj")] {
+            let keys = ["tai", "gi", "an"].map(|syllable| format!("{family}:{syllable}"));
+            let inv = test_inventory(&keys.each_ref().map(String::as_str));
+            let raw_end = |raw: &str, shadow_end: usize| {
+                build_shadow_lattice_with_barriers(raw, &inv, mode).shadow_to_raw_end[shadow_end]
+            };
+            // shadow `taigi` / `taigian`: `tai` ends at 3, `gi` at 5, `an` at 7.
+            for (raw, tai, gi) in [
+                ("taigi", 3, 5),
+                ("tai gi", 4, 6),
+                ("tai  gi", 5, 7),
+                (" taigi", 4, 6),
+                ("taigi ", 3, 6),
+                ("taigi   ", 3, 8),
+                ("tai -gi", 4, 7),
+                ("tai- gi", 3, 7),
+                ("tai - gi", 4, 8),
+                ("taigi -", 3, 6),
+                ("taigi- ", 3, 5),
+            ] {
+                assert_eq!((raw_end(raw, 3), raw_end(raw, 5)), (tai, gi), "{raw:?}");
+            }
+            assert_eq!(raw_end("taigi an", 5), 6);
+            assert_eq!(raw_end("taigi an", 7), 8);
+        }
+    }
+
+    // §67 — a space closes a word, of one syllable or more, so only a typed
+    // `-` makes the syllable before it uncuttable (§52).
+    #[test]
+    fn a_word_space_leaves_the_word_before_it_open_to_cuts() {
+        let inv = test_inventory(&["tl:a", "tl:i", "tl:ai", "tl:an"]);
+        let ends = |raw: &str| {
+            let built = build_shadow_lattice_with_barriers(raw, &inv, InputMode::Tl);
+            let left_anchored: Vec<usize> = built
+                .lattice
+                .edges()
+                .iter()
+                .filter(|&&(start, _)| start == 0)
+                .map(|&(_, end)| end)
+                .collect();
+            (built.one_syllable_segments, left_anchored)
+        };
+        // trace: shadow `aian`: `a` 1, `ai` (or `a`+`i`) 2, then `a` 3, `an` 4.
+        assert_eq!(ends("ai an"), (vec![], vec![1, 2, 3, 4]));
+        assert_eq!(ends("ai-an"), (vec![(0, 2)], vec![2, 3, 4]));
+        assert_eq!(ends("ai -an"), (vec![(0, 2)], vec![2, 3, 4]));
     }
 
     fn test_inventory(keys: &[&str]) -> SyllableInventory {

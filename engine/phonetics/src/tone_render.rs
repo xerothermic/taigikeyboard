@@ -131,10 +131,15 @@ pub fn normalize_tone(input: &str, config: &AppConfig) -> String {
 /// Rendering can hide those boundaries (`a1i1` and `ai1` both show `ai`),
 /// but frequency and association learning must still distinguish them and
 /// reuse existing records. This is an identity transform, not display text.
+/// Each word between spaces reads as it does typed alone (`tai5 gi2` → `tâi gí`).
 pub fn literal_learning_text(input: &str, config: &AppConfig) -> String {
     let mode = composing_mode(config);
     let preprocessed = preprocess_for_normalize_tone(input, mode, config);
-    let tone_marked = to_tone_marks(&preprocessed, mode);
+    let tone_marked = preprocessed
+        .split(' ')
+        .map(|word| to_tone_marks(word, mode))
+        .collect::<Vec<_>>()
+        .join(" ");
     apply_nasal_marker_case(&tone_marked, nasal_marker_case_mode(config)).into_owned()
 }
 
@@ -458,6 +463,25 @@ mod tests {
         assert_eq!(to_tone_marks("xyz2", InputMode::Tl), "xyz2");
         // Unhyphenated multi-syllable stays verbatim (no auto-syllabify).
         assert_eq!(to_tone_marks("goa2ai3li2", InputMode::Tl), "goa2ai3li2");
+    }
+
+    // trace: `tai5` → "tâi", `gi2` → "gí", each as `to_tone_marks` writes it
+    // alone; `tai5gi2` is no single syllable and stays verbatim. The spaces stay.
+    #[test]
+    fn literal_learning_text_reads_each_word_between_spaces_alone() {
+        let config = AppConfig {
+            input_mode: "tl".to_string(),
+            ..AppConfig::default()
+        };
+        for (input, expected) in [
+            ("tai5 gi2", "t\u{e2}i g\u{ed}"),
+            ("tai5-gi2 an", "t\u{e2}i-g\u{ed} an"),
+            ("tai5gi2 an5", "tai5gi2 \u{e2}n"),
+            ("taigi an", "taigi an"),
+            ("tai5  gi2 ", "t\u{e2}i  g\u{ed} "),
+        ] {
+            assert_eq!(literal_learning_text(input, &config), expected, "{input:?}");
+        }
     }
 
     #[test]
