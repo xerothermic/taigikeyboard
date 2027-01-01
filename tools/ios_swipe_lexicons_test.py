@@ -296,8 +296,11 @@ class RepositoryListTests(unittest.TestCase):
     def test_of_two_words_on_the_same_keys_the_one_typed_more_counts_more(self) -> None:
         pairs = (
             "it's>its let's>lets I'll>ill I'd>id can't>cant won't>wont we'd>wed she'd>shed "
-            "were>we're well>we'll hell>he'll shell>she'll of>if or>our to>too is>us in>on me>my "
-            "good>god see>set think>thing for>four you>tou"
+            "were>we're well>we'll hell>he'll she'll>shell of>if or>our to>too is>us in>on me>my "
+            "good>god see>set think>thing for>four you>tou God's>goods goods>gods Mike's>mikes "
+            "nature's>natures bachelor's>bachelors cuter>cutter smoother>smother eerie>Erie MIT>mitt "
+            "brass>bras scraping>scrapping fillings>filings enroll>enrol retires>retirees rly>rlly "
+            "com>comm slop>sloop Hillary>Hilary Greenville>grenville Kwanzaa>kwanza rapping>raping"
         )
         for pair in pairs.split():
             more, less = pair.split(">")
@@ -306,6 +309,15 @@ class RepositoryListTests(unittest.TestCase):
     def test_a_slip_to_correct_is_no_word(self) -> None:
         slips = "dont im ive youre yall aint cmon alot everytime noone teh"
         self.assertEqual(self.listed.intersection(slips.split()), set())
+
+    def test_a_listed_misspelling_is_corrected(self) -> None:
+        slips = (
+            "calender>calendar dinning>dining florescent>fluorescent hight>height "
+            "massachusets>Massachusetts therefor>therefore wether>whether wether>weather"
+        )
+        for pair in slips.split():
+            slip, meant = pair.split(">")
+            self.assertGreater(self.counts[meant], 20_000 * self.counts[slip], pair)
 
     def test_the_common_words_are_the_head_of_the_whole_list(self) -> None:
         self.assertEqual(self.common.items() - self.counts.items(), set())
