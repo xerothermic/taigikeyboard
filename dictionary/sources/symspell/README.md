@@ -1,4 +1,4 @@
-# symspell — SymSpell English bigram dictionary
+# symspell — SymSpell English word and word-pair lists
 
 English reference data, not a Taiwanese dictionary source: it sits outside the
 `official/` / `community/` / `supplementary/` categories and has no
@@ -6,25 +6,31 @@ English reference data, not a Taiwanese dictionary source: it sits outside the
 goes into `dictionary.bin`, `dictionary.fst`, `association.bin` or
 `syllables.fst`.
 
-`data/raw/frequency_bigramdictionary_en_243_342.txt` is the upstream file,
-byte for byte: one `word1 word2 count` line per English word pair (243,342
-pairs, lower case, split at apostrophes). It is the source of the iOS
-keyboard's English next-word suggestions: `ios/tools/build_swipe_lexicons.py`
-(`make ios-lexicons`) cuts the likeliest next words of its English word list
-out of it at build time, after checking its SHA-256.
+`data/raw/` holds two upstream files, byte for byte, both in lower case and
+counted on text split at apostrophes:
 
-- **Upstream**: <https://github.com/wolfgarbe/SymSpell>, file
-  `SymSpell/frequency_bigramdictionary_en_243_342.txt` on `master`
-  (<https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/frequency_bigramdictionary_en_243_342.txt>)
-- **Captured**: 2026-12-05; 5,137,213 bytes; SHA-256
+- `frequency_dictionary_en_82_765.txt`: one `word count` line per English word,
+  most frequent first. 82,834 lines: the last 67 are words added by hand
+  (contractions, `hi`, `covid`), all with the count 300000, which is no count.
+- `frequency_bigramdictionary_en_243_342.txt`: one `word1 word2 count` line per
+  pair of English words, 242,342 lines (the number in its name is not theirs).
+
+`ios/tools/build_swipe_lexicons.py` (`make ios-lexicons`) makes the iOS
+keyboard's English word data out of them at build time.
+
+- **Upstream**: <https://github.com/wolfgarbe/SymSpell>, folder `SymSpell/` on
+  `master`
+  (<https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/frequency_dictionary_en_82_765.txt>,
+  <https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell/frequency_bigramdictionary_en_243_342.txt>)
+- **Captured**: the words 2027-01-01, 1,332,881 bytes, SHA-256
+  `c604e1121e398ae7c7fbf777f11e0a0f2fa66eda932cb9fba1321466cf3acd7b`; the pairs
+  2026-12-05, 5,137,213 bytes, SHA-256
   `fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd`
 - **Licence**: MIT, Copyright (c) 2018 Wolf Garbe. The licence text is
   `LICENSE` beside this file, copied from the upstream repository.
 
-The unigram list from the same project (`frequency_dictionary_en_82_765.txt`)
-is already in the repository, filtered, as Android's
-`android/app/src/main/assets/english_freq.txt`
-(`android/tools/build_english_freq.py`).
+Android's `android/app/src/main/assets/english_freq.txt` is the head of the same
+word list, 30,000 words, made by `android/tools/build_english_freq.py`.
 
-To refresh: download the file again and compare its SHA-256; when it changed,
-update the values above together with `BIGRAMS_SHA256` in that script.
+To refresh: download a file again and compare its SHA-256; when it changed,
+update the values above together with those in `build_swipe_lexicons.py`.

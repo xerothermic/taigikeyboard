@@ -8,7 +8,7 @@ Source keys, categories and bits: [`../README.md` § Sources](../README.md#sourc
 URLs, licences and capture dates: [`../docs/SOURCES.md`](../docs/SOURCES.md).
 
 `symspell/` is not a pipeline source: English reference data (the SymSpell
-bigram dictionary) for the iOS English suggestions, outside the categories and
-with no `config.yaml`, so the pipeline never reads it. Its `data/raw/` holds
-the upstream file unchanged, and its `LICENSE` the upstream licence; see
-[`symspell/README.md`](symspell/README.md).
+lists of words and word pairs) for the iOS keyboard's English, outside the
+categories and with no `config.yaml`, so the pipeline never reads it. Its
+`data/raw/` holds the upstream files unchanged, and its `LICENSE` the upstream
+licence; see [`symspell/README.md`](symspell/README.md).

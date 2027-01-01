@@ -76,7 +76,7 @@ committed.
 
 | Component | Path | Licence |
 | --- | --- | --- |
-| SymSpell `frequency_bigramdictionary_en_243_342.txt`, unchanged | `dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` | MIT © 2018 Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>); licence text in `dictionary/sources/symspell/LICENSE` |
+| SymSpell `frequency_dictionary_en_82_765.txt` and `frequency_bigramdictionary_en_243_342.txt`, unchanged | `dictionary/sources/symspell/data/raw/` | MIT © 2018 Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>); licence text in `dictionary/sources/symspell/LICENSE` |
 
 Build input for the iOS English next-word suggestions and swipe typing
 (`ios/tools/build_swipe_lexicons.py`); provenance in

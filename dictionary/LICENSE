@@ -151,13 +151,14 @@ analysed.
 
 ## `symspell` — English reference data
 
-`sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` is the
-SymSpell English bigram dictionary, unchanged from
-<https://github.com/wolfgarbe/SymSpell>: **MIT**, Copyright (c) 2018 Wolf
-Garbe, licence text in `sources/symspell/LICENSE`. It is not part of the
-compiled Taiwanese dictionary (no pipeline stage reads it, so it adds no row
-above); the iOS build cuts its English next-word list from it, and that list
-carries the same notice.
+`sources/symspell/data/raw/frequency_dictionary_en_82_765.txt` and
+`frequency_bigramdictionary_en_243_342.txt` are the SymSpell lists of English
+words and word pairs, unchanged from <https://github.com/wolfgarbe/SymSpell>:
+**MIT**, Copyright (c) 2018 Wolf Garbe, licence text in
+`sources/symspell/LICENSE`. They are not part of the compiled Taiwanese
+dictionary (no pipeline stage reads them, so they add no row above); the iOS
+build makes its English word data out of them, and its lists carry the same
+notice.
 
 ## What "Unverified" means here
 

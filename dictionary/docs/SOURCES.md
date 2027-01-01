@@ -256,19 +256,26 @@ current-at-release values when cutting a dictionary refresh.
 Not a Taiwanese source and not a pipeline input: no `config.yaml`, nothing
 from it in the shipped dictionary artifacts.
 
-### symspell — SymSpell English bigram dictionary
+### symspell — SymSpell English word and word-pair lists
 - **Publisher**: Wolf Garbe, SymSpell project
-- **Origin URL**: <https://github.com/wolfgarbe/SymSpell> (file
+- **Origin URL**: <https://github.com/wolfgarbe/SymSpell> (files
+  `SymSpell/frequency_dictionary_en_82_765.txt` and
   `SymSpell/frequency_bigramdictionary_en_243_342.txt`)
-- **Format**: text, `word1 word2 count` per line (243,342 pairs)
-- **Captured**: `data/raw/frequency_bigramdictionary_en_243_342.txt` on
-  2026-12-05 from the `master` branch, unchanged; 5,137,213 bytes; SHA-256
+- **Format**: text, `word count` per line (82,834 words) and
+  `word1 word2 count` per line (242,342 pairs)
+- **Captured**: both from the `master` branch, unchanged:
+  `data/raw/frequency_dictionary_en_82_765.txt` on 2027-01-01, 1,332,881 bytes,
+  SHA-256 `c604e1121e398ae7c7fbf777f11e0a0f2fa66eda932cb9fba1321466cf3acd7b`;
+  `data/raw/frequency_bigramdictionary_en_243_342.txt` on 2026-12-05,
+  5,137,213 bytes, SHA-256
   `fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd`.
 - **Licence**: **MIT**, Copyright (c) 2018 Wolf Garbe; the licence text is
   `sources/symspell/LICENSE`, copied from the upstream repository.
-- **Notes**: Source of the iOS English next-word suggestions, cut from it at
-  build time by `ios/tools/build_swipe_lexicons.py`. The unigram list of the same project is Android's
-  `android/app/src/main/assets/english_freq.txt`.
+- **Notes**: Source of the iOS keyboard's English word data (swipe typing,
+  corrections, next words), made from it at build time by
+  `ios/tools/build_swipe_lexicons.py`. Android's
+  `android/app/src/main/assets/english_freq.txt` is the head of the same word
+  list.
 
 ## Re-capture notes
 
