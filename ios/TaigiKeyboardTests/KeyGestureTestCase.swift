@@ -5,7 +5,8 @@ import XCTest
 
 /// A keyboard over a document in memory, driven the way KeyboardKit drives it: one gesture of one
 /// key at a time into `ActionHandler.handle(_:on:)`, on a clock the test moves (`time`). Starts in
-/// Taigi (TL) with an empty document; auto-space, auto-capitalization and key feedback are off.
+/// Taigi (TL) with an empty document; auto-space, auto-capitalization, Space Picks First Candidate
+/// and key feedback are off.
 @MainActor
 class KeyGestureTestCase: XCTestCase {
     /// Counts the candidate requests, as every one of them runs on the main thread.
@@ -46,12 +47,14 @@ class KeyGestureTestCase: XCTestCase {
         let isHanLoAutoSpaceEnabled = settings.isHanLoAutoSpaceEnabled
         let isOutputBothScripts = settings.storedIsOutputBothScripts
         let isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
+        let isSpacePickEnabled = settings.isSpacePickEnabled
         let keyboardLayoutType = settings.keyboardLayoutType
         settings.inputMode = .tl
         settings.isAutoSpaceEnabled = false
         settings.isHanLoAutoSpaceEnabled = false
         settings.storedIsOutputBothScripts = false
         settings.isEnglishAutocorrectEnabled = false
+        settings.isSpacePickEnabled = false
 
         controller = Controller()
         controller.loadViewIfNeeded()
@@ -77,6 +80,7 @@ class KeyGestureTestCase: XCTestCase {
             settings.isHanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled
             settings.storedIsOutputBothScripts = isOutputBothScripts
             settings.isEnglishAutocorrectEnabled = isEnglishAutocorrectEnabled
+            settings.isSpacePickEnabled = isSpacePickEnabled
             settings.keyboardLayoutType = keyboardLayoutType
             keyboardSettings.isAutocapitalizationEnabled = isAutocapitalizationEnabled
             feedbackSettings.isAudioFeedbackEnabled = isAudioFeedbackEnabled

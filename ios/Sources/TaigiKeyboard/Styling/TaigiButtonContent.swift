@@ -68,7 +68,11 @@ struct TaigiButtonContent<StandardContent: View>: View {
         if let image = imageProvider.buttonImage(for: action) {
             image
         } else if let text = textProvider.buttonText(for: action) {
-            if let hint = textProvider.buttonHintText(for: action) {
+            if let modeLabel = spaceInputModeLabel {
+                textOnlyContent(text: text)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay { spaceModeLabelContent(label: modeLabel) }
+            } else if let hint = textProvider.buttonHintText(for: action) {
                 if textProvider.isTPSHint(for: action) {
                     tpsHintContent(text: text, hint: hint)
                 } else {

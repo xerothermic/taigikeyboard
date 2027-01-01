@@ -17,6 +17,7 @@ final class ButtonFontProviderTests: XCTestCase {
             isHanjiFirst: false,
             isTpsOrMappedToER: false,
             isNasalMarkerUppercaseEnabled: false,
+            isSpacePickEnabled: false,
             keyFontSizeScale: 1,
             keyCornerRadius: 5,
             colorSettings: .default,

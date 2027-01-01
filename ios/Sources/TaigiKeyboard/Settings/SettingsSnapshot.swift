@@ -14,6 +14,8 @@ struct SettingsSnapshot {
     let isTpsOrMappedToER: Bool
     /// Nasal mark in POJ capitals (§53): the `nn` key label and the suggestion case transform read it.
     let isNasalMarkerUppercaseEnabled: Bool
+    /// Space writes the first candidate: the keys that commit a composition say what each one does.
+    let isSpacePickEnabled: Bool
     let keyFontSizeScale: CGFloat
     let keyCornerRadius: CGFloat
     let colorSettings: KeyboardColorSettings

@@ -219,10 +219,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// A punctuation mark picked from the symbol panel right after an English
     /// pick's own space swaps with it as the same mark typed on a key does
     /// (`have ` + `？` → `have？`): the panel opens from the toolbar, which is no
-    /// event, so the arm is still the one the pick set.
+    /// event, so the arm is still the one the pick set. So is a pick made while
+    /// composing like a mark typed then: with Space Picks First Candidate on, the
+    /// first candidate goes in front of it (`commitFirstCandidate(before:)`).
     func insertExternalText(_ text: String) {
         performInputEvent {
             if !composingManager.isComposing, insertPunctuationOverEnglishSpace(text) {
+                return
+            }
+            if commitFirstCandidate(before: text) {
+                nextWordController.clearDisplay()
                 return
             }
             let hostCursor = composingManager.isComposing

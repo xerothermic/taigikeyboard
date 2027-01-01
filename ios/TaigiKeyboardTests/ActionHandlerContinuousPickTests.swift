@@ -36,7 +36,7 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
         isHanjiFirst: Bool = false,
         isTPSLayout: Bool = false,
     ) -> [AutocompleteSuggestion] {
-        TaigiAutocompleteService()
+        TaigiAutocompleteService
             .buildContinuousSuggestions(from: candidates)
             .map {
                 CandidateCellHelper.suggestionToHandle(

@@ -108,7 +108,7 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
         let candidates = continuousFetcher?.fetchContinuousCandidates() ?? []
         let suggestions = Self.inserting(
             swipeAlternatives: swipeAlternatives?.alternatives(at: context.rawInput) ?? [],
-            into: buildContinuousSuggestions(from: candidates),
+            into: Self.buildContinuousSuggestions(from: candidates),
         )
         return AutocompleteResult(inputText: text, suggestions: suggestions)
     }
@@ -194,7 +194,7 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     /// NextWord identity never moves. Every other display lists `.paired` rows,
     /// emitted in today's dual-script shape — Hanji–Romanization Pairing's
     /// subtitle tells 重/tîng from 重/tāng.
-    func buildContinuousSuggestions(
+    static func buildContinuousSuggestions(
         from candidates: [RustEngineBridge.ContinuousCandidate],
     ) -> [AutocompleteSuggestion] {
         candidates.map { c in
@@ -213,7 +213,7 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     }
 
     /// The un-split dual-script suggestion every non-Hanji-with-Romanization mode emits (today's shape).
-    private func dualScriptSuggestion(
+    private static func dualScriptSuggestion(
         for c: RustEngineBridge.ContinuousCandidate,
     ) -> AutocompleteSuggestion {
         let hanji = c.hanji
@@ -229,7 +229,7 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     /// Semantic sidechannels shared by every emitted cell of a candidate —
     /// identity (`displayText`, `canonicalTl`) and engine byte offsets never
     /// vary with the display split.
-    private func continuousSidechannels(
+    private static func continuousSidechannels(
         for c: RustEngineBridge.ContinuousCandidate,
     ) -> [String: String] {
         var info = [

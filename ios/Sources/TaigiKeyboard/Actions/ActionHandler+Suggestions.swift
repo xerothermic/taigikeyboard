@@ -23,18 +23,7 @@ extension ActionHandler {
                 )
                 return
             }
-            // Auto-space only on the FINAL commit, as the engine judged what the
-            // pick wrote (romanization, no trailing `-`, §23); a nail keeps
-            // composing and a stale / rejected pick wrote nothing.
-            let hostCursor = hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
-            let outcome = composingManager.commitContinuous(pick, hostCursor: hostCursor)
-            if case let .finalized(_, _, _, appendsTrailingSpace, nextArm) = outcome {
-                requestSwallowPrecedingSpaceIfNeeded(for: outcome)
-                if appendsTrailingSpace {
-                    hostText.insert(" ")
-                }
-                applyEngineArm(nextArm, fromMarkedCommit: true)
-            }
+            commitContinuousPick(pick)
             return
         }
 
@@ -85,6 +74,86 @@ extension ActionHandler {
         // never the rendered `roman` (POJ in POJ mode; a POJ → TL fold would
         // misread TL `eng` / `ek`).
         nextWordController.process(text: pick.canonicalText, roman: pick.canonicalTl)
+    }
+
+    /// Commits a Continuous candidate and returns what the engine made of it. Auto-space only on the
+    /// FINAL commit, as the engine judged what the pick wrote (romanization, no trailing `-`, §23); a
+    /// nail keeps composing and a stale / rejected pick wrote nothing.
+    @discardableResult
+    private func commitContinuousPick(
+        _ pick: RustEngineBridge.ContinuousPick,
+    ) -> RustEngineBridge.ContinuousCommitOutcome {
+        let hostCursor = hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
+        let outcome = composingManager.commitContinuous(pick, hostCursor: hostCursor)
+        if case let .finalized(_, _, _, appendsTrailingSpace, nextArm) = outcome {
+            requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+            if appendsTrailingSpace {
+                hostText.insert(" ")
+            }
+            applyEngineArm(nextArm, fromMarkedCommit: true)
+        }
+        return outcome
+    }
+
+    // MARK: - Space Picks First Candidate
+
+    /// The first candidate of the composition as it stands, as a tap on its cell would pick it; nil
+    /// while Space Picks First Candidate is off or there is none. Asked of the engine: the strip shows
+    /// the candidates of a key a moment after it, and Space may be faster.
+    private func firstCandidatePick() -> RustEngineBridge.ContinuousPick? {
+        guard settings.isSpacePickEnabled, composingManager.isComposing else { return nil }
+        let candidates = composingManager.fetchContinuousCandidates().prefix(1)
+        return TaigiAutocompleteService.buildContinuousSuggestions(from: Array(candidates))
+            .first
+            .flatMap(Self.continuousPick(for:))
+    }
+
+    /// Space while composing writes the first candidate, and the next words follow in the strip, as
+    /// after a tap on it. Behind romanization goes the space that was pressed; Hanji stands without
+    /// one. A candidate that covers only part of the letters leaves the rest composing, for the next
+    /// Space. False when nothing was picked: the letters are then committed as typed.
+    func commitFirstCandidateWithSpace() -> Bool {
+        guard let pick = firstCandidatePick() else { return false }
+        switch commitContinuousPick(pick) {
+        case .ignored:
+            return false
+        case .nailed:
+            return true
+        case let .finalized(earnsAutoSpace, _, _, appendsTrailingSpace, _):
+            if appendsTrailingSpace {
+                // The keyboard's own space, which a mark may still take the place of; it is also the
+                // one this press asked for.
+                notePlainSpace()
+            } else if earnsAutoSpace {
+                writeSpaceBehindCommit()
+            }
+            return true
+        }
+    }
+
+    /// `text`, entered while composing, writes the first candidate in front of itself: what Space picks
+    /// for a word, a mark picks at the end of a sentence. One step of the engine and one host write, as
+    /// on the desktops, where a mark confirms the highlighted candidate (§23). False when nothing was
+    /// written: no candidate, or the setting is off.
+    func commitFirstCandidate(before text: String) -> Bool {
+        guard let pick = firstCandidatePick() else { return false }
+        let hostCursor = hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
+        let outcome = composingManager.commitContinuous(pick, thenInsert: text, hostCursor: hostCursor)
+        guard case let .finalized(_, _, _, _, nextArm) = outcome else { return false }
+        requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+        applyEngineArm(nextArm, fromMarkedCommit: true)
+        return true
+    }
+
+    /// The space of a Space press that committed the word before it. It joins the held commit, so the
+    /// host gets one write (`HostTextWriter`, #352), and is the first half of a double space, as after
+    /// a word typed without composing.
+    // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.handleSpace.
+    func writeSpaceBehindCommit() {
+        hostText.insert(" ")
+        composingManager.recordExternalCommit(" ")
+        applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: true)
+        notePlainSpace()
     }
 
     // MARK: - Suggestion Helpers

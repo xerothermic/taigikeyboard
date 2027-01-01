@@ -239,11 +239,11 @@ struct GoodTaigiGrid: View {
     /// The candidates of the preedit as it is now. The list on screen follows a key press later, so
     /// a quick next key would act on the previous one.
     private func currentSuggestions() -> [AutocompleteSuggestion] {
-        guard !raw.isEmpty, let service = parent.services.autocompleteService as? TaigiAutocompleteService else {
+        guard !raw.isEmpty, parent.services.autocompleteService is TaigiAutocompleteService else {
             // Without a preedit only next-word rows count, never what is left of the last word.
             return parent.autocompleteContext.suggestions.filter { $0.additionalInfo["consumedBytes"] == nil }
         }
-        return service.buildContinuousSuggestions(from: parent.composingManager.fetchContinuousCandidates())
+        return TaigiAutocompleteService.buildContinuousSuggestions(from: parent.composingManager.fetchContinuousCandidates())
     }
 
     private func resetContact() {

@@ -21,6 +21,7 @@ struct SettingsSelectionOverlay: View {
     @State private var khinsiannInHanjiEnabled: Bool
     @State private var hanLoMixedEnabled: Bool
     @State private var literalRomanCandidateEnabled: Bool
+    @State private var isSpacePickEnabled: Bool
     @State private var autoCapitalizationEnabled: Bool
     @State private var autoSpaceEnabled: Bool
     @State private var hanLoAutoSpaceEnabled: Bool
@@ -75,6 +76,7 @@ struct SettingsSelectionOverlay: View {
         _khinsiannInHanjiEnabled = State(initialValue: s.isKhinsiannInHanjiEnabled)
         _hanLoMixedEnabled = State(initialValue: s.isHanLoMixedEnabled)
         _literalRomanCandidateEnabled = State(initialValue: s.isLiteralRomanCandidateEnabled)
+        _isSpacePickEnabled = State(initialValue: s.isSpacePickEnabled)
         _autoCapitalizationEnabled = State(
             initialValue: UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey),
         )
@@ -118,6 +120,10 @@ struct SettingsSelectionOverlay: View {
                     )
                     settingsToggle(lang.string(.settingsLiteralRomanCandidate), isOn: $literalRomanCandidateEnabled) {
                         SharedSettings.shared.isLiteralRomanCandidateEnabled = $0
+                    }
+                    // Read live at each Space and mark (`ActionHandler.firstCandidatePick`).
+                    settingsToggle(lang.string(.settingsSpacePick), isOn: $isSpacePickEnabled) {
+                        SharedSettings.shared.isSpacePickEnabled = $0
                     }
                     settingsToggle(lang.string(.settingsOutputBothScripts), isOn: $isOutputBothScripts) {
                         SharedSettings.shared.storedIsOutputBothScripts = $0
@@ -237,6 +243,7 @@ struct SettingsSelectionOverlay: View {
             khinsiannInHanjiEnabled = s.isKhinsiannInHanjiEnabled
             hanLoMixedEnabled = s.isHanLoMixedEnabled
             literalRomanCandidateEnabled = s.isLiteralRomanCandidateEnabled
+            isSpacePickEnabled = s.isSpacePickEnabled
             autoCapitalizationEnabled = UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey)
             autoSpaceEnabled = s.isAutoSpaceEnabled
             hanLoAutoSpaceEnabled = s.isHanLoAutoSpaceEnabled

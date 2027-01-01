@@ -99,6 +99,8 @@ extension ActionHandler {
             }
         } else {
             // Non-composing char (punctuation, symbols, etc.) → commit then output (D14).
+            // With Space Picks First Candidate on, the commit is the first candidate's.
+            let wasWrittenWithCandidate = commitFirstCandidate(before: processedChar)
             let wasComposing = composingManager.isComposing
             if wasComposing {
                 commitCompositionWithLeadingHyphenSwallow()
@@ -119,7 +121,7 @@ extension ActionHandler {
                 hostText.insert(processedChar)
                 composingManager.recordExternalCommit(processedChar)
                 didUpdateEngineAutoSpaceInEvent = true
-            } else {
+            } else if !wasWrittenWithCandidate {
                 insertNonComposingCharacter(processedChar)
             }
             // Text going into the document without passing through a
@@ -333,22 +335,18 @@ extension ActionHandler {
 
         // Taigi mode (POJ/TL)
         if composingManager.isComposing {
+            if commitFirstCandidateWithSpace() {
+                return true
+            }
             // Model B §10.3: the engine commit (commitComposition→CommitRaw)
             // applies the terminal next-word handshake → records the
             // association (the SOLE association source; the old manual
             // `process(triggerPrediction:false)` double-recorded it). Space
             // SUPPRESSES the next-word *display*: clearDisplay() AFTER the
             // commit bumps the NextWord generation so the engine's in-flight
-            // prediction query is dropped stale. The space joins the held
-            // commit, so the host gets one write (`HostTextWriter`, #352).
+            // prediction query is dropped stale.
             commitCompositionWithLeadingHyphenSwallow()
-            hostText.insert(" ")
-            composingManager.recordExternalCommit(" ")
-            applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: true)
-            // A space press that wrote a space: the first half of a double
-            // space, as after a word typed without composing.
-            // CROSS-PLATFORM INVARIANT — mirrors Android TextInputKeyHandler.handleSpace.
-            notePlainSpace()
+            writeSpaceBehindCommit()
             nextWordController.clearDisplay()
         } else if let period = insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: settings.isFullWidthPunctuation) {
             // The period ends the sentence for next-word learning, as a typed one would (§40).
@@ -393,7 +391,9 @@ extension ActionHandler {
 
     /// Absorbs the first idle Space when a space the keyboard wrote itself is armed before
     /// a collapsed caret (`shouldSwallowIdleSpace`), marking it with `notePlainSpace()`
-    /// so a rapid second Space can still trigger double-space-to-period. Otherwise
+    /// so a rapid second Space can still trigger double-space-to-period. Not the Space that
+    /// follows a Space which picked the first candidate: that one asked for the space it got
+    /// (`commitFirstCandidateWithSpace`), so this is the second press already. Otherwise
     /// writes a space, or — when the previous event was a space press that wrote
     /// or swallowed a space, nothing is selected and the engine's
     /// `doubleSpacePeriod` earns a period — replaces the spaces before the caret
@@ -407,6 +407,7 @@ extension ActionHandler {
     @discardableResult
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
+        var isOwnNbspBeforeCaret = plainSpaceWasOwnNbspAtEventStart
         if settings.inputMode == .english {
             // The space an English pick wrote is there whatever Auto-Space says, so taking it
             // up asks no setting.
@@ -430,24 +431,26 @@ extension ActionHandler {
                 }
             }
         } else if wasEngineSpaceArmedAtEventStart {
-            let rawBeforeLast = proxy.documentContextBeforeInput?.last
             let caretMatchesArm = hostText.matchesArmedCaretAnchor()
-            let hostCursor = hostText.cursorContext(caretMatchesArm: caretMatchesArm)
-            let res = composingManager.resolveIdleKey(
-                text: " ",
-                isBareSpace: true,
-                isExternalText: false,
-                hostCursor: hostCursor,
-            )
-            applyEngineArm(res.nextArm, fromMarkedCommit: false)
-            if res.action == .idleAutoSpaceSwallowPrecedingSpaceOnly {
-                notePlainSpace(wasOwnNbsp: caretMatchesArm && rawBeforeLast == "\u{00A0}")
-                return nil
+            isOwnNbspBeforeCaret = caretMatchesArm && proxy.documentContextBeforeInput?.last == "\u{00A0}"
+            if millisSincePlainSpace == nil {
+                let hostCursor = hostText.cursorContext(caretMatchesArm: caretMatchesArm)
+                let res = composingManager.resolveIdleKey(
+                    text: " ",
+                    isBareSpace: true,
+                    isExternalText: false,
+                    hostCursor: hostCursor,
+                )
+                applyEngineArm(res.nextArm, fromMarkedCommit: false)
+                if res.action == .idleAutoSpaceSwallowPrecedingSpaceOnly {
+                    notePlainSpace(wasOwnNbsp: isOwnNbspBeforeCaret)
+                    return nil
+                }
             }
         }
         let tail = Self.doubleSpaceTail(
             of: proxy.documentContextBeforeInput ?? "",
-            wasOwnNbsp: plainSpaceWasOwnNbspAtEventStart,
+            wasOwnNbsp: isOwnNbspBeforeCaret,
         )
         // The selection is read last: most second spaces earn no period.
         let replacement: String? = if let millis = millisSincePlainSpace,

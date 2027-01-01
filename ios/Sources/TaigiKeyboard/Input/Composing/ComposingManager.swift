@@ -227,6 +227,32 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         return result.outcome
     }
 
+    /// Commits the Continuous candidate `pick` with `text` right behind it, as one document write
+    /// (`RustEngineBridge.composingConfirmThenInsert`): a mark typed while composing that writes the
+    /// first candidate in front of itself. The composition is over unless the answer is `.ignored`.
+    func commitContinuous(
+        _ pick: RustEngineBridge.ContinuousPick,
+        thenInsert text: String,
+        hostCursor: RustEngineBridge.HostCursorContext? = nil,
+    ) -> RustEngineBridge.ContinuousCommitOutcome {
+        logger.debug("[COMPOSE] fn=commitContinuousThenInsert script=\(pick.script) len=\(text.count)")
+        let result = RustEngineBridge.composingConfirmThenInsert(
+            pick,
+            text: text,
+            settings: settingsProvider.current,
+            generation: currentGeneration,
+            nextWordContext: nextWordContext?(),
+            hostCursor: hostCursor,
+        )
+        let prepends: Bool = if case let .finalized(_, _, prependsLeadingSpace, _, _) = result.outcome {
+            prependsLeadingSpace
+        } else {
+            false
+        }
+        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends)
+        return result.outcome
+    }
+
     /// Resolve one NextWord prediction tap (D1): the engine answers what the
     /// tap writes into the document and counts the usage itself; the
     /// composition is left as it is. `nil` → write nothing.

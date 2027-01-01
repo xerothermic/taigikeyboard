@@ -146,6 +146,16 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host"] },
       "values": { "hanji": "候選詞列第一格顯示你拍的羅馬字，點揤抑是揤 Enter 送出。關閉了後干焦會當用 Enter 送出。", "tailo": "Hāu-suán sû lia̍t tē-it keh hián-sī lí phah ê Lô-má-jī, tiám-tshi̍h ah-sī tshi̍h Enter sàng-tshut. Kuainn--khí-lâi liáu-āu kan-ta ē-tàng iōng Enter sàng-tshut.", "poj": "Hāu-soán sû lia̍t tē-it keh hián-sī lí phah ê Lô-má-jī, tiám-chhi̍h ah-sī chhi̍h Enter sàng-chhut. Koaiⁿ--khí-lâi liáu-āu kan-ta ē-tàng iōng Enter sàng-chhut.", "en": "Shows what you typed in the first slot of the candidate bar; tap it or press Enter to commit. When off, only Enter commits it.", "ja": "入力したローマ字を候補バーの先頭に表示し、タップか Enter で確定できます。オフの場合は Enter でのみ確定できます。" }
     },
+    "spacePick": {
+      "comment": "Toggle label (default off): while composing in Taigi, Space writes the first candidate instead of the letters as typed, and a punctuation mark writes it in front of itself. iOS only. TL/POJ reuse words of this file (空白 khàng-pe̍h, 揤 tshi̍h, 送出 sàng-tshut) and the bundled dictionary (第一 tē-it, 候選 hāu-suán); Taigi wording pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host", "extension"] },
+      "values": { "hanji": "揤空白送出第一个候選詞", "tailo": "Tshi̍h khàng-pe̍h sàng-tshut tē-it ê hāu-suán-sû", "poj": "Chhi̍h khàng-pe̍h sàng-chhut tē-it ê hāu-soán-sû", "en": "Space Picks First Candidate", "ja": "スペースで先頭の候補を確定" }
+    },
+    "spacePickInfo": {
+      "comment": "Help text for the Space Picks First Candidate toggle. Return still writes the letters as typed. TL/POJ reuse words of this file plus the bundled dictionary (親像 tshin-tshiūnn, 標點符號 piau-tiám-hû-hō, 仝款 kāng-khuán, 先 sing, 原本 guân-pún); Taigi wording pending maintainer review.",
+      "scope": { "platforms": ["ios"], "surfaces": ["host"] },
+      "values": { "hanji": "拍台語的時，揤空白就會送出第一个候選詞，親像拍 taigi 揤空白就是「台語」。拍標點符號嘛仝款，會先送出第一个候選詞。若欲送出原本拍的羅馬字，就揤 Enter。", "tailo": "Phah Tâi-gí ê sî, tshi̍h khàng-pe̍h tō ē sàng-tshut tē-it ê hāu-suán-sû, tshin-tshiūnn phah taigi tshi̍h khàng-pe̍h tō sī “台語”. Phah piau-tiám-hû-hō mā kāng-khuán, ē sing sàng-tshut tē-it ê hāu-suán-sû. Nā beh sàng-tshut guân-pún phah ê Lô-má-jī, tō tshi̍h Enter.", "poj": "Phah Tâi-gí ê sî, chhi̍h khàng-pe̍h tō ē sàng-chhut tē-it ê hāu-soán-sû, chhin-chhiūⁿ phah taigi chhi̍h khàng-pe̍h tō sī “台語”. Phah piau-tiám-hû-hō mā kāng-khoán, ē seng sàng-chhut tē-it ê hāu-soán-sû. Nā beh sàng-chhut goân-pún phah ê Lô-má-jī, tō chhi̍h Enter.", "en": "While you compose in Taigi, Space writes the first candidate (taigi → 台語) instead of the letters as typed, and a punctuation mark writes it in front of itself. Return still writes the letters as typed.", "ja": "台湾語の入力中にスペースを押すと、入力した文字のままではなく先頭の候補を確定します（taigi → 台語）。句読点を入力したときも、先頭の候補を確定してから句読点を入力します。入力した文字のまま確定するには Enter を押します。" }
+    },
     "autoCapitalization": {
       "comment": "Toggle label: automatic capitalization in English mode.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },

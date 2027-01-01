@@ -67,7 +67,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let candidates = [
             makeCandidate(consumedSpanEnd: 4, displayText: "tsua"),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
 
         XCTAssertEqual(result.count, 1, "Continuous path emits exactly N cells (no slot-0 composing cell)")
         XCTAssertEqual(result[0].additionalInfo["isContinuous"], "true")
@@ -79,7 +79,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
             makeCandidate(consumedSpanEnd: 4, syllableCount: 1, displayText: "tsua"),
             makeCandidate(consumedSpanEnd: 7, syllableCount: 2, displayText: "珠仔"),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
 
         // First candidate (slot 0 — was slot 1 before Item 4)
         XCTAssertEqual(result[0].additionalInfo["isContinuous"], "true")
@@ -103,7 +103,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let candidates = [
             makeCandidate(consumedSpanEnd: 6, displayText: "鵝", roman: "gô͘", canonicalTl: "gôo"),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(
             result[0].additionalInfo["canonicalTl"],
             "gôo",
@@ -118,7 +118,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let candidates = [
             makeCandidate(consumedSpanEnd: 7, displayText: "uan"),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(result[0].additionalInfo["consumedBytes"], "7")
     }
 
@@ -129,7 +129,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let candidates = [
             makeCandidate(consumedSpanEnd: 6, syllableCount: 2, displayText: "tâi-uân"),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(
             result[0].additionalInfo["displayText"],
             "tâi-uân",
@@ -159,7 +159,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 hanji: "臺灣",
             ),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(
             result[0].additionalInfo["displayText"],
             "臺灣",
@@ -192,7 +192,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 hanji: "臺灣",
             ),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(result[0].text, "tâi-uân", "HANT text = roman")
         XCTAssertEqual(result[0].title, "tâi-uân", "HANT title = roman")
         XCTAssertEqual(result[0].subtitle, "臺灣", "HANT subtitle = hanji")
@@ -213,7 +213,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 hanji: nil,
             ),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(result[0].text, "tāi", "TAILO text = roman")
         XCTAssertEqual(result[0].title, "tāi", "TAILO title = roman")
         XCTAssertNil(result[0].subtitle, "TAILO subtitle = nil (no hanji)")
@@ -235,7 +235,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 hanji: "",
             ),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertNil(
             result[0].subtitle,
             "present-empty hanji must collapse to nil so the cell stays single-line",
@@ -260,7 +260,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 hanji: "臺灣",
             ),
         ]
-        let suggestion = service.buildContinuousSuggestions(from: candidates)[0]
+        let suggestion = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)[0]
         let title = CandidateCellHelper.displayTitle(
             for: suggestion,
             isHanjiFirst: true,
@@ -290,7 +290,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 hanji: "臺灣",
             ),
         ]
-        let suggestion = service.buildContinuousSuggestions(from: candidates)[0]
+        let suggestion = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)[0]
         let title = CandidateCellHelper.displayTitle(
             for: suggestion,
             isHanjiFirst: false,
@@ -324,7 +324,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
                 cellScript: script,
             )
         }
-        let result = service.buildContinuousSuggestions(from: [row(.hanji), row(.roman)])
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: [row(.hanji), row(.roman)])
         XCTAssertEqual(result.count, 2, "one row per cell")
 
         let hanjiCell = result[0]
@@ -357,7 +357,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         let candidates = [
             makeCandidate(consumedSpanEnd: 4, displayText: "tāi", roman: "tāi", hanji: nil, cellScript: .roman),
         ]
-        let result = service.buildContinuousSuggestions(from: candidates)
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: candidates)
         XCTAssertEqual(result.count, 1)
         XCTAssertEqual(result[0].text, "tāi")
         XCTAssertNil(result[0].subtitle)
@@ -372,7 +372,7 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         // candidates. After Item 13 the engine is the single candidate
         // source (no lexicon fallback, no synthetic slot-0 cell). Helper
         // contract: zero candidates → zero suggestions.
-        let result = service.buildContinuousSuggestions(from: [])
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: [])
         XCTAssertTrue(result.isEmpty, "Empty candidates → empty suggestions")
     }
 

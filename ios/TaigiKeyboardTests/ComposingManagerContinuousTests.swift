@@ -203,6 +203,40 @@ final class ComposingManagerContinuousTests: XCTestCase {
         }
     }
 
+    /// The pick, what it leaves over and the mark behind them are one commit.
+    func testCommitContinuousThenInsert_IsOneCommit() {
+        manager = ComposingManager(settingsProvider: StubEngineSettingsProvider(StubEngineSettings(isHanjiFirst: true)))
+        manager.delegate = spy
+        for (raw, document) in [("tai", "台，"), ("taibak", "台bak，")] {
+            manager.startComposing(with: raw)
+            spy.effects.removeAll()
+
+            let outcome = manager.commitContinuous(taiPick, thenInsert: "，")
+
+            XCTAssertFalse(manager.isComposing, raw)
+            guard case .finalized = outcome else {
+                return XCTFail("a mark ends the composition, got \(outcome)")
+            }
+            let commits = spy.effects.compactMap { effect -> String? in
+                guard case let .commitTextReplacingPreedit(text) = effect else { return nil }
+                return text
+            }
+            XCTAssertEqual(commits, [document])
+        }
+    }
+
+    func testCommitContinuousThenInsert_StaleAfterGenerationBump_IsIgnored() {
+        manager.startComposing(with: "tai")
+        spy.effects.removeAll()
+        manager.bumpGeneration()
+
+        XCTAssertEqual(manager.commitContinuous(taiPick, thenInsert: "，"), .ignored)
+        XCTAssertFalse(spy.effects.contains { effect in
+            guard case .commitTextReplacingPreedit = effect else { return false }
+            return true
+        })
+    }
+
     /// Codex PR #257 r3214932308 regression: when the platform bumps
     /// `currentGeneration` between the user's last edit and a stale tap
     /// landing on a Continuous suggestion, the engine silently resets to

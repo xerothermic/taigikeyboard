@@ -639,6 +639,37 @@ public extension RustEngineBridge {
         )
     }
 
+    /// Commits the candidate `pick` names and `text` behind it in one document write: what the pick
+    /// leaves over goes in as typed, and the engine spaces `text` under `settings`. An answer of
+    /// `.ignored` wrote neither. The desktops' mark over a highlighted candidate; mirrors desktop-core
+    /// `engine::composing::confirm_composition_then_insert`.
+    internal static func composingConfirmThenInsert(
+        _ pick: ContinuousPick,
+        text: String,
+        settings: EngineSettings,
+        generation: UInt64,
+        nextWordContext: Taigi_Engine_NextWordContext? = nil,
+        hostCursor: HostCursorContext? = nil,
+    ) -> ContinuousCommitResult {
+        var payload = Taigi_Engine_ConfirmCompositionThenInsert()
+        payload.candidate = pick.request
+        payload.text = text
+        guard let response = composingProtoRoundtrip(
+            method: .confirmCompositionThenInsert(payload),
+            op: "composingConfirmThenInsert",
+            generation: generation,
+            nextWordContext: nextWordContext,
+            config: continuousAppConfig(settings),
+            hostCursor: hostCursor,
+        ) else {
+            return .failed
+        }
+        return ContinuousCommitResult(
+            transition: synthComposing(response),
+            outcome: ContinuousCommitOutcome(response.commit),
+        )
+    }
+
     /// Resolve a NextWord prediction tap (D1). The engine answers the
     /// document text under `settings` and counts the usage itself; the
     /// composition is left as it is, so the response's snapshot carries

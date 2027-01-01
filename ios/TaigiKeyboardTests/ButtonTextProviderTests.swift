@@ -1,0 +1,72 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import XCTest
+
+/// What the keys that end a composition say they do.
+@MainActor
+final class ButtonTextProviderTests: XCTestCase {
+    private struct Labels: Equatable {
+        let space: String?
+        let confirm: String?
+    }
+
+    private func labels(
+        _ inputMode: InputMode,
+        isHanjiFirst: Bool = true,
+        isSpacePickEnabled: Bool,
+        isComposing: Bool = true,
+    ) -> Labels {
+        let context = KeyboardContext(settings: KeyboardSettings())
+        context.isComposingText = isComposing
+        let snapshot = SettingsSnapshot(
+            inputMode: inputMode,
+            fontType: .system,
+            keyboardLayoutType: inputMode == .tps ? .tps : .phahTaigi,
+            activeCustomLayout: nil,
+            isHanjiFirst: isHanjiFirst,
+            isTpsOrMappedToER: false,
+            isNasalMarkerUppercaseEnabled: false,
+            isSpacePickEnabled: isSpacePickEnabled,
+            keyFontSizeScale: 1,
+            keyCornerRadius: 5,
+            colorSettings: .default,
+            candidateTextSizeScale: 1,
+            keyBorderWidth: 0,
+            keyShadowIntensity: nil,
+            goodTaigiWheelStyle: .circle,
+        )
+        let provider = ButtonTextProvider(keyboardContext: context, settings: snapshot)
+        return Labels(
+            space: provider.buttonText(for: .space),
+            confirm: provider.buttonText(for: .primary(.return)),
+        )
+    }
+
+    func testReturn_selects() {
+        XCTAssertEqual(labels(.tl, isSpacePickEnabled: false), Labels(space: nil, confirm: "選"))
+        XCTAssertEqual(labels(.tl, isHanjiFirst: false, isSpacePickEnabled: false), Labels(space: nil, confirm: "suán"))
+        XCTAssertEqual(labels(.poj, isHanjiFirst: false, isSpacePickEnabled: false), Labels(space: nil, confirm: "soán"))
+        XCTAssertEqual(labels(.tps, isSpacePickEnabled: false), Labels(space: nil, confirm: "選"))
+    }
+
+    /// Space selects, and Return takes the letters as they are.
+    func testSpacePick_movesTheLabelToSpace() {
+        XCTAssertEqual(labels(.tl, isSpacePickEnabled: true), Labels(space: "選", confirm: "好"))
+        XCTAssertEqual(labels(.tl, isHanjiFirst: false, isSpacePickEnabled: true), Labels(space: "suán", confirm: "hó"))
+        XCTAssertEqual(labels(.poj, isHanjiFirst: false, isSpacePickEnabled: true), Labels(space: "soán", confirm: "hó"))
+    }
+
+    /// There Space may be the tone of the syllable first.
+    func testSpacePick_inTPS_saysNothingOnSpace() {
+        XCTAssertEqual(labels(.tps, isSpacePickEnabled: true), Labels(space: nil, confirm: "好"))
+    }
+
+    func testIdleKeys_sayNothingOfTheirOwn() {
+        for isSpacePickEnabled in [false, true] {
+            XCTAssertEqual(
+                labels(.tl, isSpacePickEnabled: isSpacePickEnabled, isComposing: false),
+                Labels(space: nil, confirm: nil),
+            )
+        }
+    }
+}

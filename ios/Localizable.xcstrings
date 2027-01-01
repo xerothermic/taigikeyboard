@@ -4807,6 +4807,42 @@
         }
       }
     },
+    "i18n_settings_spacePick": {
+      "comment": "Toggle label (default off): while composing in Taigi, Space writes the first candidate instead of the letters as typed, and a punctuation mark writes it in front of itself. iOS only. TL/POJ reuse words of this file (空白 khàng-pe̍h, 揤 tshi̍h, 送出 sàng-tshut) and the bundled dictionary (第一 tē-it, 候選 hāu-suán); Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space Picks First Candidate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペースで先頭の候補を確定"
+          }
+        }
+      }
+    },
+    "i18n_settings_spacePickInfo": {
+      "comment": "Help text for the Space Picks First Candidate toggle. Return still writes the letters as typed. TL/POJ reuse words of this file plus the bundled dictionary (親像 tshin-tshiūnn, 標點符號 piau-tiám-hû-hō, 仝款 kāng-khuán, 先 sing, 原本 guân-pún); Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While you compose in Taigi, Space writes the first candidate (taigi → 台語) instead of the letters as typed, and a punctuation mark writes it in front of itself. Return still writes the letters as typed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語の入力中にスペースを押すと、入力した文字のままではなく先頭の候補を確定します（taigi → 台語）。句読点を入力したときも、先頭の候補を確定してから句読点を入力します。入力した文字のまま確定するには Enter を押します。"
+          }
+        }
+      }
+    },
     "i18n_settings_splitKeyboard": {
       "comment": "Toggle label in the Keyboard section (unfolded foldables, tablets and wide screens): split the keyboard into left and right halves. TL/POJ from the bundled dictionary (分開 hun-khui).",
       "extractionState": "manual",

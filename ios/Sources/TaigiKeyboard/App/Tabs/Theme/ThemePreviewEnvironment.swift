@@ -97,6 +97,7 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
             isHanjiFirst: base.isHanjiFirst,
             isTpsOrMappedToER: base.isTpsOrMappedToER,
             isNasalMarkerUppercaseEnabled: base.isNasalMarkerUppercaseEnabled,
+            isSpacePickEnabled: base.isSpacePickEnabled,
             keyFontSizeScale: CGFloat(appearance.keyFontSizeScale),
             keyCornerRadius: CGFloat(appearance.keyCornerRadius),
             colorSettings: appearance.colors,

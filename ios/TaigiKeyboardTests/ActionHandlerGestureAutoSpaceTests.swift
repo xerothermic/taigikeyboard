@@ -23,6 +23,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
     private var savedKeyboardLayoutType: KeyboardLayoutType!
     private var savedSyllableSeparator: SyllableSeparator!
     private var savedCandidateDisplayMode: CandidateDisplayMode!
+    private var savedSpacePick: Bool!
     private var savedAutoCap: Bool!
 
     override func setUp() {
@@ -37,6 +38,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         savedKeyboardLayoutType = settings.keyboardLayoutType
         savedSyllableSeparator = settings.syllableSeparator
         savedCandidateDisplayMode = settings.candidateDisplayMode
+        savedSpacePick = settings.isSpacePickEnabled
 
         settings.inputMode = .tl
         settings.isAutoSpaceEnabled = true
@@ -44,6 +46,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         settings.isHanLoInWordHyphenEnabled = false
         settings.storedIsOutputBothScripts = false
         settings.syllableSeparator = .hyphen
+        settings.isSpacePickEnabled = false
 
         let controller = KeyboardViewController()
         controller.loadViewIfNeeded()
@@ -82,6 +85,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         settings.storedIsHanjiFirst = savedStoredIsHanjiFirst
         settings.syllableSeparator = savedSyllableSeparator
         settings.candidateDisplayMode = savedCandidateDisplayMode
+        settings.isSpacePickEnabled = savedSpacePick
         settings.keyboardLayoutType = savedKeyboardLayoutType
         handler = nil
         proxy = nil

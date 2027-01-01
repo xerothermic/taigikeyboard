@@ -23,6 +23,7 @@ struct SettingsTab: View {
     @State private var khinsiannInHanjiEnabled: Bool
     @State private var hanLoMixedEnabled: Bool
     @State private var literalRomanCandidateEnabled: Bool
+    @State private var isSpacePickEnabled: Bool
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var toolbarAutoCollapse: Bool
@@ -72,6 +73,7 @@ struct SettingsTab: View {
         _khinsiannInHanjiEnabled = State(initialValue: settings.isKhinsiannInHanjiEnabled)
         _hanLoMixedEnabled = State(initialValue: settings.isHanLoMixedEnabled)
         _literalRomanCandidateEnabled = State(initialValue: settings.isLiteralRomanCandidateEnabled)
+        _isSpacePickEnabled = State(initialValue: settings.isSpacePickEnabled)
         _syllableSeparator = State(initialValue: settings.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: settings.isTpsOrMappedToER)
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
@@ -144,6 +146,16 @@ struct SettingsTab: View {
                     }
                     .onChange(of: literalRomanCandidateEnabled) { _, newValue in
                         settings.isLiteralRomanCandidateEnabled = newValue
+                    }
+
+                    Toggle(isOn: $isSpacePickEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsSpacePick))
+                            SettingInfoButton(description: lang.string(.settingsSpacePickInfo))
+                        }
+                    }
+                    .onChange(of: isSpacePickEnabled) { _, newValue in
+                        settings.isSpacePickEnabled = newValue
                     }
 
                     Toggle(isOn: $isOutputBothScripts) {
@@ -498,6 +510,7 @@ struct SettingsTab: View {
         khinsiannInHanjiEnabled = settings.isKhinsiannInHanjiEnabled
         hanLoMixedEnabled = settings.isHanLoMixedEnabled
         literalRomanCandidateEnabled = settings.isLiteralRomanCandidateEnabled
+        isSpacePickEnabled = settings.isSpacePickEnabled
         syllableSeparator = settings.syllableSeparator
         isTpsOrMappedToER = settings.isTpsOrMappedToER
         toolbarAutoCollapse = settings.isToolbarAutoCollapse

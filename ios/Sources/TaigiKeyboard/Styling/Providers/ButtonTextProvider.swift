@@ -110,9 +110,9 @@ final class ButtonTextProvider {
         case .keyboardType(.symbolic):
             "#+="
         case .space:
-            nil
+            isSpacePicking ? selectKeyText() : nil
         case .primary(.return) where keyboardContext.isComposingText:
-            confirmKeyText()
+            settings.isSpacePickEnabled ? asTypedKeyText() : selectKeyText()
         case .settings:
             nil
         case .goodTaigi:
@@ -183,9 +183,22 @@ final class ButtonTextProvider {
         }
     }
 
-    /// Confirmation text for the Enter key during composing mode.
+    /// Whether the space bar would write the first candidate now. TPS is left out: there Space may be
+    /// the syllable's tone first.
+    private var isSpacePicking: Bool {
+        settings.isSpacePickEnabled && keyboardContext.isComposingText
+            && (settings.inputMode == .tl || settings.inputMode == .poj)
+    }
+
+    /// Return while composing when Space is the key that picks: it writes the letters as typed, so it
+    /// says OK, in the words of the app's own OK button (`common.ok`).
+    private func asTypedKeyText() -> String {
+        settings.inputMode == .tps || settings.isHanjiFirst ? "好" : "hó"
+    }
+
+    /// Text of the key that ends a composition: Return, or Space with Space Picks First Candidate on.
     /// TPS/translate-swapped: "選"; POJ: "soán"; TL/English: "suán"
-    private func confirmKeyText() -> String {
+    private func selectKeyText() -> String {
         // TPS layout: always show "選" (bopomofo users don't read romanization)
         if settings.inputMode == .tps {
             return "選"

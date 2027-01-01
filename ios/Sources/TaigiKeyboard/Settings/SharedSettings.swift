@@ -103,6 +103,8 @@ final class SharedSettings {
     /// Off until the user turns it on.
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
     private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isSpacePickEnabledKey: SettingsKey<Bool> = .bool("spacePickEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
@@ -878,6 +880,15 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSwipeTypingEnabledKey) }
     }
 
+    // MARK: - Space picks the first candidate
+
+    /// While composing in Taigi, Space writes the first candidate instead of the letters as typed, and
+    /// so does a mark in front of itself (`ActionHandler.firstCandidatePick`). Off by default.
+    var isSpacePickEnabled: Bool {
+        get { userDefaults.value(for: Self.isSpacePickEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isSpacePickEnabledKey) }
+    }
+
     // MARK: - Split keyboard
 
     /// Split Keyboard toggle (off by default): the key rows break into two halves around a gap
@@ -1277,6 +1288,7 @@ final class SharedSettings {
             isHanjiFirst: isHanjiFirst,
             isTpsOrMappedToER: isTpsOrMappedToER,
             isNasalMarkerUppercaseEnabled: isNasalMarkerUppercaseEnabled,
+            isSpacePickEnabled: isSpacePickEnabled,
             keyFontSizeScale: appearance.keyFontSizeScale,
             keyCornerRadius: appearance.keyCornerRadius,
             colorSettings: appearance.colors,
@@ -1352,6 +1364,7 @@ final class SharedSettings {
         keyboardToolbarAction = .dismiss
         isSpaceFlickEnabled = false
         isSwipeTypingEnabled = false
+        isSpacePickEnabled = false
         isSplitKeyboardEnabled = false
         isEnglishAutocorrectEnabled = false
         isEnglishNextWordEnabled = false

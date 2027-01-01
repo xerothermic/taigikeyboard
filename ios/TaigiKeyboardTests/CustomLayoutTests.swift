@@ -1030,6 +1030,7 @@ final class CustomLayoutTests: XCTestCase {
             isHanjiFirst: true,
             isTpsOrMappedToER: true,
             isNasalMarkerUppercaseEnabled: false,
+            isSpacePickEnabled: false,
             keyFontSizeScale: 1,
             keyCornerRadius: 5,
             colorSettings: .default,
