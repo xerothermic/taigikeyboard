@@ -58,8 +58,8 @@ no Font Awesome font file is bundled.
 | Component | Path | Licence |
 | --- | --- | --- |
 | SymSpell `frequency_dictionary_en_82_765.txt`, filtered | `android/app/src/main/assets/english_freq.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
-| The same list, its 12 000 most frequent words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_words_english.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
-| SymSpell `frequency_bigramdictionary_en_243_342.txt`, the likeliest next words of the words above | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| The same list, all of it and its 12 000 most frequent words, with words added | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_words.txt`, `swipe_words_english.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
+| SymSpell `frequency_bigramdictionary_en_243_342.txt`, its pairs of the words above and the likeliest next words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_bigrams.bin`, `english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | KeyVox swipe encoder `swipe_encoder.kvsw`, unchanged (SHA-256 `6aea857c…cdc6`) | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_network.kvsw` | MIT © 2026 Dominic Esposito (<https://github.com/macmixing/keyvox>, commit `dae848d9`); licence text beside it in `swipe_network.license` |
 
 The swipe encoder is the network behind swipe typing (`docs/engine/touch.md`);
@@ -67,7 +67,7 @@ its author trained it on the swipes of <https://swipe.futo.org> (MIT).
 
 The first SymSpell list drives English-mode autocomplete on Android. Frequencies derive from Google
 Books Ngram + SCOWL. Regenerate with `android/tools/build_english_freq.py`.
-The iOS lists (English suggestions and swipe typing) are cut from the Android
+The iOS files (English suggestions and swipe typing) are made from the Android
 one and from the bigram dictionary below by `ios/tools/build_swipe_lexicons.py`
 at build time (`make ios-lexicons`); they are bundled in the app but not
 committed.
@@ -78,7 +78,7 @@ committed.
 | --- | --- | --- |
 | SymSpell `frequency_bigramdictionary_en_243_342.txt`, unchanged | `dictionary/sources/symspell/data/raw/frequency_bigramdictionary_en_243_342.txt` | MIT © 2018 Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>); licence text in `dictionary/sources/symspell/LICENSE` |
 
-Build input for the iOS English next-word suggestions
+Build input for the iOS English next-word suggestions and swipe typing
 (`ios/tools/build_swipe_lexicons.py`); provenance in
 `dictionary/docs/SOURCES.md` § English reference data.
 

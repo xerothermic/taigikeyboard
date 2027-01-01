@@ -14,6 +14,7 @@ DerivedData/
 # Written by ios/tools/build_swipe_lexicons.py (`make ios-lexicons`, run by
 # `make ios-libs`) from sources in the repository; bundled from this folder.
 Sources/TaigiKeyboard/Input/SwipeTyping/*.txt
+Sources/TaigiKeyboard/Input/SwipeTyping/*.bin
 
 # === Swift Package Manager ===
 # `Package.resolved` is committed (under `TaigiKeyboard.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`).
