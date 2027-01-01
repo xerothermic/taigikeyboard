@@ -25,7 +25,7 @@
 | `SwipeTypingController` | `KeyboardExtension/` | Owns the recogniser and the trail, decodes on touch-up, hands the result to `ActionHandler.endSwipeTyping(_:)` |
 | `SwipeTypingTrailView` | same | The line that follows the finger |
 
-Key frames are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom QWERTY layouts are decoded as drawn; there is no fixed QWERTY table. While a swipe is open, long-press callouts stay closed (`TaigiCallouts.isSwipeTypingActive`).
+Key frames are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom QWERTY layouts are decoded as drawn; there is no fixed QWERTY table. When a touch becomes a swipe its key preview goes (`ActionHandler.beginSwipeTyping()`), and while the swipe is open long-press callouts stay closed (`TaigiCallouts.isSwipeTypingActive`).
 
 ## Decoding
 
@@ -58,7 +58,6 @@ The script is deterministic and needs no network; `tools/ios_swipe_lexicons_test
 
 - The decoder constants are tuned on synthetic paths (`SwipeDecoderTests`), not on recorded swipes.
 - The Taigi lists are cut from corpus counts; their coverage and ranking have had little real use.
-- The start key's preview bubble can stay up for the whole swipe: KeyboardKit 11.3.2 ships as a binary and documents no call that resets the input callout from outside.
 - English with Auto-Space off (the default): a swiped word gets no space after it, so a letter tapped right after a swipe joins the word; the next swipe spaces itself.
 - A Taigi alternative picked from the strip is typed under the Shift state at the tap, so a capital the swiped word had is not carried over.
 - Split keyboard: key frames are kept by letter, so a letter drawn on both halves is measured once (the copy reported last), and paths across the gap have had little testing.

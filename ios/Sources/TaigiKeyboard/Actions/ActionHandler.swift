@@ -632,10 +632,17 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The newest touch became a swipe across the letter keys: its start key types nothing
     /// (`HeldKeys`), and until `endSwipeTyping(_:)` no long-press callout opens
     /// (`TaigiCallouts.isSwipeTypingActive`). A key another finger presses meanwhile types as always.
+    ///
+    /// The start key's preview goes: it says what the key would type, and it lies over the keys the
+    /// finger is on its way to. KeyboardKit shows a preview on touch-down only, so none comes back.
     func beginSwipeTyping() {
         swipeReleaseGate.begin()
         heldKeys.beginSwipe()
         TaigiCallouts.isSwipeTypingActive = true
+        if let callouts = keyboardController?.state.calloutContext {
+            callouts.resetInputAction()
+            callouts.resetSecondaryActions()
+        }
     }
 
     /// The swipe's finger lifted (or the swipe was abandoned, `.nothing`). Decoded words are
