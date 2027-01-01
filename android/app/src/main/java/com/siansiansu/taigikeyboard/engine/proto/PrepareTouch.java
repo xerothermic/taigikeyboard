@@ -7,8 +7,8 @@ package com.siansiansu.taigikeyboard.engine.proto;
 
 /**
  * <pre>
- * Loads what the swipes of the request's input mode need and is not loaded
- * yet: the network, and the mode's words. Sent before the first swipe and
+ * Loads what the request's input mode needs and is not loaded yet: the
+ * network, and the mode's words. Sent before the first swipe or key press and
  * again when the input mode or the dictionary switches change, always off the
  * main thread: the words take tenths of a second.
  * </pre>
@@ -30,7 +30,8 @@ public  final class PrepareTouch extends
   private java.lang.String networkPath_;
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>
@@ -42,7 +43,8 @@ public  final class PrepareTouch extends
   }
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>
@@ -55,7 +57,8 @@ public  final class PrepareTouch extends
   }
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>
@@ -69,7 +72,8 @@ public  final class PrepareTouch extends
   }
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>
@@ -80,7 +84,8 @@ public  final class PrepareTouch extends
   }
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>
@@ -272,8 +277,8 @@ public  final class PrepareTouch extends
 
   /**
    * <pre>
-   * Loads what the swipes of the request's input mode need and is not loaded
-   * yet: the network, and the mode's words. Sent before the first swipe and
+   * Loads what the request's input mode needs and is not loaded yet: the
+   * network, and the mode's words. Sent before the first swipe or key press and
    * again when the input mode or the dictionary switches change, always off the
    * main thread: the words take tenths of a second.
    * </pre>
@@ -293,7 +298,8 @@ public  final class PrepareTouch extends
 
     /**
      * <pre>
-     * Absolute paths of the bundled data files.
+     * Absolute paths of the bundled data files. An empty network path: no swipe
+     * will come.
      * </pre>
      *
      * <code>string network_path = 1;</code>
@@ -305,7 +311,8 @@ public  final class PrepareTouch extends
     }
     /**
      * <pre>
-     * Absolute paths of the bundled data files.
+     * Absolute paths of the bundled data files. An empty network path: no swipe
+     * will come.
      * </pre>
      *
      * <code>string network_path = 1;</code>
@@ -318,7 +325,8 @@ public  final class PrepareTouch extends
     }
     /**
      * <pre>
-     * Absolute paths of the bundled data files.
+     * Absolute paths of the bundled data files. An empty network path: no swipe
+     * will come.
      * </pre>
      *
      * <code>string network_path = 1;</code>
@@ -333,7 +341,8 @@ public  final class PrepareTouch extends
     }
     /**
      * <pre>
-     * Absolute paths of the bundled data files.
+     * Absolute paths of the bundled data files. An empty network path: no swipe
+     * will come.
      * </pre>
      *
      * <code>string network_path = 1;</code>
@@ -346,7 +355,8 @@ public  final class PrepareTouch extends
     }
     /**
      * <pre>
-     * Absolute paths of the bundled data files.
+     * Absolute paths of the bundled data files. An empty network path: no swipe
+     * will come.
      * </pre>
      *
      * <code>string network_path = 1;</code>

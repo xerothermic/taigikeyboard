@@ -6,8 +6,8 @@
 package com.siansiansu.taigikeyboard.engine.proto;
 
 @com.google.protobuf.Generated
-public interface SwipeReadingOrBuilder extends
-    // @@protoc_insertion_point(interface_extends:taigi.engine.SwipeReading)
+public interface TouchReadingOrBuilder extends
+    // @@protoc_insertion_point(interface_extends:taigi.engine.TouchReading)
     com.google.protobuf.MessageLiteOrBuilder {
 
   /**

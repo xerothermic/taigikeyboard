@@ -734,6 +734,7 @@ dependencies = [
  "once_cell",
  "protos",
  "thiserror",
+ "unicode-normalization",
 ]
 
 [[package]]

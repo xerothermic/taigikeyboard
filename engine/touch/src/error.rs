@@ -8,14 +8,14 @@ pub enum TouchError {
     /// The request names no method.
     #[error("touch request without a method")]
     MissingMethod,
-    /// A swipe came before the data files were named.
-    #[error("no swipe can be read before `PrepareTouch`")]
+    /// A touch came before the data files were named.
+    #[error("no touch can be read before `PrepareTouch`")]
     NotPrepared,
-    /// The swipe's request makes no sense.
-    #[error("malformed swipe: {0}")]
-    MalformedSwipe(&'static str),
-    /// The input mode has no swipes.
-    #[error("no swipes in this input mode")]
+    /// The touches' request makes no sense.
+    #[error("malformed touches: {0}")]
+    Malformed(&'static str),
+    /// The input mode does not read such touches.
+    #[error("not in this input mode")]
     UnsupportedMode,
     /// A data file could not be opened.
     #[error(transparent)]

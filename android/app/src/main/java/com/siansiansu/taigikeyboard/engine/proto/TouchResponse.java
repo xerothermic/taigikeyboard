@@ -22,6 +22,8 @@ public  final class TouchResponse extends
       implements com.google.protobuf.AbstractMessageLite.InternalOneOfEnum {
     PREPARE_RESULT(1),
     SWIPE_READINGS(2),
+    TAP_READINGS(3),
+    SET_OWN_WORDS_RESULT(4),
     RESULT_NOT_SET(0);
     private final int value;
     private ResultCase(int value) {
@@ -39,6 +41,8 @@ public  final class TouchResponse extends
       switch (value) {
         case 1: return PREPARE_RESULT;
         case 2: return SWIPE_READINGS;
+        case 3: return TAP_READINGS;
+        case 4: return SET_OWN_WORDS_RESULT;
         case 0: return RESULT_NOT_SET;
         default: return null;
       }
@@ -155,6 +159,106 @@ public  final class TouchResponse extends
    */
   private void clearSwipeReadings() {
     if (resultCase_ == 2) {
+      resultCase_ = 0;
+      result_ = null;
+    }
+  }
+
+  public static final int TAP_READINGS_FIELD_NUMBER = 3;
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   */
+  @java.lang.Override
+  public boolean hasTapReadings() {
+    return resultCase_ == 3;
+  }
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.TapReadings getTapReadings() {
+    if (resultCase_ == 3) {
+       return (com.siansiansu.taigikeyboard.engine.proto.TapReadings) result_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.TapReadings.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   */
+  private void setTapReadings(com.siansiansu.taigikeyboard.engine.proto.TapReadings value) {
+    java.util.Objects.requireNonNull(value);
+    result_ = value;
+    resultCase_ = 3;
+  }
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   */
+  private void mergeTapReadings(com.siansiansu.taigikeyboard.engine.proto.TapReadings value) {
+    java.util.Objects.requireNonNull(value);
+    if (resultCase_ == 3 &&
+        result_ != com.siansiansu.taigikeyboard.engine.proto.TapReadings.getDefaultInstance()) {
+      result_ = com.siansiansu.taigikeyboard.engine.proto.TapReadings.newBuilder((com.siansiansu.taigikeyboard.engine.proto.TapReadings) result_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      result_ = value;
+    }
+    resultCase_ = 3;
+  }
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   */
+  private void clearTapReadings() {
+    if (resultCase_ == 3) {
+      resultCase_ = 0;
+      result_ = null;
+    }
+  }
+
+  public static final int SET_OWN_WORDS_RESULT_FIELD_NUMBER = 4;
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   */
+  @java.lang.Override
+  public boolean hasSetOwnWordsResult() {
+    return resultCase_ == 4;
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult getSetOwnWordsResult() {
+    if (resultCase_ == 4) {
+       return (com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult) result_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   */
+  private void setSetOwnWordsResult(com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult value) {
+    java.util.Objects.requireNonNull(value);
+    result_ = value;
+    resultCase_ = 4;
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   */
+  private void mergeSetOwnWordsResult(com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult value) {
+    java.util.Objects.requireNonNull(value);
+    if (resultCase_ == 4 &&
+        result_ != com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult.getDefaultInstance()) {
+      result_ = com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult.newBuilder((com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult) result_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      result_ = value;
+    }
+    resultCase_ = 4;
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   */
+  private void clearSetOwnWordsResult() {
+    if (resultCase_ == 4) {
       resultCase_ = 0;
       result_ = null;
     }
@@ -365,6 +469,102 @@ public  final class TouchResponse extends
       return this;
     }
 
+    /**
+     * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+     */
+    @java.lang.Override
+    public boolean hasTapReadings() {
+      return instance.hasTapReadings();
+    }
+    /**
+     * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.TapReadings getTapReadings() {
+      return instance.getTapReadings();
+    }
+    /**
+     * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+     */
+    public Builder setTapReadings(com.siansiansu.taigikeyboard.engine.proto.TapReadings value) {
+      copyOnWrite();
+      instance.setTapReadings(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+     */
+    public Builder setTapReadings(
+        com.siansiansu.taigikeyboard.engine.proto.TapReadings.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTapReadings(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+     */
+    public Builder mergeTapReadings(com.siansiansu.taigikeyboard.engine.proto.TapReadings value) {
+      copyOnWrite();
+      instance.mergeTapReadings(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+     */
+    public Builder clearTapReadings() {
+      copyOnWrite();
+      instance.clearTapReadings();
+      return this;
+    }
+
+    /**
+     * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+     */
+    @java.lang.Override
+    public boolean hasSetOwnWordsResult() {
+      return instance.hasSetOwnWordsResult();
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult getSetOwnWordsResult() {
+      return instance.getSetOwnWordsResult();
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+     */
+    public Builder setSetOwnWordsResult(com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult value) {
+      copyOnWrite();
+      instance.setSetOwnWordsResult(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+     */
+    public Builder setSetOwnWordsResult(
+        com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult.Builder builderForValue) {
+      copyOnWrite();
+      instance.setSetOwnWordsResult(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+     */
+    public Builder mergeSetOwnWordsResult(com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult value) {
+      copyOnWrite();
+      instance.mergeSetOwnWordsResult(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+     */
+    public Builder clearSetOwnWordsResult() {
+      copyOnWrite();
+      instance.clearSetOwnWordsResult();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.TouchResponse)
   }
   @java.lang.Override
@@ -385,10 +585,12 @@ public  final class TouchResponse extends
             "resultCase_",
             com.siansiansu.taigikeyboard.engine.proto.PrepareTouchResult.class,
             com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.class,
+            com.siansiansu.taigikeyboard.engine.proto.TapReadings.class,
+            com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult.class,
           };
           java.lang.String info =
-              "\u0000\u0002\u0001\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000";
+              "\u0000\u0004\u0001\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003<\u0000\u0004<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

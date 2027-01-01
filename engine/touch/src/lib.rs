@@ -20,9 +20,11 @@ pub mod geometry;
 mod handle;
 pub mod keyboard;
 pub mod network;
+pub mod reading;
 pub mod requests;
 pub mod search;
 pub mod swipe;
+pub mod taps;
 pub mod vocabulary;
 
 pub use error::TouchError;

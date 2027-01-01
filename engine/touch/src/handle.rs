@@ -42,6 +42,7 @@ pub struct EngineHandle {
     network: Slot<PathBuf, Network>,
     english: Slot<(PathBuf, PathBuf), English>,
     taigi: Slot<TaigiScope, Vocabulary>,
+    own_words: Mutex<Arc<Vocabulary>>,
 }
 
 impl EngineHandle {
@@ -80,6 +81,16 @@ impl EngineHandle {
             (files.english_words, files.english_bigrams),
             |(words, pairs)| English::open(words, pairs),
         )
+    }
+
+    /// The user's own English words.
+    pub fn own_words(&self) -> Arc<Vocabulary> {
+        Arc::clone(&self.own_words.lock().expect("own words mutex poisoned"))
+    }
+
+    /// Takes the user's own English words, in place of the ones before.
+    pub fn set_own_words(&self, words: Vocabulary) {
+        *self.own_words.lock().expect("own words mutex poisoned") = Arc::new(words);
     }
 
     /// The Taigi readings of `scope`, made by `make` where the last ones were of another.

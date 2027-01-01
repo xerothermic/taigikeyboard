@@ -23,44 +23,44 @@ public  final class SwipeReadings extends
     readings_ = emptyProtobufList();
   }
   public static final int READINGS_FIELD_NUMBER = 1;
-  private com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.SwipeReading> readings_;
+  private com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.TouchReading> readings_;
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   @java.lang.Override
-  public java.util.List<com.siansiansu.taigikeyboard.engine.proto.SwipeReading> getReadingsList() {
+  public java.util.List<com.siansiansu.taigikeyboard.engine.proto.TouchReading> getReadingsList() {
     return readings_;
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
-  public java.util.List<? extends com.siansiansu.taigikeyboard.engine.proto.SwipeReadingOrBuilder>
+  public java.util.List<? extends com.siansiansu.taigikeyboard.engine.proto.TouchReadingOrBuilder>
       getReadingsOrBuilderList() {
     return readings_;
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   @java.lang.Override
   public int getReadingsCount() {
     return readings_.size();
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   @java.lang.Override
-  public com.siansiansu.taigikeyboard.engine.proto.SwipeReading getReadings(int index) {
+  public com.siansiansu.taigikeyboard.engine.proto.TouchReading getReadings(int index) {
     return readings_.get(index);
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
-  public com.siansiansu.taigikeyboard.engine.proto.SwipeReadingOrBuilder getReadingsOrBuilder(
+  public com.siansiansu.taigikeyboard.engine.proto.TouchReadingOrBuilder getReadingsOrBuilder(
       int index) {
     return readings_.get(index);
   }
   private void ensureReadingsIsMutable() {
-    com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.SwipeReading> tmp = readings_;
+    com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.TouchReading> tmp = readings_;
     if (!tmp.isModifiable()) {
       readings_ =
           com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
@@ -68,48 +68,48 @@ public  final class SwipeReadings extends
   }
 
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   private void setReadings(
-      int index, com.siansiansu.taigikeyboard.engine.proto.SwipeReading value) {
+      int index, com.siansiansu.taigikeyboard.engine.proto.TouchReading value) {
     java.util.Objects.requireNonNull(value);
     ensureReadingsIsMutable();
     readings_.set(index, value);
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
-  private void addReadings(com.siansiansu.taigikeyboard.engine.proto.SwipeReading value) {
+  private void addReadings(com.siansiansu.taigikeyboard.engine.proto.TouchReading value) {
     java.util.Objects.requireNonNull(value);
     ensureReadingsIsMutable();
     readings_.add(value);
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   private void addReadings(
-      int index, com.siansiansu.taigikeyboard.engine.proto.SwipeReading value) {
+      int index, com.siansiansu.taigikeyboard.engine.proto.TouchReading value) {
     java.util.Objects.requireNonNull(value);
     ensureReadingsIsMutable();
     readings_.add(index, value);
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   private void addAllReadings(
-      java.lang.Iterable<? extends com.siansiansu.taigikeyboard.engine.proto.SwipeReading> values) {
+      java.lang.Iterable<? extends com.siansiansu.taigikeyboard.engine.proto.TouchReading> values) {
     ensureReadingsIsMutable();
     com.google.protobuf.AbstractMessageLite.addAll(
         values, readings_);
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   private void clearReadings() {
     readings_ = emptyProtobufList();
   }
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   private void removeReadings(int index) {
     ensureReadingsIsMutable();
@@ -219,92 +219,92 @@ public  final class SwipeReadings extends
 
 
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     @java.lang.Override
-    public java.util.List<com.siansiansu.taigikeyboard.engine.proto.SwipeReading> getReadingsList() {
+    public java.util.List<com.siansiansu.taigikeyboard.engine.proto.TouchReading> getReadingsList() {
       return java.util.Collections.unmodifiableList(
           instance.getReadingsList());
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     @java.lang.Override
     public int getReadingsCount() {
       return instance.getReadingsCount();
     }/**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     @java.lang.Override
-    public com.siansiansu.taigikeyboard.engine.proto.SwipeReading getReadings(int index) {
+    public com.siansiansu.taigikeyboard.engine.proto.TouchReading getReadings(int index) {
       return instance.getReadings(index);
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder setReadings(
-        int index, com.siansiansu.taigikeyboard.engine.proto.SwipeReading value) {
+        int index, com.siansiansu.taigikeyboard.engine.proto.TouchReading value) {
       copyOnWrite();
       instance.setReadings(index, value);
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder setReadings(
-        int index, com.siansiansu.taigikeyboard.engine.proto.SwipeReading.Builder builderForValue) {
+        int index, com.siansiansu.taigikeyboard.engine.proto.TouchReading.Builder builderForValue) {
       copyOnWrite();
       instance.setReadings(index,
           builderForValue.build());
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
-    public Builder addReadings(com.siansiansu.taigikeyboard.engine.proto.SwipeReading value) {
+    public Builder addReadings(com.siansiansu.taigikeyboard.engine.proto.TouchReading value) {
       copyOnWrite();
       instance.addReadings(value);
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder addReadings(
-        int index, com.siansiansu.taigikeyboard.engine.proto.SwipeReading value) {
+        int index, com.siansiansu.taigikeyboard.engine.proto.TouchReading value) {
       copyOnWrite();
       instance.addReadings(index, value);
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder addReadings(
-        com.siansiansu.taigikeyboard.engine.proto.SwipeReading.Builder builderForValue) {
+        com.siansiansu.taigikeyboard.engine.proto.TouchReading.Builder builderForValue) {
       copyOnWrite();
       instance.addReadings(builderForValue.build());
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder addReadings(
-        int index, com.siansiansu.taigikeyboard.engine.proto.SwipeReading.Builder builderForValue) {
+        int index, com.siansiansu.taigikeyboard.engine.proto.TouchReading.Builder builderForValue) {
       copyOnWrite();
       instance.addReadings(index,
           builderForValue.build());
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder addAllReadings(
-        java.lang.Iterable<? extends com.siansiansu.taigikeyboard.engine.proto.SwipeReading> values) {
+        java.lang.Iterable<? extends com.siansiansu.taigikeyboard.engine.proto.TouchReading> values) {
       copyOnWrite();
       instance.addAllReadings(values);
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder clearReadings() {
       copyOnWrite();
@@ -312,7 +312,7 @@ public  final class SwipeReadings extends
       return this;
     }
     /**
-     * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+     * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
      */
     public Builder removeReadings(int index) {
       copyOnWrite();
@@ -337,7 +337,7 @@ public  final class SwipeReadings extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "readings_",
-            com.siansiansu.taigikeyboard.engine.proto.SwipeReading.class,
+            com.siansiansu.taigikeyboard.engine.proto.TouchReading.class,
           };
           java.lang.String info =
               "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";

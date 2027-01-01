@@ -32,5 +32,27 @@ public interface TouchResponseOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.SwipeReadings getSwipeReadings();
 
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   * @return Whether the tapReadings field is set.
+   */
+  boolean hasTapReadings();
+  /**
+   * <code>.taigi.engine.TapReadings tap_readings = 3;</code>
+   * @return The tapReadings.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.TapReadings getTapReadings();
+
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   * @return Whether the setOwnWordsResult field is set.
+   */
+  boolean hasSetOwnWordsResult();
+  /**
+   * <code>.taigi.engine.SetOwnWordsResult set_own_words_result = 4;</code>
+   * @return The setOwnWordsResult.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult getSetOwnWordsResult();
+
   public com.siansiansu.taigikeyboard.engine.proto.TouchResponse.ResultCase getResultCase();
 }

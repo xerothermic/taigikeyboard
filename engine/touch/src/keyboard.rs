@@ -46,6 +46,8 @@ pub struct Keyboard {
     centres: [Option<Point>; UNIT_COUNT],
     /// Points of the touch coordinates in a key width.
     key_width: f32,
+    /// The height of a key, in key widths.
+    row_height: f32,
     /// The corner the letter keys begin at, in touch coordinates.
     origin: (f32, f32),
     /// The box around the letter keys, in key widths.
@@ -69,9 +71,12 @@ impl Keyboard {
         if keys.is_empty() {
             return None;
         }
-        let mut widths: Vec<f32> = keys.iter().map(|key| key.width).collect();
-        widths.sort_unstable_by(f32::total_cmp);
-        let key_width = widths[widths.len() / 2];
+        let middle = |size: fn(&Key) -> f32| {
+            let mut sizes: Vec<f32> = keys.iter().map(|key| size(key)).collect();
+            sizes.sort_unstable_by(f32::total_cmp);
+            sizes[sizes.len() / 2]
+        };
+        let key_width = middle(|key| key.width);
         let lowest = |edge: fn(&Key) -> f32| {
             keys.iter()
                 .map(|key| edge(key))
@@ -86,6 +91,7 @@ impl Keyboard {
         let mut keyboard = Self {
             centres: [None; UNIT_COUNT],
             key_width,
+            row_height: middle(|key| key.height) / key_width,
             origin,
             width: (highest(|key| key.x + key.width) - origin.0) / key_width,
             height: (highest(|key| key.y + key.height) - origin.1) / key_width,
@@ -95,6 +101,29 @@ impl Keyboard {
                 Some(keyboard.point(key.x + key.width / 2.0, key.y + key.height / 2.0));
         }
         Some(keyboard)
+    }
+
+    /// The letter keys of a phone, for a platform that does not say where its own are.
+    pub fn of_a_phone() -> Self {
+        const ROW_HEIGHT: f32 = 1.4;
+        let rows = [("qwertyuiop", 0.0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)];
+        let mut centres = [None; UNIT_COUNT];
+        for (row, (letters, inset)) in rows.into_iter().enumerate() {
+            for (column, letter) in letters.bytes().enumerate() {
+                centres[usize::from(letter - b'a')] = Some(Point {
+                    x: inset + column as f32 + 0.5,
+                    y: (row as f32 + 0.5) * ROW_HEIGHT,
+                });
+            }
+        }
+        Self {
+            centres,
+            key_width: 1.0,
+            row_height: ROW_HEIGHT,
+            origin: (0.0, 0.0),
+            width: 10.0,
+            height: 3.0 * ROW_HEIGHT,
+        }
     }
 
     /// A position in touch coordinates, in key widths from the corner of the letter keys.
@@ -108,6 +137,22 @@ impl Keyboard {
     /// The centre of the key that types `unit`; None when the layout has no such key.
     pub fn centre(&self, unit: u8) -> Option<Point> {
         self.centres.get(usize::from(unit)).copied().flatten()
+    }
+
+    /// The height of a key, in key widths.
+    pub fn row_height(&self) -> f32 {
+        self.row_height
+    }
+
+    /// The middle of the space bar and half its width: the bar of a phone's keyboard, centred
+    /// one row below the letters.
+    pub fn space_bar(&self) -> (Point, f32) {
+        const HALF_WIDTH: f32 = 2.5;
+        let middle = Point {
+            x: self.width / 2.0,
+            y: self.height + self.row_height / 2.0,
+        };
+        (middle, HALF_WIDTH)
     }
 
     /// The units the layout has keys for, with their centres.
@@ -163,6 +208,17 @@ pub(crate) mod tests {
         for other in ["", "1", "ph", "oo", "\u{207f}", "o\u{0358}a", "é", "ㄅ"] {
             assert_eq!(unit_of_key(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn the_keys_of_a_phone_stand_where_they_do_on_one() {
+        let (phone, drawn) = (Keyboard::of_a_phone(), qwerty());
+        for ((unit, at), (other, centre)) in phone.keys().zip(drawn.keys()) {
+            assert_eq!((unit, at.x), (other, centre.x));
+            assert!((at.y / phone.row_height() - centre.y / drawn.row_height()).abs() < 1e-5);
+        }
+        assert_eq!(phone.keys().count(), 26);
+        assert_eq!(phone.space_bar().0.x, drawn.space_bar().0.x);
     }
 
     #[test]

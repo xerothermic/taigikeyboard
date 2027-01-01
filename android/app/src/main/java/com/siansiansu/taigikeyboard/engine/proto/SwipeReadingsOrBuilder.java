@@ -11,16 +11,16 @@ public interface SwipeReadingsOrBuilder extends
     com.google.protobuf.MessageLiteOrBuilder {
 
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
-  java.util.List<com.siansiansu.taigikeyboard.engine.proto.SwipeReading>
+  java.util.List<com.siansiansu.taigikeyboard.engine.proto.TouchReading>
       getReadingsList();
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
-  com.siansiansu.taigikeyboard.engine.proto.SwipeReading getReadings(int index);
+  com.siansiansu.taigikeyboard.engine.proto.TouchReading getReadings(int index);
   /**
-   * <code>repeated .taigi.engine.SwipeReading readings = 1;</code>
+   * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   int getReadingsCount();
 }

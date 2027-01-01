@@ -1,19 +1,19 @@
-//! The wire form of a swipe.
+//! The wire form of swipes and key presses.
 
-use protos::engine::{ReadSwipe, SwipeReading, SwipeReadings};
+use protos::engine::{LetterKey, ReadSwipe, ReadTaps, SwipeReadings, TapReadings, TouchReading};
 
 use crate::error::TouchError;
 use crate::geometry::Sample;
-use crate::keyboard::{unit_of_key, Key, Keyboard};
-use crate::swipe::Reading;
+use crate::keyboard::{unit_of_key, unit_of_letter, Key, Keyboard};
+use crate::reading::Reading;
+use crate::taps::{Tap, MOST_TAPS};
 
 /// More samples than any swipe has: ten seconds of them.
 const MOST_SAMPLES: usize = 1_200;
 
-/// The layout and the path of a swipe. Keys that type no letter are passed over.
-pub fn swipe(request: &ReadSwipe) -> Result<(Keyboard, Vec<Sample>), TouchError> {
-    let keys: Vec<Key> = request
-        .keys
+/// The layout of `keys`. Those that type no letter are passed over.
+fn keyboard(keys: &[LetterKey]) -> Result<Keyboard, TouchError> {
+    let keys: Vec<Key> = keys
         .iter()
         .filter_map(|key| {
             let unit = unit_of_key(&key.text)?;
@@ -26,15 +26,20 @@ pub fn swipe(request: &ReadSwipe) -> Result<(Keyboard, Vec<Sample>), TouchError>
             })
         })
         .collect();
-    let keyboard = Keyboard::new(&keys).ok_or(TouchError::MalformedSwipe("no letter keys"))?;
+    Keyboard::new(&keys).ok_or(TouchError::Malformed("no letter keys"))
+}
+
+/// The layout and the path of a swipe.
+pub fn swipe(request: &ReadSwipe) -> Result<(Keyboard, Vec<Sample>), TouchError> {
+    let keyboard = keyboard(&request.keys)?;
     let count = request.x.len();
     if request.y.len() != count || request.time.len() != count {
-        return Err(TouchError::MalformedSwipe(
+        return Err(TouchError::Malformed(
             "samples without a position or a time",
         ));
     }
     if count > MOST_SAMPLES {
-        return Err(TouchError::MalformedSwipe("too many samples"));
+        return Err(TouchError::Malformed("too many samples"));
     }
     let samples: Vec<Sample> = (0..count)
         .map(|index| Sample {
@@ -45,25 +50,73 @@ pub fn swipe(request: &ReadSwipe) -> Result<(Keyboard, Vec<Sample>), TouchError>
     if samples.iter().any(|sample| {
         !(sample.at.x.is_finite() && sample.at.y.is_finite() && sample.time.is_finite())
     }) {
-        return Err(TouchError::MalformedSwipe("a sample that is nowhere"));
+        return Err(TouchError::Malformed("a sample that is nowhere"));
     }
     Ok((keyboard, samples))
 }
 
-/// The answer to a swipe.
-pub fn readings(readings: Vec<Reading>) -> SwipeReadings {
-    SwipeReadings {
-        readings: readings
-            .into_iter()
-            .map(|Reading { text, probability }| SwipeReading { text, probability })
-            .collect(),
+/// The layout and the key presses of a word. No press for a word that is not read: one with
+/// another character than letters a-z, digits and apostrophes, or longer than any word.
+pub fn taps(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
+    let keyboard = if request.keys.is_empty() {
+        Keyboard::of_a_phone()
+    } else {
+        keyboard(&request.keys)?
+    };
+    let count = request.typed.chars().count();
+    if request.x.len() != count || request.y.len() != count {
+        return Err(TouchError::Malformed("characters without a position"));
     }
+    let mut taps = Vec::with_capacity(count);
+    for (index, letter) in request.typed.chars().enumerate() {
+        let unit = unit_of_letter(letter);
+        match letter {
+            '\'' | '\u{2019}' => continue,
+            _ if unit.is_some() || letter.is_ascii_digit() => {}
+            _ => return Ok((keyboard, Vec::new())),
+        }
+        let (x, y) = (request.x[index], request.y[index]);
+        taps.push(Tap {
+            unit,
+            at: (x.is_finite() && y.is_finite()).then(|| keyboard.point(x, y)),
+        });
+    }
+    if taps.len() > MOST_TAPS {
+        taps.clear();
+    }
+    Ok((keyboard, taps))
+}
+
+/// The answer to a swipe.
+pub fn swipe_readings(readings: Vec<Reading>) -> SwipeReadings {
+    SwipeReadings {
+        readings: wire(readings),
+    }
+}
+
+/// The answer to key presses.
+pub fn tap_readings(
+    readings: Vec<Reading>,
+    correction: Option<String>,
+    is_word: bool,
+) -> TapReadings {
+    TapReadings {
+        readings: wire(readings),
+        correction: correction.unwrap_or_default(),
+        is_word,
+    }
+}
+
+fn wire(readings: Vec<Reading>) -> Vec<TouchReading> {
+    readings
+        .into_iter()
+        .map(|Reading { text, probability }| TouchReading { text, probability })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use protos::engine::LetterKey;
 
     fn key(text: &str, x: f32) -> LetterKey {
         LetterKey {
@@ -106,7 +159,7 @@ mod tests {
         let refused = |change: fn(&mut ReadSwipe)| {
             let mut request = request();
             change(&mut request);
-            matches!(swipe(&request), Err(TouchError::MalformedSwipe(_)))
+            matches!(swipe(&request), Err(TouchError::Malformed(_)))
         };
         assert!(refused(|request| request.keys.clear()));
         assert!(refused(|request| request.y.truncate(1)));
@@ -118,5 +171,67 @@ mod tests {
                 axis.resize(MOST_SAMPLES + 1, 0.0);
             }
         }));
+    }
+
+    fn typed(text: &str) -> ReadTaps {
+        let count = text.chars().count();
+        ReadTaps {
+            keys: request().keys,
+            typed: text.to_owned(),
+            x: vec![5.0; count],
+            y: vec![f32::NAN; count],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_word_is_read_by_its_letters_and_digits() {
+        let (_, read) = taps(&ReadTaps {
+            x: vec![5.0, 15.0, 0.0, f32::NAN],
+            y: vec![5.0, 5.0, 0.0, f32::NAN],
+            ..typed("qW\u{2019}3")
+        })
+        .unwrap();
+        let units: Vec<Option<u8>> = read.iter().map(|tap| tap.unit).collect();
+        assert_eq!(units, [Some(16), Some(22), None]);
+        let at: Vec<Option<(f32, f32)>> = read
+            .iter()
+            .map(|tap| tap.at.map(|at| (at.x, at.y)))
+            .collect();
+        assert_eq!(at, [Some((0.5, 0.5)), Some((1.5, 0.5)), None]);
+    }
+
+    #[test]
+    fn what_is_no_english_word_has_no_key_presses() {
+        for text in ["well-known", "caf\u{e9}", "", &"q".repeat(MOST_TAPS + 1)] {
+            assert!(taps(&typed(text)).unwrap().1.is_empty(), "{text}");
+        }
+        assert_eq!(
+            taps(&typed(&"q".repeat(MOST_TAPS))).unwrap().1.len(),
+            MOST_TAPS
+        );
+    }
+
+    #[test]
+    fn key_presses_that_make_no_sense_are_refused() {
+        let refused = |change: fn(&mut ReadTaps)| {
+            let mut request = typed("qw");
+            change(&mut request);
+            matches!(taps(&request), Err(TouchError::Malformed(_)))
+        };
+        assert!(refused(|request| request.keys = vec![key("-", 0.0)]));
+        assert!(refused(|request| request.x.truncate(1)));
+        assert!(refused(|request| request.y.clear()));
+    }
+
+    #[test]
+    fn without_keys_the_letters_are_those_of_a_phone() {
+        let (keyboard, read) = taps(&ReadTaps {
+            keys: Vec::new(),
+            ..typed("qw")
+        })
+        .unwrap();
+        assert_eq!(keyboard.keys().count(), 26);
+        assert_eq!(read.len(), 2);
     }
 }

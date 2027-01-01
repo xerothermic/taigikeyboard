@@ -1,7 +1,7 @@
-# Typing by touch: swipes
+# Typing by touch: swipes and key presses
 
 > **Type**: Feature
-> **Keywords**: `swipe typing`, `touch crate`, `ReadSwipe`, `PrepareTouch`, `CTC`, `swipe_network.kvsw`
+> **Keywords**: `swipe typing`, `auto-correction`, `touch crate`, `ReadSwipe`, `ReadTaps`, `PrepareTouch`, `CTC`, `noisy channel`, `swipe_network.kvsw`
 > **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
 > **Status**: Active. iOS is the only caller; the request is platform-neutral.
 
@@ -11,16 +11,19 @@
 
 - A finger drawn across the letter keys writes a word. `engine/touch` reads the path and answers the words it may mean, each with a probability.
 - A small neural network says for each stretch of the path which key was meant; an exact search finds the words that spell it; the words' keys, frequency and the word before rank them. The network knows key positions, not letters or words, so one network serves English, TL, POJ and every layout.
-- Everything runs on the device. No path is stored or sent, and the network does not learn from the user.
+- English letter keys pressed one by one are read from where each finger came down (`taps.rs`): which word was meant, what Space should write in its place, and how an unfinished one goes on. No network here: a noisy channel over the same words and word pairs.
+- Everything runs on the device. No path and no touch is stored or sent, and nothing learns from the user.
 
 ## Request
 
-`TouchRequest` ([`touch.proto`](../../engine/protos/proto/touch.proto), payload tag 16); the language is `AppConfig.input_mode`. TPS has no swipes (`FAIL_INVARIANT`).
+`TouchRequest` ([`touch.proto`](../../engine/protos/proto/touch.proto), payload tag 16); the language is `AppConfig.input_mode`. TPS has no swipes, and only English reads key presses (`FAIL_INVARIANT`).
 
 | Op | What it does |
 |---|---|
 | `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
 | `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
+| `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place, and whether it is a word as it stands |
+| `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
 
 Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load.
 
@@ -34,11 +37,34 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 4. **Alignment** (`alignment.rs`) — for each of the 60, how close the path passes its keys in order, how straight it heads for the next one, and how far it begins and ends from the first and the last key.
 5. **Rank** (`swipe.rs`) — a weighted sum of the above, the word's −ln p, and what the word before adds to its ln p. The weights come from softmax regression, so the scores are on the scale of natural logarithms and the softmax over the 60 is a probability. A word just taken back is 3 nats worse.
 
+## Reading key presses
+
+`taps.rs` reads a typed word as one sent over a noisy line. The cost of a reading is −ln p:
+
+- **Touches** — how likely the word comes out as these touches: a normal distribution around the middle of each key meant (spread 0.38 of its width, 0.24 of its height), plus the slips a hand makes, each with its own cost: a letter left out, doubled, halved, hit by mistake, two in the wrong order, another letter altogether. A letter with no known touch counts as hit anywhere in its key.
+- **Word** — its −ln p, less what the word before adds (`english_bigrams.bin`).
+- **The letters as typed** — a reading of their own, which costs what letters in that order cost as an English word nobody listed (a letter trigram of the word list), less when they begin with a capital inside a sentence, or when the platform's spelling checker knows the word (`known_as`).
+- **Two words** — a space left out (`ofthe`), or hit as the letter above the space bar (`thisbis`). **A possessive** is read by its owner (`taiwna's`).
+
+An exact branch-and-bound search of the word tree finds the words that cost least; the softmax over them is a probability.
+
+`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word. Never for a word written on purpose (digits, capitals inside it) and never for a single letter but `i`. A word spelled right gets its capital (`monday`) only if it is likelier written with one.
+
+Simulated typing (the word pairs of typed sentences, where fingers really come down on a phone, and slips at the rates above), words right after Space, of 100:
+
+| | Typed right | With this reader | With the corrections before it (edit distance, until 2027-01) |
+|---|---|---|---|
+| Ordinary typing | 59 | 96 | 81 |
+| Sloppy typing (spread × 1.3) | 43 | 92 | 70 |
+| Common misspellings | 0 | 85 | 34 |
+
+About 1 ms a word, 5–7 ms for letters that are no word, on one core of a server.
+
 ## Words
 
 | Mode | Words | Word before |
 |---|---|---|
-| English | `english_words.txt` (82,000 words of SymSpell's list with capitals and contractions; `text<TAB>count`) | `ReadSwipe.previous_word`, by `english_bigrams.bin` |
+| English | `english_words.txt` (the words of SymSpell's list with capitals and contractions; `text<TAB>count`) and the user's own (`SetOwnWords`) | `previous_word` of the request, by `english_bigrams.bin` |
 | TL / POJ | `lexicon::for_each_reading`: every toneless reading of the words a sentence may use under the user's dictionary switches (the switched-on dictionaries and `SENTENCE_SOURCES`), and every syllable | `composing::Engine::preceding`: the last pending word, else the last nailed or committed one; `lexicon::gains_after` by the walker's bigram |
 
 A reading's probability is that of all its words together. An open previous reading counts as the words it may be, by their share. A hyphen at the end of the pending text means the swipe goes on with that word: no word before.

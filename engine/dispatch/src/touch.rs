@@ -1,5 +1,5 @@
-//! Swipes (`engine/touch`) meet the dictionary and the composition here: which
-//! Taigi words there are to write, and which word comes before.
+//! Typing by touch (`engine/touch`) meets the dictionary and the composition
+//! here: which Taigi words there are to swipe, and which word comes before.
 
 use std::sync::Arc;
 
@@ -8,9 +8,12 @@ use lexicon::PreviousWord;
 use phonetics::{InputMode, KeyFamily};
 use protos::engine::{
     touch_request::Method, touch_response::Result as Answer, AppConfig, ErrorCode, PrepareTouch,
-    PrepareTouchResult, ReadSwipe, SwipeReadings, TouchRequest, TouchResponse,
+    PrepareTouchResult, ReadSwipe, ReadTaps, SetOwnWords, SetOwnWordsResult, SwipeReadings,
+    TapReadings, TouchRequest, TouchResponse,
 };
+use touch::english::own_words;
 use touch::swipe::{candidates, contenders, rank, SHORTLIST};
+use touch::taps::{correction, read, Extent, Touches, Typed, Words};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
 
@@ -26,6 +29,8 @@ pub(crate) fn handle(
     let answer = match request.method.as_ref().ok_or(TouchError::MissingMethod)? {
         Method::Prepare(files) => Answer::PrepareResult(prepare(files, config)?),
         Method::ReadSwipe(swipe) => Answer::SwipeReadings(read_swipe(swipe, config, generation)?),
+        Method::ReadTaps(taps) => Answer::TapReadings(read_taps(taps, config)?),
+        Method::SetOwnWords(own) => Answer::SetOwnWordsResult(set_own_words(own)),
     };
     Ok(TouchResponse {
         result: Some(answer),
@@ -40,7 +45,7 @@ pub(crate) fn error_code(err: &TouchError) -> ErrorCode {
         TouchError::Dictionary(_) => ErrorCode::FailInternal,
         TouchError::MissingMethod
         | TouchError::NotPrepared
-        | TouchError::MalformedSwipe(_)
+        | TouchError::Malformed(_)
         | TouchError::UnsupportedMode => ErrorCode::FailInvariant,
     }
 }
@@ -52,7 +57,9 @@ fn prepare(files: &PrepareTouch, config: &AppConfig) -> Result<PrepareTouchResul
         english_words: files.english_words_path.as_str().into(),
         english_bigrams: files.english_bigrams_path.as_str().into(),
     });
-    handle.network()?;
+    if !files.network_path.is_empty() {
+        handle.network()?;
+    }
     match Language::of(config)? {
         Language::English => drop(handle.english()?),
         Language::Taigi(taigi) => drop(taigi.words(handle)?),
@@ -69,11 +76,11 @@ fn read_swipe(
     let language = Language::of(config)?;
     let network = handle.network()?;
     let (keyboard, samples) = requests::swipe(swipe)?;
-    let read = |words: &Vocabulary| candidates(&network, &keyboard, &samples, words, SHORTLIST);
+    let read = |words: &[&Vocabulary]| candidates(&network, &keyboard, &samples, words, SHORTLIST);
     let (found, gains) = match &language {
         Language::English => {
             let english = handle.english()?;
-            let found = read(&english.words);
+            let found = read(&[&english.words, &handle.own_words()]);
             let gains = contenders(&found)
                 .iter()
                 .map(|word| english.gain(&swipe.previous_word, &word.text))
@@ -81,7 +88,8 @@ fn read_swipe(
             (found, gains)
         }
         Language::Taigi(taigi) => {
-            let found = read(taigi.words(handle)?.as_ref());
+            let words = taigi.words(handle)?;
+            let found = read(&[&words]);
             let readings: Vec<String> = contenders(&found)
                 .iter()
                 .map(|word| word.text.clone())
@@ -98,10 +106,48 @@ fn read_swipe(
     };
     let mut readings = rank(found, &gains, &swipe.taken_back);
     readings.truncate(swipe.limit as usize);
-    Ok(requests::readings(readings))
+    Ok(requests::swipe_readings(readings))
 }
 
-/// What a swipe writes.
+fn read_taps(request: &ReadTaps, config: &AppConfig) -> Result<TapReadings, TouchError> {
+    let Language::English = Language::of(config)? else {
+        return Err(TouchError::UnsupportedMode);
+    };
+    let handle = EngineHandle::instance();
+    let (english, own) = (handle.english()?, handle.own_words());
+    let words = Words {
+        english: &english,
+        own: &own,
+    };
+    let (keyboard, taps) = requests::taps(request)?;
+    let typed = Typed {
+        text: &request.typed,
+        touches: &Touches::new(&keyboard, &taps),
+        previous: &request.previous_word,
+        known_as: &request.known_as,
+    };
+    let whole = read(&typed, Extent::Whole, &words);
+    let correction = correction(&typed, &whole, &words).map(str::to_owned);
+    let mut readings = if request.is_finished {
+        whole
+    } else {
+        read(&typed, Extent::Beginning, &words)
+    };
+    readings.truncate(request.limit as usize);
+    Ok(requests::tap_readings(
+        readings,
+        correction,
+        typed.is_word(&words),
+    ))
+}
+
+fn set_own_words(own: &SetOwnWords) -> SetOwnWordsResult {
+    let words = own_words(own.words.iter().map(String::as_str));
+    EngineHandle::instance().set_own_words(words);
+    SetOwnWordsResult {}
+}
+
+/// What is typed.
 enum Language {
     English,
     Taigi(Taigi),

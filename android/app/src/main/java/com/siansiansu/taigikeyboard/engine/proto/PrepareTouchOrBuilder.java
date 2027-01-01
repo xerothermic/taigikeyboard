@@ -12,7 +12,8 @@ public interface PrepareTouchOrBuilder extends
 
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>
@@ -21,7 +22,8 @@ public interface PrepareTouchOrBuilder extends
   java.lang.String getNetworkPath();
   /**
    * <pre>
-   * Absolute paths of the bundled data files.
+   * Absolute paths of the bundled data files. An empty network path: no swipe
+   * will come.
    * </pre>
    *
    * <code>string network_path = 1;</code>

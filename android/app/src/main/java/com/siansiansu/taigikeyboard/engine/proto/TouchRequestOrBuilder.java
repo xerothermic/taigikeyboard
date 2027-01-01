@@ -32,5 +32,27 @@ public interface TouchRequestOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.ReadSwipe getReadSwipe();
 
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   * @return Whether the readTaps field is set.
+   */
+  boolean hasReadTaps();
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   * @return The readTaps.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.ReadTaps getReadTaps();
+
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   * @return Whether the setOwnWords field is set.
+   */
+  boolean hasSetOwnWords();
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   * @return The setOwnWords.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.SetOwnWords getSetOwnWords();
+
   public com.siansiansu.taigikeyboard.engine.proto.TouchRequest.MethodCase getMethodCase();
 }

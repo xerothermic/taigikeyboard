@@ -22,6 +22,8 @@ public  final class TouchRequest extends
       implements com.google.protobuf.AbstractMessageLite.InternalOneOfEnum {
     PREPARE(1),
     READ_SWIPE(2),
+    READ_TAPS(3),
+    SET_OWN_WORDS(4),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -39,6 +41,8 @@ public  final class TouchRequest extends
       switch (value) {
         case 1: return PREPARE;
         case 2: return READ_SWIPE;
+        case 3: return READ_TAPS;
+        case 4: return SET_OWN_WORDS;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -155,6 +159,106 @@ public  final class TouchRequest extends
    */
   private void clearReadSwipe() {
     if (methodCase_ == 2) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int READ_TAPS_FIELD_NUMBER = 3;
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   */
+  @java.lang.Override
+  public boolean hasReadTaps() {
+    return methodCase_ == 3;
+  }
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.ReadTaps getReadTaps() {
+    if (methodCase_ == 3) {
+       return (com.siansiansu.taigikeyboard.engine.proto.ReadTaps) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.ReadTaps.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   */
+  private void setReadTaps(com.siansiansu.taigikeyboard.engine.proto.ReadTaps value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 3;
+  }
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   */
+  private void mergeReadTaps(com.siansiansu.taigikeyboard.engine.proto.ReadTaps value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 3 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.ReadTaps.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.ReadTaps.newBuilder((com.siansiansu.taigikeyboard.engine.proto.ReadTaps) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 3;
+  }
+  /**
+   * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+   */
+  private void clearReadTaps() {
+    if (methodCase_ == 3) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int SET_OWN_WORDS_FIELD_NUMBER = 4;
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   */
+  @java.lang.Override
+  public boolean hasSetOwnWords() {
+    return methodCase_ == 4;
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.SetOwnWords getSetOwnWords() {
+    if (methodCase_ == 4) {
+       return (com.siansiansu.taigikeyboard.engine.proto.SetOwnWords) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.SetOwnWords.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   */
+  private void setSetOwnWords(com.siansiansu.taigikeyboard.engine.proto.SetOwnWords value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 4;
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   */
+  private void mergeSetOwnWords(com.siansiansu.taigikeyboard.engine.proto.SetOwnWords value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 4 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.SetOwnWords.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.SetOwnWords.newBuilder((com.siansiansu.taigikeyboard.engine.proto.SetOwnWords) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 4;
+  }
+  /**
+   * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+   */
+  private void clearSetOwnWords() {
+    if (methodCase_ == 4) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -365,6 +469,102 @@ public  final class TouchRequest extends
       return this;
     }
 
+    /**
+     * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+     */
+    @java.lang.Override
+    public boolean hasReadTaps() {
+      return instance.hasReadTaps();
+    }
+    /**
+     * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.ReadTaps getReadTaps() {
+      return instance.getReadTaps();
+    }
+    /**
+     * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+     */
+    public Builder setReadTaps(com.siansiansu.taigikeyboard.engine.proto.ReadTaps value) {
+      copyOnWrite();
+      instance.setReadTaps(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+     */
+    public Builder setReadTaps(
+        com.siansiansu.taigikeyboard.engine.proto.ReadTaps.Builder builderForValue) {
+      copyOnWrite();
+      instance.setReadTaps(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+     */
+    public Builder mergeReadTaps(com.siansiansu.taigikeyboard.engine.proto.ReadTaps value) {
+      copyOnWrite();
+      instance.mergeReadTaps(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.ReadTaps read_taps = 3;</code>
+     */
+    public Builder clearReadTaps() {
+      copyOnWrite();
+      instance.clearReadTaps();
+      return this;
+    }
+
+    /**
+     * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+     */
+    @java.lang.Override
+    public boolean hasSetOwnWords() {
+      return instance.hasSetOwnWords();
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.SetOwnWords getSetOwnWords() {
+      return instance.getSetOwnWords();
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+     */
+    public Builder setSetOwnWords(com.siansiansu.taigikeyboard.engine.proto.SetOwnWords value) {
+      copyOnWrite();
+      instance.setSetOwnWords(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+     */
+    public Builder setSetOwnWords(
+        com.siansiansu.taigikeyboard.engine.proto.SetOwnWords.Builder builderForValue) {
+      copyOnWrite();
+      instance.setSetOwnWords(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+     */
+    public Builder mergeSetOwnWords(com.siansiansu.taigikeyboard.engine.proto.SetOwnWords value) {
+      copyOnWrite();
+      instance.mergeSetOwnWords(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.SetOwnWords set_own_words = 4;</code>
+     */
+    public Builder clearSetOwnWords() {
+      copyOnWrite();
+      instance.clearSetOwnWords();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.TouchRequest)
   }
   @java.lang.Override
@@ -385,10 +585,12 @@ public  final class TouchRequest extends
             "methodCase_",
             com.siansiansu.taigikeyboard.engine.proto.PrepareTouch.class,
             com.siansiansu.taigikeyboard.engine.proto.ReadSwipe.class,
+            com.siansiansu.taigikeyboard.engine.proto.ReadTaps.class,
+            com.siansiansu.taigikeyboard.engine.proto.SetOwnWords.class,
           };
           java.lang.String info =
-              "\u0000\u0002\u0001\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000";
+              "\u0000\u0004\u0001\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003<\u0000\u0004<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

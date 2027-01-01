@@ -4,8 +4,9 @@ use crate::alignment::{Aligner, Fit};
 use crate::geometry::{evenly_in_time, Sample};
 use crate::keyboard::Keyboard;
 use crate::network::Network;
+use crate::reading::{ranked, Reading};
 use crate::search::{search, Found};
-use crate::vocabulary::{Vocabulary, WordId, WordPath};
+use crate::vocabulary::{Vocabulary, WordPath};
 
 /// Words the search hands on to be ranked with everything known about them.
 pub const SHORTLIST: usize = 60;
@@ -42,8 +43,6 @@ const TAKEN_BACK: f32 = 3.0;
 pub struct Candidate {
     /// What it writes.
     pub text: String,
-    /// The word.
-    pub word: WordId,
     /// The keys it stops on.
     pub path: WordPath,
     /// Natural logarithm of the network's probability that the path spells its
@@ -67,13 +66,13 @@ impl Candidate {
     }
 }
 
-/// The words of `vocabulary` that `samples` may mean, best first as far as the
-/// swipe alone tells, at most `limit`. Empty for a touch that did not move.
+/// The words of `vocabularies` that `samples` may mean, best first as far as
+/// the swipe alone tells, at most `limit`. Empty for a touch that did not move.
 pub fn candidates(
     network: &Network,
     keyboard: &Keyboard,
     samples: &[Sample],
-    vocabulary: &Vocabulary,
+    vocabularies: &[&Vocabulary],
     limit: usize,
 ) -> Vec<Candidate> {
     let moved = samples.iter().any(|sample| sample.at != samples[0].at);
@@ -90,29 +89,30 @@ pub fn candidates(
         .collect();
     let emissions = network.read(&path, &keys);
     let mut aligner = Aligner::new(keyboard, samples);
-    let mut candidates: Vec<Candidate> = search(vocabulary, &emissions, SEARCH_COST_WEIGHT, limit)
-        .into_iter()
-        .filter_map(
-            |Found {
-                 word,
-                 path,
-                 spelled,
-                 cost,
-                 ..
-             }| {
-                let fit = aligner.fit(&path)?;
-                Some(Candidate {
-                    text: vocabulary.text(word, &path),
-                    word,
-                    path,
-                    spelled,
-                    fit,
-                    cost,
-                })
-            },
-        )
-        .collect();
+    let mut candidates = Vec::with_capacity(limit);
+    for vocabulary in vocabularies {
+        for found in search(vocabulary, &emissions, SEARCH_COST_WEIGHT, limit) {
+            let Found {
+                word,
+                path,
+                spelled,
+                cost,
+                ..
+            } = found;
+            let Some(fit) = aligner.fit(&path) else {
+                continue;
+            };
+            candidates.push(Candidate {
+                text: vocabulary.text(word, &path),
+                path,
+                spelled,
+                fit,
+                cost,
+            });
+        }
+    }
     candidates.sort_by(|a, b| a.cost_alone().total_cmp(&b.cost_alone()));
+    candidates.truncate(limit);
     candidates
 }
 
@@ -129,46 +129,27 @@ pub fn contenders(candidates: &[Candidate]) -> &[Candidate] {
     &candidates[..candidates.partition_point(|candidate| candidate.cost_alone() <= bar)]
 }
 
-/// A word a swipe may mean.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Reading {
-    /// What it writes.
-    pub text: String,
-    /// How likely it is what was meant, from 0 to 1.
-    pub probability: f32,
-}
-
 /// Ranks `candidates` once more with the word before, likeliest first. `gains`
 /// is what that adds to the ln p of each of the [`contenders`], in their order,
 /// or empty where nothing is known; `taken_back` are words the user has just
 /// deleted after a swipe.
 pub fn rank(candidates: Vec<Candidate>, gains: &[f32], taken_back: &[String]) -> Vec<Reading> {
-    let mut costs: Vec<(f32, String)> = Vec::with_capacity(candidates.len());
-    for (index, candidate) in candidates.into_iter().enumerate() {
-        let gain = gains.get(index).copied().unwrap_or(0.0);
-        let refused = taken_back
-            .iter()
-            .any(|word| word.eq_ignore_ascii_case(&candidate.text));
-        let cost =
-            candidate.cost_alone() + weight::GAIN * gain + if refused { TAKEN_BACK } else { 0.0 };
-        // One word found by two paths (POJ's `oo`, with and without its key) is one.
-        match costs.iter_mut().find(|(_, text)| *text == candidate.text) {
-            Some((lower, _)) => *lower = lower.min(cost),
-            None => costs.push((cost, candidate.text)),
-        }
-    }
-    costs.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let Some(&(lowest, _)) = costs.first() else {
-        return Vec::new();
-    };
-    let total: f32 = costs.iter().map(|(cost, _)| (lowest - cost).exp()).sum();
-    costs
-        .into_iter()
-        .map(|(cost, text)| Reading {
-            text,
-            probability: (lowest - cost).exp() / total,
-        })
-        .collect()
+    // One word found by two paths (POJ's `oo`, with and without its key) is one reading.
+    ranked(
+        candidates
+            .into_iter()
+            .enumerate()
+            .map(|(index, candidate)| {
+                let gain = gains.get(index).copied().unwrap_or(0.0);
+                let refused = taken_back
+                    .iter()
+                    .any(|word| word.eq_ignore_ascii_case(&candidate.text));
+                let cost = candidate.cost_alone()
+                    + weight::GAIN * gain
+                    + if refused { TAKEN_BACK } else { 0.0 };
+                (cost, candidate.text)
+            }),
+    )
 }
 
 #[cfg(test)]
@@ -213,7 +194,7 @@ mod tests {
     fn read(keys: &str, words: &Vocabulary, gains: &[f32], taken_back: &[String]) -> Vec<Reading> {
         let keyboard = qwerty();
         let samples = drawn(&keyboard, keys);
-        let found = candidates(&shipped(), &keyboard, &samples, words, SHORTLIST);
+        let found = candidates(&shipped(), &keyboard, &samples, &[words], SHORTLIST);
         rank(found, gains, taken_back)
     }
 
@@ -259,6 +240,21 @@ mod tests {
     }
 
     #[test]
+    fn words_of_every_vocabulary_are_found() {
+        let keyboard = qwerty();
+        let (words, own) = (
+            vocabulary(&[("to", 5.0), ("world", 9.0)]),
+            vocabulary(&[("Tove", 9.0)]),
+        );
+        let samples = drawn(&keyboard, "tove");
+        let found = candidates(&shipped(), &keyboard, &samples, &[&words, &own], SHORTLIST);
+        assert_eq!(found[0].text, "Tove");
+        assert!(found.iter().any(|candidate| candidate.text == "to"));
+        let best = candidates(&shipped(), &keyboard, &samples, &[&words, &own], 1);
+        assert_eq!(best, found[..1]);
+    }
+
+    #[test]
     fn a_touch_that_did_not_move_writes_nothing() {
         let keyboard = qwerty();
         let still = [Sample {
@@ -267,7 +263,7 @@ mod tests {
         }; 5];
         let words = vocabulary(&[("to", 5.0)]);
         for samples in [&still[..], &still[..1], &[]] {
-            assert!(candidates(&shipped(), &keyboard, samples, &words, SHORTLIST).is_empty());
+            assert!(candidates(&shipped(), &keyboard, samples, &[&words], SHORTLIST).is_empty());
         }
         assert!(rank(Vec::new(), &[], &[]).is_empty());
     }
@@ -280,7 +276,7 @@ mod tests {
             &shipped(),
             &keyboard,
             &drawn(&keyboard, "to"),
-            &words,
+            &[&words],
             SHORTLIST,
         );
         let candidate = |text: &str, cost: f32| Candidate {
@@ -316,7 +312,7 @@ mod tests {
             &shipped(),
             &keyboard,
             &drawn(&keyboard, "to"),
-            &words,
+            &[&words],
             SHORTLIST,
         );
         let contenders = contenders(&found).len();

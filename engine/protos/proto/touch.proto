@@ -5,14 +5,17 @@ package taigi.engine;
 option java_package = "com.siansiansu.taigikeyboard.engine.proto";
 option java_multiple_files = true;
 
-// Typing by touch rather than key by key: a finger drawn across the letter
-// keys writes a word (`docs/engine/touch.md`). The language is
-// `AppConfig.input_mode`: "english", "tl" or "poj"; no swipe writes TPS.
+// Typing by touch: what a finger drawn across the letter keys writes, and what
+// letter keys pressed one by one were meant to (`docs/engine/touch.md`). The
+// language is `AppConfig.input_mode`: "english", "tl" or "poj"; no swipe writes
+// TPS, and only English reads key presses.
 
 message TouchRequest {
   oneof method {
     PrepareTouch prepare = 1;
     ReadSwipe read_swipe = 2;
+    ReadTaps read_taps = 3;
+    SetOwnWords set_own_words = 4;
   }
 }
 
@@ -20,15 +23,18 @@ message TouchResponse {
   oneof result {
     PrepareTouchResult prepare_result = 1;
     SwipeReadings swipe_readings = 2;
+    TapReadings tap_readings = 3;
+    SetOwnWordsResult set_own_words_result = 4;
   }
 }
 
-// Loads what the swipes of the request's input mode need and is not loaded
-// yet: the network, and the mode's words. Sent before the first swipe and
+// Loads what the request's input mode needs and is not loaded yet: the
+// network, and the mode's words. Sent before the first swipe or key press and
 // again when the input mode or the dictionary switches change, always off the
 // main thread: the words take tenths of a second.
 message PrepareTouch {
-  // Absolute paths of the bundled data files.
+  // Absolute paths of the bundled data files. An empty network path: no swipe
+  // will come.
   string network_path = 1;
   string english_words_path = 2;
   string english_bigrams_path = 3;
@@ -69,13 +75,57 @@ message LetterKey {
 // What the swipe may mean, likeliest first; empty for a touch that did not
 // move or meets no word.
 message SwipeReadings {
-  repeated SwipeReading readings = 1;
+  repeated TouchReading readings = 1;
 }
 
-message SwipeReading {
+message TouchReading {
   // English: the word as it is written (`don't`, `Monday`). TL / POJ: the
   // letters of its reading, without tones and hyphens (`taiuan`).
   string text = 1;
   // How likely it is what was meant, from 0 to 1.
   float probability = 2;
 }
+
+// One English word, its keys pressed one by one.
+message ReadTaps {
+  // The letter keys as they are laid out, in any one coordinate system. None:
+  // those of a phone.
+  repeated LetterKey keys = 1;
+  // The word as it stands before the cursor. One with anything but letters a-z,
+  // digits and apostrophes is not read.
+  string typed = 2;
+  // Where the finger came down for each character of `typed` (Unicode scalar),
+  // in the coordinates of `keys`. Not a number where that is not known.
+  repeated float x = 3;
+  repeated float y = 4;
+  // The word before it, when spaces alone part the two; else empty.
+  string previous_word = 5;
+  // Whether the word is finished: a space or a mark follows it.
+  bool is_finished = 6;
+  // How the platform's spelling checker writes the word, where it knows it: as
+  // it was typed, or with a capital (`Hebert` for `hebert`). Else empty.
+  string known_as = 7;
+  // How many readings to answer at most.
+  uint32 limit = 8;
+}
+
+message TapReadings {
+  // What the word may be, or, unfinished, become: likeliest first, the word
+  // as typed among them where it is likely enough.
+  repeated TouchReading readings = 1;
+  // What a space typed next should write in place of the word; empty to leave
+  // it. In the case of the word list (`the` for `Teh`).
+  string correction = 2;
+  // Whether what was typed is a word as it stands, whatever its capitals: a
+  // listed one, or one the platform's spelling checker knows.
+  bool is_word = 3;
+}
+
+// The user's own English words, such as the names of their contacts, as they
+// are written. Swipes and key presses may mean them like any other word.
+// Replaces the ones sent before.
+message SetOwnWords {
+  repeated string words = 1;
+}
+
+message SetOwnWordsResult {}

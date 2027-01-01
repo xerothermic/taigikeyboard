@@ -2970,6 +2970,7 @@ dependencies = [
  "once_cell",
  "protos",
  "thiserror 2.0.30",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -73,6 +73,11 @@ impl WordPath {
         (self.code >> shift & 0x1F) as u8 - 1
     }
 
+    /// Whether the letter of key `index` is written twice.
+    pub(crate) fn is_doubled(&self, index: usize) -> bool {
+        self.doubled >> index & 1 == 1
+    }
+
     /// The path with `unit` as key `index`, where it had none.
     pub(crate) fn with(self, index: usize, unit: u8) -> Self {
         let shift = (MAX_KEYS - 1 - index) as u32 * UNIT_BITS;
@@ -97,7 +102,7 @@ impl WordPath {
                 char::from(b'a' + unit)
             };
             letters.push(letter);
-            if unit == O_DOT || self.doubled >> index & 1 == 1 {
+            if unit == O_DOT || self.is_doubled(index) {
                 letters.push(letter);
             }
         }
@@ -324,12 +329,28 @@ impl Vocabulary {
             .and_then(|index| self.written.get(index))
         {
             Some(text) => text.to_string(),
-            None => WordPath {
-                code: path.code,
-                doubled: stored.doubled & !LAST,
-            }
-            .letters(),
+            None => self.path(word, path).letters(),
         }
+    }
+
+    /// The path of `word` with its doubled letters; `path` is the one it was found under.
+    pub(crate) fn path(&self, word: WordId, path: &WordPath) -> WordPath {
+        WordPath {
+            code: path.code,
+            doubled: self.words[word.0 as usize].doubled & !LAST,
+        }
+    }
+
+    /// The likeliest word that `letters` (a-z) spell, as it is written, and its cost.
+    pub(crate) fn find(&self, letters: &str) -> Option<(String, f32)> {
+        let path = WordPath::of_letters(letters)?;
+        let mut place = self.root();
+        for unit in path.units() {
+            place = self.steps(place).find(|step| step.unit == unit)?.to;
+        }
+        self.words_at(place)
+            .find(|&(word, _)| self.path(word, &path) == path)
+            .map(|(word, cost)| (self.text(word, &path), cost))
     }
 
     pub(crate) fn root(&self) -> Place {

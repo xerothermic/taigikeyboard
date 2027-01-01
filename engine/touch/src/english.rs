@@ -3,14 +3,19 @@
 use std::path::Path;
 
 use mmap_host::MmapHandle;
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::error::TouchError;
+use crate::keyboard::unit_of_letter;
 use crate::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 
 /// The English words a swipe can write and what is known of their order.
 pub struct English {
     /// The words.
     pub words: Vocabulary,
+    /// How English words are spelled.
+    pub spelling: Spelling,
     pairs: Pairs,
 }
 
@@ -18,8 +23,12 @@ impl English {
     /// Opens the word list and the word pairs
     /// (`ios/tools/build_swipe_lexicons.py` writes both).
     pub fn open(words: &Path, pairs: &Path) -> Result<Self, TouchError> {
+        let list = MmapHandle::open_readonly(words)?;
+        let list = std::str::from_utf8(list.as_slice())
+            .map_err(|_| TouchError::MalformedEnglish("words are no text"))?;
         Ok(Self {
-            words: read_words(MmapHandle::open_readonly(words)?.as_slice())?,
+            words: read_words(list)?,
+            spelling: Spelling::of(lines(list).flatten().map(|(word, _)| word)),
             pairs: Pairs::open(MmapHandle::open_readonly(pairs)?)?,
         })
     }
@@ -33,6 +42,33 @@ impl English {
         }
         self.pairs.gain(&previous, head(&word.to_lowercase()))
     }
+}
+
+/// A vocabulary of the user's own words, such as the names of their contacts: one word in a
+/// hundred typed is one of them, none likelier than another. An accented letter is typed on its
+/// plain key (`José`); a word with any other letter is left out.
+pub fn own_words<'a>(texts: impl Iterator<Item = &'a str>) -> Vocabulary {
+    /// More than any address book needs.
+    const MOST: usize = 20_000;
+    let mut words: Vec<&str> = texts.flat_map(str::split_whitespace).collect();
+    words.sort_unstable();
+    words.dedup();
+    words.truncate(MOST);
+    let cost = (100.0 * words.len().max(1) as f32).ln();
+    words
+        .into_iter()
+        .filter_map(|word| {
+            let plain: String = word
+                .nfd()
+                .filter(|&mark| !is_combining_mark(mark))
+                .collect();
+            Some(Entry {
+                path: WordPath::of_letters(&plain)?,
+                cost,
+                written: Some(word.into()),
+            })
+        })
+        .collect()
 }
 
 /// The word a contraction ends with, as the pair list spells it: `don't`
@@ -68,25 +104,24 @@ fn head(word: &str) -> &str {
 }
 
 /// The word list: a word and its count on each line, lines with `#` aside.
-fn read_words(list: &[u8]) -> Result<Vocabulary, TouchError> {
-    let list =
-        std::str::from_utf8(list).map_err(|_| TouchError::MalformedEnglish("words are no text"))?;
-    let words = || {
-        list.lines()
-            .filter(|line| !line.starts_with('#') && !line.is_empty())
-            .map(|line| {
-                let (word, count) = line.split_once('\t')?;
-                Some((word, count.parse::<u64>().ok()?))
-            })
-    };
+fn lines(list: &str) -> impl Iterator<Item = Option<(&str, u64)>> {
+    list.lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| {
+            let (word, count) = line.split_once('\t')?;
+            Some((word, count.parse().ok()?))
+        })
+}
+
+fn read_words(list: &str) -> Result<Vocabulary, TouchError> {
     let (mut total, mut count_of_words) = (0u64, 0);
-    for word in words() {
+    for word in lines(list) {
         let (_, count) = word.ok_or(TouchError::MalformedEnglish("a line is no word and count"))?;
         total += count;
         count_of_words += 1;
     }
     let mut vocabulary = Builder::with_capacity(count_of_words);
-    for (word, count) in words().flatten() {
+    for (word, count) in lines(list).flatten() {
         let Some(path) = WordPath::of_letters(word) else {
             continue;
         };
@@ -98,6 +133,75 @@ fn read_words(list: &[u8]) -> Result<Vocabulary, TouchError> {
         });
     }
     Ok(vocabulary.finish())
+}
+
+/// How English words are spelled: how often each letter follows the two before it in the words of
+/// a list, each word counted once. Tells `wug`, which may be a name, from `wgu`, a slip.
+pub struct Spelling {
+    /// −ln p of each letter after each two, by [`Self::place`].
+    costs: Vec<f32>,
+}
+
+/// The letters a-z and the edge of a word.
+const SYMBOLS: usize = 27;
+const EDGE: usize = 26;
+
+impl Spelling {
+    /// The spelling of `words`; what is no letter a-z is passed over.
+    pub fn of<'a>(words: impl Iterator<Item = &'a str>) -> Self {
+        let mut counts = vec![0u32; SYMBOLS * SYMBOLS * SYMBOLS];
+        for word in words {
+            let letters = word.chars().filter_map(unit_of_letter).map(usize::from);
+            let (mut first, mut second) = (EDGE, EDGE);
+            for letter in letters.chain([EDGE]) {
+                counts[Self::place(first, second, letter)] += 1;
+                (first, second) = (second, letter);
+            }
+        }
+        // A letter that was never seen after the two falls back on how it follows the one.
+        let after_one = |second: usize, letter: usize| -> u32 {
+            (0..SYMBOLS)
+                .map(|first| counts[Self::place(first, second, letter)])
+                .sum()
+        };
+        let mut costs = vec![0.0; counts.len()];
+        for second in 0..SYMBOLS {
+            let pairs: Vec<u32> = (0..SYMBOLS)
+                .map(|letter| after_one(second, letter))
+                .collect();
+            let of_pairs = pairs.iter().sum::<u32>() as f32;
+            for first in 0..SYMBOLS {
+                let at = Self::place(first, second, 0);
+                let after = &counts[at..at + SYMBOLS];
+                let of_after = after.iter().sum::<u32>() as f32;
+                for letter in 0..SYMBOLS {
+                    let pair = (pairs[letter] as f32 + 1.0) / (of_pairs + SYMBOLS as f32);
+                    let share =
+                        (after[letter] as f32 + Self::BACKOFF * pair) / (of_after + Self::BACKOFF);
+                    costs[at + letter] = -share.ln();
+                }
+            }
+        }
+        Self { costs }
+    }
+
+    /// How many sightings the pairs of letters count for among those after two letters.
+    const BACKOFF: f32 = 5.0;
+
+    fn place(first: usize, second: usize, letter: usize) -> usize {
+        (first * SYMBOLS + second) * SYMBOLS + letter
+    }
+
+    /// −ln p of `letters` (a-z) as a word, or, without `whole`, as the beginning of one.
+    pub fn cost(&self, letters: &str, whole: bool) -> f32 {
+        let letters = letters.chars().filter_map(unit_of_letter).map(usize::from);
+        let (mut first, mut second, mut cost) = (EDGE, EDGE, 0.0);
+        for letter in letters.chain(whole.then_some(EDGE)) {
+            cost += self.costs[Self::place(first, second, letter)];
+            (first, second) = (second, letter);
+        }
+        cost
+    }
 }
 
 /// What one word adds to or takes from the next: a hash table on disk, looked
@@ -203,12 +307,47 @@ pub(crate) mod tests {
         file
     }
 
-    fn open(words: &str, pairs: &[u8]) -> Result<English, TouchError> {
+    pub(crate) fn open(words: &str, pairs: &[u8]) -> Result<English, TouchError> {
         let folder = tempfile::tempdir().unwrap();
         let (word_path, pair_path) = (folder.path().join("words"), folder.path().join("pairs"));
         std::fs::write(&word_path, words).unwrap();
         std::fs::write(&pair_path, pairs).unwrap();
         English::open(&word_path, &pair_path)
+    }
+
+    #[test]
+    fn own_words_are_typed_on_their_plain_keys_and_written_as_they_are() {
+        let own =
+            own_words(["Jos\u{e9} Garc\u{ed}a", "Anna", "Anna", "\u{5c0f}\u{660e}"].into_iter());
+        assert_eq!(own.len(), 3);
+        for (letters, text) in [
+            ("jose", "Jos\u{e9}"),
+            ("garcia", "Garc\u{ed}a"),
+            ("anna", "Anna"),
+        ] {
+            let (found, cost) = own.find(letters).unwrap();
+            assert_eq!(found, text);
+            assert!((cost - 400f32.ln()).abs() < 1e-2, "{cost}");
+        }
+        assert!(own_words(std::iter::empty()).is_empty());
+    }
+
+    #[test]
+    fn a_word_is_spelled_as_likely_as_its_letters_follow_each_other() {
+        let words = ["banana", "bandana", "cabana", "band", "don't"];
+        let spelling = Spelling::of(words.into_iter());
+        for (likely, unlikely) in [("bana", "bnaa"), ("cana", "canb"), ("dont", "dotn")] {
+            assert!(spelling.cost(likely, true) < spelling.cost(unlikely, true));
+        }
+        // Words end in `a`, not in `n`; what begins one may go on.
+        assert!(spelling.cost("bana", true) < spelling.cost("banan", true));
+        assert!(spelling.cost("banan", false) < spelling.cost("banan", true));
+        // After any two letters the next one, or the end, is one of 27.
+        let total: f32 = ('a'..='z')
+            .map(|letter| (-spelling.cost(&format!("ba{letter}"), false)).exp())
+            .sum::<f32>()
+            + (-spelling.cost("ba", true)).exp();
+        assert!((total - (-spelling.cost("ba", false)).exp()).abs() < 1e-5);
     }
 
     /// The vectors the build tool's own test has: both sides must agree.

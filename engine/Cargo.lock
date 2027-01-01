@@ -1107,6 +1107,7 @@ dependencies = [
  "protos",
  "tempfile",
  "thiserror",
+ "unicode-normalization",
 ]
 
 [[package]]

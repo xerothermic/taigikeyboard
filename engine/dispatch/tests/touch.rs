@@ -1,6 +1,6 @@
-//! Swipes through `process_request`, against the shipped dictionary and
-//! network: the word before decides between words that look alike, whether it
-//! comes from the document (English), the pending text or the last commit.
+//! Typing by touch through `process_request`, against the shipped dictionary
+//! and network: the word before decides between words that look alike, whether
+//! it comes from the document (English), the pending text or the last commit.
 
 mod common;
 
@@ -10,7 +10,8 @@ use common::{composing, production_lexicon_ready, roundtrip, tl_config};
 use protos::engine::{
     composing_request, next_word_request, request, response, touch_request, touch_response,
     AppConfig, DecisionInput, ErrorCode, LetterKey, NextWordRequest, PrepareTouch, ReadSwipe,
-    Reset, ResetAll, Start, SwipeReading, TouchRequest, WordSelected,
+    ReadTaps, Reset, ResetAll, SetOwnWords, Start, TapReadings, TouchReading, TouchRequest,
+    WordSelected,
 };
 
 const NOW_MS: i64 = 1_800_000_000_000;
@@ -137,7 +138,7 @@ fn swipe(letters: &str) -> ReadSwipe {
     }
 }
 
-fn readings(mode: &str, generation: u64, swipe: ReadSwipe) -> Vec<SwipeReading> {
+fn readings(mode: &str, generation: u64, swipe: ReadSwipe) -> Vec<TouchReading> {
     let answer = ask(
         mode,
         generation,
@@ -152,7 +153,40 @@ fn readings(mode: &str, generation: u64, swipe: ReadSwipe) -> Vec<SwipeReading> 
     }
 }
 
-fn probability(readings: &[SwipeReading], text: &str) -> f32 {
+/// `typed`, each letter hit `aside` key widths from the middle of its key.
+fn taps(typed: &str, aside: f32) -> ReadTaps {
+    let keys = swipe("to").keys;
+    let (x, y) = typed
+        .chars()
+        .map(|letter| {
+            let key = keys.iter().find(|key| key.text == letter.to_string());
+            key.map_or((f32::NAN, f32::NAN), |key| {
+                (key.x + (0.5 + aside) * key.width, key.y + key.height / 2.0)
+            })
+        })
+        .unzip();
+    ReadTaps {
+        keys,
+        typed: typed.to_owned(),
+        x,
+        y,
+        limit: 3,
+        ..ReadTaps::default()
+    }
+}
+
+fn tapped(request: ReadTaps) -> TapReadings {
+    let answer = ask("english", 0, Some(touch_request::Method::ReadTaps(request)));
+    match answer.payload {
+        Some(response::Payload::Touch(touch)) => match touch.result {
+            Some(touch_response::Result::TapReadings(found)) => found,
+            other => panic!("the keys answered {other:?}"),
+        },
+        other => panic!("the keys answered {other:?}"),
+    }
+}
+
+fn probability(readings: &[TouchReading], text: &str) -> f32 {
     let of_text = readings.iter().find(|reading| reading.text == text);
     of_text.map_or(0.0, |reading| reading.probability)
 }
@@ -197,6 +231,62 @@ fn no_more_readings_come_than_asked_for() {
         ..swipe("to")
     };
     assert_eq!(readings("tl", 9_000, request).len(), 2);
+}
+
+#[test]
+fn tapped_keys_are_read_with_where_they_were_hit_and_the_word_before() {
+    if !ready() {
+        return;
+    }
+    // On the edge towards the next key: `r` for `e`, `u` for `o`.
+    let missed = |typed: &str| tapped(taps(typed, -0.4)).correction;
+    assert_eq!(missed("thr"), "the");
+    assert_eq!(tapped(taps("dont", 0.0)).correction, "don't");
+    assert_eq!(tapped(taps("hero", 0.0)).correction, "");
+    let after = |previous: &str| {
+        let request = ReadTaps {
+            previous_word: previous.to_owned(),
+            is_finished: true,
+            ..taps("tok", 0.0)
+        };
+        probability(&tapped(request).readings, "too")
+    };
+    assert!(after("way") > 0.9 && after("") < 0.5);
+}
+
+#[test]
+fn an_unfinished_word_is_answered_with_what_it_may_become() {
+    if !ready() {
+        return;
+    }
+    let begun = tapped(taps("he", 0.0));
+    assert!(begun.readings.len() <= 3);
+    assert!(probability(&begun.readings, "hello") > 0.1, "{begun:?}");
+    assert_eq!(begun.correction, "");
+    assert!(!begun.is_word && tapped(taps("hero", 0.0)).is_word);
+    let finished = ReadTaps {
+        is_finished: true,
+        ..taps("he", 0.0)
+    };
+    assert!(probability(&tapped(finished).readings, "hello") < 0.01);
+}
+
+/// The names of these contacts are in no list.
+#[test]
+fn the_users_own_words_are_read_like_any_other() {
+    if !ready() {
+        return;
+    }
+    let own = |words: &[&str]| {
+        let words = words.iter().map(|word| (*word).to_owned()).collect();
+        let method = touch_request::Method::SetOwnWords(SetOwnWords { words });
+        assert_eq!(ask("english", 0, Some(method)).error, ErrorCode::Ok as i32);
+    };
+    own(&["Ragland Hebert"]);
+    assert_eq!(tapped(taps("raglamd", 0.0)).correction, "Ragland");
+    assert_eq!(readings("english", 0, swipe("hebert"))[0].text, "Hebert");
+    own(&[]);
+    assert_eq!(tapped(taps("raglamd", 0.0)).correction, "");
 }
 
 /// One composition and one next-word state serve the whole process.
@@ -278,6 +368,13 @@ fn what_has_no_swipes_is_refused() {
     assert_eq!(error("tps", read(swipe("to"))), refused);
     assert_eq!(error("tl", None), refused);
     assert_eq!(error("tl", read(ReadSwipe::default())), refused);
+    let read = |request| Some(touch_request::Method::ReadTaps(request));
+    assert_eq!(error("tl", read(taps("to", 0.0))), refused);
+    let nowhere = ReadTaps {
+        x: Vec::new(),
+        ..taps("to", 0.0)
+    };
+    assert_eq!(error("english", read(nowhere)), refused);
     assert_eq!(
         error("tps", Some(touch_request::Method::Prepare(files()))),
         refused
