@@ -78,7 +78,8 @@ jobs:
           rm -rf "$RUNNER_TEMP/tests.xcresult"
           set +e
           bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
-            -resultBundlePath "$RUNNER_TEMP/tests.xcresult" > "$RUNNER_TEMP/xctest.log" 2>&1
+            -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
+            -IDEBuildingContinueBuildingAfterErrors=YES > "$RUNNER_TEMP/xctest.log" 2>&1
           status=$?
           set -e
           echo "--- compiler errors"
