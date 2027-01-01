@@ -55,6 +55,10 @@ mod slip {
 const UNLISTED: f32 = 3.3;
 /// A digit of such a word.
 const DIGIT: f32 = 5.0;
+/// A word drawn out on purpose (`sooo`), on top of the word: one use in a thousand.
+const DRAWN_OUT: f32 = 7.0;
+/// The most letters of a word that are drawn out: each doubles the words to try.
+const MOST_DRAWN_OUT: usize = 3;
 /// The most a word costs that the platform's spelling checker knows and the list does not.
 const KNOWN_ELSEWHERE: f32 = 12.0;
 /// How much less a word no list has costs when the user gave it a capital: it is a name.
@@ -519,11 +523,18 @@ pub struct Typed<'a> {
 impl Typed<'_> {
     /// What the word costs as a word of its own that no list has, or, not `whole`, as the
     /// beginning of one.
-    fn cost(&self, english: &English, whole: bool) -> f32 {
+    fn cost(&self, words: &Words, whole: bool) -> f32 {
         let touches = self.touches;
         let letters = touches.letters(0..touches.len());
-        let digits = letters.chars().filter(|&letter| letter == '#').count();
-        let mut cost = UNLISTED + english.spelling.cost(&letters, whole) + digits as f32 * DIGIT;
+        let spelled = |letters: &str| {
+            let digits = letters.chars().filter(|&letter| letter == '#').count();
+            UNLISTED + words.english.spelling.cost(letters, whole) + digits as f32 * DIGIT
+        };
+        let mut cost = spelled(&letters);
+        for word in undrawn(&letters) {
+            let listed = words.find(&word).map_or(f32::INFINITY, |(_, cost)| cost);
+            cost = cost.min(DRAWN_OUT + listed.min(spelled(&word)));
+        }
         if !self.known_as.is_empty() {
             cost = cost.min(KNOWN_ELSEWHERE);
         }
@@ -535,13 +546,20 @@ impl Typed<'_> {
     }
 
     /// Whether it was written this way on purpose: with digits (`mp3`), with capitals in the
-    /// middle of it (`iPhone`), or with an apostrophe in front or behind (`parents'`, `'em`).
+    /// middle of it (`iPhone`), with an apostrophe in front or behind (`parents'`, `'em`), or
+    /// with one letter again and again (`mmm`).
     fn is_deliberate(&self) -> bool {
         let letters = || self.text.chars().filter(|letter| letter.is_alphabetic());
         self.text.contains(|letter: char| letter.is_numeric())
             || letters().skip(1).any(char::is_uppercase) && !letters().all(char::is_uppercase)
             || self.text.starts_with(APOSTROPHES)
             || self.text.ends_with(APOSTROPHES)
+            || letters().count() > 2
+                && self
+                    .touches
+                    .taps
+                    .windows(2)
+                    .all(|two| two[0].unit == two[1].unit)
     }
 
     /// Whether `text` is the word typed, whatever its capitals.
@@ -555,11 +573,15 @@ impl Typed<'_> {
         plain(text).replace('\'', "") == plain(self.text).replace('\'', "")
     }
 
-    /// Whether what was typed is a word as it stands: a listed one, or one the checker knows.
+    /// Whether what was typed is a word as it stands: a listed one, drawn out or not, or one the
+    /// checker knows.
     pub fn is_word(&self, words: &Words) -> bool {
         let letters = self.touches.letters(0..self.touches.len());
         !self.known_as.is_empty() && self.known_as == self.text
             || words.spelled(&letters).any(|(text, _)| self.is(&text))
+            || undrawn(&letters)
+                .iter()
+                .any(|word| words.find(word).is_some())
     }
 }
 
@@ -609,8 +631,8 @@ fn costs(typed: &Typed, goes_on: bool, words: &Words) -> (Costs, Costs) {
     let touches = typed.touches;
     let english = words.english;
     let as_typed = (
-        typed.cost(english, true),
-        goes_on.then(|| typed.cost(english, false)),
+        typed.cost(words, true),
+        goes_on.then(|| typed.cost(words, false)),
     );
     let mut search = Search {
         touches,
@@ -764,6 +786,28 @@ fn completion(
 
 /// The plain apostrophe and the one of print.
 const APOSTROPHES: [char; 2] = ['\'', '\u{2019}'];
+
+/// The words that `letters` may be drawn out from: with one or two of each letter that stands
+/// there three times in a row or more (`so` and `soo` of `sooo`). None for letters without one,
+/// and for those with more than [`MOST_DRAWN_OUT`] of them: thumbs mashing the keys.
+fn undrawn(letters: &str) -> Vec<String> {
+    let runs = letters.as_bytes().chunk_by(|a, b| a == b);
+    let runs: Vec<(char, usize)> = runs.map(|run| (char::from(run[0]), run.len())).collect();
+    let drawn_out = runs.iter().filter(|&&(_, count)| count > 2).count();
+    if drawn_out == 0 || drawn_out > MOST_DRAWN_OUT {
+        return Vec::new();
+    }
+    let mut words = vec![String::new()];
+    for (letter, count) in runs {
+        let counts = if count < 3 { count..=count } else { 1..=2 };
+        let longer = |count| {
+            let run = letter.to_string().repeat(count);
+            words.iter().map(move |word| format!("{word}{run}"))
+        };
+        words = counts.flat_map(longer).collect();
+    }
+    words
+}
 
 /// `text` in lower case, its apostrophes plain.
 fn plain(text: &str) -> String {
@@ -931,7 +975,8 @@ mod tests {
             ("thhe", "the"),
             ("god", "god"),
             ("litle", "little"),
-            ("helllo", "hello"),
+            // Three of a letter by a slip: nobody draws out `te`.
+            ("teee", "tree"),
             ("definately", "definitely"),
             ("definitly", "definitely"),
             ("defibnitely", "definitely"),
@@ -1002,6 +1047,14 @@ mod tests {
             "ship",
             "Monday",
             "MONDAY",
+            // Drawn out.
+            "helllo",
+            "hellooo",
+            "HELLLLLO",
+            "theee",
+            "wellll",
+            "xiulannn",
+            "mmm",
             // No words, and like none.
             "xkcd",
             "hsbc",
@@ -1132,6 +1185,19 @@ mod tests {
     }
 
     #[test]
+    fn a_word_may_be_drawn_out_from_one_or_two_of_a_letter() {
+        assert_eq!(undrawn("sooo"), ["so", "soo"]);
+        assert_eq!(
+            undrawn("haaappyyyy"),
+            ["happy", "haappy", "happyy", "haappyy"]
+        );
+        assert_eq!(undrawn("aaabbbccc").len(), 8);
+        for letters in ["", "so", "soo", "happy", "aaabbbcccddd"] {
+            assert!(undrawn(letters).is_empty(), "{letters}");
+        }
+    }
+
+    #[test]
     fn a_name_is_kept_where_its_capital_or_the_checker_says_so() {
         let change = |typed, previous, known_as| {
             let case = Case {
@@ -1174,11 +1240,11 @@ mod tests {
             })
         };
         for word in [
-            "the", "The", "monday", "don't", "ragland", "a", "i", "its", "it's",
+            "the", "The", "monday", "don't", "ragland", "a", "i", "its", "it's", "hellooo",
         ] {
             assert!(is_word(word, ""), "{word}");
         }
-        for word in ["dont", "teh", "hebert", "u", ""] {
+        for word in ["dont", "teh", "hebert", "u", "", "hebertttt"] {
             assert!(!is_word(word, ""), "{word}");
         }
         assert!(is_word("taiuan", "taiuan"));
@@ -1220,7 +1286,7 @@ mod tests {
         }
         for typed in [
             // Words as they stand.
-            "he", "hell", "ten", "field", "Monday", "its", //
+            "he", "hell", "ten", "field", "Monday", "its", "heeee", "hellll", //
             // Like no word.
             "xkcd", "u", //
             // Written on purpose.
