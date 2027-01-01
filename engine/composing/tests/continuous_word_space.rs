@@ -1,13 +1,15 @@
-//! §67 — a space typed in a TL / POJ buffer ends a word: no syllable and no
-//! one word spans it, the input after it is read as the next word, and the
-//! space goes with the word it ended.
+//! §67 — a space typed in a TL / POJ buffer ends a syllable and, by all
+//! appearances, a word: no syllable spans it, a word that does is less likely
+//! than the words either side, the input after it is read as the next word, and
+//! the space goes with the word it ended.
 //!
 //! Fixture mirrors production around `taigi an`: 代言 `tāi-giân` is spelled by
-//! the same letters and runs over the space, 也是 `iā sī` is a bundled phrase
-//! whose own reading parts its words there, 阿姨 `a-î` is a word of two
-//! syllables whose letters are also the one syllable of 愛 `ài`, and 隙 `khiah`
-//! is what 去 + 矣 would fuse into. Every production syllable that is a strict
-//! prefix of one of these is in the inventory.
+//! the same letters with a syllable that runs over the space, 也是 `iā sī` is a
+//! bundled phrase whose own reading parts its words there, 阿姨 `a-î` is a word
+//! of two syllables whose letters are also the one syllable of 愛 `ài`, 隙
+//! `khiah` is what 去 + 矣 would fuse into, 去啊 `khì--ah` the two as one entry,
+//! and 起案 `khí-àn` a rare word spelled like 去 + 安. Every production syllable
+//! that is a strict prefix of one of these is in the inventory.
 
 use composing::api::{CommitScript, Engine};
 use composing::{requests, Applied, Intent, Phase};
@@ -51,6 +53,7 @@ fn install_with(build_fst: fn(&[Row]) -> std::path::PathBuf) {
         row("ah", "矣", "ah", 1, 20_000),
         row("khiah", "隙", "khiah", 1, 100),
         row("khiah", "去啊", "khì--ah", 2, 1),
+        row("khian", "起案", "khí-àn", 2, 9),
     ];
     let syllables = build_syllables_fst(&[
         "ta1", "tai5", "tai7", "gi2", "gia5", "gian5", "a1", "an1", "ai3", "i5", "ia7", "si7",
@@ -158,24 +161,56 @@ fn a_typed_space_ends_a_word_and_opens_the_next() {
 
 // INVARIANT_TL_POJ_WORD_SPACE (behavioral-invariants.md §67)
 #[test]
-fn a_word_of_one_piece_is_not_read_across_a_space() {
+fn no_syllable_runs_over_a_space_though_a_word_may() {
     let _lock = engine_install_lock();
     install_fixture();
     for mode in ["tl", "poj"] {
-        // 台 and 語 are still two words; 台語 is one and no longer fits.
-        assert_eq!(canonical(&fetch("taigi", mode), "台語"), ["tâi-gí"]);
-        assert_eq!(canonical(&fetch("tai gi", mode), "台語"), ["tâi gí"]);
-        // 也是 writes a space of its own where the user did.
+        // 台語 spelled syllable by syllable is still that word.
+        for raw in ["taigi", "tai gi"] {
+            assert_eq!(canonical(&fetch(raw, mode), "台語"), ["tâi-gí"], "{raw}");
+        }
+        // 代言 ends a syllable after `tai`, none after `taigi`.
+        assert!(hanji(&fetch("tai gian", mode)).contains(&"代言"), "{mode}");
+        assert!(!hanji(&fetch("taigi an", mode)).contains(&"代言"), "{mode}");
+        // 也是 writes a space of its own where the user did, and the neutral
+        // syllable of 去啊 opens there; 隙 would be one syllable over it.
         assert_eq!(canonical(&fetch("ia si", mode), "也是"), ["iā sī"]);
-        // No syllable spans it either: 去 + 矣, never 隙 or 去啊 `khì--ah`.
         let khi_ah = fetch("khi ah", mode);
         assert_eq!(canonical(&khi_ah, "去矣"), ["khì ah"]);
+        assert_eq!(canonical(&khi_ah, "去啊"), ["khì--ah"]);
         assert!(canonical(&khi_ah, "隙").is_empty(), "{khi_ah:?}");
-        assert!(canonical(&khi_ah, "去啊").is_empty(), "{khi_ah:?}");
         // The word a space ends may have several syllables, which a `-` closing
         // `ai` as one syllable refuses (§52).
         assert!(hanji(&fetch("ai an", mode)).contains(&"阿姨"), "{mode}");
         assert!(!hanji(&fetch("ai-an", mode)).contains(&"阿姨"), "{mode}");
+    }
+}
+
+// Each space a word runs over costs it 2 nats (`lattice::cost::WORD_SPACE_COST`).
+// trace (`−ln p / letters^0.2`): 起案 14.082 / 5^0.2 = 10.207, cheaper than
+// 去 + 安 = 4.687 + 7.044 = 11.731 and dearer with the 2; 台語 5.570 + 2 stays
+// ahead of 台 + 語 = 5.844 + 7.293. What opens at the space pays nothing: 也是
+// 5.299 < 也 + 是 = 5.642 + 4.333, and 去啊 11.373 > 去 + 矣 = 4.687 + 5.642.
+#[test]
+fn a_typed_space_makes_two_words_likelier_than_one() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    for mode in ["tl", "poj"] {
+        for (raw, word, reading) in [
+            ("khi-an", "起案", "khí-àn"),
+            ("khi an", "去安", "khì an"),
+            ("tai gi", "台語", "tâi-gí"),
+            ("ia si", "也是", "iā sī"),
+            ("khi ah", "去矣", "khì ah"),
+        ] {
+            let first = &fetch(raw, mode)[0];
+            assert_eq!(
+                (first.0.as_deref(), first.3.as_str()),
+                (Some(word), reading),
+                "{mode} {raw:?}"
+            );
+        }
+        assert!(hanji(&fetch("khi an", mode)).contains(&"起案"), "{mode}");
     }
 }
 
@@ -308,7 +343,7 @@ fn a_tone_digit_pins_the_word_it_was_typed_in() {
     // A fully toned word is looked up by its toned key.
     install_with(build_dictionary_fst_tl_toned);
     assert_eq!(fetch("tai5gi2 an", "tl")[0].3, "tâi-gí an");
-    assert_eq!(canonical(&fetch("tai5 gi2", "tl"), "台語"), ["tâi gí"]);
+    assert_eq!(canonical(&fetch("tai5 gi2", "tl"), "台語"), ["tâi-gí"]);
     assert_eq!(canonical(&fetch("ia7 si7", "tl"), "也是"), ["iā sī"]);
     assert!(canonical(&fetch("ia5 si7", "tl"), "也是").is_empty());
     // A digit right after the space belongs to no syllable: it pins nothing in
@@ -418,10 +453,10 @@ fn each_word_keeps_the_capitals_typed_in_it() {
     assert_eq!(cell_with_hanji(&fetch("Ia Si", "tl"), "也是").1, "Iā Sī");
 }
 
-// A learned phrase and a custom entry come back where their own reading parts
-// its words, and a space at the end of the buffer extends neither.
+// A learned phrase and a custom entry come back where a syllable of theirs ends
+// at every typed space, and a space at the end of the buffer extends neither.
 #[test]
-fn user_rows_answer_to_the_words_they_are_written_in() {
+fn user_rows_answer_where_their_syllables_end_at_the_spaces() {
     let _lock = engine_install_lock();
     install_fixture();
     let learned = |raw: &str| {
@@ -435,7 +470,8 @@ fn user_rows_answer_to_the_words_they_are_written_in() {
         canonical(&fetch_cells(&config("tl"), raw, fetch), "台語案").len()
     };
     assert_eq!(["taigi an", "taigian"].map(learned), [1, 1]);
-    assert_eq!(["tai gi an", "tai gian"].map(learned), [0, 0]);
+    assert_eq!(["tai gi an", "tai gian"].map(learned), [1, 1]);
+    assert_eq!(["taig ian", "taigia n"].map(learned), [0, 0]);
 
     let custom_rows = |raw: &str, entry: CustomEntry| {
         let word = entry.hanji.clone().expect("hanji");
@@ -496,24 +532,38 @@ fn a_neutral_tone_span_does_not_cross_the_space() {
     assert_eq!(hanji_of_first("khi --ah an"), "去--矣安");
 }
 
-/// How many words `typed` holds: its runs between spaces, a `-` beside a space
-/// joining the two and a piece without a letter being no word.
-fn typed_word_count(typed: &str) -> usize {
-    let mut joined = typed.to_owned();
-    while joined.contains(" -") || joined.contains("- ") {
-        joined = joined.replace(" -", "-").replace("- ", "-");
-    }
-    joined
-        .split(' ')
-        .filter(|piece| piece.contains(|c: char| c.is_ascii_alphabetic()))
-        .count()
+/// How many letters of `typed` stand before each word end inside it: its
+/// spaces, save those with a `-` beside them, which joins.
+fn typed_word_ends(typed: &str) -> Vec<usize> {
+    let letters = |text: &str| text.chars().filter(char::is_ascii_alphabetic).count();
+    let joined = |at: usize| {
+        typed[..at].trim_end().ends_with('-') || typed[at..].trim_start().starts_with('-')
+    };
+    typed
+        .match_indices(' ')
+        .filter(|&(at, _)| !joined(at))
+        .map(|(at, _)| letters(&typed[..at]))
+        .filter(|&end| end > 0 && end < letters(typed))
+        .collect()
 }
 
-// Every buffer of up to four of these pieces: each row writes at least the
-// words typed in its span, its span never stops in front of a space, and
-// picking it leaves exactly the input after it.
+/// How many letters of `reading` stand before the end of each of its syllables.
+fn syllable_ends(reading: &str) -> Vec<usize> {
+    let syllables = reading.split([' ', '-']).filter(|s| !s.is_empty());
+    syllables
+        .scan(0, |end, syllable| {
+            let (toneless, _) = phonetics::canonicalize_syllable(syllable)?;
+            *end += toneless.len();
+            Some(*end)
+        })
+        .collect()
+}
+
+// Every buffer of up to four of these pieces: a syllable of each row ends at
+// every space typed in its span, the span never stops in front of a space, and
+// picking the row leaves exactly the input after it.
 #[test]
-fn every_row_parts_its_words_where_the_user_did() {
+fn every_row_ends_a_syllable_at_each_typed_space() {
     const PIECES: [&str; 8] = ["tai", "gi", "ia", "si", "ah", "5", "-", " "];
     let _lock = engine_install_lock();
     install_fixture();
@@ -531,11 +581,15 @@ fn every_row_parts_its_words_where_the_user_did() {
             let rows = response.continuous.expect("continuous").candidates;
             for row in &rows {
                 let (typed, rest) = raw.split_at(row.consumed_span_end as usize);
-                let words = typed_word_count(typed);
-                assert!(
-                    row.canonical_tl.split(' ').count() >= words.max(1),
-                    "{raw:?}: {row:?}"
-                );
+                // The literal row is the input itself, not a reading of it.
+                if row.hanji.is_some() {
+                    let ends = syllable_ends(&row.canonical_tl);
+                    let typed_ends = typed_word_ends(typed);
+                    assert!(
+                        typed_ends.iter().all(|end| ends.contains(end)),
+                        "{raw:?}: {row:?}"
+                    );
+                }
                 assert!(!rest.starts_with(' '), "{raw:?}: {row:?}");
                 let mut picked = engine.clone();
                 picked.apply(pick_of(row, CommitScript::Lead), &cfg);

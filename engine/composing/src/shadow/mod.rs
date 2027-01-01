@@ -229,9 +229,9 @@ fn strip_char_shadow_with_barriers(
 /// `consumed_span` still consumes the separator byte and fully replaces
 /// the preedit.
 ///
-/// In TL / POJ the space ends a word (§67). It is stripped the same way, so
-/// the words after it are read, and its barrier keeps every syllable and
-/// every word on its own side.
+/// In TL / POJ the space parts syllables, and most likely words (§67). It is
+/// stripped the same way, so the words after it are read, and its barrier keeps
+/// every syllable on its own side.
 ///
 /// English has no segmentation to help: its space stays a literal one, and
 /// this returns the identity shadow + map.

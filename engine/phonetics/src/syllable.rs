@@ -52,11 +52,13 @@ pub fn tl_syllable_khinsiann_flags(record_tl: &str) -> Vec<bool> {
 }
 
 /// For each syllable of a record reading, in the order of
-/// [`tl_syllable_khinsiann_flags`], whether a word space stands in front of it
-/// (`tâi-gí an` → `[false, false, true]`): where the reading itself writes two
-/// words apart.
-pub fn tl_syllable_word_space_flags(record_tl: &str) -> Vec<bool> {
-    syllable_separator_flags(record_tl, |separator| separator.contains([' ', '\t']))
+/// [`tl_syllable_khinsiann_flags`], whether a single `-` joins it to the one
+/// in front, so that one word goes on (`tâi-gí an` → `[false, true, false]`).
+/// A space parts two words, and so does the neutral-tone `--`: what leans on
+/// the word in front of it is a word of its own (食一碗 `tsia̍h--tsi̍t-uánn`,
+/// `docs/phonetics/taigi-phonetics-reference.md` §5.5).
+pub fn tl_syllable_hyphen_flags(record_tl: &str) -> Vec<bool> {
+    syllable_separator_flags(record_tl, |separator| separator == "-")
 }
 
 /// One flag per [`crate::tps::tl_syllable_tokens`] token, by the same
@@ -1021,7 +1023,7 @@ mod tests {
 
 #[cfg(test)]
 mod khinsiann_flag_tests {
-    use super::{tl_syllable_khinsiann_flags, tl_syllable_word_space_flags};
+    use super::{tl_syllable_hyphen_flags, tl_syllable_khinsiann_flags};
 
     #[test]
     fn flags_mark_the_syllable_after_a_double_hyphen() {
@@ -1036,15 +1038,17 @@ mod khinsiann_flag_tests {
     }
 
     #[test]
-    fn flags_mark_the_syllable_after_a_word_space() {
+    fn flags_mark_the_syllable_a_single_hyphen_joins() {
         assert_eq!(
-            tl_syllable_word_space_flags("tâi-gí an"),
+            tl_syllable_hyphen_flags("tâi-gí an"),
+            vec![false, true, false]
+        );
+        assert_eq!(
+            tl_syllable_hyphen_flags("kì--khí-lâi"),
             vec![false, false, true]
         );
-        assert_eq!(tl_syllable_word_space_flags("iā sī"), vec![false, true]);
-        // A `-` / `--` is no word space; one beside it still is.
-        assert_eq!(tl_syllable_word_space_flags("kì--khí-lâi"), vec![false; 3]);
-        assert_eq!(tl_syllable_word_space_flags("tsa̍h -sún"), vec![false, true]);
-        assert!(tl_syllable_word_space_flags("").is_empty());
+        // A word space beside the `-` parts the words all the same.
+        assert_eq!(tl_syllable_hyphen_flags("tsa̍h -sún"), vec![false; 2]);
+        assert!(tl_syllable_hyphen_flags("").is_empty());
     }
 }

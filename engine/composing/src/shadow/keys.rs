@@ -1051,9 +1051,9 @@ pub(crate) fn span_min_syllable_count(
 /// under TL / POJ / English the space folds to `-` before the shadow pipeline
 /// and keys like the unspaced typed span (`tl:tshigiamsu`). Under English,
 /// whose space the separator pass keeps, it would otherwise fail the body
-/// gate, and the row would never reach the walker. Where the reading parts
-/// its words is asked of the reading itself, by the pin of a span with a typed
-/// space in it ([`TonePin::TypedWords`], §67). TPS keeps its own space
+/// gate, and the row would never reach the walker. Where the reading ends
+/// its syllables is asked of the reading itself, by the pin of a span with a
+/// typed space in it ([`TonePin::TypedWords`], §67). TPS keeps its own space
 /// handling (the separator pass strips it).
 pub(crate) fn custom_toneless_key(roman: &str, mode: InputMode) -> Option<String> {
     let reading = match mode {
@@ -2448,7 +2448,7 @@ mod tests {
     }
 
     // §67 — a word space strictly inside the span pins it to readings that
-    // part two words there. One at either end of the span asks nothing of it.
+    // end a syllable there. One at either end of the span asks nothing of it.
     #[test]
     fn span_key_pins_the_word_end_inside_a_tl_poj_span() {
         for mode in [InputMode::Tl, InputMode::Poj] {

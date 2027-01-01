@@ -69,12 +69,13 @@ pub enum TonePin {
         /// `(start, end)` ranges of `typed` closed as single inventory syllables.
         one_syllable_stretches: Vec<(usize, usize)>,
     },
-    /// §67 — a TL/POJ span with a typed word space strictly inside it. The
-    /// user ended a word there, so no one word matches the span: a row does
-    /// only when its own reading writes two words apart at every such space
-    /// (`ia si` keeps 也是 `iā sī`, `tai gi` drops 台語 `tâi-gí`). A space at
-    /// the span's end asks nothing of the word it closes, so it is no part of
-    /// the pin.
+    /// §67 — a TL/POJ span with a typed word space strictly inside it. No
+    /// syllable runs over the space, so a row answers only when one of its
+    /// syllables ends there: `tai gi` keeps 台語 `tâi-gí` and `taigi an` drops
+    /// 代言 `tāi-giân`. A word that does run over one is less likely than the
+    /// words either side ([`TonePin::words_run_together`]). A space at the
+    /// span's end asks nothing of the word it closes, so it is no part of the
+    /// pin.
     TypedWords {
         /// Input mode (`Tl` or `Poj`) whose numeric-tone face is checked.
         mode: phonetics::InputMode,
@@ -158,10 +159,34 @@ impl TonePin {
                 word_ends,
                 within,
             } => {
-                reading_ends_words_at(*mode, typed, word_ends, reading)
+                reading_ends_syllables_at(*mode, typed, word_ends, reading)
                     && within.admits(matched_key, reading)
             }
         }
+    }
+
+    /// §67 — at how many typed word spaces `reading`, a canonical TL reading
+    /// this pin admits, goes on as the same word: 台語 `tâi-gí` at the one of
+    /// `tai gi`; 也是 `iā sī` and 看著 `khuànn--tio̍h` at none of theirs, for a
+    /// word ends there in the reading too (`phonetics::tl_syllable_hyphen_flags`).
+    pub fn words_run_together(&self, reading: &str) -> usize {
+        let TonePin::TypedWords {
+            mode,
+            typed,
+            word_ends,
+            ..
+        } = self
+        else {
+            return 0;
+        };
+        let Some(walk) = phonetics::typed_syllable_walk(*mode, typed, reading) else {
+            return 0;
+        };
+        let goes_on = phonetics::tl_syllable_hyphen_flags(reading);
+        let syllable_ends = walk.ends.iter().zip(goes_on.iter().skip(1));
+        syllable_ends
+            .filter(|&(end, &goes_on)| goes_on && word_ends.contains(end))
+            .count()
     }
 
     /// [`TonePin::admits`] for a `custom_dictionary.db` entry: custom
@@ -271,33 +296,18 @@ fn reading_passes_typed_tones(
     })
 }
 
-/// §67 — whether `reading` writes a word space of its own at every typed one:
-/// [`phonetics::typed_syllable_walk`] must consume `typed`, and at each of
-/// `word_ends` one of its syllables ends with the next one written apart
-/// (`phonetics::tl_syllable_word_space_flags`).
-fn reading_ends_words_at(
+/// §67 — whether a syllable of `reading` ends at every typed word space:
+/// [`phonetics::typed_syllable_walk`] must consume `typed` and end a syllable
+/// at each of `word_ends`.
+fn reading_ends_syllables_at(
     mode: phonetics::InputMode,
     typed: &str,
     word_ends: &[usize],
     reading: &str,
 ) -> bool {
-    // One word, as nearly every dictionary row is: refused without the walk.
-    if !reading.contains(' ') {
-        return false;
-    }
-    let Some(walk) =
-        phonetics::typed_syllable_walk(mode, typed, reading).filter(|w| w.typed_consumed)
-    else {
-        return false;
-    };
-    let opens_word = phonetics::tl_syllable_word_space_flags(reading);
-    word_ends.iter().all(|word_end| {
-        walk.ends
-            .iter()
-            .position(|end| end == word_end)
-            .and_then(|syllable| opens_word.get(syllable + 1))
-            .is_some_and(|&opens_word| opens_word)
-    })
+    phonetics::typed_syllable_walk(mode, typed, reading)
+        .filter(|walk| walk.typed_consumed)
+        .is_some_and(|walk| word_ends.iter().all(|end| walk.ends.contains(end)))
 }
 
 /// A3 (§41) — the two tones TPS writes with no mark: 1 on an open rime,
@@ -642,31 +652,42 @@ mod typed_tone_pin_tests {
         }
     }
 
-    // §67 — `tai gi` / `ia si` / `taigi an`. A reading passes only where it
-    // writes two words apart itself.
+    // §67 — `tai gi` / `ia si` / `taigi an`: a syllable ends at every typed
+    // space, and a word that goes on over one is counted.
     // trace: tâi-gí → `tai5gi2`, ends typed [3, 5]; iā sī → [2, 4]; tâi-gí an →
-    // [3, 5, 7], a space in front of syllable 3 alone.
+    // [3, 5, 7], a `-` in front of syllable 2 alone; tāi-giân → [3, 7].
     #[test]
-    fn a_typed_word_space_admits_only_a_reading_that_parts_its_words_there() {
+    fn a_typed_word_space_admits_a_reading_that_ends_a_syllable_there() {
         for mode in [Tl, Poj] {
-            let taigi = typed_words(mode, "taigi", &[3], TonePin::None);
-            assert!(!taigi.admits(Some("tl:taigi"), "tâi-gí"), "{mode:?}");
-            assert!(taigi.admits(Some("tl:taigi"), "tāi gī"), "{mode:?}");
-            let iasi = typed_words(mode, "iasi", &[2], TonePin::None);
-            assert!(iasi.admits(Some("tl:iasi"), "iā sī"), "{mode:?}");
-            assert!(!iasi.admits(Some("tl:iasi"), "iā-sī"), "{mode:?}");
-            // A neutral-tone `--` joins: it is no word space.
-            assert!(!iasi.admits(Some("tl:iasi"), "iā--sī"), "{mode:?}");
-            let taigi_an = typed_words(mode, "taigian", &[5], TonePin::None);
-            assert!(taigi_an.admits(None, "tâi-gí an"), "{mode:?}");
-            // The words part elsewhere, or a syllable runs over the space.
-            assert!(!taigi_an.admits(None, "tâi gí-an"), "{mode:?}");
-            assert!(!taigi_an.admits(None, "tâi gian"), "{mode:?}");
-            // Every typed space is asked for.
-            let three = typed_words(mode, "taigian", &[3, 5], TonePin::None);
-            assert!(!three.admits(None, "tâi-gí an"), "{mode:?}");
-            assert!(three.admits(None, "tâi gí an"), "{mode:?}");
+            let pin = |typed, word_ends| typed_words(mode, typed, word_ends, TonePin::None);
+            // (pin, reading, the spaces a word of it runs over; None: refused)
+            for (pin, reading, run_over) in [
+                (pin("taigi", &[3]), "tâi-gí", Some(1)),
+                (pin("taigi", &[3]), "tāi gī", Some(0)),
+                (pin("iasi", &[2]), "iā sī", Some(0)),
+                (pin("iasi", &[2]), "iā-sī", Some(1)),
+                // What a neutral-tone `--` opens is a word of its own.
+                (pin("iasi", &[2]), "iā--sī", Some(0)),
+                (pin("taigian", &[5]), "tâi-gí an", Some(0)),
+                // The words part elsewhere.
+                (pin("taigian", &[5]), "tâi gí-an", Some(1)),
+                // A syllable runs over the space.
+                (pin("taigian", &[5]), "tâi gian", None),
+                (pin("taigian", &[5]), "tāi-giân", None),
+                (pin("taigian", &[3]), "tāi-giân", Some(1)),
+                // Every typed space counts.
+                (pin("taigian", &[3, 5]), "tâi-gí an", Some(1)),
+                (pin("taigian", &[3, 5]), "tâi gí an", Some(0)),
+                (pin("taigian", &[3, 5]), "tâi-gí-an", Some(2)),
+                (pin("taigian", &[3, 5]), "tāi-giân", None),
+            ] {
+                assert_eq!(pin.admits(None, reading), run_over.is_some(), "{reading}");
+                if let Some(run_over) = run_over {
+                    assert_eq!(pin.words_run_together(reading), run_over, "{reading}");
+                }
+            }
         }
+        assert_eq!(TonePin::None.words_run_together("tâi-gí"), 0);
     }
 
     // The digits and hyphens of the same span still count, and a reading may
@@ -686,23 +707,28 @@ mod typed_tone_pin_tests {
         };
         assert!(toned("7").admits(None, "iā sī"));
         assert!(!toned("5").admits(None, "iā sī"));
+        // trace: `ias` with the space at 2 — `ia` ends there and `s` opens the
+        // next syllable; the one of ia̍h ends at 3, past the space.
         let growing = typed_words(Tl, "ias", &[2], TonePin::None);
         assert!(growing.admits(Some("tl:iasi"), "iā sī"));
-        assert!(!growing.admits(Some("tl:iasi"), "iā-sī"));
+        assert_eq!(growing.words_run_together("iā sī"), 0);
+        assert!(growing.admits(Some("tl:iasit"), "ià-si̍t"));
+        assert_eq!(growing.words_run_together("ià-si̍t"), 1);
+        assert!(!typed_words(Tl, "iah", &[2], TonePin::None).admits(None, "ia̍h"));
         assert!(!typed_words(Tl, "iasian", &[2], TonePin::None).admits(None, "iā sī"));
     }
 
     // trace: 陳三 `Tân Sann` → canonical TL `Tân Sann`; POJ `Tân Saⁿ` folds to
     // the same; `New York` has no Taigi syllable to read and keeps its letters.
     #[test]
-    fn a_typed_word_space_admits_a_user_row_written_in_as_many_words() {
+    fn a_typed_word_space_admits_a_user_row_that_ends_a_syllable_there() {
         let typed = |mode, typed: &str, at| typed_words(mode, typed, &[at], TonePin::None);
         assert!(typed(Tl, "tansann", 3).admits_custom("Tân Sann", Tl));
         assert!(typed(Poj, "tansann", 3).admits_custom("Tân Saⁿ", Poj));
-        assert!(!typed(Tl, "tansann", 3).admits_custom("Tân-sann", Tl));
+        assert!(typed(Tl, "tansann", 3).admits_custom("Tân-sann", Tl));
         assert!(typed(Tl, "newyork", 3).admits_custom("New York", Tl));
         assert!(typed(Tl, "taigian", 5).admits_learned("tâi-gí an", Tl));
-        assert!(!typed(Tl, "taigian", 3).admits_learned("tâi-gí an", Tl));
+        assert!(!typed(Tl, "taigian", 5).admits_learned("tāi-giân", Tl));
     }
 
     #[test]

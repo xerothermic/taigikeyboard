@@ -34,6 +34,7 @@
 //! applied_δ  = syll <= 1 ? user_weight_delta × SINGLE_SYLLABLE_SCALE
 //!                        : user_weight_delta
 //! cost      −= ln(1 + applied_δ)                       // user preference = log-space discount
+//! cost      += WORD_SPACE_COST × typed word spaces run over   // TL / POJ, §67
 //! ```
 //!
 //! `walker_cost` is one corpus probability per `(hanji, TL)` word, built
@@ -102,8 +103,10 @@ use super::EdgeChoice;
 // Walker model parameters — engine-only, no platform mirror.
 //
 // The `pub(crate) const` below (`LETTER_COUNT_BIAS`, `OOV_PER_CHAR_PENALTY`,
-// `WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE`, `USER_ENTRY_EFFECTIVE_COUNT`) parameterize `edge_cost` (dictionary branch + OOV pricing branch). All are
-// named, cited constants — not runtime tunables nor magic literals.
+// `WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE`, `WORD_SPACE_COST`,
+// `USER_ENTRY_EFFECTIVE_COUNT`) parameterize `edge_cost` (dictionary branch +
+// OOV pricing branch). All are named, cited constants — not runtime tunables
+// nor magic literals.
 //
 // **Do not consolidate with the Cluster 1 ranking constants** in
 // `engine/ranking/src/score.rs` (`BOOST_ALPHA`, `MAX_BOOST`,
@@ -200,6 +203,16 @@ const _: () = assert!(OOV_PER_CHAR_PENALTY >= 1e5);
 /// [`edge_cost`]). **Dogfood-tunable 0.0..=0.25** if dogfood shows
 /// single-syllable user preference is under-weighted in segmentation.
 pub(crate) const WALKER_SINGLE_SYLLABLE_USER_DELTA_SCALE: f64 = 0.0;
+
+/// §67 — what each typed word space a word runs over costs it, in nats: the
+/// user who typed `tai gi` may have spelled 台語 syllable by syllable, yet two
+/// words are the likelier reading of it. Measured (2027-01) as the share whose
+/// words come first: 0 nats, this, and no word over a space at all give
+/// 91.8 / 88.8 / 35.1 % of 2,574 words typed syllable by syllable,
+/// 73.0 / 74.7 / 75.2 % of 1,481 held-out word pairs and
+/// 68.7 / 70.9 / 71.2 % of 1,500 held-out runs of five words. From 1 to 2.5
+/// nats each stays within 2.3 points of this.
+pub(crate) const WORD_SPACE_COST: f64 = 2.0;
 
 /// The corpus count a user entry stands for: a `custom_dictionary.db`
 /// row, a learned phrase, or a multi-syllable word the user selected is
@@ -319,6 +332,8 @@ pub(crate) fn whole_input_cost_cap(custom_word_cost: u16) -> u16 {
 ///   formula, not the OOV penalty (Codex pre-impl Q2; "never infer
 ///   no-dict from freq" invariant, `cost.rs` head + `requests.rs`
 ///   no-dict branch).
+/// - `word_spaces` — the typed word spaces the word runs over (§67), each of
+///   which adds [`WORD_SPACE_COST`] after the length term and the discount.
 ///
 /// Two khiin mechanisms, de-conflated by RC0 (see
 /// [`OOV_PER_CHAR_PENALTY`]):
@@ -352,6 +367,7 @@ pub(crate) fn edge_cost(
         toneless_len,
         user_weight_delta,
         dict_hit,
+        word_spaces,
         ..
     } = *choice;
     if !dict_hit {
@@ -397,7 +413,7 @@ pub(crate) fn edge_cost(
     } else {
         user_weight_delta
     };
-    cost - applied_delta.max(0.0).ln_1p()
+    cost - applied_delta.max(0.0).ln_1p() + WORD_SPACE_COST * word_spaces as f64
 }
 
 #[cfg(test)]
@@ -426,6 +442,7 @@ mod tests {
             syllable_count: syll,
             toneless_len: len,
             user_weight_delta: delta,
+            word_spaces: 0,
         }
     }
 
@@ -481,6 +498,29 @@ mod tests {
         assert!((cost - 5.0078).abs() < 1e-3, "{cost}");
         // Syllables carry no price of their own.
         assert_eq!(cost, ec(TAI_UAN, 1, 6));
+    }
+
+    // §67 — trace: 台灣 7.166 / 6^0.2 = 5.0078. Each typed space it runs over
+    // adds its 2 nats whole: after the length term, and beside the user's
+    // discount (δ = 1 → ln 2 = 0.6931; the cap 7.879 > 7.166 changes nothing).
+    #[test]
+    fn a_word_pays_the_same_for_each_typed_space_it_runs_over() {
+        for (word_spaces, delta, expected) in [
+            (0, 0.0, 5.0078),
+            (1, 0.0, 7.0078),
+            (2, 0.0, 9.0078),
+            (1, 1.0, 6.3147),
+        ] {
+            let word = EdgeChoice {
+                word_spaces,
+                ..choice(TAI_UAN, 2, 6, delta, true)
+            };
+            let cost = super::edge_cost(&word, FIXTURE_CUSTOM_WORD_COST, None);
+            assert!(
+                (cost - expected).abs() < 1e-3,
+                "{word_spaces} {delta}: {cost}"
+            );
+        }
     }
 
     #[test]

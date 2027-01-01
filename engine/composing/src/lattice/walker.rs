@@ -133,6 +133,11 @@ pub(crate) struct EdgeChoice {
     /// [`edge_cost`] (Codex pre-impl S5 Q3). Closes Continuous-input
     /// Gap B → goal G2.
     pub user_weight_delta: f64,
+    /// Typed word spaces the word runs over (§67,
+    /// `lexicon::TonePin::words_run_together`), each of which costs it
+    /// [`super::cost::WORD_SPACE_COST`]. `0` for an OOV edge, which crosses
+    /// none.
+    pub word_spaces: usize,
 }
 
 impl EdgeChoice {
@@ -347,6 +352,7 @@ mod tests {
             syllable_count: syll,
             toneless_len: len,
             user_weight_delta: delta,
+            word_spaces: 0,
         }
     }
     /// A single-syllable OOV (no-dict-hit) edge, as the dispatch
@@ -372,6 +378,7 @@ mod tests {
             syllable_count: syll,
             toneless_len: r.chars().count(),
             user_weight_delta: 0.0,
+            word_spaces: 0,
         }
     }
     /// v3.5.8 S6 — a `custom_dictionary.db` edge as the dispatch
@@ -391,6 +398,7 @@ mod tests {
             syllable_count: syll,
             toneless_len: len,
             user_weight_delta: 0.0,
+            word_spaces: 0,
         }
     }
 

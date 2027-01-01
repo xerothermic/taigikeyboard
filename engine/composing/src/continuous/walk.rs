@@ -183,7 +183,8 @@ pub(crate) fn walk_buffer(
             else {
                 return Vec::new();
             };
-            let edge_tone_pin = &span_key.tone_pin;
+            // Its own copy: the words are priced after `WalkedEdges` took the key.
+            let edge_tone_pin = &span_key.tone_pin.clone();
             // v3.5.9 B-2 — walker edge key is mode-aware: the same `mode`
             // feeding the shadow + lattice (`build_shadow_lattice_with_barriers`) above
             // also feeds the key prefix here, so the lookup family is
@@ -295,6 +296,7 @@ pub(crate) fn walk_buffer(
                         // `span_walker_cost` (key min) so a rarer preferred
                         // homophone does not lose the segmentation; the S3
                         // path discount reads the pick's own `user_weight`.
+                        let word_spaces = edge_tone_pin.words_run_together(&c.canonical_tl);
                         crate::lattice::EdgeChoice {
                             rowid: bigram_rowid,
                             roman: c.roman,
@@ -324,6 +326,7 @@ pub(crate) fn walk_buffer(
                             // normalization (Codex pre-impl Q1 BLOCK).
                             toneless_len,
                             user_weight_delta: span_user_weight,
+                            word_spaces,
                         }
                     })
                     .collect();
@@ -387,6 +390,7 @@ pub(crate) fn walk_buffer(
                 syllable_count,
                 toneless_len,
                 user_weight_delta: 0.0,
+                word_spaces: 0,
             }]
         },
     );
