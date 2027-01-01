@@ -23,56 +23,108 @@ final class ActionHandlerSwipeTypingTests: KeyGestureTestCase {
         handler.handle(AutocompleteSuggestion(text: pick, additionalInfo: [SwipeAlternatives.infoKey: pick]))
     }
 
+    /// Hanji first and no typed text in front of the candidates, until the test ends.
+    private func listHanjiFirst() {
+        let settings = SharedSettings.shared
+        let isHanjiFirst = settings.storedIsHanjiFirst
+        let candidateDisplayMode = settings.candidateDisplayMode
+        let isLiteralRomanCandidateEnabled = settings.isLiteralRomanCandidateEnabled
+        addTeardownBlock { @MainActor in
+            settings.storedIsHanjiFirst = isHanjiFirst
+            settings.candidateDisplayMode = candidateDisplayMode
+            settings.isLiteralRomanCandidateEnabled = isLiteralRomanCandidateEnabled
+        }
+        settings.storedIsHanjiFirst = true
+        settings.candidateDisplayMode = .sideBySide
+        settings.isLiteralRomanCandidateEnabled = false
+    }
+
+    /// The Taigi candidate strip as it is now.
+    private var strip: [AutocompleteSuggestion] {
+        TaigiAutocompleteService.buildContinuousSuggestions(
+            from: handler.composingManager.fetchContinuousCandidates(),
+        )
+    }
+
+    /// The first cell of `word` in the strip.
+    private func cell(_ word: String) throws -> AutocompleteSuggestion {
+        try XCTUnwrap(strip.first { $0.additionalInfo["displayText"] == word }, "\(word) is not in the strip")
+    }
+
     // MARK: - Taigi
 
-    func testTaigiSwipe_composesTheWordAsItsLettersWould() {
+    /// Each swiped word is a word of its own, and a tone typed behind it is its tone.
+    func testTaigiSwipes_composeAWordEach() {
         inOneTurn { swipe("tai", "tau") }
         XCTAssertEqual(handler.composingManager.rawInput, "tai")
         XCTAssertEqual(proxy.fullDocument, "tai")
 
         inOneTurn { swipe("gi") }
-        XCTAssertEqual(handler.composingManager.rawInput, "taigi")
+        XCTAssertEqual(handler.composingManager.rawInput, "tai gi")
+        XCTAssertEqual(proxy.fullDocument, "tai gi")
         tap(.character("2"))
-        XCTAssertEqual(handler.composingManager.rawInput, "taigi2")
+        XCTAssertEqual(handler.composingManager.rawInput, "tai gi2")
     }
 
-    func testTaigiSwipe_followsShiftOnceAndCapsLock() {
+    func testTaigiSwipe_followsShiftOnceAndCapsLock() throws {
+        listHanjiFirst()
         controller.state.keyboardContext.keyboardCase = .uppercased
-        swipe("tai")
+        swipe("tai", "tau")
         XCTAssertEqual(handler.composingManager.rawInput, "Tai")
+        XCTAssertEqual(try cell("兜").additionalInfo["pendingRaw"], "Tau", "so do the other readings")
         XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
 
         controller.state.keyboardContext.keyboardCase = .capsLocked
         swipe("gi")
-        XCTAssertEqual(handler.composingManager.rawInput, "TaiGI")
+        XCTAssertEqual(handler.composingManager.rawInput, "Tai GI")
         XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .capsLocked)
     }
 
-    /// The pick stays in the pre-edit: the next letter joins it, and nothing is written twice.
-    func testTaigiSwipeAlternative_takesTheWordsPlaceInThePreedit() {
-        controller.state.keyboardContext.keyboardCase = .uppercased
-        inOneTurn { swipe("tai", "tau") }
-        inOneTurn { pickSwipeAlternative("tau") }
-        XCTAssertEqual(handler.composingManager.rawInput, "Tau")
-        inOneTurn { tap(.character("h")) }
-        XCTAssertEqual(handler.composingManager.rawInput, "Tauh")
-        XCTAssertEqual(proxy.fullDocument, "Tauh")
+    // INVARIANT_ALTERNATIVE_READINGS (behavioral-invariants.md §68)
+    /// trace: 台 7602 and 大 8292 are the cheapest words of `tai` in `dictionary.bin`, 兜 8256 that of `tau`.
+    func testTaigiSwipe_listsTheWordsOfWhatItMayMeanBesides() throws {
+        listHanjiFirst()
+        swipe("tai", "tau")
+        XCTAssertEqual(strip.prefix(3).map { $0.additionalInfo["displayText"] }, ["台", "大", "兜"])
+        XCTAssertEqual(strip.prefix(3).map { $0.additionalInfo["pendingRaw"] }, [nil, nil, "tau"])
+
+        let wanted = try cell("兜")
+        inOneTurn { handler.handle(wanted) }
+        XCTAssertEqual(proxy.fullDocument, "兜")
+        XCTAssertFalse(handler.composingManager.isComposing)
     }
 
-    func testTaigiSwipeAlternative_leavesTheLettersBeforeTheSwipe() {
-        type("gi")
-        inOneTurn { swipe("tai", "tau") }
-        inOneTurn { pickSwipeAlternative("tau") }
-        XCTAssertEqual(handler.composingManager.rawInput, "gitau")
-        inOneTurn { pickSwipeAlternative("tai") }
-        XCTAssertEqual(handler.composingManager.rawInput, "gitai", "the swiped word is offered in turn")
+    /// The other reading of the last word, behind the words before it: 我欲 of `gua beh` for `gua be`.
+    func testTaigiSwipe_otherReadingsGoWithTheWordsInFront() throws {
+        listHanjiFirst()
+        swipe("gua")
+        swipe("be", "beh")
+        let wanted = try cell("我欲")
+        XCTAssertEqual(wanted.additionalInfo["pendingRaw"], "gua beh")
+        inOneTurn { handler.handle(wanted) }
+        XCTAssertEqual(proxy.fullDocument, "我欲")
     }
 
-    func testTaigiSwipe_backspaceTakesTheSwipedLettersBack() {
+    /// Once something else is typed the other readings are out of the strip, and a tap on a cell drawn
+    /// before that writes nothing.
+    func testTaigiSwipe_staleCellOfAnotherReading_writesNothing() throws {
+        listHanjiFirst()
+        swipe("tai", "tau")
+        let stale = try cell("兜")
+        inOneTurn { tap(.character("g")) }
+        XCTAssertFalse(strip.isEmpty)
+        XCTAssertTrue(strip.allSatisfy { $0.additionalInfo["pendingRaw"] == nil })
+        inOneTurn { handler.handle(stale) }
+        XCTAssertEqual(handler.composingManager.rawInput, "tai g")
+        XCTAssertEqual(proxy.fullDocument, "tai g")
+    }
+
+    func testTaigiSwipe_backspaceTakesTheSwipedWordBack() {
         type("gi")
         swipe("tai")
+        XCTAssertEqual(handler.composingManager.rawInput, "gi tai")
         tap(.backspace)
-        XCTAssertEqual(handler.composingManager.rawInput, "gi")
+        XCTAssertEqual(handler.composingManager.rawInput, "gi", "its space goes too")
         tap(.backspace)
         XCTAssertEqual(handler.composingManager.rawInput, "g")
     }

@@ -1,5 +1,5 @@
-// ActionHandler extension: has the engine read a swipe, writes the word it likely means and swaps
-// in one of its alternatives from the candidate strip.
+// ActionHandler extension: has the engine read a swipe, writes the word it likely means and keeps what
+// else it may mean for the candidate strip.
 
 import Foundation
 import KeyboardKit
@@ -29,8 +29,8 @@ extension ActionHandler {
         return SwipeTypingText.previousWord(textBeforeCaret: text)
     }
 
-    /// Writes the likeliest word of a swipe and keeps the others as alternatives. `readings` are those
-    /// the engine finds worth showing, likeliest first.
+    /// Writes the likeliest word of a swipe and keeps the others. `readings` are those the engine finds
+    /// worth showing, likeliest first.
     func writeSwipedWords(_ readings: [RustEngineBridge.TouchReading]) {
         guard let best = readings.first else {
             logger.debug("[SWIPE] no word")
@@ -39,28 +39,27 @@ extension ActionHandler {
         if settings.inputMode == .english {
             writeSwipedEnglishWord(best.word, words: readings.map(\.word))
         } else {
-            writeSwipedTaigiWord(best.word, words: readings.map(\.word))
+            writeSwipedTaigiWord(best.word, otherWords: readings.dropFirst().map(\.word))
         }
         logger.debug("[SWIPE] wrote wordLength=\(best.word.count) readingCount=\(readings.count)")
     }
 
-    /// Taigi: the word goes into the pre-edit under the keyboard's case as one event, which leaves
-    /// the engine as typing its letters one by one would. The alternatives hold while the pre-edit
-    /// stays as the swipe left it, and a Backspace pressed next takes the swiped letters out of it
+    /// Taigi: the word goes into the pre-edit under the keyboard's case as one event, a space apart from
+    /// the word in front of it. The candidates that come with it hold the words of the other readings as
+    /// well (`ComposingManager.appendSwipedWord`). A Backspace pressed next takes it out again
     /// (`takeBackSwipedText`).
-    private func writeSwipedTaigiWord(_ best: String, words: [String]) {
-        let letters = SwipeTypingText.cased(best, as: keyboardContext.keyboardCase.asLetterCase)
+    private func writeSwipedTaigiWord(_ best: String, otherWords: [String]) {
+        let letterCase = keyboardContext.keyboardCase.asLetterCase
         TraceContext.with(TraceId.next()) {
             performInputEvent {
-                let rawInputBefore = composingManager.rawInput
-                if composingManager.isComposing {
-                    composingManager.appendCharacter(letters)
-                } else {
-                    if nextWordController.isShowing {
-                        nextWordController.clearDisplay()
-                    }
-                    composingManager.startComposing(with: letters)
+                if !composingManager.isComposing, nextWordController.isShowing {
+                    nextWordController.clearDisplay()
                 }
+                let rawInputBefore = composingManager.rawInput
+                composingManager.appendSwipedWord(
+                    SwipeTypingText.cased(best, as: letterCase),
+                    otherWords: otherWords.map { SwipeTypingText.cased($0, as: letterCase) },
+                )
                 noteSwipedText(
                     composingManager.isComposing
                         ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
@@ -71,8 +70,6 @@ extension ActionHandler {
             }
         }
         resetSingleShift()
-        swipeAlternatives.current = SwipeAlternatives(words: words, anchor: composingManager.rawInput)
-        keyboardController?.performAutocomplete()
     }
 
     /// Reset single-shift (preserve Caps Lock), as a typed letter does.
@@ -146,35 +143,6 @@ extension ActionHandler {
             }
         }
         swipeAlternatives.current = current.picking(pick, anchor: pick)
-        keyboardController?.performAutocomplete()
-        logger.debug("[SWIPE] picked alternative wordLength=\(pick.count)")
-    }
-
-    /// Taigi: a tap on a swipe alternative. The pick takes the place of the swiped word's letters
-    /// in the pre-edit, in the case they stand in; the swiped word is then offered where the pick
-    /// was. Nothing happens when the pre-edit is no longer what the swipe left (a stale strip).
-    func pickTaigiSwipeAlternative(_ pick: String) {
-        let rawInput = composingManager.rawInput
-        guard let current = swipeAlternatives.current, current.alternatives(at: rawInput).contains(pick) else {
-            swipeAlternatives.current = nil
-            keyboardController?.performAutocomplete()
-            return
-        }
-        TraceContext.with(TraceId.next()) {
-            performInputEvent {
-                let swiped = String(rawInput.suffix(current.word.count))
-                let letters = EnglishWordEdit.matchingCase(pick, typed: swiped)
-                // The pick goes in before the swiped letters leave: a pre-edit emptied and filled
-                // again in one event reaches the host as typed text (`HostTextWriter`).
-                composingManager.appendCharacter(letters)
-                composingManager.editBeforeSuffix(letters) {
-                    for _ in swiped {
-                        composingManager.deleteBackward()
-                    }
-                }
-            }
-        }
-        swipeAlternatives.current = current.picking(pick, anchor: composingManager.rawInput)
         keyboardController?.performAutocomplete()
         logger.debug("[SWIPE] picked alternative wordLength=\(pick.count)")
     }

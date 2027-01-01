@@ -92,7 +92,7 @@ enum SwipedText: Equatable {
     /// when it wrote one, the word, the keyboard's own space after it when it wrote one.
     case document(String)
     /// Taigi: the pre-edit as the swipe left it and how many of its last characters the swipe
-    /// typed. Letters typed before the swipe stay.
+    /// typed, the space in front of its word among them. What was there before the swipe stays.
     case preedit(rawInput: String, letterCount: Int)
 
     /// The pre-edit of a Taigi swipe that turned `before` into `after`; nil when it typed

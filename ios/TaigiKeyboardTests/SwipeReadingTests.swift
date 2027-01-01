@@ -119,6 +119,16 @@ final class SwipeReadingTests: KeyGestureTestCase {
         XCTAssertEqual(read("ho", in: .tl).first?.word, "hoo")
         type("tsin")
         swipe("ho")
-        XCTAssertEqual(handler.composingManager.rawInput, "tsinho")
+        XCTAssertEqual(handler.composingManager.rawInput, "tsin ho")
+    }
+
+    /// The words stay apart in the pre-edit (`behavioral-invariants.md` §67).
+    func testTaigi_writesASentence() throws {
+        try prepare(.tl)
+        for word in ["gua", "beh", "tsiah", "png"] {
+            swipe(word)
+        }
+        XCTAssertEqual(handler.composingManager.rawInput, "gua beh tsiah png")
+        XCTAssertEqual(proxy.fullDocument, "gua beh tsiah png")
     }
 }

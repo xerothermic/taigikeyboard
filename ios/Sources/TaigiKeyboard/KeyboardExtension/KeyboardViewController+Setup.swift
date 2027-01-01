@@ -184,7 +184,6 @@ extension KeyboardViewController {
         englishService?.swipeAlternatives = handler.swipeAlternatives
         guard let taigiService = service as? TaigiAutocompleteService else { return }
         taigiService.setComposingManager(handler.composingManager)
-        taigiService.swipeAlternatives = handler.swipeAlternatives
     }
 
     /// Re-read settings from App Group UserDefaults.

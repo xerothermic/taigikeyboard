@@ -78,6 +78,52 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
         XCTAssertEqual(document(afterTyping: "taigi", then: .space), "tâi-gí ", "the space that was pressed")
     }
 
+    /// Swiped words are one composition: Space, or a mark, writes the whole sentence.
+    /// trace (`dictionary.bin`): 我 is the cheapest `gua` at 4372; 欲 behind 我 (1942 of 86585 pairs), 食 behind
+    /// 欲 (477 of 42687) and 飯 behind 食 (87 of 9927) each cost less than any word costs without a pair.
+    func testSpace_afterSwipedWords_writesTheSentence() {
+        for (key, mark) in [(KeyboardAction.space, ""), (.character("，"), "，")] {
+            startOver()
+            for word in ["gua", "beh", "tsiah", "png"] {
+                inOneTurn { handler.writeSwipedWords([RustEngineBridge.TouchReading(word: word, probability: 1)]) }
+            }
+            XCTAssertEqual(handler.composingManager.rawInput, "gua beh tsiah png")
+            inOneTurn { tap(key) }
+            XCTAssertEqual(proxy.fullDocument, "我欲食飯" + mark)
+            XCTAssertFalse(handler.composingManager.isComposing)
+        }
+    }
+
+    /// A tone that no word of the swiped reading has: a word of another reading leads (`behavioral-invariants.md`
+    /// §68), and Space and a mark write it as any other, though its text is the shorter one.
+    /// trace (`dictionary.bin`): no word is read `tshiau8`, and 食 at 6371 is the cheapest `tsiah8`.
+    func testSpace_onAnotherReadingOfASwipe_writesItsWord() {
+        for (key, mark) in [(KeyboardAction.space, ""), (.character("，"), "，")] {
+            startOver()
+            inOneTurn {
+                handler.writeSwipedWords(
+                    ["tshiau", "tsiah"].map { RustEngineBridge.TouchReading(word: $0, probability: 0.5) },
+                )
+            }
+            inOneTurn { tap(.character("8")) }
+            XCTAssertEqual(handler.composingManager.rawInput, "tshiau8")
+            inOneTurn { tap(key) }
+            XCTAssertEqual(proxy.fullDocument, "食" + mark)
+            XCTAssertFalse(handler.composingManager.isComposing)
+        }
+    }
+
+    /// The next words of 台語 make way for a swiped word as for a typed one.
+    func testSwipe_clearsTheNextWords() async throws {
+        XCTAssertEqual(document(afterTyping: "taigi", then: .space), "台語")
+        for _ in 0 ..< 200 where !handler.nextWordController.isShowing {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertTrue(handler.nextWordController.isShowing)
+        handler.writeSwipedWords([RustEngineBridge.TouchReading(word: "bun", probability: 1)])
+        XCTAssertFalse(handler.nextWordController.isShowing)
+    }
+
     /// The next Space is an ordinary one.
     func testSpace_afterTheWord_writesASpace() {
         XCTAssertEqual(document(afterTyping: "taigi", then: .space), "台語")

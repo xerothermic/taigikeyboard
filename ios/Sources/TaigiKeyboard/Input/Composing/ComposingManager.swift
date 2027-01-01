@@ -60,6 +60,17 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     @ObservationIgnored
     private var lastEditMs: Int64 = 0
 
+    /// The words swiped into `rawInput` as the swipes left them, in order: each one's text begins the next
+    /// one's. Kept while `rawInput` begins with it, so a Backspace that takes back what came after a swiped
+    /// word leaves that word as it was.
+    @ObservationIgnored
+    private var swipedTails: [SwipedTail] = []
+
+    /// The swiped word `rawInput` ends in, nil when something else came last.
+    private var swipedTail: SwipedTail? {
+        swipedTails.last.flatMap { $0.rawInput == rawInput ? $0 : nil }
+    }
+
     // MARK: - Collaborators
 
     @ObservationIgnored
@@ -113,15 +124,45 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         ))
     }
 
+    /// Adds a typed `char`. Right behind a swiped word a letter begins a word of its own, as a swiped one
+    /// does, while a tone or the nasal mark still belongs to the word (`SwipedTail`).
     public func appendCharacter(_ char: String) {
         logger.debug("[COMPOSE] fn=appendCharacter char='\(char)'")
-        let settings = settingsProvider.current
-        apply(RustEngineBridge.composingAppend(
-            char,
-            settings: settings,
-            generation: currentGeneration,
-            nextWordContext: nextWordContext?(),
-        ))
+        guard let swipedTail else {
+            append(char)
+            return
+        }
+        if let marked = swipedTail.adding(char) {
+            append(char, leaving: marked)
+        } else {
+            append(SwipedTail.separator(behind: rawInput) + char)
+        }
+    }
+
+    /// Adds the swiped `word` as a word of its own, or begins a composition with it. `otherWords` are what
+    /// the swipe may mean as well, likeliest first: the candidates hold their words too for as long as the
+    /// swiped one ends the text (`fetchContinuousCandidates`).
+    func appendSwipedWord(_ word: String, otherWords: [String]) {
+        logger.debug("[COMPOSE] fn=appendSwipedWord len=\(word.count) others=\(otherWords.count)")
+        let separator = SwipedTail.separator(behind: rawInput)
+        let textBefore = rawInput + separator
+        append(
+            separator + word,
+            leaving: SwipedTail(rawInput: textBefore + word, otherRawInputs: otherWords.map { textBefore + $0 }),
+        )
+    }
+
+    /// `tail`: the swiped word `text` leaves the composition with, if it does.
+    private func append(_ text: String, leaving tail: SwipedTail? = nil) {
+        apply(
+            RustEngineBridge.composingAppend(
+                text,
+                settings: settingsProvider.current,
+                generation: currentGeneration,
+                nextWordContext: nextWordContext?(),
+            ),
+            swipedTails: tail.map { swipedTails + [$0] },
+        )
     }
 
     // The hyphen is the POJ / TL syllable separator.
@@ -181,6 +222,9 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// CROSS-PLATFORM INVARIANT — mirrors desktop-core
     /// `ComposingManager::fetch_candidates`.
     ///
+    /// While the text ends in a swiped word, the words of its other readings are
+    /// listed along (`behavioral-invariants.md` §68).
+    ///
     /// Bridge-failure handling distinguishes "engine returned Idle" (legit
     /// reset — a `bumpGeneration` the engine saw first; apply the Idle
     /// transition, return `[]`) from "FFI roundtrip failed" (engine state
@@ -193,6 +237,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             settings: settings,
             generation: currentGeneration,
             nowMs: lastEditMs,
+            alternativeRaws: swipedTail?.otherRawInputs ?? [],
             // §34/S22 — invert of the Show Typed Text First setting.
             literalRomanCandidateDisabled: !settings.isLiteralRomanCandidateEnabled,
         )
@@ -217,7 +262,8 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// emits `[CommitTextReplacingPreedit(whole composition),
     /// ClearCandidates, ResetCandidateContext, NextWordDecided]`
     /// and exits Continuous; a stale generation or a rejected pick emits
-    /// nothing and answers `.ignored`.
+    /// nothing and answers `.ignored`, as does a pick of another reading of a
+    /// swiped word that no longer ends the text (`isCurrent`).
     public func commitContinuous(
         _ pick: RustEngineBridge.ContinuousPick,
         hostCursor: RustEngineBridge.HostCursorContext? = nil,
@@ -227,6 +273,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
                 + "canonicalLen=\(pick.canonicalText.count) "
                 + "consumedBytes=\(pick.consumedBytes) syllCount=\(pick.syllableCount)",
         )
+        guard isCurrent(pick) else { return .ignored }
+        // What a pick at the front leaves composing may still end in the swiped word. (One of another
+        // reading leaves nothing: it reads the whole text.)
+        let front = String(decoding: rawInput.utf8.prefix(Int(pick.consumedBytes)), as: UTF8.self)
+        let tailsLeft = swipedTails.compactMap { $0.removing(front: front) }
         let result = RustEngineBridge.composingCommitContinuous(
             pick,
             settings: settingsProvider.current,
@@ -239,8 +290,15 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         } else {
             false
         }
-        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends)
+        applyAsSelfCommit(result.transition, prependsLeadingSpace: prepends, swipedTails: tailsLeft)
         return result.outcome
+    }
+
+    /// Whether `pick` still reads the text. The pick of another reading of a swiped word puts that reading in
+    /// the text's place (`ContinuousPick.pendingRaw`), which is too late once something else ends the text.
+    private func isCurrent(_ pick: RustEngineBridge.ContinuousPick) -> Bool {
+        guard let pendingRaw = pick.pendingRaw else { return true }
+        return swipedTail?.otherRawInputs.contains(pendingRaw) == true
     }
 
     /// Commits the Continuous candidate `pick` with `text` right behind it, as one document write
@@ -252,6 +310,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         hostCursor: RustEngineBridge.HostCursorContext? = nil,
     ) -> RustEngineBridge.ContinuousCommitOutcome {
         logger.debug("[COMPOSE] fn=commitContinuousThenInsert script=\(pick.script) len=\(text.count)")
+        guard isCurrent(pick) else { return .ignored }
         let result = RustEngineBridge.composingConfirmThenInsert(
             pick,
             text: text,
@@ -313,10 +372,12 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         )
     }
 
-    /// Steps the caret inside `rawInput`; false when it could not move.
+    /// Steps the caret inside `rawInput`; false when it could not move. What is typed where it goes is
+    /// typed into the text and no more behind a swiped word.
     @discardableResult
     func moveCaret(_ direction: Taigi_Engine_CaretDirection) -> Bool {
         guard isComposing else { return false }
+        swipedTails = []
         let transition = RustEngineBridge.composingMoveCaret(
             direction,
             settings: settingsProvider.current,
@@ -337,11 +398,19 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         moveCaret(.end)
     }
 
+    /// Takes the last character back, and with the first letter of a word the space the keyboard wrote in front
+    /// of it (`SwipedTail`). Under TPS the space is a key of its own, the mark of a tone.
     public func deleteBackward() {
         logger.debug("[COMPOSE] fn=deleteBackward")
-        let settings = settingsProvider.current
+        deleteCharacterBackward()
+        if rawInput.last == " ", settingsProvider.current.inputMode != .tps {
+            deleteCharacterBackward()
+        }
+    }
+
+    private func deleteCharacterBackward() {
         apply(RustEngineBridge.composingDeleteBackward(
-            settings: settings,
+            settings: settingsProvider.current,
             generation: currentGeneration,
             nextWordContext: nextWordContext?(),
         ))
@@ -413,8 +482,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     private func applyAsSelfCommit(
         _ transition: RustEngineBridge.ComposingTransition,
         prependsLeadingSpace: Bool = false,
+        swipedTails: [SwipedTail]? = nil,
     ) {
-        performAsSelfCommit { apply(transition, prependsLeadingSpace: prependsLeadingSpace) }
+        performAsSelfCommit {
+            apply(transition, prependsLeadingSpace: prependsLeadingSpace, swipedTails: swipedTails)
+        }
     }
 
     /// Runs `body` with `selfCommitInProgress` set, which keeps the IME's own
@@ -427,9 +499,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         body()
     }
 
+    /// `tails`: the swiped words the text may end in from now on, nil where they are those it held before.
     private func apply(
         _ transition: RustEngineBridge.ComposingTransition,
         prependsLeadingSpace: Bool = false,
+        swipedTails tails: [SwipedTail]? = nil,
     ) {
         // Phase 1 — mutate observable mirror (guarded-inequality writes keep
         // idle→idle silent and avoid redundant SwiftUI invalidation).
@@ -439,6 +513,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         if rawInput != transition.rawInput {
             rawInput = transition.rawInput
             lastEditMs = currentTimeMs()
+            swipedTails = (tails ?? swipedTails).filter { rawInput.hasPrefix($0.rawInput) }
         }
         if !transition.effects.isEmpty || !transition.isComposing, composingText != transition.displayText {
             composingText = transition.displayText

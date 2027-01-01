@@ -151,8 +151,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// Swipe typing: the words the last swipe could also have meant, which the autocomplete
-    /// services offer in the candidate strip (`ActionHandler+SwipeTyping`).
+    /// Swipe typing in English: the words the last swipe could also have meant, which the
+    /// autocomplete service offers in the candidate strip (`ActionHandler+SwipeTyping`).
     let swipeAlternatives = SwipeAlternativesStore()
 
     /// Swipe typing: what the swipe that just ended wrote, or nil. Event-scoped like the arm:
@@ -752,8 +752,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// KeyboardKit for anything it leaves.
     func performRelease(of action: KeyboardAction) {
         var handled = false
-        // A key that writes moves the text on from the last swipe; the swipe paths set their
-        // alternatives after their own releases.
+        // A key that writes moves the text on from the last swipe; an English swipe sets its
+        // alternatives after its own release.
         if !Self.keepsAutoSpaceArm(action) {
             swipeAlternatives.current = nil
         }
@@ -913,7 +913,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
             guard composingManager.isComposing,
                   let count = swiped.text.preeditDeleteCount(rawInput: composingManager.rawInput)
             else { return false }
-            for _ in 0 ..< count where composingManager.isComposing {
+            let remainingCount = composingManager.rawInput.count - count
+            // The word's first letter takes the space in front of it along.
+            for _ in 0 ..< count where composingManager.rawInput.count > remainingCount {
                 composingManager.deleteBackward()
             }
         }
@@ -1005,11 +1007,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             keyboardController?.performAutocomplete()
             return
         }
-        // Taigi mode: custom handling; a swipe alternative replaces the swiped letters in the pre-edit.
-        if let pick = suggestion.additionalInfo[SwipeAlternatives.infoKey] {
-            pickTaigiSwipeAlternative(pick)
-            return
-        }
+        // Taigi mode: custom handling
         TraceContext.with(TraceId.next()) {
             performInputEvent { handleSuggestionSelection(suggestion) }
         }

@@ -5,7 +5,7 @@ import XCTest
 /// Pins what happens to the words a swipe may mean: which are kept as alternatives and for how
 /// long (`SwipeAlternatives`), what a Backspace right after the swipe takes back (`SwipedText`),
 /// how an English word is written and swapped (`SwipeTypingText`), and where the alternatives sit
-/// in the English and Taigi candidate strips.
+/// in the English candidate strip.
 final class SwipeAlternativesTests: XCTestCase {
     // MARK: - SwipeAlternatives
 
@@ -156,7 +156,10 @@ final class SwipeAlternativesTests: XCTestCase {
     func testSwipedText_preedit_takesBackTheSwipedLettersOnly() {
         XCTAssertEqual(SwipedText.typed(before: "", after: "taigi"), .preedit(rawInput: "taigi", letterCount: 5))
         XCTAssertEqual(SwipedText.typed(before: "", after: "taigi")?.preeditDeleteCount(rawInput: "taigi"), 5)
-        XCTAssertEqual(SwipedText.typed(before: "gua", after: "guatai")?.preeditDeleteCount(rawInput: "guatai"), 3)
+        XCTAssertEqual(
+            SwipedText.typed(before: "gua", after: "gua tai")?.preeditDeleteCount(rawInput: "gua tai"), 4,
+            "the space in front of the word is the swipe's",
+        )
     }
 
     func testSwipedText_preedit_takesNothingBackOnceThePreeditMovedOn() {
@@ -278,47 +281,5 @@ final class SwipeAlternativesTests: XCTestCase {
         XCTAssertNil(SwipeTypingText.swap(of: "world", textBeforeCaret: ""))
         XCTAssertNil(SwipeTypingText.swap(of: "world", textBeforeCaret: nil))
         XCTAssertNil(SwipeTypingText.swap(of: "", textBeforeCaret: "hello "))
-    }
-
-    // MARK: - Taigi candidate strip
-
-    private static func cell(_ text: String, info: [String: String] = [:]) -> AutocompleteSuggestion {
-        AutocompleteSuggestion(text: text, title: text, subtitle: nil, additionalInfo: info)
-    }
-
-    func testInsertingSwipeAlternatives_goesAfterTheTopCandidate() {
-        let engine = [Self.cell("台"), Self.cell("代")]
-
-        let strip = TaigiAutocompleteService.inserting(swipeAlternatives: ["tao", "thai"], into: engine)
-
-        XCTAssertEqual(strip.map(\.text), ["台", "tao", "thai", "代"])
-        XCTAssertEqual(strip[1].additionalInfo[SwipeAlternatives.infoKey], "tao")
-        XCTAssertNil(strip[0].additionalInfo[SwipeAlternatives.infoKey])
-    }
-
-    func testInsertingSwipeAlternatives_goesAfterBothCellsOfASplitTopCandidate() {
-        let engine = [
-            Self.cell("台", info: [CandidateCellScript.infoKey: CandidateCellScript.hanji]),
-            Self.cell("tâi", info: [CandidateCellScript.infoKey: CandidateCellScript.roman]),
-            Self.cell("代", info: [CandidateCellScript.infoKey: CandidateCellScript.hanji]),
-        ]
-
-        let strip = TaigiAutocompleteService.inserting(swipeAlternatives: ["tao"], into: engine)
-
-        XCTAssertEqual(strip.map(\.text), ["台", "tâi", "tao", "代"])
-    }
-
-    func testInsertingSwipeAlternatives_withNoEngineCandidate_isTheAlternatives() {
-        let strip = TaigiAutocompleteService.inserting(swipeAlternatives: ["tao"], into: [])
-
-        XCTAssertEqual(strip.map(\.text), ["tao"])
-    }
-
-    func testInsertingSwipeAlternatives_withNone_leavesTheStripAlone() {
-        let engine = [Self.cell("台"), Self.cell("代")]
-
-        let strip = TaigiAutocompleteService.inserting(swipeAlternatives: [], into: engine)
-
-        XCTAssertEqual(strip.map(\.text), ["台", "代"])
     }
 }
