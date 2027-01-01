@@ -33,7 +33,7 @@ const MAX_ALTERNATIVE_BYTES: usize = 512;
 const ROWS_PER_ALTERNATIVE: usize = 3;
 
 /// Own rows that lead the first alternative's, as long as they read the whole
-/// tail as typed. The first own row leads in any case.
+/// tail as typed.
 const LEADING_ROWS: usize = 2;
 
 /// A listed row and the buffer it reads (`CandidateMessage.buffer_index`): `0`
@@ -228,7 +228,8 @@ impl CellText {
 /// with at most [`ROWS_PER_ALTERNATIVE`] rows of each of `lists` set in.
 ///
 /// Behind the literal and the [`LEADING_ROWS`], the first row of each
-/// alternative and the next own row take turns. The alternatives' further rows
+/// alternative and the next own row take turns; where no own row reads the
+/// whole tail, an alternative's therefore leads. The alternatives' further rows
 /// follow the last own row that reads the whole tail as typed, ahead of the
 /// extensions, abbreviations and front segments still to come.
 ///
@@ -277,8 +278,7 @@ fn merged_order(
         .skip(literal_rows)
         .take(LEADING_ROWS)
         .take_while(|row| reads_tail(row))
-        .count()
-        .max(1);
+        .count();
     let behind_last_reading = own.iter().rposition(reads_tail).map_or(0, |last| last + 1);
 
     let mut merged = MergedOrder {
@@ -475,19 +475,25 @@ mod tests {
         );
     }
 
-    // `gua be` read as `gua beh`: no own row reads the whole tail, so one
-    // front segment leads, and the whole reading comes next.
+    // `tshiau8`, or `tsiah8`: no own row reads the whole tail, so the word of
+    // the other reading comes ahead of the front segments. Without one they
+    // stand as they did.
     #[test]
-    fn one_own_row_leads_when_none_reads_the_tail() {
-        let own = vec![
-            literal("guabe"),
-            front("guá", "我"),
-            front("guā", "外"),
-            front("gua", "瓜"),
-        ];
+    fn a_whole_reading_leads_the_front_segments() {
+        let own = || {
+            vec![
+                literal("tshia̍u"),
+                front("tshia", "車"),
+                front("tshiâ", "斜"),
+            ]
+        };
         assert_eq!(
-            merged(own, vec![vec![whole("guá beh", "我欲")]], CellText::Word),
-            ["0 guabe", "0 我", "1 我欲", "0 外", "0 瓜"]
+            merged(own(), vec![vec![whole("tsia̍h", "食")]], CellText::Word),
+            ["0 tshia̍u", "1 食", "0 車", "0 斜"]
+        );
+        assert_eq!(
+            merged(own(), vec![vec![]], CellText::Word),
+            ["0 tshia̍u", "0 車", "0 斜"]
         );
     }
 

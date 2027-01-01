@@ -70,6 +70,34 @@ fn each_reading_of_a_swiped_word_lists_its_words_near_the_top() {
     }
 }
 
+// A swiped word, then a tone that no word of its reading has: the word of the
+// other reading comes ahead of the pieces the text breaks up into.
+#[test]
+fn a_whole_reading_leads_a_tail_no_word_reads() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    // trace: no word of `dictionary.csv` is read `tshiau8`; 食 tsia̍h, at 6,371
+    // in `dictionary.bin`, is the cheapest `tsiah8`, and 車 at 7,622 the
+    // cheapest `tshia`.
+    let cfg = AppConfig {
+        is_hanji_first: true,
+        ..fresh_install("tl")
+    };
+    let rows = listed(&cfg, "tshiau8", &["tsiah8"]);
+    let words: Vec<(u32, &str, u32)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.buffer_index,
+                row.hanji.as_deref().unwrap_or_default(),
+                row.consumed_span_end,
+            )
+        })
+        .collect();
+    assert_eq!(words[..2], [(1, "食", 6), (0, "車", 5)]);
+}
+
 /// What a row's cell shows in any display: its Hanji (the word, or what stands
 /// for it) and its romanization.
 fn cell(row: &CandidateMessage) -> (Option<&str>, &str) {
