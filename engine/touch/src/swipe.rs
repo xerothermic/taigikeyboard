@@ -156,11 +156,11 @@ pub fn rank(candidates: Vec<Candidate>, gains: &[f32], taken_back: &[String]) ->
 }
 
 /// Of all that a swipe may mean, `readings` with the likeliest first, what is
-/// worth showing, at most `limit`: the first two, those likely enough, and the
-/// first one again with an `h` more or less (`tsi` and `tshi`, `then` and
+/// worth showing, at most `limit`: the first `always`, those likely enough, and
+/// the first one again with an `h` more or less (`tsi` and `tshi`, `then` and
 /// `ten`), however unlikely. That key lies on the way between many others, and
 /// the network can be far too sure of what a finger meant that came past it.
-pub fn worth_showing(mut readings: Vec<Reading>, limit: usize) -> Vec<Reading> {
+pub fn worth_showing(mut readings: Vec<Reading>, always: usize, limit: usize) -> Vec<Reading> {
     let Some(first) = readings.first() else {
         return readings;
     };
@@ -171,7 +171,7 @@ pub fn worth_showing(mut readings: Vec<Reading>, limit: usize) -> Vec<Reading> {
         .iter()
         .take(limit)
         .enumerate()
-        .take_while(|(index, reading)| *index < 2 || reading.probability >= WORTH_SHOWING)
+        .take_while(|(index, reading)| *index < always || reading.probability >= WORTH_SHOWING)
         .count();
     match twin {
         Some(twin) if twin >= shown && limit > 2 => {
@@ -315,6 +315,10 @@ mod tests {
     }
 
     fn shown(readings: &[(&str, f32)], limit: usize) -> Vec<String> {
+        shown_always(2, readings, limit)
+    }
+
+    fn shown_always(always: usize, readings: &[(&str, f32)], limit: usize) -> Vec<String> {
         let readings = readings
             .iter()
             .map(|&(text, probability)| Reading {
@@ -322,7 +326,7 @@ mod tests {
                 probability,
             })
             .collect();
-        worth_showing(readings, limit)
+        worth_showing(readings, always, limit)
             .into_iter()
             .map(|reading| reading.text)
             .collect()
@@ -339,6 +343,16 @@ mod tests {
         assert_eq!(shown(&sure, 5), ["taigi", "taiki"]);
         assert_eq!(shown(&sure[..1], 5), ["taigi"]);
         assert!(shown(&[], 5).is_empty());
+    }
+
+    #[test]
+    fn where_room_is_dear_a_word_read_with_certainty_stands_alone() {
+        let sure = [("taigi", 0.98), ("taiki", 0.01), ("taihi", 0.005)];
+        assert_eq!(shown_always(1, &sure, 5), ["taigi"]);
+        let unsure = [("tau", 0.5), ("tai", 0.3), ("tsau", 0.15), ("tsai", 0.01)];
+        assert_eq!(shown_always(1, &unsure, 5), ["tau", "tai", "tsau"]);
+        let past_h = [("tsi", 0.985), ("tsu", 0.01), ("tshi", 0.003)];
+        assert_eq!(shown_always(1, &past_h, 5), ["tsi", "tshi"]);
     }
 
     /// As a finger drawn past `h` on its way from `s` to `i` was read.

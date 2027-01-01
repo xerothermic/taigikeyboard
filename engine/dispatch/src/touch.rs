@@ -77,7 +77,9 @@ fn read_swipe(
     let network = handle.network()?;
     let (keyboard, samples) = requests::swipe(swipe)?;
     let read = |words: &[&Vocabulary]| candidates(&network, &keyboard, &samples, words, SHORTLIST);
-    let (found, gains) = match &language {
+    // How many words are shown however unlikely: the English strip has room for the next best one,
+    // the Taigi one would push a Hanji candidate aside.
+    let (found, gains, always) = match &language {
         Language::English => {
             let english = handle.english()?;
             let found = read(&[&english.words, &handle.own_words()]);
@@ -85,7 +87,7 @@ fn read_swipe(
                 .iter()
                 .map(|word| english.gain(&swipe.previous_word, &word.text))
                 .collect();
-            (found, gains)
+            (found, gains, 2)
         }
         Language::Taigi(taigi) => {
             let words = taigi.words(handle)?;
@@ -101,12 +103,13 @@ fn read_swipe(
                 }
                 None => Vec::new(),
             };
-            (found, gains)
+            (found, gains, 1)
         }
     };
     let readings = rank(found, &gains, &swipe.taken_back);
     Ok(requests::swipe_readings(worth_showing(
         readings,
+        always,
         swipe.limit as usize,
     )))
 }

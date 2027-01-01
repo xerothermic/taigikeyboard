@@ -213,9 +213,10 @@ public nonisolated struct Taigi_Engine_LetterKey: Sendable {
   public init() {}
 }
 
-/// What the swipe may mean, likeliest first, as far as it is worth showing: the
-/// next best word is, however unlikely, and so is the first one with an `h` more
-/// or less. Empty for a touch that did not move or meets no word.
+/// What the swipe may mean, likeliest first, as far as it is worth showing: in
+/// English the next best word is, however unlikely, and so is, in any language,
+/// the first one with an `h` more or less. Empty for a touch that did not move
+/// or meets no word.
 public nonisolated struct Taigi_Engine_SwipeReadings: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
