@@ -255,6 +255,16 @@ class PairTests(unittest.TestCase):
             },
         )
 
+    def test_a_word_by_hand_leads_taps_only_over_words_on_the_same_keys(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(lexicons, "PAIRS_BY_HAND", Path(tmp) / "by_hand.txt"),
+        ):
+            lexicons.PAIRS_BY_HAND.write_text("off < turn\n", encoding="utf-8")
+            moved = lexicons.told_apart({"turn ": 0}, [("of", 10_000), ("off", 900)])
+        ahead = lexicons.RATE_IN_GAIN[0] * math.log(10_000 / 900) + lexicons.PATH_LEAD
+        self.assertEqual(moved, {"turn ": 0, "turn off": round(1000 * ahead)})
+
     def test_fnv1a_vectors(self) -> None:
         # From the reference at http://www.isthe.com/chongo/tech/comp/fnv/; the Rust reader
         # (engine/touch/src/english.rs) tests the same.
@@ -517,9 +527,8 @@ class RepositoryListTests(unittest.TestCase):
     def shares_of_keys(self, previous: str, word: str) -> dict[str, float]:
         """The words that taps on the letters of `word` may stand for after `previous`, and how
         likely each is: there the rate and the gain weigh the same (engine/touch/src/taps.rs)."""
-        letters = word.lower().replace("'", "")
         on_path = self.by_path[lexicons.swipe_path(word)]
-        on_keys = [text for text in on_path if text.lower().replace("'", "") == letters]
+        on_keys = [text for text in on_path if lexicons.letters(text) == lexicons.letters(word)]
         odds = {text: math.exp(self.score(previous, text, 1, 1)) for text in on_keys}
         return {text: each / sum(odds.values()) for text, each in odds.items()}
 

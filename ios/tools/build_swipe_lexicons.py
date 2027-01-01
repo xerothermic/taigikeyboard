@@ -98,10 +98,10 @@ GAIN_RANGE = (-3.0, 9.0)
 
 # A swipe spells `its` and `it's` alike, and so do taps, so their rates and gains alone decide.
 # What ln of the rate weighs there for what a gain does, in a swipe (COST and GAIN in
-# engine/touch/src/swipe.rs) and in taps.
+# engine/touch/src/swipe.rs) and in taps, which tell `of` from `off`.
 RATE_IN_GAIN = (0.7, 1.0)
 # How far before the others on its path, in gain, `told_apart` puts a word, or behind one of them.
-PATH_LEAD = 0.8
+PATH_LEAD = 1.2
 # After these `sister's` is as likely as `sisters`. After any other word that leads to `sister`
 # (`older`, `both`) a word in s is taken for the plural.
 BEFORE_ONE = frozenset(
@@ -163,10 +163,15 @@ NEXT_WORDS_HEADER = (
 )
 
 
+def letters(text: str) -> str:
+    """The letter keys a word is typed on."""
+    return "".join(ch for ch in text.lower() if ch.isalpha())
+
+
 def swipe_path(text: str) -> str:
     """The keys a swipe for `text` stops on: its letters, a doubled one once."""
-    letters = [ch for ch in text.lower() if ch.isalpha()]
-    return "".join(ch for i, ch in enumerate(letters) if i == 0 or ch != letters[i - 1])
+    keys = letters(text)
+    return "".join(ch for i, ch in enumerate(keys) if i == 0 or ch != keys[i - 1])
 
 
 def write_list(path: Path, header: str, entries: list[tuple[str, int]]) -> None:
@@ -369,13 +374,17 @@ def told_apart(gains: dict[str, int], words: list[tuple[str, int]]) -> dict[str,
     for (previous, word), leads in (likeliest | pairs_by_hand()).items():
         anywhere = gains.get(f"{previous} ", 0)
         gain = gains.get(f"{previous} {word}", anywhere)
-        others = [
-            (gains.get(f"{previous} {head(other)}", anywhere), counts[other] / counts[word])
-            for other in on_path[swipe_path(word)]
-            if other != word
-        ]
+        others = [other for other in on_path[swipe_path(word)] if other != word]
+        twins = [other for other in others if letters(other) == letters(word)]
+        # The gain at which the word is as likely as the likeliest of the others, swiped and typed.
         levels = [
-            max(at + 1000 * rate * math.log(times) for at, times in others) for rate in RATE_IN_GAIN
+            max(
+                gains.get(f"{previous} {head(other)}", anywhere)
+                + 1000 * rate * math.log(counts[other] / counts[word])
+                for other in rivals
+            )
+            for rate, rivals in zip(RATE_IN_GAIN, (others, twins))
+            if rivals
         ]
         level = max(levels) if leads else min(levels)
         if leads and gain < level + 1000 * PATH_LEAD:
