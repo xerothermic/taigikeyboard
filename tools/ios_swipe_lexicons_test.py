@@ -414,8 +414,8 @@ class RepositoryListTests(unittest.TestCase):
 
     def test_a_contraction_typed_alone_needs_no_apostrophe(self) -> None:
         """Space writes it for the plain word on its keys where no word before tells them apart
-        (OVER_A_TWIN in engine/touch/src/taps.rs)."""
-        for pair in "it's>its let's>lets I'll>ill I'd>id we'd>wed".split():
+        (OVER_A_TWIN in engine/touch/src/taps.rs). `wed` is Wednesday there and stays."""
+        for pair in "it's>its let's>lets I'll>ill I'd>id".split():
             contraction, plain = pair.split(">")
             self.assertGreater(self.counts[contraction], 9 * self.counts[plain], pair)
 
@@ -498,16 +498,11 @@ class RepositoryListTests(unittest.TestCase):
         self.assertLess(self.gains[lexicons.fnv1a("thank ")], 0)
         self.assertNotIn(lexicons.fnv1a("thank thank"), self.gains)
 
-    def likeliest(self, words: list[str], previous: str, rate: float, gain: float) -> str:
-        """The one of `words` that is written after `previous` where its rate and its gain decide
-        alone, with these weights."""
+    def score(self, previous: str, text: str, rate: float, gain: float) -> float:
+        """What speaks for `text` after `previous` besides the touches, with these weights."""
         anywhere = self.gains.get(lexicons.fnv1a(f"{previous} "), 0)
-
-        def score(text: str) -> float:
-            key = lexicons.fnv1a(f"{previous} {lexicons.head(text.lower())}")
-            return rate * math.log(self.counts[text]) + gain * self.gains.get(key, anywhere) / 1000
-
-        return max(words, key=score)
+        key = lexicons.fnv1a(f"{previous} {lexicons.head(text.lower())}")
+        return rate * math.log(self.counts[text]) + gain * self.gains.get(key, anywhere) / 1000
 
     def first_of_path(self, previous: str, word: str) -> str:
         """The word that a swipe for `word` writes after `previous`: the shape tells nothing of
@@ -515,16 +510,23 @@ class RepositoryListTests(unittest.TestCase):
         (engine/touch/src/swipe.rs)."""
         source = (ROOT / "engine/touch/src/swipe.rs").read_text(encoding="utf-8")
         weights = dict(re.findall(r"pub const (COST|GAIN): f32 = -?([\d.]+);", source))
+        rate, gain = float(weights["COST"]), float(weights["GAIN"])
         on_path = self.by_path[lexicons.swipe_path(word)]
-        return self.likeliest(on_path, previous, float(weights["COST"]), float(weights["GAIN"]))
+        return max(on_path, key=lambda text: self.score(previous, text, rate, gain))
 
-    def first_of_keys(self, previous: str, word: str) -> str | None:
-        """The one that taps on the letters of `word` write after `previous`, where the two weigh
-        the same (engine/touch/src/taps.rs); None if no other word has these letters."""
+    def shares_of_keys(self, previous: str, word: str) -> dict[str, float]:
+        """The words that taps on the letters of `word` may stand for after `previous`, and how
+        likely each is: there the rate and the gain weigh the same (engine/touch/src/taps.rs)."""
         letters = word.lower().replace("'", "")
         on_path = self.by_path[lexicons.swipe_path(word)]
         on_keys = [text for text in on_path if text.lower().replace("'", "") == letters]
-        return self.likeliest(on_keys, previous, 1.0, 1.0) if len(on_keys) > 1 else None
+        odds = {text: math.exp(self.score(previous, text, 1, 1)) for text in on_keys}
+        return {text: each / sum(odds.values()) for text, each in odds.items()}
+
+    def first_of_keys(self, previous: str, word: str) -> str | None:
+        """The likeliest of these words; None if `word` is the only one."""
+        shares = self.shares_of_keys(previous, word)
+        return max(shares, key=lambda text: shares[text]) if len(shares) > 1 else None
 
     def test_the_word_before_decides_between_words_on_one_path_or_the_same_keys(self) -> None:
         for (previous, word), leads in lexicons.pairs_by_hand().items():
@@ -534,12 +536,19 @@ class RepositoryListTests(unittest.TestCase):
         phrases = (
             "of its, and it's, and I'll, am ill, oh my, my god, a good, is off, lots of, is too, "
             "too loose, to lose, good girls, big dogs, two weeks, my sister's, this year's, "
-            "all moms, my mom's, there were, where were, you were, and we're, the shell, and she'll"
+            "all moms, my mom's, there were, where were, what were, you were, and we're, the shell, "
+            "and she'll, is its, than its, with id, if I'd, any ill, before wed, if we'd, my weed"
         )
         for phrase in phrases.split(", "):
             previous, word = phrase.split(" ")
             self.assertEqual(self.first_of_path(previous, word), word, phrase)
             self.assertIn(self.first_of_keys(previous, word), (word, None), phrase)
+
+    def test_a_word_is_not_taken_for_the_contraction_on_its_keys_without_a_reason(self) -> None:
+        source = (ROOT / "engine/touch/src/taps.rs").read_text(encoding="utf-8")
+        (needed,) = re.findall(r"const OVER_A_TWIN: f32 = ([\d.]+);", source)
+        for word in "wed well were hell shed shell".split():
+            self.assertLess(max(self.shares_of_keys("", word).values()), float(needed), word)
 
     def test_pairs_by_hand_name_a_pair_once_and_only_words_of_the_list(self) -> None:
         lines = lexicons.PAIRS_BY_HAND.read_text(encoding="utf-8").splitlines()

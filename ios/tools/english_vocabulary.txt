@@ -39,11 +39,10 @@
 350 haven't we've you'll
 333 who's wouldn't
 267 couldn't
-233 we'd
 217 aren't
 150 how's you'd
 100 it'll shouldn't they'll they've
-80 ain't hasn't he'd weren't
+80 ain't hasn't he'd we'd weren't
 67 he'll
 60 hadn't o'clock she'll
 50 she'd should've that'll they'd
@@ -591,7 +590,7 @@
 27 aunt bills
 25 according answered apple beyond birth blowing budget career carefully challenge chest chill
 25 complicated connect convince convinced cooked dollar earned effort emails emotional entirely
-25 everyday familiar fan fixed giant grand hall jokes killer kinds letters lower marry master
+25 everyday familiar fan fixed giant grand hall id jokes killer kinds letters lower marry master
 25 monkey noon nor parties passing path possibility refuse remove repeat responsible rid roof rose
 25 screwed sees shortly sides spell square stolen stone stopping stops stranger streets suggest
 25 sunny target texts thin throat tour transfer virus wings wishing woods
@@ -607,7 +606,7 @@
 22 teams tongue understood voices waited warn washing wasted weed witness wood yoga
 21 laptop
 20 afford apologize art bug charging chief classic delete diet draft edge fee fever guest guilty
-20 hanging law mountain prob senior sometime soup steal teachers trial
+20 hanging law mountain prob senior sometime soup steal teachers trial wed
 19 chips salad
 18 abuse accent accidentally accounts accused actions admitted adults adventure advise affair
 18 alcohol announced anyways argument asks assistant attack attorney background backup believes
@@ -658,7 +657,7 @@
 14 starving stressed stuffed stunning subway sucked suggestion suggestions supporting surprising
 14 survive sympathy symptoms tables task teddy temporary tent theme therapy thief thirteen thumb
 14 tracking trail trains trigger twin twins ultimate umbrella unbelievable uncomfortable unhappy
-14 upcoming vice virgin visa voicemail volunteer wallet warrant wars wed wire wives worrying wrist
+14 upcoming vice virgin visa voicemail volunteer wallet warrant wars wire wives worrying wrist
 13 checks cousins turkey
 12 academy accomplished achieve aircraft airline alike allowing amazed ancient ankle answering
 12 approval argue arrangements assigned auntie awhile bands bare bass bat beard behave bitter
@@ -707,7 +706,7 @@
 8 disabled disorder diving divorced dodge donations effectively eighty employed encouraged
 8 engineers enjoys excel explaining explosion fabric farmers fed fixing flags folder font formed
 8 foster generate generous ghosts graduated grey guardian habit hassle haunted heating heights
-8 hobbies holder honeymoon hosts id improvements instructor integrity intent intervention investing
+8 hobbies holder honeymoon hosts improvements instructor integrity intent intervention investing
 8 investors involves jean jeez jus la lads laying leaf listened longest loses mechanic messenger
 8 metro mice miserable nanny newspapers notebook numerous objective opposition outlook owed painful
 8 paperwork parliament pencil poems poop portion potter poverty preference priorities producers
