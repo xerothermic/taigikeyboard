@@ -79,8 +79,10 @@ final class KeyTouchSurfaceTests: XCTestCase {
     /// Another page has no letter keys, and none of the last one may be left behind.
     func testSymbolPage_reportsNone() {
         XCTAssertEqual(letters(count: 26), Self.alphabet)
+        // KeyboardKit picks the page itself while the keyboard appears.
+        wait { controller.keyTouches != nil }
         controller.state.keyboardContext.keyboardType = .numeric
-        XCTAssertEqual(letters(count: 0), "")
+        XCTAssertEqual(letters(count: 0), "", "on the page \(controller.state.keyboardContext.keyboardType)")
         controller.state.keyboardContext.keyboardType = .alphabetic
         XCTAssertEqual(letters(count: 26), Self.alphabet)
     }
