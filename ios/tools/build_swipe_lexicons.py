@@ -10,6 +10,8 @@ Sources:
       https://github.com/wolfgarbe/SymSpell); each must match the SHA-256 pinned below
   ios/tools/english_vocabulary.txt              what that word list lacks or counts badly for a
       phone: contractions, chat words, names and other words with a capital, everyday words
+  ios/tools/english_pairs_by_hand.txt           which word of a swipe path follows a word (`of its`,
+      `and it's`) where those pairs do not tell
   ios/tools/english_next_words_by_hand.txt      next words where those pairs know none or poor ones
 
 Output (ios/Sources/TaigiKeyboard/Input/SwipeTyping/); in the text files `#` lines are comments.
@@ -18,7 +20,7 @@ Word lists, `text<TAB>count`, most frequent first, equal counts by spelling:
   swipe_words_english.txt     the common ones, for the corrections (`EnglishWordFrequencies`)
 What follows an English word:
   english_bigrams.bin         how much likelier a word is after another one than on its own, for
-                              the engine (`english_gains`, `write_gains`)
+                              the engine (`english_gains`, `told_apart`, `write_gains`)
   english_next_words.txt      `word<TAB>next next ...`, likeliest first (`EnglishNextWords`)
 
 Every source is in the repository, so the build needs no network; `--bigrams PATH` or the
@@ -47,6 +49,7 @@ ENGLISH_SHA256 = "c604e1121e398ae7c7fbf777f11e0a0f2fa66eda932cb9fba1321466cf3acd
 BIGRAMS = SYMSPELL / "frequency_bigramdictionary_en_243_342.txt"
 BIGRAMS_SHA256 = "fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd"
 VOCABULARY = Path(__file__).resolve().parent / "english_vocabulary.txt"
+PAIRS_BY_HAND = Path(__file__).resolve().parent / "english_pairs_by_hand.txt"
 NEXT_WORDS_BY_HAND = Path(__file__).resolve().parent / "english_next_words_by_hand.txt"
 OUT_DIR = ROOT / "ios/Sources/TaigiKeyboard/Input/SwipeTyping"
 
@@ -62,9 +65,9 @@ SOURCE_SHARE = 0.3
 # The source ends with words added by hand (`they'll`, `hi`), all with this count: no count at
 # all. english_vocabulary.txt rates them.
 SOURCE_UNCOUNTED = 300_000
-# The section of english_vocabulary.txt whose words neither follow a word nor lead to one. The
-# word pairs know them well (`big ...`, `hot ...`), and would put them ahead of the harmless
-# words next to them on the keys.
+# The section of english_vocabulary.txt whose words are taken out of the word pairs. Those know
+# them well (`big ...`, `hot ...`), and would put them ahead of the harmless words next to them on
+# the keys.
 COARSE_SECTION = "Coarse and adult words"
 
 # English suggestions go through their whole list at every key, so it stops at the words typed
@@ -102,6 +105,21 @@ PAIR_TWINS = dict(
 GAIN_FLOOR = 0.3
 GAIN_COUNT = 2e7
 GAIN_RANGE = (-3.0, 9.0)
+
+# A swipe spells `its` and `it's` alike, so their rates and gains alone decide. There ln of the
+# rate weighs this many times what a gain does (COST and GAIN in engine/touch/src/swipe.rs).
+RATE_IN_GAIN = 0.7
+# How far before the others on its path, in gain, `told_apart` puts a word, or behind one of them.
+PATH_LEAD = 0.8
+# After these `sister's` is as likely as `sisters`. After any other word that leads to `sister`
+# (`older`, `both`) a word in s is taken for the plural.
+BEFORE_ONE = frozenset(
+    """
+    a an another each every her his its last my next no one our that the their this ur which your
+    """.split()
+)
+# The contractions that hide the word they begin with.
+CONTRACTED = {"won't": "will", "can't": "can", "shan't": "shall", "ain't": "is"}
 
 # Words typed this often in a million have next words, this many at most; the strip shows three.
 NEXT_WORDS_USES = 1
@@ -152,9 +170,10 @@ NEXT_WORDS_HEADER = (
 )
 
 
-def stops(keys: str) -> int:
-    """How many keys a swipe of `keys` stops on: a doubled letter is one stop."""
-    return sum(1 for i, ch in enumerate(keys) if i == 0 or ch != keys[i - 1])
+def swipe_path(text: str) -> str:
+    """The keys a swipe for `text` stops on: its letters, a doubled one once."""
+    letters = [ch for ch in text.lower() if ch.isalpha()]
+    return "".join(ch for i, ch in enumerate(letters) if i == 0 or ch != letters[i - 1])
 
 
 def write_list(path: Path, header: str, entries: list[tuple[str, int]]) -> None:
@@ -216,7 +235,7 @@ def suggested(words: list[tuple[str, int]]) -> list[tuple[str, int]]:
         for text, count in words
         if count >= SUGGESTED_USES * COUNT_PER_USE
         and ENGLISH_RE.match(text)
-        and stops(text.replace("'", "").lower()) >= 2
+        and len(swipe_path(text)) >= 2
     ]
 
 
@@ -282,6 +301,60 @@ def english_gains(
         seen = (1 - weight) * count / after[previous] + weight * share
         gains[f"{previous} {word}"] = thousandths(seen / share)
     return gains
+
+
+def pairs_by_hand() -> dict[tuple[str, str], bool]:
+    """english_pairs_by_hand.txt: by previous word and word, both in lower case, whether the word
+    is the likeliest one on its swipe path there (`<`) or is not (`-`)."""
+    pairs: dict[tuple[str, str], bool] = {}
+    for line in PAIRS_BY_HAND.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            word, sign, *previous = line.lower().split()
+            pairs |= {(first, word): sign == "<" for first in previous}
+    return pairs
+
+
+def head(word: str) -> str:
+    """The word a contraction begins with: the engine reads its pairs for the contraction
+    (`head` in engine/touch/src/english.rs)."""
+    return CONTRACTED.get(word, word.removesuffix("n't").partition("'")[0])
+
+
+def told_apart(gains: dict[str, int], words: list[tuple[str, int]]) -> dict[str, int]:
+    """The gains, moved where a word would lose to another on its swipe path and should not, or
+    wins and should not: after the words that english_pairs_by_hand.txt names, and for a plural
+    after every word that leads to its noun, because the engine reads the pairs of the noun for
+    the possessive (`good girl's`)."""
+    counts = {text.lower(): count for text, count in words}
+    on_path: dict[str, list[str]] = {}
+    for word in counts:
+        on_path.setdefault(swipe_path(word), []).append(word)
+    plurals = {
+        word[:-2]: f"{word[:-2]}s"
+        for word in counts
+        if word.endswith("'s") and counts.get(f"{word[:-2]}s", 0) > counts[word]
+    }
+    pairs = (key.split(" ") for key in gains)
+    likeliest = {
+        (previous, plurals[word]): True
+        for previous, word in pairs
+        if word in plurals and previous not in BEFORE_ONE
+    }
+    moved = dict(gains)
+    for (previous, word), leads in (likeliest | pairs_by_hand()).items():
+        anywhere = gains.get(f"{previous} ", 0)
+        gain = gains.get(f"{previous} {word}", anywhere)
+        level = max(
+            gains.get(f"{previous} {head(other)}", anywhere)
+            + 1000 * RATE_IN_GAIN * math.log(counts[other] / counts[word])
+            for other in on_path[swipe_path(word)]
+            if other != word
+        )
+        if leads and gain < level + 1000 * PATH_LEAD:
+            moved[f"{previous} {word}"] = round(min(level + 1000 * PATH_LEAD, 1000 * GAIN_RANGE[1]))
+        elif not leads and gain > level - 1000 * PATH_LEAD:
+            moved[f"{previous} {word}"] = round(max(level - 1000 * PATH_LEAD, 1000 * GAIN_RANGE[0]))
+    return moved
 
 
 def fnv1a(text: str) -> int:
@@ -387,7 +460,8 @@ def main() -> int:
     coarse = sections[COARSE_SECTION].keys()
     pairs = [pair for pair in english_pairs(bigrams) if coarse.isdisjoint(pair[:2])]
     pairs = twin_pairs(typed_pairs(pairs, source, words), words)
-    write_gains(OUT_DIR / "english_bigrams.bin", english_gains(pairs, words))
+    gains = told_apart(english_gains(pairs, words), words)
+    write_gains(OUT_DIR / "english_bigrams.bin", gains)
     write_next_words(OUT_DIR / "english_next_words.txt", english_next_words(pairs, words, sections))
     return 0
 

@@ -63,10 +63,9 @@ def read_gains(data: bytes) -> dict[int, int]:
 
 
 class WordTests(unittest.TestCase):
-    def test_stops_count_a_doubled_letter_once(self) -> None:
-        self.assertEqual(lexicons.stops("oo"), 1)
-        self.assertEqual(lexicons.stops("hello"), 4)
-        self.assertEqual(lexicons.stops("a"), 1)
+    def test_a_swipe_passes_over_a_doubled_letter_and_an_apostrophe(self) -> None:
+        for text, path in (("oo", "o"), ("Hello", "helo"), ("I'll", "il"), ("T-shirt", "tshirt")):
+            self.assertEqual(lexicons.swipe_path(text), path)
 
     def test_rated_words_take_their_rate_and_the_others_their_source_count(self) -> None:
         source = {"monday": 9_000_000, "the": 50, "zig": 1_000, "zag": 1_000}
@@ -156,6 +155,33 @@ class PairTests(unittest.TestCase):
             ],
         )
 
+    def test_a_contraction_follows_what_its_first_word_follows(self) -> None:
+        # The Rust reader (engine/touch/src/english.rs) has the same rules.
+        heads = "don't>do it's>it we'll>we can't>can won't>will shan't>shall ain't>is its>its"
+        for pair in heads.split():
+            word, head = pair.split(">")
+            self.assertEqual(lexicons.head(word), head)
+
+    def test_words_on_one_swipe_path_are_told_apart(self) -> None:
+        words = [("it's", 8000), ("its", 350), ("girls", 132), ("girl's", 3)]
+        gains = {"of ": -100, "of it": 500, "and ": -900, "and it": 1000, "and its": 4000}
+        gains |= {"good ": -200, "good girl": 5000, "my ": -300, "my girl": 4000, "by its": 9000}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "by_hand.txt"
+            path.write_text("# note\n\nits < of by\nits - and or\n", encoding="utf-8")
+            with mock.patch.object(lexicons, "PAIRS_BY_HAND", path):
+                moved = lexicons.told_apart(gains, words)
+        rate, lead = 1000 * lexicons.RATE_IN_GAIN, 1000 * lexicons.PATH_LEAD
+        commoner = rate * math.log(8000 / 350)
+        self.assertEqual(
+            {key: gain for key, gain in moved.items() if gains.get(key) != gain},
+            {
+                "of its": round(500 + commoner + lead),
+                "and its": round(1000 + commoner - lead),
+                "good girls": round(5000 - rate * math.log(132 / 3) + lead),
+            },
+        )
+
     def test_fnv1a_vectors(self) -> None:
         # From the reference at http://www.isthe.com/chongo/tech/comp/fnv/; the Rust reader
         # (engine/touch/src/english.rs) tests the same.
@@ -242,6 +268,10 @@ class RepositoryListTests(unittest.TestCase):
         cls.words = [(text, int(count)) for text, count in rows(cls.built["english_words.txt"])]
         cls.counts = dict(cls.words)
         cls.listed = {text.lower() for text in cls.counts}
+        cls.by_path: dict[str, list[str]] = {}
+        for text in cls.counts:
+            cls.by_path.setdefault(lexicons.swipe_path(text), []).append(text)
+        cls.gains = read_gains(cls.built["english_bigrams.bin"])
         cls.common = {text: int(n) for text, n in rows(cls.built["swipe_words_english.txt"])}
         cls.next_words = {
             first: nexts.split(" ") for first, nexts in rows(cls.built["english_next_words.txt"])
@@ -315,12 +345,12 @@ class RepositoryListTests(unittest.TestCase):
         coarse = {word.lower() for word in self.sections[lexicons.COARSE_SECTION]}
         stem = re.compile("fuck|cunt|bullshit|shithead|asshole|masturbat|wanker|^nigg(a|er)s?$")
         self.assertEqual({word for word in self.listed if stem.search(word)} - coarse, set())
-        by_path: dict[str, list[str]] = {}
-        for text, count in self.words:
-            letters = re.sub("[^a-z]", "", text.lower())
-            if text.lower() in coarse or count >= lexicons.COUNT_PER_USE:
-                by_path.setdefault(re.sub(r"(.)\1+", r"\1", letters), []).append(text.lower())
-        for words in by_path.values():
+        for path in map(lexicons.swipe_path, coarse):
+            words = [
+                text.lower()
+                for text in self.by_path[path]
+                if text.lower() in coarse or self.counts[text] >= lexicons.COUNT_PER_USE
+            ]
             self.assertEqual(words, sorted(words, key=lambda word: word in coarse))
 
     def test_a_listed_misspelling_is_corrected(self) -> None:
@@ -357,12 +387,51 @@ class RepositoryListTests(unittest.TestCase):
         self.assertEqual(lexicons.PAIR_TWINS.keys() - self.listed, set())
 
     def test_gains_hold_the_pairs_and_a_default_for_the_rest(self) -> None:
-        gains = read_gains(self.built["english_bigrams.bin"])
-        self.assertTrue(all(-3000 <= gain <= 9000 for gain in gains.values()))
+        self.assertTrue(all(-3000 <= gain <= 9000 for gain in self.gains.values()))
         for key in ("thank you", "of course", "my mom", "go to"):
-            self.assertGreater(gains[lexicons.fnv1a(key)], 1000, key)
-        self.assertLess(gains[lexicons.fnv1a("thank ")], 0)
-        self.assertNotIn(lexicons.fnv1a("thank thank"), gains)
+            self.assertGreater(self.gains[lexicons.fnv1a(key)], 1000, key)
+        self.assertLess(self.gains[lexicons.fnv1a("thank ")], 0)
+        self.assertNotIn(lexicons.fnv1a("thank thank"), self.gains)
+
+    def first_of_path(self, previous: str, word: str) -> str:
+        """The word that a swipe for `word` writes after `previous`: the shape tells nothing of
+        the words on one path, so what the decoder weighs is their rate and their gain
+        (engine/touch/src/swipe.rs)."""
+        source = (ROOT / "engine/touch/src/swipe.rs").read_text(encoding="utf-8")
+        weights = dict(re.findall(r"pub const (COST|GAIN): f32 = -?([\d.]+);", source))
+        rate, gain = float(weights["COST"]), float(weights["GAIN"]) / 1000
+        anywhere = self.gains.get(lexicons.fnv1a(f"{previous} "), 0)
+
+        def score(text: str) -> float:
+            key = lexicons.fnv1a(f"{previous} {lexicons.head(text.lower())}")
+            return rate * math.log(self.counts[text]) + gain * self.gains.get(key, anywhere)
+
+        return max(self.by_path[lexicons.swipe_path(word)], key=score)
+
+    def test_the_word_before_decides_between_the_words_of_a_path(self) -> None:
+        for (previous, word), leads in lexicons.pairs_by_hand().items():
+            first = self.first_of_path(previous, word)
+            self.assertEqual(first.lower() == word, leads, f"{previous} {word}: {first}")
+        phrases = (
+            "of its, and it's, and I'll, am ill, oh my, my god, a good, is off, lots of, is too, "
+            "too loose, to lose, good girls, big dogs, two weeks, my sister's, this year's, "
+            "all moms, my mom's, there were, where were, you were, and we're, the shell, and she'll"
+        )
+        for phrase in phrases.split(", "):
+            previous, word = phrase.split(" ")
+            self.assertEqual(self.first_of_path(previous, word), word, phrase)
+
+    def test_pairs_by_hand_name_a_pair_once_and_only_words_of_the_list(self) -> None:
+        lines = lexicons.PAIRS_BY_HAND.read_text(encoding="utf-8").splitlines()
+        entries = [line.split() for line in lines if line and not line.startswith("#")]
+        pairs = [(previous, word) for word, _, *firsts in entries for previous in firsts]
+        self.assertEqual([pair for pair, times in Counter(pairs).items() if times > 1], [])
+        self.assertEqual({sign for _, sign, *_ in entries}, {"<", "-"})
+        self.assertEqual({previous for previous, _ in pairs} - self.listed, set())
+        for word in {word for _, word in pairs}:
+            self.assertIn(word, self.counts)
+            self.assertNotIn("'", word)
+            self.assertGreater(len(self.by_path[lexicons.swipe_path(word)]), 1, word)
 
     def test_next_words_are_listed_and_harmless(self) -> None:
         coarse = {word.lower() for word in self.sections[lexicons.COARSE_SECTION]}

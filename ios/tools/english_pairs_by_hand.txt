@@ -1,0 +1,131 @@
+# Which of the words on one swipe path follows a word, by hand: `its` and `it's`, `of` and `off`,
+# `met` and `meet` are one swipe each, and the word pairs of SymSpell
+# (dictionary/sources/symspell/) were counted on web pages and split at apostrophes.
+# Read by ios/tools/build_swipe_lexicons.py. Estimates from general knowledge, like the rates of
+# english_vocabulary.txt.
+#   word < previous previous ...   after these it is meant more often than the others on its path
+#   word - previous previous ...   after these one of the others is
+# A contraction stands here as the word it ends with (`am` for `I'm`, `is` for `it's`). None has a
+# line of its own, since it shares the pairs of the word it begins with: `others - each` is for
+# `each other's`.
+
+ad < a an facebook google job my new newspaper our that the their this tv video your
+adds < always everything never really who
+Ann < aunt auntie aunty dear hello hey hi jo mary thanks
+appt < dental dentist doctor doctors dr eye hair medical nail next vet
+BBC < the
+bee < a bumble busy honey killer little queen spelling the worker
+Ben < about ask asked big by call dear for from hello hey hi love miss mr tell text thank thanks to
+Ben < told uncle with
+bled < he i it she
+booth < a information kissing my our phone photo this ticket toll voting
+bot < chat discord
+boyfriends < all ex many most other some two
+Brooke < ask dear hello hey hi tell thanks with
+brothers - big little older younger
+butt < his kick kicked kicking the your
+butt - big black nice thick
+Chanel < coco
+chose < already finally i just
+coma < a
+comma < oxford
+coop < chicken
+dads < all many most other some these those two
+desert < gobi mojave sahara
+diner < local roadside
+drivers - valid
+fathers < all many most other some these those two
+fed < already am been get getting got had has have he just really she so well
+fell < almost it who
+Finnish < in speak
+god < almighty dear fear from may my of oh please praise to trust worship
+gods < greek roman
+goods < canned dry luxury some stolen
+goods - for
+heel < achilles left right
+hell - fine no ok okay tomorrow yeah yes
+holly < ask dear hello hey hi tell thanks with
+hoop < basketball hula
+hopping < bar bed club island
+husbands < all many most other our some
+id < account an any apple bring check customer discord email employee face facebook fake his
+id < instagram line login mail my national new order our passport same skype staff state steam
+id < student tax the their touch transaction valid voter wechat your zoom
+ill < am are be becoming been being fall falling falls feel feeling feels fell felt get gets
+ill < getting got gotten gravely is looked looking looks of physically pretty quite rather really
+ill < severely still suddenly taken the too violently was were
+ill - no or
+inn < an comfort hampton holiday premier ramada the
+its < about above across against along at behind below between by change changed changing did do
+its < does doing for from gave gets give gives had has have hit in into keep keeps lose losing lost
+its < made make makes near of on onto ran reach run serve served serves take takes through to took
+its < toward towards under upon use uses using wagged wagging with within without
+its - or
+keen < pretty quite really super
+lama < dalai
+latte < almond caramel chai coconut hot iced large matcha medium mocha oat pumpkin skinny small soy
+latte < spice spiced taro tea vanilla
+lets < always app even he it never nobody only she usually who
+liter < half one three two
+loose < are been bit break breaks broke broken came come comes cut cuts feel feels fit get gets
+loose < getting got hang hanging is kinda little more pretty quite run running screw set so too
+loose < turn turned very was were
+Los < from in to
+losses < big cut heavy his huge my no our total your
+marry < can could gonna i never should they wanna we will would
+marshal < air fire
+mat < bath door exercise gym play yoga
+meet < is we
+met < already finally recently they
+Mets < the
+moly < holy
+moms < all many most new other some these those two working
+Mon < after before by every from last next on or this til till until
+mothers < all many most new other some these those two working
+naan < butter cheese garlic plain
+off < ac alarm already am are based been blocked brush brushed called camera chop clocked coat
+off < computer cross crossed doze dozed dozing drift drifted drifting driving engine fall feels
+off < friday fuck get glasses go going hat heater heating hop hopped is it jacket just keep keeping
+off < keeps kept kinda lights log logged logging makeup mask mic monday nod nodded nodding oven
+off < pants peeled peeling phone piss pissed pushed rinse seems send sending sends shave shaved
+off < shoes shutting signing stay stayed stays still stove straight tear thursday tick today
+off < tomorrow tonight totally tuesday tv walking was wash washed washing wearing wednesday well
+off < were wifi wipe wiping wore worn
+off - hold
+ones < last next
+others - each
+peer < a from my of to under
+poll < exit facebook instagram latest straw twitter
+poop < baby bird cat dog
+poses < yoga
+poss < as if
+prof < dear hey hi my our which your
+reef < barrier
+roommates < my
+rot < brain wood
+scarred < emotionally mentally permanently
+sem < each every final first last next second
+shed < a bike from garden has his in into my our potting the their tool will wood your
+shell < an beach clam crab egg empty gas hard his in its my nut of sea snail soft taco turtle your
+shoot < could gonna gotta might must please should wanna would
+shoots < he it she who
+sisters - big little older younger
+son < first third
+sped < he i she they we
+starring < film movie series show
+steep < is pretty quite really so too
+supper < after ate before buy cook cooked cooking early eat eating had have having last late make
+supper < making our sunday
+too < am ate drank drink drinking eat eating i is kinda sleep slept smoke spent think
+too - cool gets gone just were
+wed < about around by coming early every for from last late mon next on or this thurs til till to
+wed < tue tues until
+Weds < after before by every from last next on or this til till until
+wee < a
+weed < any bought buy buying got his legal medical my of sell selling smoke smoked smokes smoking
+weed < sold some the want with your
+well < study
+well - and bet know now or tomorrow
+were < how where why
+were - alright bet cool hoping ok okay tomorrow yeah yep yup
+years - new
