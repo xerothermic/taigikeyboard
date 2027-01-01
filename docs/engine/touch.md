@@ -22,7 +22,7 @@
 |---|---|
 | `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
 | `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
-| `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place, and whether it is a word as it stands |
+| `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place (the rest of the word too with `may_finish`), and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
 
 Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load.
@@ -47,19 +47,23 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 - **The letters as typed** — a reading of their own, which costs what letters in that order cost as an English word nobody listed (a letter trigram of the word list), less when they begin with a capital inside a sentence, or when the platform's spelling checker knows the word (`known_as`).
 - **Two words** — a space left out (`ofthe`), or hit as the letter above the space bar (`thisbis`). **A possessive** is read by its owner (`taiwna's`).
 
-An exact branch-and-bound search of the word tree finds the words that cost least; the softmax over them is a probability.
+One exact branch-and-bound search of the word tree finds the words that cost least, those the touches may be all of and those they may be the beginning of; the softmax over them is a probability. Words that cost 7 nats more than the best one, and touches with more than about three slips, are not followed up.
 
-`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word. Never for a word written on purpose (digits, capitals inside it) and never for a single letter but `i`. A word spelled right gets its capital (`monday`) only if it is likelier written with one.
+`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word. Never for a word written on purpose (digits, capitals inside it, an apostrophe in front or behind) and never for a single letter but `i`. A word spelled right gets its capital (`monday`) only if it is likelier written with one.
+
+With `may_finish` a space also writes the rest of a word (`tomor` → `tomorrow`). To stop early costs 3 nats, and the word must come out at 0.6 among everything the letters may be, or may be the beginning of. A word as it stands is never gone on with (`he` stays), and letters that are likelier the beginning of a word than all of it are not corrected to another (`tomor` is no `tumor`).
 
 Simulated typing (the word pairs of typed sentences, where fingers really come down on a phone, and slips at the rates above), words right after Space, of 100:
 
 | | Typed right | With this reader | With the corrections before it (edit distance, until 2027-01) |
 |---|---|---|---|
 | Ordinary typing | 59 | 97 | 81 |
-| Sloppy typing (spread × 1.3) | 43 | 93 | 70 |
-| Common misspellings | 0 | 80 | 34 |
+| Sloppy typing (spread × 1.3) | 43 | 95 | 70 |
+| Common misspellings | 0 | 82 | 34 |
 
-About 1 ms a word, 7–14 ms for letters that are no word, on one core of a server.
+`may_finish` changes these by less than one in 100. A space as soon as it writes the right word saves 18 % of the letters of ordinary typing.
+
+About 0.3 ms a word, 2–3 ms for letters that are no word, 30 ms at worst, on one core of a server.
 
 ## Words
 

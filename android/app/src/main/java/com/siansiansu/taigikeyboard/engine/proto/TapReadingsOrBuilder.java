@@ -42,7 +42,8 @@ public interface TapReadingsOrBuilder extends
   /**
    * <pre>
    * What a space typed next should write in place of the word; empty to leave
-   * it. In the case of the word list (`the` for `Teh`).
+   * it. In the case of the word list (`the` for `Teh`). Where the space may
+   * finish the word, also one that the letters only begin.
    * </pre>
    *
    * <code>string correction = 2;</code>
@@ -52,7 +53,8 @@ public interface TapReadingsOrBuilder extends
   /**
    * <pre>
    * What a space typed next should write in place of the word; empty to leave
-   * it. In the case of the word list (`the` for `Teh`).
+   * it. In the case of the word list (`the` for `Teh`). Where the space may
+   * finish the word, also one that the letters only begin.
    * </pre>
    *
    * <code>string correction = 2;</code>

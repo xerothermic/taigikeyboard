@@ -639,6 +639,47 @@ public  final class ReadTaps extends
     limit_ = 0;
   }
 
+  public static final int MAY_FINISH_FIELD_NUMBER = 9;
+  private boolean mayFinish_;
+  /**
+   * <pre>
+   * Whether a space may write the rest of the word as well (`tomorrow` for
+   * `tomor`): see `correction`.
+   * </pre>
+   *
+   * <code>bool may_finish = 9;</code>
+   * @return The mayFinish.
+   */
+  @java.lang.Override
+  public boolean getMayFinish() {
+    return mayFinish_;
+  }
+  /**
+   * <pre>
+   * Whether a space may write the rest of the word as well (`tomorrow` for
+   * `tomor`): see `correction`.
+   * </pre>
+   *
+   * <code>bool may_finish = 9;</code>
+   * @param value The mayFinish to set.
+   */
+  private void setMayFinish(boolean value) {
+
+    mayFinish_ = value;
+  }
+  /**
+   * <pre>
+   * Whether a space may write the rest of the word as well (`tomorrow` for
+   * `tomor`): see `correction`.
+   * </pre>
+   *
+   * <code>bool may_finish = 9;</code>
+   */
+  private void clearMayFinish() {
+
+    mayFinish_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.ReadTaps parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1372,6 +1413,49 @@ public  final class ReadTaps extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether a space may write the rest of the word as well (`tomorrow` for
+     * `tomor`): see `correction`.
+     * </pre>
+     *
+     * <code>bool may_finish = 9;</code>
+     * @return The mayFinish.
+     */
+    @java.lang.Override
+    public boolean getMayFinish() {
+      return instance.getMayFinish();
+    }
+    /**
+     * <pre>
+     * Whether a space may write the rest of the word as well (`tomorrow` for
+     * `tomor`): see `correction`.
+     * </pre>
+     *
+     * <code>bool may_finish = 9;</code>
+     * @param value The mayFinish to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMayFinish(boolean value) {
+      copyOnWrite();
+      instance.setMayFinish(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a space may write the rest of the word as well (`tomorrow` for
+     * `tomor`): see `correction`.
+     * </pre>
+     *
+     * <code>bool may_finish = 9;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMayFinish() {
+      copyOnWrite();
+      instance.clearMayFinish();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ReadTaps)
   }
   @java.lang.Override
@@ -1397,10 +1481,11 @@ public  final class ReadTaps extends
             "isFinished_",
             "knownAs_",
             "limit_",
+            "mayFinish_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0003\u0000\u0001\u001b\u0002\u0208\u0003$\u0004" +
-              "$\u0005\u0208\u0006\u0007\u0007\u0208\b\u000b";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0003\u0000\u0001\u001b\u0002\u0208\u0003$\u0004" +
+              "$\u0005\u0208\u0006\u0007\u0007\u0208\b\u000b\t\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

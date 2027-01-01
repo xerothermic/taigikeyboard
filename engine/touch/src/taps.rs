@@ -12,13 +12,17 @@ use crate::english::English;
 use crate::geometry::Point;
 use crate::keyboard::{unit_of_letter, Keyboard, UNIT_COUNT};
 use crate::reading::{ranked, Reading};
-use crate::vocabulary::{Place, Vocabulary, WordPath, MAX_KEYS};
+use crate::vocabulary::{Place, Step, Vocabulary, WordPath, MAX_KEYS};
 
 /// Words the search hands on to be ranked with the word before.
 const SHORTLIST: usize = 80;
 /// How much more than the best word, or the letters as typed, a word may cost and still be handed
-/// on: more than the word before can make up for.
-const FARTHEST: f32 = 14.0;
+/// on: about as much as the word before makes up for.
+const FARTHEST: f32 = 7.0;
+/// The most the touches of a word may cost: [`MOST_SLIPS`] and as much as
+/// [`SLIPS_PER_TOUCH`] for each of them.
+const MOST_SLIPS: f32 = 12.0;
+const SLIPS_PER_TOUCH: f32 = 1.2;
 /// The most touches read as one word.
 pub const MOST_TAPS: usize = MAX_KEYS;
 
@@ -48,7 +52,7 @@ mod slip {
 
 /// What a word no list has costs, as −ln p, on top of its letters
 /// ([`Spelling`](crate::english::Spelling)).
-const UNLISTED: f32 = 1.5;
+const UNLISTED: f32 = 3.3;
 /// A digit of such a word.
 const DIGIT: f32 = 5.0;
 /// The most a word costs that the platform's spelling checker knows and the list does not.
@@ -62,6 +66,10 @@ const COMMONEST_OWNER: f32 = 7.0;
 /// place of a word.
 const LIKELY_ENOUGH: f32 = 0.7;
 const OVER_A_WORD: f32 = 0.95;
+/// A word left unfinished for the space to write the rest of it, and how likely that word must
+/// be.
+const STOPPED: f32 = 3.0;
+const SURE_TO_FINISH: f32 = 0.6;
 /// The words of one letter, which no vocabulary has: how they are typed, how they are written,
 /// and their costs.
 const ONE_LETTER_WORDS: [(char, &str, f32); 2] = [('a', "a", 3.9), ('i', "I", 3.7)];
@@ -204,8 +212,14 @@ fn normal_below(x: f32) -> f32 {
     }
 }
 
-/// `row[i]`: the least the first `i` touches cost as the keys in hand so far.
-type Row = [f32; MOST_TAPS + 1];
+/// What the first touches cost as the keys in hand so far: `cells[i]` is the least the first `i`
+/// of them do. Those outside `from..=to` cost too much to lead anywhere.
+#[derive(Clone, Copy)]
+struct Row {
+    cells: [f32; MOST_TAPS + 1],
+    from: usize,
+    to: usize,
+}
 
 /// How often a letter of the word is written there.
 #[derive(Clone, Copy, PartialEq)]
@@ -230,46 +244,60 @@ impl Written {
 impl Touches {
     /// The row before the first key.
     fn first_row(&self) -> Row {
-        let mut row = [f32::INFINITY; MOST_TAPS + 1];
-        for (index, slot) in row[..=self.len()].iter_mut().enumerate() {
-            *slot = index as f32 * slip::STRAY;
+        let mut cells = [f32::INFINITY; MOST_TAPS + 1];
+        for (index, cell) in cells[..=self.len()].iter_mut().enumerate() {
+            *cell = index as f32 * slip::STRAY;
         }
-        row
+        let (from, to) = (0, self.len());
+        Row { cells, from, to }
     }
 
     /// The row after one more key, `unit`. `before` is the row in front of it and `earlier` the
-    /// one before that, with the key between the two.
+    /// one before that, with the key between the two. None where all the touches cost `limit` or
+    /// more, whatever follows.
     fn next_row(
         &self,
         earlier: Option<(&Row, u8)>,
         before: &Row,
         unit: u8,
         written: Written,
-    ) -> Row {
+        limit: f32,
+    ) -> Option<Row> {
         let (once, twice) = written.costs();
-        let mut row = [f32::INFINITY; MOST_TAPS + 1];
-        row[0] = before[0] + slip::LEFT_OUT;
-        for index in 1..=self.len() {
-            let hit = self.hit(unit, index - 1);
-            let mut least = (before[index - 1] + hit + once)
-                .min(before[index] + slip::LEFT_OUT)
-                .min(row[index - 1] + slip::STRAY);
-            if index > 1 {
-                let hit_before = self.hit(unit, index - 2);
-                least = least.min(before[index - 2] + hit_before + hit + twice);
-                if let Some((earlier, previous)) = earlier {
-                    let swapped = hit_before + self.hit(previous, index - 1) + slip::SWAPPED;
-                    least = least.min(earlier[index - 2] + swapped);
+        let was = &before.cells;
+        let mut cells = [f32::INFINITY; MOST_TAPS + 1];
+        let mut active: Option<(usize, usize)> = None;
+        for index in before.from..=self.len() {
+            let mut least = was[index] + slip::LEFT_OUT;
+            if index > 0 {
+                let hit = self.hit(unit, index - 1);
+                least = least
+                    .min(was[index - 1] + hit + once)
+                    .min(cells[index - 1] + slip::STRAY);
+                if index > 1 {
+                    let hit_before = self.hit(unit, index - 2);
+                    least = least.min(was[index - 2] + hit_before + hit + twice);
+                    if let Some((earlier, previous)) = earlier {
+                        let swapped = hit_before + self.hit(previous, index - 1) + slip::SWAPPED;
+                        least = least.min(earlier.cells[index - 2] + swapped);
+                    }
                 }
             }
-            row[index] = least;
+            if least + self.rest[index] < limit {
+                cells[index] = least;
+                active = Some((active.map_or(index, |(from, _)| from), index));
+            } else if index > before.to + 2 {
+                break;
+            }
         }
-        row
+        active.map(|(from, to)| Row { cells, from, to })
     }
 
-    /// The least the touches cost as the whole of `path`, or, `unfinished`, as a beginning of it.
-    fn cost_as(&self, path: &WordPath, unfinished: bool) -> f32 {
-        let (mut earlier, mut before) = (None, self.first_row());
+    /// The least the touches cost as the whole of `path` and as a beginning of it; what would
+    /// cost `limit` or more, whatever follows, counts as impossible.
+    fn cost_as(&self, path: &WordPath, limit: f32) -> (f32, f32) {
+        let mut earlier = None;
+        let mut before = self.first_row();
         let mut begun = f32::INFINITY;
         for (index, unit) in path.units().enumerate() {
             let written = if path.is_doubled(index) {
@@ -277,47 +305,78 @@ impl Touches {
             } else {
                 Written::Once
             };
-            let row = self.next_row(
-                earlier.as_ref().map(|(row, unit)| (row, *unit)),
-                &before,
-                unit,
-                written,
-            );
+            let after = earlier.as_ref().map(|(row, unit)| (row, *unit));
+            let Some(row) = self.next_row(after, &before, unit, written, limit) else {
+                return (f32::INFINITY, begun);
+            };
             earlier = Some((before, unit));
             before = row;
-            begun = begun.min(row[self.len()]);
+            begun = begun.min(row.cells[self.len()]);
         }
-        if unfinished {
-            begun
-        } else {
-            before[self.len()]
+        (before.cells[self.len()], begun)
+    }
+}
+
+/// The words that explain the touches best, cheapest first: what each costs, with its touches.
+struct Shortlist {
+    found: Vec<(f32, String)>,
+    /// What the letters cost as typed.
+    typed: f32,
+}
+
+impl Shortlist {
+    /// An empty one, or, without a cost for the letters as typed, one that takes no word.
+    fn new(typed: Option<f32>) -> Self {
+        Self {
+            found: Vec::new(),
+            typed: typed.unwrap_or(f32::NEG_INFINITY),
+        }
+    }
+
+    /// What a word must cost less than to enter it.
+    fn bar(&self) -> f32 {
+        let best = self.found.first().map_or(self.typed, |(best, _)| *best);
+        let hopeless = best.min(self.typed) + FARTHEST;
+        match self.found.get(SHORTLIST - 1) {
+            Some((last, _)) => last.min(hopeless),
+            None => hopeless,
+        }
+    }
+
+    fn take(&mut self, cost: f32, text: impl FnOnce() -> String) {
+        if cost < self.bar() {
+            let at = self.found.partition_point(|(found, _)| *found <= cost);
+            self.found.insert(at, (cost, text()));
+            self.found.truncate(SHORTLIST);
         }
     }
 }
 
-/// A word that explains the touches.
-#[derive(Clone, Debug)]
-struct Found {
-    text: String,
-    /// What the touches cost as this word, and the word itself.
-    cost: f32,
-}
-
-/// The words that explain the touches best: an exact search of the vocabularies that leaves a
+/// A search of the vocabularies for the words that explain the touches best, which leaves a
 /// branch as soon as no word in it can enter the result any more.
 struct Search<'a> {
     touches: &'a Touches,
-    /// The word may go on after the last touch.
-    unfinished: bool,
-    /// What the letters cost as typed.
-    typed: f32,
-    found: Vec<Found>,
+    /// The words the touches may be all of.
+    whole: Shortlist,
+    /// The words they may be the beginning of, or all of.
+    begun: Shortlist,
+}
+
+/// One more key on the way to words.
+struct Branch {
+    step: Step,
+    row: Option<Row>,
+    /// The least the touches cost as a beginning of the keys up to here.
+    begun: f32,
+    /// The least a word of the branch costs.
+    least: f32,
 }
 
 impl Search<'_> {
     /// Searches the words of `vocabulary` that go on from `place`, which the `depth` keys of
-    /// `path` lead to. `before` is the row after them and `earlier` the one before the last of
-    /// them, with that key; `begun` is the least the touches cost as a beginning of them.
+    /// `path` lead to. `before` is the row after them, None where only words begun by then are
+    /// left, and `earlier` the one before the last of them, with that key; `begun` is the least
+    /// the touches cost as a beginning of them.
     #[allow(clippy::too_many_arguments)]
     fn visit(
         &mut self,
@@ -326,76 +385,88 @@ impl Search<'_> {
         path: WordPath,
         depth: usize,
         earlier: Option<(&Row, u8)>,
-        before: &Row,
+        before: Option<&Row>,
         begun: f32,
     ) {
         if depth == MAX_KEYS {
             return;
         }
         // The best branch first: it raises the bar for the others.
-        let mut branches = Vec::with_capacity(UNIT_COUNT);
+        let mut branches = Vec::new();
         for step in vocabulary.steps(place) {
-            let row = self
-                .touches
-                .next_row(earlier, before, step.unit, Written::Either);
-            let begun = if self.unfinished {
-                begun.min(row[self.touches.len()])
-            } else {
-                begun
-            };
-            let least = row
-                .iter()
-                .zip(&self.touches.rest)
-                .fold(begun, |least, (cost, rest)| least.min(cost + rest))
-                + step.lowest_cost;
+            let limit = self.most_slips().min(self.bar() - step.lowest_cost);
+            let row = before.and_then(|before| {
+                self.touches
+                    .next_row(earlier, before, step.unit, Written::Either, limit)
+            });
+            let begun = row.map_or(begun, |row| begun.min(row.cells[self.touches.len()]));
+            let least = self.least(row.as_ref(), begun) + step.lowest_cost;
             if least < self.bar() {
-                branches.push((least, step, row, begun));
+                branches.push(Branch {
+                    step,
+                    row,
+                    begun,
+                    least,
+                });
             }
         }
-        branches.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        for (least, step, row, begun) in &branches {
-            if *least >= self.bar() {
+        branches.sort_unstable_by(|a, b| a.least.total_cmp(&b.least));
+        for branch in &branches {
+            if branch.least >= self.bar() {
                 break;
             }
+            let Branch {
+                step, row, begun, ..
+            } = branch;
             let path = path.with(depth, step.unit);
             for (word, cost) in vocabulary.words_at(step.to) {
                 if cost >= self.bar() {
                     break;
                 }
                 let path = vocabulary.path(word, &path);
-                let cost = cost + self.touches.cost_as(&path, self.unfinished);
-                if cost < self.bar() {
-                    let at = self.found.partition_point(|found| found.cost <= cost);
-                    self.found.insert(
-                        at,
-                        Found {
-                            text: vocabulary.text(word, &path),
-                            cost,
-                        },
-                    );
-                    self.found.truncate(SHORTLIST);
-                }
+                let limit = self.most_slips().min(self.bar() - cost);
+                let (whole, begun) = self.touches.cost_as(&path, limit);
+                let text = || vocabulary.text(word, &path);
+                self.whole.take(cost + whole, text);
+                self.begun.take(cost + begun, text);
             }
+            let before = before.map(|row| (row, step.unit));
             self.visit(
                 vocabulary,
                 step.to,
                 path,
                 depth + 1,
-                Some((before, step.unit)),
-                row,
+                before,
+                row.as_ref(),
                 *begun,
             );
         }
     }
 
-    /// What a word must cost less than to enter the result.
+    /// The least the touches cost in a branch whose last row is `row`.
+    fn least(&self, row: Option<&Row>, begun: f32) -> f32 {
+        let begun = if self.begun.typed.is_finite() {
+            begun
+        } else {
+            f32::INFINITY
+        };
+        row.map_or(begun, |row| {
+            let active = row.from..=row.to;
+            row.cells[active.clone()]
+                .iter()
+                .zip(&self.touches.rest[active])
+                .fold(begun, |least, (cost, rest)| least.min(cost + rest))
+        })
+    }
+
+    /// What the touches of a word must cost less than.
+    fn most_slips(&self) -> f32 {
+        MOST_SLIPS + SLIPS_PER_TOUCH * self.touches.len() as f32
+    }
+
+    /// What a word must cost less than to enter either result.
     fn bar(&self) -> f32 {
-        let best = self.found.first().map_or(self.typed, |best| best.cost);
-        let hopeless = best.min(self.typed) + FARTHEST;
-        match self.found.get(SHORTLIST - 1) {
-            Some(last) => last.cost.min(hopeless),
-            None => hopeless,
-        }
+        self.whole.bar().max(self.begun.bar())
     }
 }
 
@@ -443,14 +514,13 @@ pub struct Typed<'a> {
 }
 
 impl Typed<'_> {
-    /// What the word costs as a word of its own that no list has.
-    fn cost(&self, english: &English, extent: Extent) -> f32 {
+    /// What the word costs as a word of its own that no list has, or, not `whole`, as the
+    /// beginning of one.
+    fn cost(&self, english: &English, whole: bool) -> f32 {
         let touches = self.touches;
         let letters = touches.letters(0..touches.len());
         let digits = letters.chars().filter(|&letter| letter == '#').count();
-        let mut cost = UNLISTED
-            + english.spelling.cost(&letters, extent == Extent::Whole)
-            + digits as f32 * DIGIT;
+        let mut cost = UNLISTED + english.spelling.cost(&letters, whole) + digits as f32 * DIGIT;
         if !self.known_as.is_empty() {
             cost = cost.min(KNOWN_ELSEWHERE);
         }
@@ -461,12 +531,14 @@ impl Typed<'_> {
         cost + touches.as_typed(0..touches.len())
     }
 
-    /// Whether it was written this way on purpose: with digits (`mp3`), or with capitals in the
-    /// middle of it (`iPhone`).
+    /// Whether it was written this way on purpose: with digits (`mp3`), with capitals in the
+    /// middle of it (`iPhone`), or with an apostrophe in front or behind (`parents'`, `'em`).
     fn is_deliberate(&self) -> bool {
         let letters = || self.text.chars().filter(|letter| letter.is_alphabetic());
         self.text.contains(|letter: char| letter.is_numeric())
             || letters().skip(1).any(char::is_uppercase) && !letters().all(char::is_uppercase)
+            || self.text.starts_with(APOSTROPHES)
+            || self.text.ends_with(APOSTROPHES)
     }
 
     /// Whether `text` is the word typed, whatever its capitals.
@@ -484,36 +556,59 @@ impl Typed<'_> {
     }
 }
 
-/// How much of a word was typed.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Extent {
-    /// All of it.
-    Whole,
-    /// Its beginning, or all of it.
-    Beginning,
+/// What a word as it was typed may mean.
+#[derive(Debug, Default)]
+pub struct Meanings {
+    /// The words that may be meant, likeliest first, the one typed among them: what a finished
+    /// word may be, or what an unfinished one may become. A word is written as its list has it,
+    /// one that no list has as the checker writes it or as it was typed.
+    pub readings: Vec<Reading>,
+    /// What is to be written in its place where it ends here; None to leave it.
+    pub correction: Option<String>,
+    /// The same where the space that ends it may also write the rest of it.
+    pub completion: Option<String>,
 }
 
-/// The English words that may be meant, likeliest first, the one typed among them. A word is
-/// written as its list has it, one that no list has as the checker writes it or as it was typed.
-pub fn read(typed: &Typed, extent: Extent, words: &Words) -> Vec<Reading> {
+/// Reads a word, which may go on unless it is `finished`.
+pub fn read(typed: &Typed, finished: bool, words: &Words) -> Meanings {
     if typed.touches.is_empty() {
-        return Vec::new();
+        return Meanings::default();
     }
-    let mut costs = costs(typed, extent, words);
-    costs.extend(possessives(typed, words));
-    ranked(costs)
+    let (mut whole, mut begun) = costs(typed, !finished, words);
+    let possessives = possessives(typed, words);
+    whole.extend(possessives.iter().cloned());
+    let correction = correction(typed, &ranked(whole.clone()), words);
+    if finished {
+        return Meanings {
+            readings: ranked(whole),
+            completion: correction.clone(),
+            correction,
+        };
+    }
+    let completion = completion(typed, whole, &begun, correction.as_deref(), words);
+    begun.extend(possessives);
+    Meanings {
+        readings: ranked(begun),
+        correction,
+        completion,
+    }
 }
 
-/// What each word costs that may be meant, as −ln p up to a constant.
-fn costs(typed: &Typed, extent: Extent, words: &Words) -> Vec<(f32, String)> {
+/// Words that may be meant, with what each costs as −ln p up to a constant.
+type Costs = Vec<(f32, String)>;
+
+/// What `typed` costs as each word it may be, and, where it may go on, as each it may become.
+fn costs(typed: &Typed, goes_on: bool, words: &Words) -> (Costs, Costs) {
     let touches = typed.touches;
     let english = words.english;
-    let as_typed = typed.cost(english, extent);
+    let as_typed = (
+        typed.cost(english, true),
+        goes_on.then(|| typed.cost(english, false)),
+    );
     let mut search = Search {
         touches,
-        unfinished: extent == Extent::Beginning,
-        typed: as_typed,
-        found: Vec::with_capacity(SHORTLIST + 1),
+        whole: Shortlist::new(Some(as_typed.0)),
+        begun: Shortlist::new(as_typed.1),
     };
     for vocabulary in words.vocabularies() {
         search.visit(
@@ -522,45 +617,50 @@ fn costs(typed: &Typed, extent: Extent, words: &Words) -> Vec<(f32, String)> {
             WordPath::default(),
             0,
             None,
-            &touches.first_row(),
+            Some(&touches.first_row()),
             f32::INFINITY,
         );
     }
     // Nobody types an apostrophe by accident: it has no key among the letters.
     let has_apostrophe = plain(typed.text).contains('\'');
-    let mut costs: Vec<(f32, String)> = search
-        .found
-        .into_iter()
-        .map(|Found { text, cost }| {
-            let is_odd = has_apostrophe && !text.contains('\'');
-            let gain = english.gain(typed.previous, &text);
-            let odd = if is_odd { slip::STRAY } else { 0.0 };
-            (cost + odd - gain, text)
-        })
-        .collect();
-    if touches.len() == 1 {
-        costs.extend(ONE_LETTER_WORDS.iter().filter_map(|&(letter, text, cost)| {
-            let cost = cost + touches.hit(unit_of_letter(letter)?, 0);
-            Some((cost - english.gain(typed.previous, text), text.to_owned()))
-        }));
+    let weighed = |found: Shortlist, as_typed: f32| {
+        let mut costs: Costs = found
+            .found
+            .into_iter()
+            .map(|(cost, text)| {
+                let is_odd = has_apostrophe && !text.contains('\'');
+                let gain = english.gain(typed.previous, &text);
+                let odd = if is_odd { slip::STRAY } else { 0.0 };
+                (cost + odd - gain, text)
+            })
+            .collect();
+        if touches.len() == 1 {
+            costs.extend(ONE_LETTER_WORDS.iter().filter_map(|&(letter, text, cost)| {
+                let cost = cost + touches.hit(unit_of_letter(letter)?, 0);
+                Some((cost - english.gain(typed.previous, text), text.to_owned()))
+            }));
+        }
+        if !costs.iter().any(|(_, text)| typed.is(text)) {
+            let written = if typed.known_as.is_empty() {
+                typed.text
+            } else {
+                typed.known_as
+            };
+            costs.push((as_typed, written.to_owned()));
+        }
+        costs
+    };
+    let mut whole = weighed(search.whole, as_typed.0);
+    if !has_apostrophe {
+        whole.extend(two_words(typed, words));
     }
-    if !costs.iter().any(|(_, text)| typed.is(text)) {
-        let written = if typed.known_as.is_empty() {
-            typed.text
-        } else {
-            typed.known_as
-        };
-        costs.push((as_typed, written.to_owned()));
-    }
-    if extent == Extent::Whole && !has_apostrophe {
-        costs.extend(two_words(typed, words));
-    }
-    costs
+    let begun = as_typed.1.map(|cost| weighed(search.begun, cost));
+    (whole, begun.unwrap_or_default())
 }
 
 /// The readings of a word typed with `'s` at its end as somebody's or something's, whose name
 /// was typed before it. The word list has those that are short for two words (`it's`).
-fn possessives(typed: &Typed, words: &Words) -> Vec<(f32, String)> {
+fn possessives(typed: &Typed, words: &Words) -> Costs {
     let plain = plain(typed.text);
     let Some(owner) = plain.strip_suffix("'s") else {
         return Vec::new();
@@ -578,7 +678,8 @@ fn possessives(typed: &Typed, words: &Words) -> Vec<(f32, String)> {
         known_as: "",
     };
     let s = typed.touches.as_typed(count..count + 1);
-    costs(&owner, Extent::Whole, words)
+    let (owners, _) = costs(&owner, false, words);
+    owners
         .into_iter()
         .filter(|(_, text)| !text.contains('\''))
         .map(|(cost, text)| {
@@ -590,33 +691,63 @@ fn possessives(typed: &Typed, words: &Words) -> Vec<(f32, String)> {
         .collect()
 }
 
-/// What a space typed after the word writes in its place, if anything: the likeliest of its
-/// `readings` as a [`Whole`](Extent::Whole) word, where it is likely enough to be written
-/// unasked.
-pub fn correction<'a>(typed: &Typed, readings: &'a [Reading], words: &Words) -> Option<&'a str> {
+/// What is to be written in place of a word that ends here, if anything: the likeliest of the
+/// words it may be, `readings`, where it is likely enough to be written unasked.
+fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<String> {
     let best = readings.first()?;
     if typed.is_deliberate() {
         return None;
     }
     let has_capital = |text: &str| text.contains(char::is_uppercase);
-    if typed.is(&best.text) {
+    let is_sure = if typed.is(&best.text) {
         // The word is right; it may want its capital (`monday`), if it is likelier written with
         // one (`hunter` is a word and may be the name of a contact).
         let same = readings.iter().filter(|reading| typed.is(&reading.text));
         let all: f32 = same.map(|reading| reading.probability).sum();
         let wants_capital = !has_capital(typed.text) && has_capital(&best.text);
-        return (wants_capital && best.probability >= LIKELY_ENOUGH * all).then_some(&best.text);
-    }
-    if typed.touches.len() == 1 {
-        return None;
-    }
-    let needed = if typed.is_word(words) {
-        OVER_A_WORD
+        wants_capital && best.probability >= LIKELY_ENOUGH * all
+    } else if typed.is_word(words) {
+        typed.touches.len() > 1 && best.probability >= OVER_A_WORD
     } else {
-        LIKELY_ENOUGH
+        typed.touches.len() > 1 && best.probability >= LIKELY_ENOUGH
     };
-    (best.probability >= needed).then_some(&best.text)
+    is_sure.then(|| best.text.clone())
 }
+
+/// What a space that may write the rest of a word is to write in its place, if anything: of the
+/// words it may be, `whole`, and those it may become, `begun`, the likeliest. A word is never
+/// gone on with (`he` stays), and letters that are more likely the beginning of a word than all
+/// of it are not corrected to another (`tomor` is no `tumor`).
+fn completion(
+    typed: &Typed,
+    whole: Costs,
+    begun: &[(f32, String)],
+    correction: Option<&str>,
+    words: &Words,
+) -> Option<String> {
+    let least = |costs: &[(f32, String)]| {
+        let costs = costs.iter().map(|(cost, _)| *cost);
+        costs.fold(f32::INFINITY, f32::min)
+    };
+    let correction = || correction.map(str::to_owned);
+    if typed.is_deliberate() || typed.touches.len() < 2 || typed.is_word(words) {
+        return correction();
+    }
+    let begun: Costs = begun
+        .iter()
+        .filter(|(_, text)| !typed.is(text))
+        .map(|(cost, text)| (cost + STOPPED, text.clone()))
+        .collect();
+    if least(&whole) <= least(&begun) {
+        return correction();
+    }
+    let readings = ranked(whole.into_iter().chain(begun));
+    let best = readings.first()?;
+    (best.probability >= SURE_TO_FINISH).then(|| best.text.clone())
+}
+
+/// The plain apostrophe and the one of print.
+const APOSTROPHES: [char; 2] = ['\'', '\u{2019}'];
 
 /// `text` in lower case, its apostrophes plain.
 fn plain(text: &str) -> String {
@@ -625,7 +756,7 @@ fn plain(text: &str) -> String {
 
 /// The readings as two listed words whose space was left out, or came out as the letter above
 /// the space bar.
-fn two_words(typed: &Typed, words: &Words) -> Vec<(f32, String)> {
+fn two_words(typed: &Typed, words: &Words) -> Costs {
     let touches = typed.touches;
     let english = words.english;
     let word = |range: Range<usize>| {
@@ -744,7 +875,7 @@ mod tests {
             }
         }
 
-        fn read(&self, extent: Extent) -> (Vec<Reading>, Option<String>) {
+        fn read(&self, finished: bool) -> Meanings {
             let (english, own) = (english(), own_words(["Ragland", "Field"].into_iter()));
             let words = Words {
                 english: &english,
@@ -756,17 +887,22 @@ mod tests {
                 previous: self.previous,
                 known_as: self.known_as,
             };
-            let readings = read(&typed, extent, &words);
-            let correction = correction(&typed, &readings, &words).map(str::to_owned);
-            (readings, correction)
+            read(&typed, finished, &words)
         }
 
         fn correction(&self) -> Option<String> {
-            self.read(Extent::Whole).1
+            let (finished, unfinished) = (self.read(true), self.read(false));
+            assert_eq!(finished.correction, unfinished.correction, "{}", self.typed);
+            assert_eq!(finished.correction, finished.completion, "{}", self.typed);
+            finished.correction
         }
 
-        fn words(&self, extent: Extent) -> Vec<String> {
-            let (readings, _) = self.read(extent);
+        fn completion(&self) -> Option<String> {
+            self.read(false).completion
+        }
+
+        fn words(&self, finished: bool) -> Vec<String> {
+            let readings = self.read(finished).readings;
             readings.into_iter().map(|reading| reading.text).collect()
         }
     }
@@ -800,7 +936,7 @@ mod tests {
                 case.correction(),
                 wanted,
                 "{typed}: {:?}",
-                case.read(Extent::Whole)
+                case.read(true).readings
             );
         }
     }
@@ -821,7 +957,7 @@ mod tests {
                 corrected.as_deref(),
                 Some(word),
                 "{typed}: {:?}",
-                case.read(Extent::Whole)
+                case.read(true).readings
             );
         }
         for typed in ["xiulan's", "it's", "ship's", "Ragland's", "tv's"] {
@@ -830,7 +966,7 @@ mod tests {
                 case.correction(),
                 None,
                 "{typed}: {:?}",
-                case.read(Extent::Whole)
+                case.read(true).readings
             );
         }
     }
@@ -862,13 +998,16 @@ mod tests {
             "mp3",
             "don't",
             "don\u{2019}t",
+            "parents'",
+            "ships\u{2019}",
+            "'em",
         ] {
             let case = Case::of(typed);
             assert_eq!(
                 case.correction(),
                 None,
                 "{typed}: {:?}",
-                case.read(Extent::Whole)
+                case.read(true).readings
             );
         }
     }
@@ -882,7 +1021,7 @@ mod tests {
                 off: Some(&off),
                 ..Case::of("thr")
             };
-            let (readings, _) = case.read(Extent::Whole);
+            let readings = case.read(true).readings;
             let the = readings.iter().find(|reading| reading.text == "the");
             the.map_or(0.0, |reading| reading.probability)
         };
@@ -921,7 +1060,7 @@ mod tests {
                 previous,
                 ..Case::of("thwn")
             };
-            case.words(Extent::Whole)[0].clone()
+            case.words(true)[0].clone()
         };
         assert_eq!(first("way"), "then");
         // A word as it stands needs more than that: `he` after `should`.
@@ -931,7 +1070,7 @@ mod tests {
             ..Case::of("he")
         };
         assert_eq!(case.correction(), None);
-        assert!(case.words(Extent::Whole).contains(&"be".to_owned()));
+        assert!(case.words(true).contains(&"be".to_owned()));
     }
 
     #[test]
@@ -950,7 +1089,7 @@ mod tests {
                 previous: "in",
                 ..Case::of(typed)
             };
-            let (readings, _) = case.read(Extent::Whole);
+            let readings = case.read(true).readings;
             let as_typed = readings.iter().find(|reading| reading.text == typed);
             as_typed.map_or(0.0, |reading| reading.probability)
         };
@@ -989,21 +1128,80 @@ mod tests {
 
     #[test]
     fn a_beginning_offers_the_words_that_go_on_with_it() {
-        let mut words = Case::of("th").words(Extent::Beginning);
+        let mut words = Case::of("th").words(false);
         words.retain(|word| word != "th");
         assert_eq!(words[..3], ["the", "this", "they"]);
-        let slipped = Case::of("defunit").words(Extent::Beginning);
+        let slipped = Case::of("defunit").words(false);
         assert_eq!(slipped[0], "definitely");
-        assert_eq!(Case::of("rag").words(Extent::Beginning)[0], "Ragland");
-        let words = Case::of("i").words(Extent::Beginning);
+        assert_eq!(Case::of("rag").words(false)[0], "Ragland");
+        let words = Case::of("i").words(false);
         assert!(words[..4].contains(&"I".to_owned()), "{words:?}");
+    }
+
+    #[test]
+    fn a_space_may_write_the_rest_of_a_word() {
+        for (typed, word) in [
+            ("defin", "definitely"),
+            ("drfini", "definitely"),
+            ("engl", "England"),
+            ("mond", "Monday"),
+            ("ragl", "Ragland"),
+            // All of it, with a slip.
+            ("teh", "the"),
+            ("monday", "Monday"),
+        ] {
+            let case = Case::of(typed);
+            let meanings = case.read(false);
+            assert_eq!(
+                case.completion().as_deref(),
+                Some(word),
+                "{typed}: {meanings:?}"
+            );
+        }
+        for typed in [
+            // Words as they stand.
+            "he", "hell", "ten", "field", "Monday", //
+            // Like no word.
+            "xkcd", "u", //
+            // Written on purpose.
+            "deFin", "def1n", "defin'", "'defin", "parents'",
+        ] {
+            let case = Case::of(typed);
+            let meanings = case.read(false);
+            assert_eq!(case.completion(), None, "{typed}: {meanings:?}");
+        }
+    }
+
+    /// `car` may be a slip for the rare `cat`, but it is the beginning of two common words, and
+    /// nobody knows of which.
+    #[test]
+    fn a_word_that_is_likely_just_begun_is_not_corrected_to_another() {
+        let mut english = open(
+            "carpet\t400000\ncarbon\t400000\ncat\t1000\n",
+            &pair_file(&[]),
+        )
+        .unwrap();
+        english.spelling = Spelling::of(TEXT.split_whitespace());
+        let words = Words {
+            english: &english,
+            own: &Vocabulary::default(),
+        };
+        let typed = Typed {
+            text: "car",
+            touches: &touches("car", None),
+            previous: "",
+            known_as: "",
+        };
+        let meanings = read(&typed, false, &words);
+        assert_eq!(meanings.correction.as_deref(), Some("cat"), "{meanings:?}");
+        assert_eq!(meanings.completion, None, "{meanings:?}");
     }
 
     #[test]
     fn probabilities_are_shares_of_one_and_the_word_typed_is_among_them() {
         for typed in ["helo", "xkcd", "h3llo", "don't", "a"] {
-            for extent in [Extent::Whole, Extent::Beginning] {
-                let (readings, _) = Case::of(typed).read(extent);
+            for finished in [true, false] {
+                let readings = Case::of(typed).read(finished).readings;
                 let total: f32 = readings.iter().map(|reading| reading.probability).sum();
                 assert!((total - 1.0).abs() < 1e-3, "{typed}: {total}");
                 assert!(
@@ -1012,7 +1210,7 @@ mod tests {
                 );
             }
         }
-        assert!(Case::of("").read(Extent::Whole).0.is_empty());
+        assert!(Case::of("").read(true).readings.is_empty());
     }
 
     /// Numbers that look random and are the same every time.
@@ -1058,42 +1256,44 @@ mod tests {
                 })
                 .collect();
             let touches = touches(&typed, Some(&off));
-            for unfinished in [false, true] {
-                let mut search = Search {
-                    touches: &touches,
-                    unfinished,
-                    typed: f32::INFINITY,
-                    found: Vec::new(),
-                };
-                let (root, row) = (words.root(), touches.first_row());
-                search.visit(
-                    &words,
-                    root,
-                    WordPath::default(),
-                    0,
-                    None,
-                    &row,
-                    f32::INFINITY,
-                );
-                let mut all: Vec<f32> = list
-                    .iter()
-                    .map(|(word, _)| word)
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .into_iter()
-                    .map(|word| {
-                        let path = WordPath::of_letters(word).unwrap();
-                        let (_, cost) = words.find(word).unwrap();
-                        cost + touches.cost_as(&path, unfinished)
-                    })
-                    .collect();
-                all.sort_by(f32::total_cmp);
-                all.truncate(SHORTLIST);
-                let mut found: Vec<f32> = search.found.iter().map(|found| found.cost).collect();
-                let farthest = all[0] + FARTHEST;
-                all.retain(|cost| *cost < farthest);
+            let mut search = Search {
+                touches: &touches,
+                whole: Shortlist::new(Some(f32::MAX)),
+                begun: Shortlist::new(Some(f32::MAX)),
+            };
+            search.visit(
+                &words,
+                words.root(),
+                WordPath::default(),
+                0,
+                None,
+                Some(&touches.first_row()),
+                f32::INFINITY,
+            );
+            let most_slips = search.most_slips();
+            let distinct: std::collections::BTreeSet<&String> =
+                list.iter().map(|(word, _)| word).collect();
+            let costs = |as_part: fn((f32, f32)) -> f32| -> Vec<f32> {
+                let costs = distinct.iter().filter_map(|word| {
+                    let path = WordPath::of_letters(word).unwrap();
+                    let slips = as_part(touches.cost_as(&path, f32::INFINITY));
+                    (slips < most_slips).then(|| words.find(word).unwrap().1 + slips)
+                });
+                let mut costs: Vec<f32> = costs.collect();
+                costs.sort_by(f32::total_cmp);
+                costs.truncate(SHORTLIST);
+                costs
+            };
+            for (found, mut wanted) in [
+                (search.whole, costs(|(whole, _)| whole)),
+                (search.begun, costs(|(_, begun)| begun)),
+            ] {
+                let mut found: Vec<f32> = found.found.iter().map(|(cost, _)| *cost).collect();
+                let farthest = wanted.first().map_or(0.0, |least| least + FARTHEST);
                 found.retain(|cost| *cost < farthest);
-                assert_eq!(found.len(), all.len(), "round {round}");
-                for (found, wanted) in found.iter().zip(&all) {
+                wanted.retain(|cost| *cost < farthest);
+                assert_eq!(found.len(), wanted.len(), "round {round}");
+                for (found, wanted) in found.iter().zip(&wanted) {
                     assert!(
                         (found - wanted).abs() < 1e-3,
                         "round {round}: {found} {wanted}"

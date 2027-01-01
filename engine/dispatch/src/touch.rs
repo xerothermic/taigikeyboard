@@ -13,7 +13,7 @@ use protos::engine::{
 };
 use touch::english::own_words;
 use touch::swipe::{candidates, contenders, rank, worth_showing, SHORTLIST};
-use touch::taps::{correction, read, Extent, Touches, Typed, Words};
+use touch::taps::{read, Touches, Typed, Words};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
 
@@ -128,14 +128,14 @@ fn read_taps(request: &ReadTaps, config: &AppConfig) -> Result<TapReadings, Touc
         previous: &request.previous_word,
         known_as: &request.known_as,
     };
-    let whole = read(&typed, Extent::Whole, &words);
-    let correction = correction(&typed, &whole, &words).map(str::to_owned);
-    let mut readings = if request.is_finished {
-        whole
-    } else {
-        read(&typed, Extent::Beginning, &words)
-    };
+    let meanings = read(&typed, request.is_finished, &words);
+    let mut readings = meanings.readings;
     readings.truncate(request.limit as usize);
+    let correction = if request.may_finish {
+        meanings.completion
+    } else {
+        meanings.correction
+    };
     Ok(requests::tap_readings(
         readings,
         correction,

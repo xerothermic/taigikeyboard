@@ -15,7 +15,9 @@ use protos::engine::{
 };
 
 const NOW_MS: i64 = 1_800_000_000_000;
-const WORDS: &str = "hello\t900\nhero\t300\nto\t9000\ntoo\t2000\nthe\t9000\ndon't\t700\ndint\t2\n";
+const WORDS: &str =
+    "he\t5000\nhello\t900\nhero\t300\nto\t9000\ntoo\t2000\ntomorrow\t400\nthe\t9000\n\
+    don't\t700\ndint\t2\n";
 
 fn config(mode: &str) -> AppConfig {
     AppConfig {
@@ -275,14 +277,35 @@ fn an_unfinished_word_is_answered_with_what_it_may_become() {
     }
     let begun = tapped(taps("he", 0.0));
     assert!(begun.readings.len() <= 3);
-    assert!(probability(&begun.readings, "hello") > 0.1, "{begun:?}");
+    assert!(probability(&begun.readings, "hello") > 0.05, "{begun:?}");
     assert_eq!(begun.correction, "");
-    assert!(!begun.is_word && tapped(taps("hero", 0.0)).is_word);
+    assert!(begun.is_word && !tapped(taps("hel", 0.0)).is_word);
     let finished = ReadTaps {
         is_finished: true,
         ..taps("he", 0.0)
     };
     assert!(probability(&tapped(finished).readings, "hello") < 0.01);
+}
+
+#[test]
+fn a_space_finishes_a_word_only_where_it_may() {
+    if !ready() {
+        return;
+    }
+    let correction = |typed: &str, may_finish| {
+        let request = ReadTaps {
+            may_finish,
+            ..taps(typed, 0.0)
+        };
+        tapped(request).correction
+    };
+    assert_eq!(correction("tomor", true), "tomorrow");
+    assert_eq!(correction("tomor", false), "");
+    // A word stays as it is, and a slip is mended either way.
+    for may_finish in [true, false] {
+        assert_eq!(correction("he", may_finish), "");
+        assert_eq!(correction("dont", may_finish), "don't");
+    }
 }
 
 /// The names of these contacts are in no list.

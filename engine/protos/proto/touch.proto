@@ -108,6 +108,9 @@ message ReadTaps {
   string known_as = 7;
   // How many readings to answer at most.
   uint32 limit = 8;
+  // Whether a space may write the rest of the word as well (`tomorrow` for
+  // `tomor`): see `correction`.
+  bool may_finish = 9;
 }
 
 message TapReadings {
@@ -115,7 +118,8 @@ message TapReadings {
   // as typed among them where it is likely enough.
   repeated TouchReading readings = 1;
   // What a space typed next should write in place of the word; empty to leave
-  // it. In the case of the word list (`the` for `Teh`).
+  // it. In the case of the word list (`the` for `Teh`). Where the space may
+  // finish the word, also one that the letters only begin.
   string correction = 2;
   // Whether what was typed is a word as it stands, whatever its capitals: a
   // listed one, or one the platform's spelling checker knows.

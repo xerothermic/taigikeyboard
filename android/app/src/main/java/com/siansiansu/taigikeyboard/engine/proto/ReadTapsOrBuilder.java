@@ -171,4 +171,15 @@ public interface ReadTapsOrBuilder extends
    * @return The limit.
    */
   int getLimit();
+
+  /**
+   * <pre>
+   * Whether a space may write the rest of the word as well (`tomorrow` for
+   * `tomor`): see `correction`.
+   * </pre>
+   *
+   * <code>bool may_finish = 9;</code>
+   * @return The mayFinish.
+   */
+  boolean getMayFinish();
 }
