@@ -70,6 +70,16 @@ final class EnglishWordEditTests: XCTestCase {
         XCTAssertEqual(fragment("teh😀").word, "")
     }
 
+    /// An English word may follow Hanji without a space; the Hanji is no part of it.
+    func testFragment_hanjiIsNotPartOfTheWord() {
+        XCTAssertEqual(fragment("我hel").word, "hel")
+        XCTAssertEqual(fragment("台語ok").word, "ok")
+        XCTAssertEqual(fragment("\u{20895}teh").word, "teh")
+        XCTAssertEqual(fragment("我").word, "")
+        XCTAssertEqual(fragment("tâi").word, "tâi")
+        XCTAssertEqual(applied("hello", madeFor: "hel", before: "我hel"), "我hello |")
+    }
+
     // MARK: - Replacement
 
     func testReplacement_wordAtEndOfText_isReplacedAndSpaced() {
@@ -195,6 +205,11 @@ final class EnglishWordEditTests: XCTestCase {
         XCTAssertEqual(
             EnglishWordEdit.revert(.init(typed: "dont", corrected: "don't"), textBeforeCaret: "don't "),
             Replacement(deleteCount: 6, insertText: "dont ", appendsSpace: false),
+        )
+        XCTAssertEqual(
+            EnglishWordEdit.revert(autocorrection, textBeforeCaret: "say the\u{00A0}"),
+            Replacement(deleteCount: 4, insertText: "teh ", appendsSpace: false),
+            "a web editor may turn the space at the end into U+00A0",
         )
     }
 

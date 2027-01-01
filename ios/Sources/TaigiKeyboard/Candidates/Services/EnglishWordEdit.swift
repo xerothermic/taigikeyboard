@@ -98,7 +98,8 @@ enum EnglishWordEdit {
     /// Whether the strip offers the words that follow `fragment.word`: a space (or a few)
     /// follows it and nothing else. After a mark (`best, `, `end. `) or a line break it offers none.
     static func takesNextWords(_ fragment: Fragment) -> Bool {
-        !fragment.word.isEmpty && !fragment.tail.isEmpty && fragment.tail.allSatisfy { $0 == " " }
+        !fragment.word.isEmpty && !fragment.tail.isEmpty
+            && fragment.tail.allSatisfy { HostTextWriter.isSpaceOrOwnNbsp($0) }
     }
 
     /// The edit that writes the next word `pick` after the space that follows `previousWord`,
@@ -141,7 +142,7 @@ enum EnglishWordEdit {
     /// word again. Nil when the text before the caret is no longer that correction.
     static func revert(_ autocorrection: Autocorrection, textBeforeCaret: String?) -> Replacement? {
         let written = autocorrection.corrected + " "
-        guard let text = textBeforeCaret, text.hasSuffix(written) else { return nil }
+        guard let text = textBeforeCaret, HostTextWriter.hasSuffixOrOwnTrailingNbsp(text, written) else { return nil }
         return Replacement(deleteCount: written.count, insertText: autocorrection.typed + " ", appendsSpace: false)
     }
 
@@ -160,12 +161,13 @@ enum EnglishWordEdit {
     }
 
     /// A letter or digit (with its combining marks), an apostrophe or a hyphen. An emoji built
-    /// on a digit (a keycap) is not one.
+    /// on a digit (a keycap) is not one, nor is Hanji, which an English word may follow without
+    /// a space (`我hel` offers `hello`).
     static func isWordCharacter(_ character: Character) -> Bool {
         if isJoiner(character) {
             return true
         }
-        guard character.isLetter || character.isNumber else { return false }
+        guard character.isLetter || character.isNumber, !character.isEastAsian else { return false }
         return !character.unicodeScalars.contains { scalar in
             scalar.properties.isVariationSelector || scalar.properties.generalCategory == .enclosingMark
         }

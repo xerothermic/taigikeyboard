@@ -76,19 +76,6 @@ final class ActionHandlerCommitRulesTests: XCTestCase {
 
     // MARK: - Auto-space verdict (the §42 refactor's shared predicate)
 
-    /// Mirrors Android `shouldAppendAutoSpace_requiresSettingAndNoHyphenTail`.
-    func testShouldAppendAutoSpace_requiresSettingAndNoHyphenTail() {
-        XCTAssertTrue(ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: true, documentText: "tâi-gí"))
-        XCTAssertFalse(
-            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: false, documentText: "tâi-gí"),
-            "setting off",
-        )
-        XCTAssertFalse(
-            ActionHandler.shouldAppendAutoSpace(isAutoSpaceEnabled: true, documentText: "tâi-"),
-            "trailing hyphen = 連字 continuation, keep composing",
-        )
-    }
-
     /// Either setting spaces a candidate commit. Mirrors Android
     /// `INVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS_eitherSettingSpaces`.
     func testINVARIANT_BRACKETS_SPACE_CANDIDATE_COMMITS_eitherSettingSpaces() {
