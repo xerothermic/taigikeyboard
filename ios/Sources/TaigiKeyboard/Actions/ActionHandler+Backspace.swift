@@ -12,10 +12,13 @@ extension ActionHandler {
         case .press:
             backspaceHold.touchDown(at: uptime())
             tryTriggerFeedback(for: .press, on: .backspace)
-            deleteWhileHeld { performRelease(of: .backspace) }
+            if !takeBackHeldKey() {
+                deleteWhileHeld { performRelease(of: .backspace) }
+            }
         case .repeatPress:
             repeatBackspace()
         case .release, .end:
+            heldKeys.end(.backspace)
             // The repeats leave the English strip alone; the Taigi one follows the engine.
             if backspaceHold.lift(), settings.inputMode == .english {
                 keyboardController?.performAutocomplete()

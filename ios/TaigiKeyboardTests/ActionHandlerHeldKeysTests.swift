@@ -1,0 +1,288 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import XCTest
+
+/// Two thumbs at once, through KeyboardKit's gestures: what the keys write comes in the order the
+/// keys went down. The order rule alone, for every order of two and three fingers, is in
+/// `HeldKeysTests`.
+@MainActor
+final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
+    /// A finger on a key that the text does not say: what it does when it goes down and when it lifts.
+    private enum Event {
+        case press(KeyboardAction)
+        case lift(KeyboardAction)
+    }
+
+    private func run(_ events: [Event]) {
+        for event in events {
+            time += 0.02
+            switch event {
+            case let .press(action): press(action)
+            case let .lift(action): lift(action)
+            }
+        }
+    }
+
+    /// Every order in which the keys of `text` can go down and lift, each once.
+    private func overlaps(of text: String) -> [[Event]] {
+        func interleavings(of touches: [[Event]]) -> [[Event]] {
+            let open = touches.indices.filter { !touches[$0].isEmpty }
+            guard !open.isEmpty else { return [[]] }
+            return open.flatMap { index in
+                var rest = touches
+                let first = rest[index].removeFirst()
+                return interleavings(of: rest).map { [first] + $0 }
+            }
+        }
+        return interleavings(of: text.map { character in
+            let action: KeyboardAction = character == " " ? .space : .character(String(character))
+            return [.press(action), .lift(action)]
+        })
+    }
+
+    /// The keys in the order `events` has them go down.
+    private func pressedText(_ events: [Event]) -> String {
+        events.map { event in
+            switch event {
+            case let .press(.character(character)): character
+            case .press(.space): " "
+            default: ""
+            }
+        }.joined()
+    }
+
+    // MARK: - Order
+
+    func testHeldKeys_english_everyOverlapWritesInTouchDownOrder() {
+        for events in overlaps(of: "ab") + overlaps(of: "ab ") {
+            startEnglish(with: "x")
+            run(events)
+            XCTAssertEqual(proxy.fullDocument, "x" + pressedText(events))
+        }
+    }
+
+    func testHeldKeys_taigi_everyOverlapComposesInTouchDownOrder() {
+        for events in overlaps(of: "ai") + overlaps(of: "tai") {
+            handler.composingManager.bumpGeneration()
+            proxy.reset()
+            run(events)
+            XCTAssertEqual(handler.composingManager.rawInput, pressedText(events))
+        }
+    }
+
+    /// The letter is written when the other thumb goes down, not when its own lifts.
+    func testHeldKeys_heldLetter_isWrittenOnTheSecondTouchDown() {
+        startEnglish()
+        press(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "")
+        press(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "a")
+    }
+
+    /// Auto-capitalization and Shift are the first key's, which was pressed while they held.
+    func testHeldKeys_shiftedLetter_isTheFirstOne() {
+        startEnglish()
+        controller.state.keyboardContext.keyboardCase = .uppercased
+        press(.character("a"))
+        press(.character("b"))
+        lift(.character("b"))
+        lift(.character("a"))
+        XCTAssertEqual(proxy.fullDocument.lowercased(), "ab")
+        XCTAssertEqual(proxy.fullDocument.first, "A")
+    }
+
+    func testHeldKeys_eachKeyClicksWhenItGoesDown() {
+        handler.feedbackContext.settings.isAudioFeedbackEnabled = true
+        startEnglish()
+        press(.character("a"))
+        XCTAssertEqual(feedback.events.count, 1)
+        press(.character("b"))
+        XCTAssertEqual(feedback.events.count, 2)
+        lift(.character("b"))
+        lift(.character("a"))
+        XCTAssertEqual(feedback.events.count, 2)
+    }
+
+    // MARK: - Keys that type nothing
+
+    /// Return, Shift and the page keys come after the letter another finger still holds.
+    func testHeldKeys_otherKeyGoingDown_writesTheHeldLetterFirst() {
+        for action in [KeyboardAction.primary(.return), .shift(.lowercased), .keyboardType(.numeric)] {
+            startEnglish(with: "x")
+            controller.state.keyboardContext.keyboardType = .alphabetic
+            controller.state.keyboardContext.keyboardCase = .lowercased
+            press(.character("a"))
+            press(action)
+            XCTAssertEqual(proxy.fullDocument, "xa", "\(action)")
+            handler.handle(.end, on: action)
+            lift(.character("a"))
+            XCTAssertEqual(proxy.fullDocument, "xa", "\(action)")
+        }
+        controller.state.keyboardContext.keyboardType = .alphabetic
+    }
+
+    /// `o`, then `123` before it lifts: its lift comes for the number that took its place.
+    func testHeldKeys_pageTurnedUnderAFinger_writesTheKeyThatWentDown() {
+        startEnglish(with: "hell")
+        let context = controller.state.keyboardContext
+        context.keyboardType = .alphabetic
+        defer { context.keyboardType = .alphabetic }
+        press(.character("o"))
+        press(.keyboardType(.numeric))
+        context.keyboardType = .numeric
+        lift(.keyboardType(.alphabetic))
+        lift(.character("9"))
+        XCTAssertEqual(proxy.fullDocument, "hello")
+        tap(.character("9"))
+        XCTAssertEqual(proxy.fullDocument, "hello9")
+    }
+
+    /// Backspace takes back the letter that is on its way, and nothing else.
+    func testHeldKeys_backspaceGoingDown_takesTheHeldLetterBack() {
+        for held in [KeyboardAction.character("a"), .space] {
+            startEnglish(with: "xy")
+            press(held)
+            press(.backspace)
+            XCTAssertEqual(proxy.fullDocument, "xy", "\(held)")
+            lift(.backspace)
+            lift(held)
+            XCTAssertEqual(proxy.fullDocument, "xy", "\(held)")
+            tap(.backspace)
+            XCTAssertEqual(proxy.fullDocument, "x", "\(held)")
+        }
+
+        SharedSettings.shared.inputMode = .tl
+        proxy.reset()
+        type("ta")
+        press(.character("i"))
+        press(.backspace)
+        lift(.character("i"))
+        lift(.backspace)
+        XCTAssertEqual(handler.composingManager.rawInput, "ta")
+    }
+
+    /// A key of the GoodTaigi grid, whose touches never come through KeyboardKit.
+    func testHeldKeys_actionRunByCode_writesAtOnce() {
+        startEnglish()
+        handler.handle(.character("a"))
+        handler.handle(.space)
+        handler.handle(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "a b")
+    }
+
+    // MARK: - Long press
+
+    func testHeldKeys_openCallout_leavesItsKeyAlone() {
+        startEnglish()
+        let callout = controller.state.calloutContext
+        press(.character("a"))
+        time += 0.5
+        callout.updateSecondaryActions(
+            [.character("a"), .character("á")],
+            for: .character("a"),
+            in: GestureButtonGeometry(),
+        )
+        XCTAssertFalse(callout.secondaryActions.isEmpty)
+        handler.handle(.longPress, on: .character("a"))
+        press(.character("b"))
+        XCTAssertEqual(proxy.fullDocument, "", "what a types is not picked yet")
+        press(.character("c"))
+        XCTAssertEqual(proxy.fullDocument, "b")
+        lift(.character("c"))
+        handler.handle(.release, on: .character("á"))
+        handler.handle(.end, on: .character("a"))
+        callout.resetSecondaryActions()
+        XCTAssertEqual(proxy.fullDocument, "bcá")
+    }
+
+    /// A thumb that rests on a key after it was typed opens no callout: its pick would be a second letter.
+    func testHeldKeys_typedKey_opensNoCallout() {
+        SharedSettings.shared.keyboardLayoutType = .qwerty
+        let params = KeyboardCalloutActions.BuilderParams(
+            action: .character("a"),
+            context: controller.state.keyboardContext,
+        )
+        press(.character("a"))
+        XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, false)
+        press(.character("b"))
+        XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, true)
+        lift(.character("a"))
+        XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, false)
+    }
+
+    // MARK: - Space bar
+
+    /// A thumb that rests on the space bar after its space was written does not start to move the cursor.
+    func testHeldKeys_typedSpace_ignoresItsLongPress() {
+        startEnglish(with: "x")
+        press(.space)
+        press(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "x ")
+        feedback.events = []
+        handler.handle(.longPress, on: .space)
+        XCTAssertFalse(controller.state.keyboardContext.isSpacebarDragGestureActive)
+        XCTAssertEqual(feedback.events, [], "KeyboardKit would announce the cursor drag with a haptic")
+        lift(.space)
+        lift(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "x a")
+    }
+
+    func testHeldKeys_spaceBarMovingTheCursor_writesNoSpace() {
+        startEnglish(with: "x")
+        press(.space)
+        controller.state.keyboardContext.isSpacebarDragGestureActive = true
+        defer { controller.state.keyboardContext.isSpacebarDragGestureActive = false }
+        press(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "x")
+        lift(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "xa")
+    }
+
+    /// A touch that may be a flick is held back; called off, it is a space again, once.
+    func testHeldKeys_spaceBarFlick_writesNoSpaceUntilItIsNone() {
+        startEnglish(with: "x")
+        press(.space)
+        handler.beginSpaceFlick()
+        press(.character("a"))
+        XCTAssertEqual(proxy.fullDocument, "x")
+        handler.endSpaceFlick(isFlick: false)
+        lift(.character("a"))
+        lift(.space)
+        XCTAssertEqual(proxy.fullDocument, "xa ")
+
+        press(.space)
+        handler.beginSpaceFlick()
+        handler.endSpaceFlick(isFlick: true)
+        lift(.space)
+        XCTAssertEqual(proxy.fullDocument, "xa ")
+    }
+
+    // MARK: - Swipe typing
+
+    func testHeldKeys_swipe_startKeyIsNotWritten() {
+        startEnglish()
+        press(.character("h"))
+        handler.beginSwipeTyping()
+        press(.character("x"))
+        XCTAssertEqual(proxy.fullDocument, "")
+        lift(.character("x"))
+        XCTAssertEqual(proxy.fullDocument, "x", "a second finger's letter is not the swipe's")
+        handler.endSwipeTyping(.nothing)
+        time += 1
+        lift(.character("h"))
+        XCTAssertEqual(proxy.fullDocument, "x")
+    }
+
+    func testHeldKeys_swipeRightAfterATap_writesBothInOrder() {
+        startEnglish()
+        press(.character("I"))
+        press(.character("h"))
+        lift(.character("I"))
+        handler.beginSwipeTyping()
+        handler.endSwipeTyping(.words(["hello"]))
+        lift(.character("h"))
+        XCTAssertEqual(proxy.fullDocument.lowercased(), "i hello ")
+        tap(.backspace)
+        XCTAssertEqual(proxy.fullDocument.lowercased(), "i")
+    }
+}

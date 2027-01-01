@@ -118,7 +118,7 @@ struct SpaceFlickReleaseGate {
     /// The clock the window is measured on; system uptime outside tests.
     private let now: () -> TimeInterval
 
-    private var isArmed = false
+    private(set) var isArmed = false
     /// The armed touch has had its space release held back already.
     private var hasHeldRelease = false
     /// Time until which one space release is still dropped after a flick ended, or nil.

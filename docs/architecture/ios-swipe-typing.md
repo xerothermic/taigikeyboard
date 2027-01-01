@@ -21,7 +21,7 @@
 | `SwipeTypingRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before |
 | `SwipeTypingSurface` | same | What the SwiftUI keyboard reports to UIKit: the frame of every letter key as drawn, and whether a panel is open |
 | `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: a touch that starts on a letter key becomes a swipe when it enters a second letter key, far enough from where it went down, before the long-press delay |
-| `SwipeTypingReleaseGate` | same | Swallows the character release KeyboardKit still sends for the swipe's start key |
+| `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's, and a key another finger presses meanwhile types as always |
 | `SwipeTypingController` | `KeyboardExtension/` | Owns the recogniser and the trail, decodes on touch-up, hands the result to `ActionHandler.endSwipeTyping(_:)` |
 | `SwipeTypingTrailView` | same | The line that follows the finger |
 

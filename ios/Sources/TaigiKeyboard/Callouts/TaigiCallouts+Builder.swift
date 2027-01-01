@@ -11,6 +11,10 @@ extension TaigiCallouts {
     /// Set while a touch is a swipe across the letter keys (`ActionHandler.beginSwipeTyping()`);
     /// main thread only. The builder below is a static closure with no handler to ask.
     static var isSwipeTypingActive = false
+
+    /// The keys still held that were typed when another key went down (`HeldKeys`), kept by the
+    /// action handler; main thread only.
+    static var typedHeldKeys: [KeyboardAction] = []
 }
 
 public extension TaigiCallouts {
@@ -18,6 +22,8 @@ public extension TaigiCallouts {
     static let taigiCalloutActions: KeyboardCalloutActions.Builder = { params in
         // A swipe across the letter keys is under way: its start key opens no callout.
         guard !TaigiCallouts.isSwipeTypingActive else { return [] }
+        // A callout opened now would type the key a second time.
+        guard !TaigiCallouts.typedHeldKeys.contains(params.action) else { return [] }
         guard case let .character(char) = params.action else {
             return KeyboardCalloutActions.english.actions(for: params.action)
         }

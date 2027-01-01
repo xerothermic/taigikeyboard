@@ -5,8 +5,8 @@ import UIKit
 /// TaigiKeyboard action handler — dispatches keyboard gestures to per-action handlers.
 ///
 /// **Action flow** (gesture → output):
-/// 1. `handle(_:on:)` — KeyboardKit entry point: a key acts on its release, Backspace on touch-down
-///    and on repeats (`handleBackspace`)
+/// 1. `handle(_:on:)` — KeyboardKit entry point: a key acts on its release, or when another key goes
+///    down first (`HeldKeys`); Backspace on touch-down and on repeats (`handleBackspace`)
 /// 2. `handleTaigiSpecificAction` — dispatches by action type
 /// 3. Per-action handlers (in extension files):
 ///    - `handleCharacterInput` → composing / direct output  (KeyActions)
@@ -77,6 +77,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// release it sends is held back while the touch may be a flick (`SpaceFlickController`).
     private var spaceFlickGate = SpaceFlickReleaseGate()
 
+    /// The keys under a finger, which type in the order they went down.
+    var heldKeys = HeldKeys<KeyboardAction, Keyboard.KeyboardType>() {
+        didSet { TaigiCallouts.typedHeldKeys = heldKeys.typedKeys }
+    }
+
+    /// The key long-pressed last: an open callout is that key's.
+    private var longPressedKey: KeyboardAction?
+
     /// The Backspace key while a finger holds it (`ActionHandler+Backspace`).
     var backspaceHold = BackspaceHold()
 
@@ -128,8 +136,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         let wasArmedBefore: Bool
     }
 
-    /// Swipe typing: KeyboardKit still tracks a swipe as a press of its start key, so the
-    /// character release it sends for that touch is swallowed (`SwipeTypingController`).
+    /// Swipe typing: swallows a character release that no key claims (`HeldKeys`) while a touch is
+    /// a swipe, which KeyboardKit still tracks as a press of its start key (`SwipeTypingController`).
     private var swipeReleaseGate = SwipeTypingReleaseGate()
 
     /// Runs one user event — a key, a backspace repeat, a candidate tap, an
@@ -395,15 +403,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     // MARK: - KeyboardKit Override
 
-    // KeyboardKit gesture entry: Backspace and the spacebar drag-end first, then a release is dispatched to
-    // the Taigi handler; anything unhandled falls through to super.
+    // KeyboardKit gesture entry. Every key is followed from touch-down to lift (`HeldKeys`), Backspace on its own.
+    // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
         if action == .backspace {
             handleBackspace(gesture)
             return
-        }
-        if gesture == .press {
-            backspaceHold.interrupt()
         }
 
         if action == .space, isSpacebarDragGestureEnding(gesture) {
@@ -415,24 +420,75 @@ public class ActionHandler: StandardKeyboardActionHandler {
             // the spacebar). Whether KK still keeps equivalent private state is unknowable
             // (binary-only); drag-end behavior must be re-verified on device after any KK
             // upgrade.
+            heldKeys.end(action)
             disarmAutoSpace()
             super.handle(gesture, on: action)
             return
         }
 
-        guard gesture == .release else {
+        switch gesture {
+        case .press:
+            handlePress(of: action)
+        case .release:
+            handleRelease(of: action)
+        case .longPress:
+            // A key typed for another one has had its say: no callout, no cursor drag.
+            guard !heldKeys.typedKeys.contains(action) else { return }
+            longPressedKey = action
+            heldKeys.hear(action, at: uptime())
             super.handle(gesture, on: action)
-            // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
-            // finger, so a release on `ABC` may belong to `123`.
-            if gesture == .press, action == .goodTaigiEnglish {
-                performInputEvent {
-                    showLetters(of: .english)
-                    retainAutoSpaceArm()
-                }
-            }
-            return
+        case .repeatPress:
+            heldKeys.hear(action, at: uptime())
+            super.handle(gesture, on: action)
+        case .end:
+            heldKeys.end(action)
+            super.handle(gesture, on: action)
+        default:
+            super.handle(gesture, on: action)
         }
+    }
 
+    /// A finger went down on a key other than Backspace. The letter or space another finger still holds is
+    /// typed now: behind the click of a key that types on its release, ahead of anything a key does on press.
+    private func handlePress(of action: KeyboardAction) {
+        backspaceHold.interrupt()
+        let isText = Self.isTextKey(action)
+        let overtakenKeys = pressKey(action, isText: isText)
+        if isText {
+            super.handle(.press, on: action)
+        }
+        for key in overtakenKeys {
+            performRelease(of: key)
+        }
+        guard !isText else { return }
+        super.handle(.press, on: action)
+        // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
+        // finger, so a release on `ABC` may belong to `123`.
+        if action == .goodTaigiEnglish {
+            performInputEvent {
+                showLetters(of: .english)
+                retainAutoSpaceArm()
+            }
+        }
+    }
+
+    /// The finger on a key other than Backspace lifted.
+    private func handleRelease(of action: KeyboardAction) {
+        switch heldKeys.release(action, on: keyboardContext.keyboardType, at: uptime()) {
+        case let .types(key):
+            if holdsReleaseForSpaceFlick(of: key) {
+                return
+            }
+            performRelease(of: key)
+        case .nothing:
+            logger.debug("[INPUT] release of a key typed or swiped already action=\(String(describing: action))")
+        case .unclaimed:
+            performUnclaimedRelease(of: action)
+        }
+    }
+
+    /// A release behind which no key is known to have gone down: a callout pick, or an action run by code.
+    private func performUnclaimedRelease(of action: KeyboardAction) {
         if holdsReleaseForSpaceFlick(of: action) {
             return
         }
@@ -441,6 +497,46 @@ public class ActionHandler: StandardKeyboardActionHandler {
             return
         }
         performRelease(of: action)
+    }
+
+    // MARK: - Held Keys
+
+    /// Notes that `action` went down. Returns the keys other fingers still hold whose text goes in first.
+    private func pressKey(_ action: KeyboardAction, isText: Bool) -> [KeyboardAction] {
+        var unsettledKeys: [KeyboardAction] = []
+        if keyboardContext.isSpacebarDragGestureActive || spaceFlickGate.isArmed {
+            unsettledKeys.append(.space)
+        }
+        if let longPressedKey, keyboardController?.state.calloutContext.secondaryActions.isEmpty == false {
+            unsettledKeys.append(longPressedKey)
+        }
+        return heldKeys.press(
+            action,
+            isText: isText,
+            on: keyboardContext.keyboardType,
+            at: uptime(),
+            leaving: unsettledKeys,
+        )
+    }
+
+    /// Backspace went down while another finger still holds a letter or a space. Returns whether it takes that
+    /// one back, which is not in the text yet: it is left out. To write and delete it in one event is no option:
+    /// a host may get the writes of one main-thread turn merged, text first (`HostTextWriter`).
+    func takeBackHeldKey() -> Bool {
+        var overtakenKeys = pressKey(.backspace, isText: false)
+        let takenBack = overtakenKeys.popLast()
+        for key in overtakenKeys {
+            performRelease(of: key)
+        }
+        return takenBack != nil
+    }
+
+    /// Whether `action` is a key whose release writes text at once: these type in the order they go down.
+    private static func isTextKey(_ action: KeyboardAction) -> Bool {
+        switch action {
+        case .character, .space: true
+        default: false
+        }
     }
 
     /// KeyboardKit gives a custom action no click and no haptic; `台` and `ABC` of the GoodTaigi grid have those of
@@ -533,11 +629,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     // MARK: - Swipe Typing
 
-    /// A touch became a swipe across the letter keys: from now until `endSwipeTyping(_:)` no
-    /// key release types a character and no long-press callout opens
-    /// (`TaigiCallouts.isSwipeTypingActive`).
+    /// The newest touch became a swipe across the letter keys: its start key types nothing
+    /// (`HeldKeys`), and until `endSwipeTyping(_:)` no long-press callout opens
+    /// (`TaigiCallouts.isSwipeTypingActive`). A key another finger presses meanwhile types as always.
     func beginSwipeTyping() {
         swipeReleaseGate.begin()
+        heldKeys.beginSwipe()
         TaigiCallouts.isSwipeTypingActive = true
     }
 
@@ -545,7 +642,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// written by `writeSwipedWords`; where the word list is missing from the bundle the
     /// letters of the keys passed are typed one by one, so the missing list shows.
     func endSwipeTyping(_ result: SwipeTypingResult) {
-        swipeReleaseGate.end(at: ProcessInfo.processInfo.systemUptime)
+        swipeReleaseGate.end(at: uptime())
+        heldKeys.endSwipe()
         TaigiCallouts.isSwipeTypingActive = false
         switch result {
         case .nothing:
@@ -611,11 +709,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return true
     }
 
-    /// Whether this release is the one KeyboardKit sends for the touch that became a swipe —
-    /// its start key, or a callout character should a callout have opened after all.
+    /// Whether this release, which no key claims, is part of the swipe: a callout character, should a
+    /// callout have opened after all, or the start key, should its press have gone unreported.
     private func swallowsReleaseForSwipeTyping(of action: KeyboardAction) -> Bool {
         guard case .character = action else { return false }
-        return swipeReleaseGate.swallowsRelease(at: ProcessInfo.processInfo.systemUptime)
+        return swipeReleaseGate.swallowsRelease(at: uptime())
     }
 
     /// Whether `action` writes nothing and moves no caret — shift, the layout-page keys (emoji page
@@ -981,13 +1079,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return ".!?".contains(end)
     }
 
-    /// An action with no touch of its own on a key, such as those of the GoodTaigi grid.
+    /// An action run by code, such as a key of the GoodTaigi grid, which follows its own touches.
     override public func handle(_ action: KeyboardAction) {
-        if action == .backspace {
-            performRelease(of: action)
-            return
-        }
-        handle(.release, on: action)
+        performUnclaimedRelease(of: action)
     }
 
     /// FIXME: Workaround for KeyboardKit 10 auto-capitalization override.

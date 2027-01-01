@@ -61,6 +61,7 @@ extension KeyboardViewController {
     /// Ensure clean state for next keyboard activation
     func cleanupInputState() {
         if let handler = actionHandler {
+            handler.heldKeys = HeldKeys()
             handler.composingManager.reset()
             handler.disarmAutoSpace()
             handler.hostText.clear()

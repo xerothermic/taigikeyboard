@@ -45,6 +45,8 @@ When a second `ACTION_POINTER_DOWN` arrives while a first pointer is mid-press, 
 
 Distinct from this: a same-`pointerId` `ACTION_DOWN` arriving without a clearing UP/CANCEL (stale-state recovery) drops the prior press without committing.
 
+iOS types in the same order by other means: KeyboardKit gives every key a touch of its own, so the second key's touch-down has the first one typed and the first one's release then types nothing (`Actions/HeldKeys.swift`, pinned by `HeldKeysTests`).
+
 ### `INVARIANT_keyboard_navbar_inset_padding_factor`
 
 The bottom padding of the keyboard body equals `max(navigationBars.bottom, mandatorySystemGestures.bottom, systemGestures.bottom) × 0.90f` (truncated to int / converted to dp). The 0.90 factor is empirical-tuned to keep the keyboard visually close to the navigation-bar boundary without overlapping the gesture region. Any deviation re-introduces the visual shift that necessitated the factor in the first place.

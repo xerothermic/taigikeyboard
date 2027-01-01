@@ -1,0 +1,134 @@
+// The keys under a finger, which keep two fast thumbs in order. Pure value logic — no KeyboardKit,
+// no clock: the action handler feeds it the gestures of every key (`ActionHandler.handle(_:on:)`).
+
+import Foundation
+
+/// The keys that are down now, oldest first, and whether each still has its text to type.
+///
+/// A letter key and the space bar type on their release. Two fast thumbs overlap, and would then
+/// type in the order they lift. So a key that goes down first has the keys typed that are still
+/// held from before it, and the release of those types nothing: whatever the order of the lifts,
+/// each key types once, in the order the keys went down.
+///
+/// A swipe's start key is not typed for another key, nor is one whose text is still open (a
+/// long-press callout, the cursor drag of the space bar): `press` is told which those are.
+///
+/// Generic to stay clear of KeyboardKit: a `Key` is what the key does (`KeyboardAction`), a `Page`
+/// the set of keys it is on (`Keyboard.KeyboardType`).
+// The Android counterpart is `KeyTouchCoordinator` (`INVARIANT_keyboard_multi_touch_first_pointer_cancels`).
+struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
+    /// What the release of a key types.
+    enum Release: Equatable {
+        /// The key that went down under the finger.
+        case types(Key)
+        /// Nothing: the key was typed when another one went down, or its touch became a swipe.
+        case nothing
+        /// No key is known to have gone down for it: a pick from a long-press callout, say.
+        case unclaimed
+    }
+
+    private enum State: Equatable {
+        /// Its release types it, unless another key goes down first.
+        case waiting
+        /// It was typed when another key went down.
+        case typed
+        /// Its touch became a swipe, which writes its own words.
+        case swipe
+        /// It types no text: Shift, Return, a page key. It acts by itself.
+        case system
+    }
+
+    private struct Held: Equatable {
+        let key: Key
+        let page: Page
+        var state: State
+        var lastHeard: TimeInterval
+    }
+
+    /// A key silent for longer than this may have no finger on it any more, in seconds: KeyboardKit
+    /// says nothing when the system cancels a touch, and reports one that stays down after half a
+    /// second (the long press) and then ten times a second.
+    static var silenceLimit: TimeInterval {
+        0.7
+    }
+
+    private var keys: [Held] = []
+    /// A swipe is under way whose start key KeyboardKit has not reported yet.
+    private var isSwipeKeyMissing = false
+
+    /// The keys still held whose text is typed already.
+    var typedKeys: [Key] {
+        keys.filter { $0.state == .typed }.map(\.key)
+    }
+
+    /// `key` went down. Returns the keys to type now, oldest first: the text keys held from before
+    /// it, but for the `unsettled` ones, whose text is not decided yet.
+    mutating func press(
+        _ key: Key,
+        isText: Bool,
+        on page: Page,
+        at time: TimeInterval,
+        leaving unsettled: [Key] = [],
+    ) -> [Key] {
+        // The touch before this one on the same key was cancelled by the system.
+        keys.removeAll { $0.key == key }
+        var overtaken: [Key] = []
+        for index in keys.indices {
+            let held = keys[index]
+            guard held.state == .waiting, time - held.lastHeard <= Self.silenceLimit, !unsettled.contains(held.key)
+            else { continue }
+            keys[index].state = .typed
+            overtaken.append(held.key)
+        }
+        let state: State = !isText ? .system : isSwipeKeyMissing ? .swipe : .waiting
+        keys.append(Held(key: key, page: page, state: state, lastHeard: time))
+        if isText {
+            isSwipeKeyMissing = false
+        }
+        return overtaken
+    }
+
+    /// KeyboardKit reported `key` as still down: a long press, a repeat.
+    mutating func hear(_ key: Key, at time: TimeInterval) {
+        guard let index = keys.firstIndex(where: { $0.key == key }) else { return }
+        keys[index].lastHeard = time
+    }
+
+    /// The finger on `key` lifted. A page turned under a finger puts another key there, and its
+    /// release then comes for that one: it is the finger's that was down when the page turned.
+    mutating func release(_ key: Key, on page: Page, at time: TimeInterval) -> Release {
+        let own = keys.firstIndex { $0.key == key }
+        let turned = keys.firstIndex { $0.page != page && time - $0.lastHeard <= Self.silenceLimit }
+        guard let index = own ?? turned else { return .unclaimed }
+        let held = keys.remove(at: index)
+        switch held.state {
+        case .waiting:
+            return .types(held.key)
+        case .typed, .swipe:
+            return .nothing
+        case .system:
+            return own == nil ? .nothing : .types(held.key)
+        }
+    }
+
+    /// The touch on `key` is over, released or not: a finger that slid far away types nothing.
+    mutating func end(_ key: Key) {
+        keys.removeAll { $0.key == key }
+    }
+
+    // MARK: - Swipe typing
+
+    /// The newest touch became a swipe across the letter keys.
+    mutating func beginSwipe() {
+        guard let newest = keys.indices.last, keys[newest].state == .waiting else {
+            isSwipeKeyMissing = true
+            return
+        }
+        keys[newest].state = .swipe
+    }
+
+    /// The swipe is over; its finger may still be down.
+    mutating func endSwipe() {
+        isSwipeKeyMissing = false
+    }
+}
