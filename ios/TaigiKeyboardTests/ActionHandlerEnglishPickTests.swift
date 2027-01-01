@@ -13,7 +13,7 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
     private func edit(
         _ pick: String,
         madeFor word: String? = nil,
-        after previousWord: String? = nil,
+        nextAfter previousWord: String? = nil,
         before: String?,
         after textAfterCaret: String? = nil,
         hasSelection: Bool = false,
@@ -57,10 +57,10 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
     /// A next word is written after the word and its space, which stay as they are.
     func testEnglishPickEdit_nextWord_goesAfterTheSpace() {
         XCTAssertEqual(
-            edit("way", after: "best", before: "This is the best "),
+            edit("way", nextAfter: "best", before: "This is the best "),
             replacement(0, "way", space: true),
         )
-        XCTAssertNil(edit("way", after: "best", before: "This is the best w"), "the user typed on")
+        XCTAssertNil(edit("way", nextAfter: "best", before: "This is the best w"), "the user typed on")
     }
 
     /// The first thing written replaces the selection: a backward delete would take the
