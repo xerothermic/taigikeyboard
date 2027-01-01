@@ -28,9 +28,14 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
     private var recognizer: KeyTouchRecognizer!
     private var isSwipeAllowed = true
     private var isCalloutOpen = false
+    private var restoreSwipeTyping: () -> Void = {}
 
     override func setUp() async throws {
         try await super.setUp()
+        // With swipe typing off, the keyboard has the engine do without the network.
+        let isSwipeTypingEnabled = SharedSettings.shared.isSwipeTypingEnabled
+        restoreSwipeTyping = { SharedSettings.shared.isSwipeTypingEnabled = isSwipeTypingEnabled }
+        SharedSettings.shared.isSwipeTypingEnabled = true
         XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         anchor = UIView(frame: CGRect(x: 0, y: 0, width: 393, height: 216))
@@ -61,6 +66,7 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         surface = nil
         anchor = nil
         window = nil
+        restoreSwipeTyping()
         try await super.tearDown()
     }
 
