@@ -102,13 +102,13 @@ final class SharedSettings {
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPACE_FLICK_ENABLED (OFF).
     /// Off until the user turns it on.
     private static let isSpaceFlickEnabledKey: SettingsKey<Bool> = .bool("spaceFlickEnabled", default: false)
-    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
+    private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: true)
     /// Off until the user turns it on. iOS only so far.
-    private static let isSpacePickEnabledKey: SettingsKey<Bool> = .bool("spacePickEnabled", default: false)
+    private static let isSpacePickEnabledKey: SettingsKey<Bool> = .bool("spacePickEnabled", default: true)
     /// Off until the user turns it on. iOS only so far.
-    private static let isEnglishInTaigiEnabledKey: SettingsKey<Bool> = .bool("englishInTaigiEnabled", default: false)
+    private static let isEnglishInTaigiEnabledKey: SettingsKey<Bool> = .bool("englishInTaigiEnabled", default: true)
     /// Off until the user turns it on. iOS only so far.
-    private static let isTaigiAutocorrectEnabledKey: SettingsKey<Bool> = .bool("taigiAutocorrectEnabled", default: false)
+    private static let isTaigiAutocorrectEnabledKey: SettingsKey<Bool> = .bool("taigiAutocorrectEnabled", default: true)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
@@ -116,9 +116,9 @@ final class SharedSettings {
     // (`docs/contributing/cross-platform-alignment.md` §3).
     private static let isSplitKeyboardEnabledKey: SettingsKey<Bool> = .bool("keyboard__split_keyboard_enabled", default: false)
     /// Off until the user turns it on. iOS only so far.
-    private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: false)
+    private static let isEnglishAutocorrectEnabledKey: SettingsKey<Bool> = .bool("englishAutocorrectEnabled", default: true)
     /// Off until the user turns it on. iOS only so far.
-    private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: false)
+    private static let isEnglishNextWordEnabledKey: SettingsKey<Bool> = .bool("englishNextWordEnabled", default: true)
     /// Ergonomic layout experiment (iOS only, not for upstream): off until the user picks a shape.
     private static let ergonomicLayoutModeKey: SettingsKey<ErgonomicLayoutMode> = .rawRep("ergonomicLayoutMode", default: .off)
     /// Ergonomic layout experiment: how deep the smile bows (`ErgonomicShaping`), set by the
@@ -1411,13 +1411,13 @@ final class SharedSettings {
         oneHandedMode = .off
         keyboardToolbarAction = .dismiss
         isSpaceFlickEnabled = false
-        isSwipeTypingEnabled = false
-        isSpacePickEnabled = false
-        isEnglishInTaigiEnabled = false
-        isTaigiAutocorrectEnabled = false
+        isSwipeTypingEnabled = true
+        isSpacePickEnabled = true
+        isEnglishInTaigiEnabled = true
+        isTaigiAutocorrectEnabled = true
         isSplitKeyboardEnabled = false
-        isEnglishAutocorrectEnabled = false
-        isEnglishNextWordEnabled = false
+        isEnglishAutocorrectEnabled = true
+        isEnglishNextWordEnabled = true
         ergonomicLayoutMode = .off
         ergonomicSmileCurvature = 1
         // Globe key: remove stored value so device-based default takes effect
