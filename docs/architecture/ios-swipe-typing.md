@@ -42,7 +42,7 @@ When a touch becomes a swipe its key preview goes, and until it ends no callout 
 
 ## Reading
 
-`SwipeReadingData.load(for:)` has the engine load the network and the words of the input mode, off the main thread, whenever the settings are synced; once loaded that costs next to nothing. `ActionHandler.writeSwipe(_:)` sends the path with the word before it (`RustEngineBridge.readSwipe`) and gets up to five words with their probabilities:
+`SwipeReadingData.load(for:)` has the engine load the network and the words of the input mode, off the main thread, whenever the settings are synced; once loaded that costs next to nothing. `ActionHandler.writeSwipe(_:)` sends the path with the word before it (`RustEngineBridge.readSwipe`) and gets up to five words with their probabilities, those the engine finds worth showing (`../engine/touch.md` § Reading a path):
 
 - English: the word before the caret, when only spaces part it from the swipe (`SwipeTypingText.previousWord`).
 - Taigi: the engine takes it from the pre-edit, or from the last word committed.
@@ -50,8 +50,8 @@ When a touch becomes a swipe its key preview goes, and until it ends no callout 
 
 ## Writing the word
 
-- **Taigi.** The letters go into the pre-edit as one event, with the result of typing them one by one, so Shift and the engine's candidates behave as if they had been tapped. The swipe's other readings of 5 % or more follow the engine's top candidate in the strip; a tap swaps the swiped letters for the alternative, in the case they stand in.
-- **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there, and the keyboard's own space after it as after an English pick. The strip shows the word kept, the likeliest other word and any of 5 % or more, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
+- **Taigi.** The letters go into the pre-edit as one event, with the result of typing them one by one, so Shift and the engine's candidates behave as if they had been tapped. The swipe's other readings follow the engine's top candidate in the strip; a tap swaps the swiped letters for the alternative, in the case they stand in.
+- **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there, and the keyboard's own space after it as after an English pick. The strip shows the word kept, the other readings, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
 - **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the swiped letters of the pre-edit. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always.
 
 ## Bundled data

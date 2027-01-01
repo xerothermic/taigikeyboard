@@ -24,19 +24,17 @@ extension ActionHandler {
         ))
     }
 
-    /// Writes the likeliest word of a swipe and keeps the others worth offering as alternatives.
-    /// `readings` are likeliest first.
+    /// Writes the likeliest word of a swipe and keeps the others as alternatives. `readings` are those
+    /// the engine finds worth showing, likeliest first.
     func writeSwipedWords(_ readings: [RustEngineBridge.SwipeReading]) {
         guard let best = readings.first else {
             logger.debug("[SWIPE] no word")
             return
         }
         if settings.inputMode == .english {
-            // The strip has room for the next best word, however unlikely.
-            writeSwipedEnglishWord(best.word, words: SwipeAlternatives.words(of: readings, minimumCount: 2))
+            writeSwipedEnglishWord(best.word, words: readings.map(\.word))
         } else {
-            // Here it would push a Hanji candidate aside.
-            writeSwipedTaigiWord(best.word, words: SwipeAlternatives.words(of: readings, minimumCount: 1))
+            writeSwipedTaigiWord(best.word, words: readings.map(\.word))
         }
         logger.debug("[SWIPE] wrote wordLength=\(best.word.count) readingCount=\(readings.count)")
     }

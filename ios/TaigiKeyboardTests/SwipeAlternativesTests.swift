@@ -9,26 +9,6 @@ import XCTest
 final class SwipeAlternativesTests: XCTestCase {
     // MARK: - SwipeAlternatives
 
-    private static func readings(_ words: KeyValuePairs<String, Double>) -> [RustEngineBridge.SwipeReading] {
-        words.map { RustEngineBridge.SwipeReading(word: $0.key, probability: $0.value) }
-    }
-
-    func testSwipeAlternatives_words_leavesOutTheUnlikely() {
-        let readings = Self.readings(["tai": 0.8, "tau": 0.15, "thai": 0.04, "ai": 0.01])
-
-        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 1), ["tai", "tau"])
-        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 3), ["tai", "tau", "thai"])
-    }
-
-    /// A swipe read with certainty: Taigi offers nothing else, English the runner-up.
-    func testSwipeAlternatives_words_ofASureSwipe() {
-        let readings = Self.readings(["hello": 0.99, "hells": 0.01])
-
-        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 1), ["hello"])
-        XCTAssertEqual(SwipeAlternatives.words(of: readings, minimumCount: 2), ["hello", "hells"])
-        XCTAssertEqual(SwipeAlternatives.words(of: [], minimumCount: 2), [])
-    }
-
     func testSwipeAlternatives_init_keepsTheWordAndTheNextBest() {
         let alternatives = SwipeAlternatives(words: ["tai", "tao", "thai"], anchor: "tai")
 

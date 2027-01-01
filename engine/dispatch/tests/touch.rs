@@ -221,6 +221,20 @@ fn the_word_before_and_what_was_taken_back_change_the_order() {
     );
 }
 
+/// 拍 (`phah`) is offered when the finger seemed to write 百 (`pah`).
+#[test]
+fn a_taigi_word_comes_with_its_twin_that_has_an_h_more() {
+    if !ready() {
+        return;
+    }
+    for mode in ["tl", "poj"] {
+        let found = readings(mode, 9_000, swipe("pah"));
+        assert_eq!(found[0].text, "pah", "{found:?}");
+        assert!(probability(&found, "phah") > 0.0, "{found:?}");
+        assert!(found.len() <= 5);
+    }
+}
+
 #[test]
 fn no_more_readings_come_than_asked_for() {
     if !ready() {

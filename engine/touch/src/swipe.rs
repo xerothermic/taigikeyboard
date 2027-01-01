@@ -38,6 +38,9 @@ mod weight {
 /// others to come first again, in nats.
 const TAKEN_BACK: f32 = 3.0;
 
+/// How likely a reading must be to be shown beside the first two.
+const WORTH_SHOWING: f32 = 0.02;
+
 /// A word a swipe may mean, with all that speaks for and against it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Candidate {
@@ -150,6 +153,49 @@ pub fn rank(candidates: Vec<Candidate>, gains: &[f32], taken_back: &[String]) ->
                 (cost, candidate.text)
             }),
     )
+}
+
+/// Of all that a swipe may mean, `readings` with the likeliest first, what is
+/// worth showing, at most `limit`: the first two, those likely enough, and the
+/// first one again with an `h` more or less (`tsi` and `tshi`, `then` and
+/// `ten`), however unlikely. That key lies on the way between many others, and
+/// the network can be far too sure of what a finger meant that came past it.
+pub fn worth_showing(mut readings: Vec<Reading>, limit: usize) -> Vec<Reading> {
+    let Some(first) = readings.first() else {
+        return readings;
+    };
+    let twin = readings
+        .iter()
+        .position(|reading| differ_by_an_h(&first.text, &reading.text));
+    let shown = readings
+        .iter()
+        .take(limit)
+        .enumerate()
+        .take_while(|(index, reading)| *index < 2 || reading.probability >= WORTH_SHOWING)
+        .count();
+    match twin {
+        Some(twin) if twin >= shown && limit > 2 => {
+            let twin = readings.swap_remove(twin);
+            readings.truncate(shown.min(limit - 1));
+            readings.push(twin);
+        }
+        _ => readings.truncate(shown),
+    }
+    readings
+}
+
+/// Whether one word is the other with an `h` more between two of its letters.
+fn differ_by_an_h(one: &str, other: &str) -> bool {
+    let (one, other) = (one.as_bytes(), other.as_bytes());
+    let (short, long) = if one.len() < other.len() {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    long.len() == short.len() + 1
+        && (1..short.len()).any(|at| {
+            long[at] == b'h' && long[..at] == short[..at] && long[at + 1..] == short[at..]
+        })
 }
 
 #[cfg(test)]
@@ -266,6 +312,79 @@ mod tests {
             assert!(candidates(&shipped(), &keyboard, samples, &[&words], SHORTLIST).is_empty());
         }
         assert!(rank(Vec::new(), &[], &[]).is_empty());
+    }
+
+    fn shown(readings: &[(&str, f32)], limit: usize) -> Vec<String> {
+        let readings = readings
+            .iter()
+            .map(|&(text, probability)| Reading {
+                text: text.to_owned(),
+                probability,
+            })
+            .collect();
+        worth_showing(readings, limit)
+            .into_iter()
+            .map(|reading| reading.text)
+            .collect()
+    }
+
+    #[test]
+    fn the_next_best_word_is_shown_however_unlikely_and_others_when_likely() {
+        let unsure = [("tau", 0.5), ("tai", 0.3), ("tsau", 0.15), ("tsai", 0.01)];
+        assert_eq!(shown(&unsure, 5), ["tau", "tai", "tsau"]);
+        assert_eq!(shown(&unsure, 2), ["tau", "tai"]);
+        assert_eq!(shown(&unsure, 1), ["tau"]);
+        assert!(shown(&unsure, 0).is_empty());
+        let sure = [("taigi", 0.98), ("taiki", 0.01), ("taihi", 0.005)];
+        assert_eq!(shown(&sure, 5), ["taigi", "taiki"]);
+        assert_eq!(shown(&sure[..1], 5), ["taigi"]);
+        assert!(shown(&[], 5).is_empty());
+    }
+
+    /// As a finger drawn past `h` on its way from `s` to `i` was read.
+    #[test]
+    fn the_word_with_an_h_more_or_less_is_shown_however_unlikely() {
+        let past_h = [
+            ("tsi", 0.4),
+            ("tsu", 0.3),
+            ("tsiu", 0.1),
+            ("tsii", 0.08),
+            ("tsui", 0.06),
+            ("tshi", 0.01),
+        ];
+        assert_eq!(shown(&past_h, 5), ["tsi", "tsu", "tsiu", "tsii", "tshi"]);
+        assert_eq!(shown(&past_h, 3), ["tsi", "tsu", "tshi"]);
+        assert_eq!(shown(&past_h, 2), ["tsi", "tsu"]);
+        let sure = [
+            ("then", 0.97),
+            ("they", 0.01),
+            ("the", 0.006),
+            ("ten", 0.005),
+        ];
+        assert_eq!(shown(&sure, 5), ["then", "they", "ten"]);
+        // Among the others already.
+        let likely = [("pah", 0.6), ("phah", 0.3), ("poah", 0.1)];
+        assert_eq!(shown(&likely, 5), ["pah", "phah", "poah"]);
+    }
+
+    #[test]
+    fn an_h_at_either_end_is_not_passed_on_the_way() {
+        for (one, other, is_twin) in [
+            ("tsi", "tshi", true),
+            ("phah", "pah", true),
+            ("khahah", "khaah", true),
+            ("ta", "tah", false),
+            ("am", "ham", false),
+            ("tsi", "tsui", false),
+            ("tshi", "tshi", false),
+            ("h", "", false),
+            ("h", "hh", false),
+            ("café", "chafé", true),
+            ("é", "h", false),
+        ] {
+            assert_eq!(differ_by_an_h(one, other), is_twin, "{one} {other}");
+            assert_eq!(differ_by_an_h(other, one), is_twin, "{other} {one}");
+        }
     }
 
     #[test]

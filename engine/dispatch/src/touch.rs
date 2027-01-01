@@ -12,7 +12,7 @@ use protos::engine::{
     TapReadings, TouchRequest, TouchResponse,
 };
 use touch::english::own_words;
-use touch::swipe::{candidates, contenders, rank, SHORTLIST};
+use touch::swipe::{candidates, contenders, rank, worth_showing, SHORTLIST};
 use touch::taps::{correction, read, Extent, Touches, Typed, Words};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
@@ -104,9 +104,11 @@ fn read_swipe(
             (found, gains)
         }
     };
-    let mut readings = rank(found, &gains, &swipe.taken_back);
-    readings.truncate(swipe.limit as usize);
-    Ok(requests::swipe_readings(readings))
+    let readings = rank(found, &gains, &swipe.taken_back);
+    Ok(requests::swipe_readings(worth_showing(
+        readings,
+        swipe.limit as usize,
+    )))
 }
 
 fn read_taps(request: &ReadTaps, config: &AppConfig) -> Result<TapReadings, TouchError> {

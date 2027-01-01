@@ -7,8 +7,9 @@ package com.siansiansu.taigikeyboard.engine.proto;
 
 /**
  * <pre>
- * What the swipe may mean, likeliest first; empty for a touch that did not
- * move or meets no word.
+ * What the swipe may mean, likeliest first, as far as it is worth showing: the
+ * next best word is, however unlikely, and so is the first one with an `h` more
+ * or less. Empty for a touch that did not move or meets no word.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.SwipeReadings}
@@ -201,8 +202,9 @@ public  final class SwipeReadings extends
 
   /**
    * <pre>
-   * What the swipe may mean, likeliest first; empty for a touch that did not
-   * move or meets no word.
+   * What the swipe may mean, likeliest first, as far as it is worth showing: the
+   * next best word is, however unlikely, and so is the first one with an `h` more
+   * or less. Empty for a touch that did not move or meets no word.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.SwipeReadings}

@@ -43,11 +43,29 @@ public nonisolated struct Taigi_Engine_TouchRequest: Sendable {
     set {method = .readSwipe(newValue)}
   }
 
+  public var readTaps: Taigi_Engine_ReadTaps {
+    get {
+      if case .readTaps(let v)? = method {return v}
+      return Taigi_Engine_ReadTaps()
+    }
+    set {method = .readTaps(newValue)}
+  }
+
+  public var setOwnWords: Taigi_Engine_SetOwnWords {
+    get {
+      if case .setOwnWords(let v)? = method {return v}
+      return Taigi_Engine_SetOwnWords()
+    }
+    set {method = .setOwnWords(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Method: Equatable, Sendable {
     case prepare(Taigi_Engine_PrepareTouch)
     case readSwipe(Taigi_Engine_ReadSwipe)
+    case readTaps(Taigi_Engine_ReadTaps)
+    case setOwnWords(Taigi_Engine_SetOwnWords)
 
   }
 
@@ -77,19 +95,37 @@ public nonisolated struct Taigi_Engine_TouchResponse: Sendable {
     set {result = .swipeReadings(newValue)}
   }
 
+  public var tapReadings: Taigi_Engine_TapReadings {
+    get {
+      if case .tapReadings(let v)? = result {return v}
+      return Taigi_Engine_TapReadings()
+    }
+    set {result = .tapReadings(newValue)}
+  }
+
+  public var setOwnWordsResult: Taigi_Engine_SetOwnWordsResult {
+    get {
+      if case .setOwnWordsResult(let v)? = result {return v}
+      return Taigi_Engine_SetOwnWordsResult()
+    }
+    set {result = .setOwnWordsResult(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Result: Equatable, Sendable {
     case prepareResult(Taigi_Engine_PrepareTouchResult)
     case swipeReadings(Taigi_Engine_SwipeReadings)
+    case tapReadings(Taigi_Engine_TapReadings)
+    case setOwnWordsResult(Taigi_Engine_SetOwnWordsResult)
 
   }
 
   public init() {}
 }
 
-/// Loads what the swipes of the request's input mode need and is not loaded
-/// yet: the network, and the mode's words. Sent before the first swipe and
+/// Loads what the request's input mode needs and is not loaded yet: the
+/// network, and the mode's words. Sent before the first swipe or key press and
 /// again when the input mode or the dictionary switches change, always off the
 /// main thread: the words take tenths of a second.
 public nonisolated struct Taigi_Engine_PrepareTouch: Sendable {
@@ -97,7 +133,8 @@ public nonisolated struct Taigi_Engine_PrepareTouch: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// Absolute paths of the bundled data files.
+  /// Absolute paths of the bundled data files. An empty network path: no swipe
+  /// will come.
   public var networkPath: String = String()
 
   public var englishWordsPath: String = String()
@@ -176,21 +213,22 @@ public nonisolated struct Taigi_Engine_LetterKey: Sendable {
   public init() {}
 }
 
-/// What the swipe may mean, likeliest first; empty for a touch that did not
-/// move or meets no word.
+/// What the swipe may mean, likeliest first, as far as it is worth showing: the
+/// next best word is, however unlikely, and so is the first one with an `h` more
+/// or less. Empty for a touch that did not move or meets no word.
 public nonisolated struct Taigi_Engine_SwipeReadings: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var readings: [Taigi_Engine_SwipeReading] = []
+  public var readings: [Taigi_Engine_TouchReading] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
 
-public nonisolated struct Taigi_Engine_SwipeReading: Sendable {
+public nonisolated struct Taigi_Engine_TouchReading: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
@@ -207,13 +245,98 @@ public nonisolated struct Taigi_Engine_SwipeReading: Sendable {
   public init() {}
 }
 
+/// One English word, its keys pressed one by one.
+public nonisolated struct Taigi_Engine_ReadTaps: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The letter keys as they are laid out, in any one coordinate system. None:
+  /// those of a phone.
+  public var keys: [Taigi_Engine_LetterKey] = []
+
+  /// The word as it stands before the cursor. One with anything but letters a-z,
+  /// digits and apostrophes is not read.
+  public var typed: String = String()
+
+  /// Where the finger came down for each character of `typed` (Unicode scalar),
+  /// in the coordinates of `keys`. Not a number where that is not known.
+  public var x: [Float] = []
+
+  public var y: [Float] = []
+
+  /// The word before it, when spaces alone part the two; else empty.
+  public var previousWord: String = String()
+
+  /// Whether the word is finished: a space or a mark follows it.
+  public var isFinished: Bool = false
+
+  /// How the platform's spelling checker writes the word, where it knows it: as
+  /// it was typed, or with a capital (`Hebert` for `hebert`). Else empty.
+  public var knownAs: String = String()
+
+  /// How many readings to answer at most.
+  public var limit: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Taigi_Engine_TapReadings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// What the word may be, or, unfinished, become: likeliest first, the word
+  /// as typed among them where it is likely enough.
+  public var readings: [Taigi_Engine_TouchReading] = []
+
+  /// What a space typed next should write in place of the word; empty to leave
+  /// it. In the case of the word list (`the` for `Teh`).
+  public var correction: String = String()
+
+  /// Whether what was typed is a word as it stands, whatever its capitals: a
+  /// listed one, or one the platform's spelling checker knows.
+  public var isWord: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// The user's own English words, such as the names of their contacts, as they
+/// are written. Swipes and key presses may mean them like any other word.
+/// Replaces the ones sent before.
+public nonisolated struct Taigi_Engine_SetOwnWords: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var words: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Taigi_Engine_SetOwnWordsResult: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "taigi.engine"
 
 nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TouchRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}prepare\0\u{3}read_swipe\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}prepare\0\u{3}read_swipe\0\u{3}read_taps\0\u{3}set_own_words\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -247,6 +370,32 @@ nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftPro
           self.method = .readSwipe(v)
         }
       }()
+      case 3: try {
+        var v: Taigi_Engine_ReadTaps?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .readTaps(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .readTaps(v)
+        }
+      }()
+      case 4: try {
+        var v: Taigi_Engine_SetOwnWords?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .setOwnWords(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .setOwnWords(v)
+        }
+      }()
       default: break
       }
     }
@@ -266,6 +415,14 @@ nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftPro
       guard case .readSwipe(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     }()
+    case .readTaps?: try {
+      guard case .readTaps(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    }()
+    case .setOwnWords?: try {
+      guard case .setOwnWords(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -280,7 +437,7 @@ nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Taigi_Engine_TouchResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TouchResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}prepare_result\0\u{3}swipe_readings\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}prepare_result\0\u{3}swipe_readings\0\u{3}tap_readings\0\u{3}set_own_words_result\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -314,6 +471,32 @@ nonisolated extension Taigi_Engine_TouchResponse: SwiftProtobuf.Message, SwiftPr
           self.result = .swipeReadings(v)
         }
       }()
+      case 3: try {
+        var v: Taigi_Engine_TapReadings?
+        var hadOneofValue = false
+        if let current = self.result {
+          hadOneofValue = true
+          if case .tapReadings(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.result = .tapReadings(v)
+        }
+      }()
+      case 4: try {
+        var v: Taigi_Engine_SetOwnWordsResult?
+        var hadOneofValue = false
+        if let current = self.result {
+          hadOneofValue = true
+          if case .setOwnWordsResult(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.result = .setOwnWordsResult(v)
+        }
+      }()
       default: break
       }
     }
@@ -332,6 +515,14 @@ nonisolated extension Taigi_Engine_TouchResponse: SwiftProtobuf.Message, SwiftPr
     case .swipeReadings?: try {
       guard case .swipeReadings(let v)? = self.result else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    }()
+    case .tapReadings?: try {
+      guard case .tapReadings(let v)? = self.result else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    }()
+    case .setOwnWordsResult?: try {
+      guard case .setOwnWordsResult(let v)? = self.result else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
     }()
     case nil: break
     }
@@ -549,8 +740,8 @@ nonisolated extension Taigi_Engine_SwipeReadings: SwiftProtobuf.Message, SwiftPr
   }
 }
 
-nonisolated extension Taigi_Engine_SwipeReading: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".SwipeReading"
+nonisolated extension Taigi_Engine_TouchReading: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TouchReading"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}probability\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -576,9 +767,163 @@ nonisolated extension Taigi_Engine_SwipeReading: SwiftProtobuf.Message, SwiftPro
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Taigi_Engine_SwipeReading, rhs: Taigi_Engine_SwipeReading) -> Bool {
+  public static func ==(lhs: Taigi_Engine_TouchReading, rhs: Taigi_Engine_TouchReading) -> Bool {
     if lhs.text != rhs.text {return false}
     if lhs.probability != rhs.probability {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_ReadTaps: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ReadTaps"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}keys\0\u{1}typed\0\u{1}x\0\u{1}y\0\u{3}previous_word\0\u{3}is_finished\0\u{3}known_as\0\u{1}limit\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.keys) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.typed) }()
+      case 3: try { try decoder.decodeRepeatedFloatField(value: &self.x) }()
+      case 4: try { try decoder.decodeRepeatedFloatField(value: &self.y) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.previousWord) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.isFinished) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.knownAs) }()
+      case 8: try { try decoder.decodeSingularUInt32Field(value: &self.limit) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.keys.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.keys, fieldNumber: 1)
+    }
+    if !self.typed.isEmpty {
+      try visitor.visitSingularStringField(value: self.typed, fieldNumber: 2)
+    }
+    if !self.x.isEmpty {
+      try visitor.visitPackedFloatField(value: self.x, fieldNumber: 3)
+    }
+    if !self.y.isEmpty {
+      try visitor.visitPackedFloatField(value: self.y, fieldNumber: 4)
+    }
+    if !self.previousWord.isEmpty {
+      try visitor.visitSingularStringField(value: self.previousWord, fieldNumber: 5)
+    }
+    if self.isFinished != false {
+      try visitor.visitSingularBoolField(value: self.isFinished, fieldNumber: 6)
+    }
+    if !self.knownAs.isEmpty {
+      try visitor.visitSingularStringField(value: self.knownAs, fieldNumber: 7)
+    }
+    if self.limit != 0 {
+      try visitor.visitSingularUInt32Field(value: self.limit, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_ReadTaps, rhs: Taigi_Engine_ReadTaps) -> Bool {
+    if lhs.keys != rhs.keys {return false}
+    if lhs.typed != rhs.typed {return false}
+    if lhs.x != rhs.x {return false}
+    if lhs.y != rhs.y {return false}
+    if lhs.previousWord != rhs.previousWord {return false}
+    if lhs.isFinished != rhs.isFinished {return false}
+    if lhs.knownAs != rhs.knownAs {return false}
+    if lhs.limit != rhs.limit {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_TapReadings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TapReadings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}readings\0\u{1}correction\0\u{3}is_word\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.readings) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.correction) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.isWord) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.readings.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.readings, fieldNumber: 1)
+    }
+    if !self.correction.isEmpty {
+      try visitor.visitSingularStringField(value: self.correction, fieldNumber: 2)
+    }
+    if self.isWord != false {
+      try visitor.visitSingularBoolField(value: self.isWord, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_TapReadings, rhs: Taigi_Engine_TapReadings) -> Bool {
+    if lhs.readings != rhs.readings {return false}
+    if lhs.correction != rhs.correction {return false}
+    if lhs.isWord != rhs.isWord {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_SetOwnWords: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetOwnWords"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}words\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.words) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.words.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.words, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_SetOwnWords, rhs: Taigi_Engine_SetOwnWords) -> Bool {
+    if lhs.words != rhs.words {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_SetOwnWordsResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetOwnWordsResult"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_SetOwnWordsResult, rhs: Taigi_Engine_SetOwnWordsResult) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

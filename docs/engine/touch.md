@@ -21,7 +21,7 @@
 | Op | What it does |
 |---|---|
 | `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
-| `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
+| `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
 | `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place, and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
 
@@ -36,6 +36,7 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 3. **Search** (`search.rs`, `vocabulary.rs`) — the words of the vocabulary with the highest probability under the network's output (connectionist temporal classification), less 0.8 times the word's −ln p. Words are kept in an in-memory `fst::Map` by their keys, doubled letters once, each branch with its cheapest word; depth first with that bound, so the 60 best words are exact, not a beam's guess.
 4. **Alignment** (`alignment.rs`) — for each of the 60, how close the path passes its keys in order, how straight it heads for the next one, and how far it begins and ends from the first and the last key.
 5. **Rank** (`swipe.rs`) — a weighted sum of the above, the word's −ln p, and what the word before adds to its ln p. The weights come from softmax regression, so the scores are on the scale of natural logarithms and the softmax over the 60 is a probability. A word just taken back is 3 nats worse.
+6. **Answer** (`swipe.rs`, `worth_showing`) — the two likeliest readings, the others of 2 % or more, and, however unlikely, the first one with an `h` more or less inside it (`tsi` and `tshi`, `then` and `ten`): the key lies on the way between many others, and the network can be far too sure of a finger that came past it.
 
 ## Reading key presses
 

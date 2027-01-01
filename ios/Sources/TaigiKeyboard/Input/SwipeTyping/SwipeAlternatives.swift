@@ -12,8 +12,6 @@ struct SwipeAlternatives: Equatable {
     static let infoKey = "swipeAlternative"
     /// The best word and up to this many more are kept.
     static let maxCount = 4
-    /// A reading less likely than this is not worth a place in the strip.
-    static let minimumProbability = 0.05
 
     /// The word the swipe wrote.
     let word: String
@@ -23,14 +21,6 @@ struct SwipeAlternatives: Equatable {
     /// (Taigi), or the word written to the document (English). They are offered only while
     /// that text is still there.
     let anchor: String
-
-    /// The words of a swipe's `readings`, likeliest first: the best, those likely enough to offer
-    /// next to it, and as many less likely ones as make up `minimumCount`.
-    static func words(of readings: [RustEngineBridge.SwipeReading], minimumCount: Int) -> [String] {
-        readings.prefix(1 + maxCount).enumerated()
-            .filter { index, reading in index < minimumCount || reading.probability >= minimumProbability }
-            .map { _, reading in reading.word }
-    }
 
     /// The alternatives of a swipe that may mean `words`, best first; nil when that is one word
     /// only.
