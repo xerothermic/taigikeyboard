@@ -77,8 +77,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// release it sends is held back while the touch may be a flick (`SpaceFlickController`).
     private var spaceFlickGate = SpaceFlickReleaseGate()
 
+    /// The set of keys on screen: under a finger that stays where it is, another one has other keys.
+    struct KeyPage: Equatable {
+        let type: Keyboard.KeyboardType
+        let inputMode: InputMode
+        /// `,` and `，` are one key, which 文/A turns.
+        let isFullWidth: Bool
+    }
+
     /// The keys under a finger, which type in the order they went down.
-    var heldKeys = HeldKeys<KeyboardAction, Keyboard.KeyboardType>() {
+    var heldKeys = HeldKeys<KeyboardAction, KeyPage>() {
         didSet { TaigiCallouts.typedHeldKeys = heldKeys.typedKeys }
     }
 
@@ -463,9 +471,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         case .release:
             handleRelease(of: action)
         case .longPress:
-            // A key typed for another one has had its say: no callout, no cursor drag.
-            guard !heldKeys.typedKeys.contains(action) else { return }
-            if opensCallout(action) {
+            let hasCallout = opensCallout(action)
+            // A key typed for another one has had its say: no callout, no cursor drag. So has the one that a
+            // new page put under the finger.
+            if Self.isTextKey(action), !heldKeys.isWaiting(action) {
+                if hasCallout {
+                    keyboardController?.state.calloutContext.resetSecondaryActions()
+                }
+                return
+            }
+            if hasCallout {
                 lastCalloutKey = action
             }
             heldKeys.hear(action, at: uptime())
@@ -519,7 +534,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             performUnclaimedRelease(of: action)
             return
         }
-        switch heldKeys.release(action, on: keyboardContext.keyboardType, at: uptime()) {
+        switch heldKeys.release(action, isText: Self.isTextKey(action), on: keyPage, at: uptime()) {
         case let .types(key):
             if holdsReleaseForSpaceFlick(of: key) {
                 return
@@ -559,9 +574,17 @@ public class ActionHandler: StandardKeyboardActionHandler {
             action,
             isText: isText,
             hasTwin: settings.isSplitKeyboardShown,
-            on: keyboardContext.keyboardType,
+            on: keyPage,
             at: uptime(),
             leaving: unsettledKeys,
+        )
+    }
+
+    private var keyPage: KeyPage {
+        KeyPage(
+            type: keyboardContext.keyboardType,
+            inputMode: settings.inputMode,
+            isFullWidth: settings.isFullWidthPunctuation,
         )
     }
 

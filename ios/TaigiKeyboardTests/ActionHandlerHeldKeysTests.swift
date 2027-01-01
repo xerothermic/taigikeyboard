@@ -171,6 +171,76 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "hello9")
     }
 
+    /// `-` stays down while the page is turned twice: on the page it went down on it is known again.
+    func testHeldKeys_pageTurnedAndTurnedBack_writesTheKeyOnce() {
+        startEnglish()
+        let context = controller.state.keyboardContext
+        context.keyboardType = .numeric
+        defer { context.keyboardType = .alphabetic }
+        press(.character("-"))
+        press(.keyboardType(.alphabetic))
+        context.keyboardType = .alphabetic
+        press(.character("o"))
+        lift(.keyboardType(.numeric))
+        press(.keyboardType(.numeric))
+        context.keyboardType = .numeric
+        lift(.character("9"))
+        lift(.character("-"))
+        lift(.keyboardType(.alphabetic))
+        XCTAssertEqual(proxy.fullDocument, "-o")
+    }
+
+    /// The rows of two pages do not match. With the TPS layout Return lies where `ㄙ` was, and `，` where the
+    /// Backspace of the symbols was.
+    func testHeldKeys_pageTurnedUnderAFinger_otherKindOfKeyInItsPlaceDoesNothing() {
+        startEnglish(with: "x")
+        let context = controller.state.keyboardContext
+        context.keyboardType = .alphabetic
+        defer { context.keyboardType = .alphabetic }
+        press(.character("ㄙ"))
+        press(.keyboardType(.numeric))
+        context.keyboardType = .numeric
+        lift(.keyboardType(.alphabetic))
+        lift(.primary(.return))
+        XCTAssertEqual(proxy.fullDocument, "xㄙ")
+
+        press(.backspace)
+        press(.keyboardType(.alphabetic))
+        context.keyboardType = .alphabetic
+        lift(.keyboardType(.numeric))
+        lift(.character("，"))
+        XCTAssertEqual(proxy.fullDocument, "x")
+    }
+
+    /// English is left with `w` held: `?` lies there on the Taigi letters.
+    func testHeldKeys_modeSwitchedUnderAFinger_typesTheKeyThatWentDown() {
+        SharedSettings.shared.keyboardLayoutType = .phahTaigi
+        startEnglish()
+        press(.character("w"))
+        SharedSettings.shared.inputMode = .tl
+        lift(.character("?"))
+        XCTAssertEqual(handler.composingManager.rawInput, "w")
+        tap(.character("a"))
+        XCTAssertEqual(handler.composingManager.rawInput, "wa")
+        XCTAssertEqual(proxy.fullDocument, "wa")
+    }
+
+    /// `,` is still held when 文/A turns it into `，`: its lift is no second mark.
+    func testHeldKeys_widthTurnedUnderAFinger_writesTheMarkOnce() {
+        let settings = SharedSettings.shared
+        let isHanjiFirst = settings.storedIsHanjiFirst
+        defer { settings.storedIsHanjiFirst = isHanjiFirst }
+        settings.storedIsHanjiFirst = false
+        XCTAssertFalse(settings.isFullWidthPunctuation)
+        press(.character(","))
+        tap(.custom(named: "translate"))
+        XCTAssertTrue(settings.isFullWidthPunctuation)
+        lift(.character("，"))
+        XCTAssertEqual(proxy.fullDocument, ",")
+        tap(.character("，"))
+        XCTAssertEqual(proxy.fullDocument, ",，")
+    }
+
     /// Backspace takes back the letter that is on its way, and nothing else.
     func testHeldKeys_backspaceGoingDown_takesTheHeldLetterBack() {
         for held in [KeyboardAction.character("a"), .space] {
@@ -337,6 +407,24 @@ final class ActionHandlerHeldKeysTests: KeyGestureTestCase {
         XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, true)
         lift(.character("a"))
         XCTAssertEqual(TaigiCallouts.taigiCalloutActions(params)?.isEmpty, false)
+    }
+
+    /// A thumb rests on `o`, typed when `123` went down, and the page has put a symbol with a callout under it.
+    func testHeldKeys_keyUnderATurnedPage_opensNoCallout() {
+        startEnglish()
+        let context = controller.state.keyboardContext
+        context.keyboardType = .alphabetic
+        defer { context.keyboardType = .alphabetic }
+        press(.character("o"))
+        tap(.keyboardType(.numeric))
+        context.keyboardType = .numeric
+        longPress(.character("#"))
+        XCTAssertEqual(controller.state.calloutContext.secondaryActions, [])
+        lift(.character("#"))
+        XCTAssertEqual(proxy.fullDocument, "o")
+        press(.character("#"))
+        longPress(.character("#"))
+        XCTAssertNotEqual(controller.state.calloutContext.secondaryActions, [])
     }
 
     // MARK: - Space bar

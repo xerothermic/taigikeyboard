@@ -14,7 +14,7 @@ import Foundation
 /// long-press callout, the cursor drag of the space bar): `press` is told which those are.
 ///
 /// Generic to stay clear of KeyboardKit: a `Key` is what the key does (`KeyboardAction`), a `Page`
-/// the set of keys it is on (`Keyboard.KeyboardType`).
+/// the set of keys it is on (`ActionHandler.KeyPage`).
 // The Android counterpart is `KeyTouchCoordinator` (`INVARIANT_keyboard_multi_touch_first_pointer_cancels`).
 struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
     /// What the release of a key types.
@@ -63,6 +63,11 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         keys.filter { $0.state == .typed }.map(\.key)
     }
 
+    /// Whether `key` went down and its text is still to come.
+    func isWaiting(_ key: Key) -> Bool {
+        keys.contains { $0.key == key && $0.state == .waiting }
+    }
+
     /// `key` went down. Returns the keys to type now, oldest first: the text keys held from before
     /// it, but for the `unsettled` ones, whose text is not decided yet.
     ///
@@ -104,15 +109,17 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
     }
 
     /// The finger on `key` lifted. A page turned under a finger puts another key there, and its
-    /// release then comes for that one: it is the finger's that was down when the page turned.
+    /// release then comes for that one: it is the finger's that was down when the page turned. With several
+    /// of those, a text key has taken the place of a text key, and a page key that of a page key.
     ///
     /// Which of two fingers on twin keys lifted is unknown, and the same for the text: the first lift types
     /// what is still to type.
-    mutating func release(_ key: Key, on page: Page, at time: TimeInterval) -> Release {
+    mutating func release(_ key: Key, isText: Bool, on page: Page, at time: TimeInterval) -> Release {
         releasedKey = key
         let own = keys.firstIndex { $0.key == key && $0.state == .waiting } ?? keys.firstIndex { $0.key == key }
-        let turned = keys.firstIndex { $0.page != page && time - $0.lastHeard <= Self.silenceLimit }
-        guard let index = own ?? turned else { return .unclaimed }
+        let turned = keys.indices.filter { keys[$0].page != page && time - keys[$0].lastHeard <= Self.silenceLimit }
+        let sameKind = turned.first { (keys[$0].state != .system) == isText }
+        guard let index = own ?? sameKind ?? turned.first else { return .unclaimed }
         let held = keys.remove(at: index)
         switch held.state {
         case .waiting:

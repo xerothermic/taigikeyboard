@@ -34,7 +34,7 @@ final class HeldKeysTests: XCTestCase {
             case let .press(key):
                 text += keys.press(key, isText: true, hasTwin: hasTwins, on: 0, at: time)
             case let .release(key):
-                switch keys.release(key, on: 0, at: time) {
+                switch keys.release(key, isText: true, on: 0, at: time) {
                 case let .types(key): text.append(key)
                 case .nothing: break
                 case .unclaimed: text.append(key)
@@ -202,9 +202,9 @@ final class HeldKeysTests: XCTestCase {
         XCTAssertEqual(keys.press("a", isText: true, on: 0, at: 0), [])
         XCTAssertEqual(keys.press("⇧", isText: false, on: 0, at: 0.1), ["a"])
         XCTAssertEqual(keys.press("b", isText: true, on: 0, at: 0.2), [], "⇧ is not typed for b")
-        XCTAssertEqual(keys.release("⇧", on: 0, at: 0.3), .types("⇧"))
-        XCTAssertEqual(keys.release("a", on: 0, at: 0.4), .nothing)
-        XCTAssertEqual(keys.release("b", on: 0, at: 0.5), .types("b"))
+        XCTAssertEqual(keys.release("⇧", isText: false, on: 0, at: 0.3), .types("⇧"))
+        XCTAssertEqual(keys.release("a", isText: true, on: 0, at: 0.4), .nothing)
+        XCTAssertEqual(keys.release("b", isText: true, on: 0, at: 0.5), .types("b"))
     }
 
     /// An open callout: what the key types is picked on its lift.
@@ -213,7 +213,7 @@ final class HeldKeysTests: XCTestCase {
         _ = keys.press("a", isText: true, on: 0, at: 0)
         XCTAssertEqual(keys.press("b", isText: true, on: 0, at: 0.6, leaving: ["a"]), [])
         XCTAssertEqual(keys.press("c", isText: true, on: 0, at: 0.65, leaving: ["a"]), ["b"])
-        XCTAssertEqual(keys.release("a", on: 0, at: 0.7), .types("a"))
+        XCTAssertEqual(keys.release("a", isText: true, on: 0, at: 0.7), .types("a"))
     }
 
     /// What `a` types was picked from its callout, by whichever finger.
@@ -221,9 +221,10 @@ final class HeldKeysTests: XCTestCase {
         var keys = Keys()
         _ = keys.press("a", isText: true, on: 0, at: 0)
         keys.settle("a")
+        XCTAssertFalse(keys.isWaiting("a"))
         XCTAssertEqual(keys.typedKeys, ["a"])
         XCTAssertEqual(keys.press("b", isText: true, on: 0, at: 0.6), [])
-        XCTAssertEqual(keys.release("a", on: 0, at: 0.7), .nothing)
+        XCTAssertEqual(keys.release("a", isText: true, on: 0, at: 0.7), .nothing)
     }
 
     /// A touch the system cancelled reports nothing any more: its letter does not turn up in front
@@ -242,9 +243,9 @@ final class HeldKeysTests: XCTestCase {
 
     func testHeldKeys_releaseWithoutTouchDown_isUnclaimed() {
         var keys = Keys()
-        XCTAssertEqual(keys.release("a", on: 0, at: 0), .unclaimed)
+        XCTAssertEqual(keys.release("a", isText: true, on: 0, at: 0), .unclaimed)
         _ = keys.press("a", isText: true, on: 0, at: 0)
-        XCTAssertEqual(keys.release("á", on: 0, at: 0.9), .unclaimed, "a pick from the callout of a")
+        XCTAssertEqual(keys.release("á", isText: true, on: 0, at: 0.9), .unclaimed, "a pick from the callout of a")
         keys.end("a")
         XCTAssertEqual(keys, Keys())
     }
@@ -257,10 +258,25 @@ final class HeldKeysTests: XCTestCase {
         var keys = Keys()
         _ = keys.press("o", isText: true, on: 0, at: 0)
         XCTAssertEqual(keys.press("#", isText: false, on: 0, at: 0.1), ["o"])
-        XCTAssertEqual(keys.release("9", on: 1, at: 0.15), .nothing, "the finger of o")
-        XCTAssertEqual(keys.release("@", on: 1, at: 0.2), .nothing, "the finger of 123")
+        XCTAssertEqual(keys.release("9", isText: true, on: 1, at: 0.15), .nothing, "the finger of o")
+        XCTAssertEqual(keys.release("@", isText: false, on: 1, at: 0.2), .nothing, "the finger of 123")
         _ = keys.press("9", isText: true, on: 1, at: 0.3)
-        XCTAssertEqual(keys.release("9", on: 1, at: 0.4), .types("9"))
+        XCTAssertEqual(keys.release("9", isText: true, on: 1, at: 0.4), .types("9"))
+    }
+
+    /// `-` and `ABC` are still held when the letters come. The lift of `ABC`, which is `123` by then, is not
+    /// taken for the one of `-`: back on its own page `-` is known again.
+    func testHeldKeys_pageTurnedUnderTwoFingers_eachLiftIsOfItsOwnKind() {
+        var keys = Keys()
+        _ = keys.press("-", isText: true, on: 1, at: 0)
+        XCTAssertEqual(keys.press("@", isText: false, on: 1, at: 0.1), ["-"])
+        XCTAssertEqual(keys.release("#", isText: false, on: 0, at: 0.2), .nothing, "the finger of ABC")
+        _ = keys.press("o", isText: true, on: 0, at: 0.3)
+        XCTAssertEqual(keys.press("#", isText: false, on: 0, at: 0.4), ["o"])
+        XCTAssertEqual(keys.release("9", isText: true, on: 1, at: 0.5), .nothing, "the finger of o")
+        XCTAssertEqual(keys.release("-", isText: true, on: 1, at: 0.5), .nothing, "typed before the page turned")
+        XCTAssertEqual(keys.release("@", isText: false, on: 1, at: 0.6), .nothing, "the finger of 123")
+        XCTAssertEqual(keys.release("a", isText: true, on: 1, at: 0.6), .unclaimed, "no finger is left")
     }
 
     /// Where the turned page cuts a touch off, nothing stays behind that swallows a later release.
@@ -269,7 +285,7 @@ final class HeldKeysTests: XCTestCase {
         _ = keys.press("o", isText: true, on: 0, at: 0)
         _ = keys.press("#", isText: false, on: 0, at: 0.1)
         _ = keys.press("-", isText: true, on: 1, at: 0.3)
-        XCTAssertEqual(keys.release("–", on: 1, at: 0.9), .unclaimed, "a pick from the callout of -")
+        XCTAssertEqual(keys.release("–", isText: true, on: 1, at: 0.9), .unclaimed, "a pick from the callout of -")
     }
 
     // MARK: - Swipe typing
@@ -279,9 +295,9 @@ final class HeldKeysTests: XCTestCase {
         _ = keys.press("h", isText: true, on: 0, at: 0)
         keys.beginSwipe()
         XCTAssertEqual(keys.press("x", isText: true, on: 0, at: 0.3), [], "h is a swipe, not a letter")
-        XCTAssertEqual(keys.release("x", on: 0, at: 0.4), .types("x"), "another finger's key types")
+        XCTAssertEqual(keys.release("x", isText: true, on: 0, at: 0.4), .types("x"), "another finger's key types")
         keys.endSwipe()
-        XCTAssertEqual(keys.release("h", on: 0, at: 2), .nothing, "however late")
+        XCTAssertEqual(keys.release("h", isText: true, on: 0, at: 2), .nothing, "however late")
         keys.end("h")
         XCTAssertEqual(keys, Keys())
     }
@@ -292,8 +308,8 @@ final class HeldKeysTests: XCTestCase {
         _ = keys.press("a", isText: true, on: 0, at: 0)
         XCTAssertEqual(keys.press("h", isText: true, on: 0, at: 0.1), ["a"])
         keys.beginSwipe()
-        XCTAssertEqual(keys.release("a", on: 0, at: 0.2), .nothing)
-        XCTAssertEqual(keys.release("h", on: 0, at: 0.5), .nothing)
+        XCTAssertEqual(keys.release("a", isText: true, on: 0, at: 0.2), .nothing)
+        XCTAssertEqual(keys.release("h", isText: true, on: 0, at: 0.5), .nothing)
     }
 
     /// KeyboardKit may report the start key only after the swipe was recognised.
@@ -302,12 +318,12 @@ final class HeldKeysTests: XCTestCase {
         keys.beginSwipe()
         _ = keys.press("h", isText: true, on: 0, at: 0.2)
         _ = keys.press("x", isText: true, on: 0, at: 0.3)
-        XCTAssertEqual(keys.release("h", on: 0, at: 0.5), .nothing)
-        XCTAssertEqual(keys.release("x", on: 0, at: 0.6), .types("x"))
+        XCTAssertEqual(keys.release("h", isText: true, on: 0, at: 0.5), .nothing)
+        XCTAssertEqual(keys.release("x", isText: true, on: 0, at: 0.6), .types("x"))
 
         keys.beginSwipe()
         keys.endSwipe()
         _ = keys.press("h", isText: true, on: 0, at: 1)
-        XCTAssertEqual(keys.release("h", on: 0, at: 1.1), .types("h"), "the swipe is over")
+        XCTAssertEqual(keys.release("h", isText: true, on: 0, at: 1.1), .types("h"), "the swipe is over")
     }
 }
