@@ -179,70 +179,122 @@ pub struct Vocabulary {
     written: Vec<Box<str>>,
 }
 
-impl Default for Vocabulary {
-    fn default() -> Self {
-        Self::new(Vec::new())
-    }
+/// An entry on its way into a vocabulary: 24 bytes. All of them are in memory together, and a
+/// phone's keyboard may take only so much. Sorted, the words of a path stand together, the
+/// likeliest first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Row {
+    /// The halves of [`WordPath::code`], the upper one first.
+    code: (u64, u64),
+    cost: u16,
+    doubled: u32,
+    /// As in [`Stored`].
+    written: u16,
 }
 
-impl Vocabulary {
-    /// The vocabulary of `entries`, in any order. Of entries that write the same, the likeliest
-    /// one stays.
-    pub fn new(mut entries: Vec<Entry>) -> Self {
-        entries.retain(|entry| !entry.path.is_empty() && entry.cost.is_finite());
-        // Within a path the likeliest word comes first.
-        entries.sort_by(|a, b| {
-            (a.path.code.cmp(&b.path.code))
-                .then(a.cost.total_cmp(&b.cost))
-                .then_with(|| (a.path.doubled, &a.written).cmp(&(b.path.doubled, &b.written)))
+/// Gathers the words of a [`Vocabulary`], in any order.
+#[derive(Default)]
+pub struct Builder {
+    rows: Vec<Row>,
+    written: Vec<Box<str>>,
+}
+
+impl Builder {
+    /// A builder with room for `words` of them.
+    pub fn with_capacity(words: usize) -> Self {
+        Self {
+            rows: Vec::with_capacity(words),
+            written: Vec::new(),
+        }
+    }
+
+    /// Takes a word in. One without a path or a cost is left out.
+    pub fn add(&mut self, entry: Entry) {
+        if entry.path.is_empty() || !entry.cost.is_finite() {
+            return;
+        }
+        let written = match entry.written {
+            // A word more than the table holds is written in its letters.
+            Some(text) if self.written.len() < usize::from(u16::MAX) => {
+                self.written.push(text);
+                self.written.len() as u16
+            }
+            _ => 0,
+        };
+        self.rows.push(Row {
+            code: ((entry.path.code >> 64) as u64, entry.path.code as u64),
+            cost: stored_cost(entry.cost),
+            doubled: entry.path.doubled,
+            written,
         });
+    }
+
+    /// The vocabulary of the words taken in. Of words that write the same, the likeliest one
+    /// stays.
+    pub fn finish(self) -> Vocabulary {
+        let Self { mut rows, written } = self;
+        rows.sort_unstable();
+        let text = |row: &Row| {
+            usize::from(row.written)
+                .checked_sub(1)
+                .map(|index| &written[index])
+        };
         let mut paths = MapBuilder::memory();
-        let mut words: Vec<Stored> = Vec::with_capacity(entries.len());
-        let mut written: Vec<Box<str>> = Vec::new();
+        let mut words: Vec<Stored> = Vec::with_capacity(rows.len());
         let mut keys = Vec::with_capacity(MAX_KEYS);
-        for group in entries.chunk_by_mut(|a, b| a.path.code == b.path.code) {
+        for group in rows.chunk_by(|a, b| a.code == b.code) {
             let place = words.len();
-            for index in 0..group.len() {
-                let (before, rest) = group.split_at_mut(index);
-                let entry = &mut rest[0];
-                if before
+            for (index, row) in group.iter().enumerate() {
+                let is_repeat = group[..index]
                     .iter()
-                    .any(|other| other.path == entry.path && other.written == entry.written)
-                {
-                    continue;
+                    .any(|other| other.doubled == row.doubled && text(other) == text(row));
+                if !is_repeat {
+                    words.push(Stored {
+                        doubled: row.doubled,
+                        cost: row.cost,
+                        written: row.written,
+                    });
                 }
-                let form = match &entry.written {
-                    // A word more than the table holds is written in its letters.
-                    Some(text) if written.len() < usize::from(u16::MAX) => {
-                        written.push(text.clone());
-                        written.len() as u16
-                    }
-                    _ => 0,
-                };
-                words.push(Stored {
-                    doubled: entry.path.doubled,
-                    cost: stored_cost(entry.cost),
-                    written: form,
-                });
             }
             if let Some(last) = words.last_mut() {
                 last.doubled |= LAST;
             }
+            let (upper, lower) = group[0].code;
+            let path = WordPath {
+                code: u128::from(upper) << 64 | u128::from(lower),
+                doubled: 0,
+            };
             keys.clear();
-            keys.extend(group[0].path.units().map(|unit| unit + 1));
+            keys.extend(path.units().map(|unit| unit + 1));
             let value = u64::from(words[place].cost) << PLACE_BITS | place as u64;
             // JUSTIFICATION: the paths come sorted and once each, and memory takes every write.
             paths.insert(&keys, value).expect("sorted, distinct paths");
         }
         words.shrink_to_fit();
-        written.shrink_to_fit();
-        Self {
+        Vocabulary {
             paths: paths.into_map(),
             words,
             written,
         }
     }
+}
 
+impl FromIterator<Entry> for Vocabulary {
+    fn from_iter<Entries: IntoIterator<Item = Entry>>(entries: Entries) -> Self {
+        let entries = entries.into_iter();
+        let mut words = Builder::with_capacity(entries.size_hint().0);
+        entries.for_each(|entry| words.add(entry));
+        words.finish()
+    }
+}
+
+impl Default for Vocabulary {
+    fn default() -> Self {
+        Builder::default().finish()
+    }
+}
+
+impl Vocabulary {
     /// Number of words.
     pub fn len(&self) -> usize {
         self.words.len()
@@ -351,7 +403,7 @@ pub(crate) mod tests {
 
     /// The words of `list` at their costs.
     pub(crate) fn vocabulary(list: &[(&str, f32)]) -> Vocabulary {
-        Vocabulary::new(list.iter().map(|&(word, cost)| entry(word, cost)).collect())
+        list.iter().map(|&(word, cost)| entry(word, cost)).collect()
     }
 
     fn entry(word: &str, cost: f32) -> Entry {

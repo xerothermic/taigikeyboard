@@ -24,6 +24,8 @@
 
 Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load.
 
+Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the network), 8 MB once English and one Taigi romanization have both been used, and 7 MB more while the words of a mode are made. An iOS keyboard is stopped at about 64 MB, so readings are handed over one at a time and never stand in a list (`vocabulary::Builder`, `lexicon::for_each_reading`).
+
 ## Reading a path
 
 1. **Keys and points** (`keyboard.rs`, `geometry.rs`) — distances are in key widths, so nothing depends on the size of the keyboard. `o͘` is a key of its own where a POJ layout has it.
@@ -37,7 +39,7 @@ Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that 
 | Mode | Words | Word before |
 |---|---|---|
 | English | `english_words.txt` (82,000 words of SymSpell's list with capitals and contractions; `text<TAB>count`) | `ReadSwipe.previous_word`, by `english_bigrams.bin` |
-| TL / POJ | `lexicon::readings`: every toneless reading of the words a sentence may use under the user's dictionary switches (the switched-on dictionaries and `SENTENCE_SOURCES`), and every syllable | `composing::Engine::preceding`: the last pending word, else the last nailed or committed one; `lexicon::gains_after` by the walker's bigram |
+| TL / POJ | `lexicon::for_each_reading`: every toneless reading of the words a sentence may use under the user's dictionary switches (the switched-on dictionaries and `SENTENCE_SOURCES`), and every syllable | `composing::Engine::preceding`: the last pending word, else the last nailed or committed one; `lexicon::gains_after` by the walker's bigram |
 
 A reading's probability is that of all its words together. An open previous reading counts as the words it may be, by their share. A hyphen at the end of the pending text means the swipe goes on with that word: no word before.
 

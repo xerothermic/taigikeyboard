@@ -41,15 +41,20 @@ const LONGEST_WORD: usize = 24;
 /// it does not overrule what was typed.
 const GAIN: std::ops::RangeInclusive<f64> = -3.0..=9.0;
 
-/// Every reading of `mode` with its cost (−ln p), in no particular order: the
-/// words the sentence walk may use under `enabled_sources_bitmask`, then every
-/// syllable of the inventory, at the price of a word the corpus never saw.
-/// A syllable that is a word comes twice; the lower cost counts.
-pub fn readings(
+/// Shows `visit` every reading of `mode` with its cost (−ln p), in no
+/// particular order: the words the sentence walk may use under
+/// `enabled_sources_bitmask`, then every syllable of the inventory, at the
+/// price of a word the corpus never saw. A syllable that is a word comes
+/// twice; the lower cost counts. One reading at a time, because a list of all
+/// hundred thousand weighs on a phone's keyboard.
+pub fn for_each_reading(
     mode: InputMode,
     enabled_sources_bitmask: u32,
-) -> Result<Vec<(String, f32)>, LexiconError> {
-    with_source(mode, enabled_sources_bitmask, |source| source.readings())
+    visit: impl FnMut(&str, f32),
+) -> Result<(), LexiconError> {
+    with_source(mode, enabled_sources_bitmask, |source| {
+        source.for_each_reading(visit);
+    })
 }
 
 /// How much likelier each of `readings` is after `previous` than anywhere:
@@ -108,14 +113,13 @@ impl<'a> Source<'a> {
         }
     }
 
-    fn readings(&self) -> Vec<(String, f32)> {
+    fn for_each_reading(&self, mut visit: impl FnMut(&str, f32)) {
         let unseen = f64::from(self.dictionary.walker_model().cost_of_count(0)) / 1000.0;
-        let mut readings: Vec<(String, f32)> = Vec::new();
         let mut add = |reading: &str, words: &Words<'_>| {
             if !words.0.is_empty() {
                 // A word without Hanji has no price of its own.
                 let cost = (-words.probability().ln()).min(unseen);
-                readings.push((reading.to_owned(), cost as f32));
+                visit(reading, cost as f32);
             }
         };
         let mut current = String::new();
@@ -132,11 +136,8 @@ impl<'a> Source<'a> {
             });
         add(&current, &words);
         if let Some(syllables) = self.syllables {
-            syllables.for_each_toneless(self.family, |syllable| {
-                readings.push((syllable.to_owned(), unseen as f32));
-            });
+            syllables.for_each_toneless(self.family, |syllable| visit(syllable, unseen as f32));
         }
-        readings
     }
 
     fn gains_after(&self, previous: &PreviousWord, readings: &[String]) -> Vec<f32> {
@@ -330,10 +331,11 @@ mod tests {
 
         fn readings(&self, mode: InputMode, sources: u32) -> HashMap<String, f32> {
             let mut lowest = HashMap::new();
-            for (reading, cost) in self.source(mode, sources).readings() {
-                let slot = lowest.entry(reading).or_insert(cost);
-                *slot = slot.min(cost);
-            }
+            self.source(mode, sources)
+                .for_each_reading(|reading, cost| {
+                    let slot = lowest.entry(reading.to_owned()).or_insert(cost);
+                    *slot = slot.min(cost);
+                });
             lowest
         }
 
@@ -518,14 +520,14 @@ mod tests {
             (InputMode::Poj, "goa", "chiah", "png"),
         ] {
             let source = Source::new(&index, &dictionary, Some(&syllables), mode, EVERYTHING);
-            let readings = source.readings();
-            assert!(readings.len() > 100_000, "{}", readings.len());
-            assert!(readings.iter().all(|(reading, cost)| {
-                !reading.is_empty()
-                    && reading.bytes().all(|byte| byte.is_ascii_lowercase())
-                    && cost.is_finite()
-                    && *cost > 0.0
-            }));
+            let mut count = 0;
+            source.for_each_reading(|reading, cost| {
+                count += 1;
+                assert!(!reading.is_empty(), "{cost}");
+                assert!(reading.bytes().all(|byte| byte.is_ascii_lowercase()));
+                assert!(cost.is_finite() && cost > 0.0, "{reading} {cost}");
+            });
+            assert!(count > 100_000, "{count}");
             let after = PreviousWord::Open(word.to_owned());
             let next = [rice.to_owned(), "hue".to_owned()];
             let gains = source.gains_after(&after, &next);

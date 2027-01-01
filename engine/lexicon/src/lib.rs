@@ -46,6 +46,6 @@ pub use continuous::{
 pub use error::LexiconError;
 pub use handle::EngineHandle;
 pub use paths::LexiconPaths;
-pub use readings::{gains_after, readings, PreviousWord};
+pub use readings::{for_each_reading, gains_after, PreviousWord};
 pub use syllable_inventory::SyllableInventory;
 pub use walker_model::WalkerModel;

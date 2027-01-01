@@ -5,7 +5,7 @@ use std::path::Path;
 use mmap_host::MmapHandle;
 
 use crate::error::TouchError;
-use crate::vocabulary::{Entry, Vocabulary, WordPath};
+use crate::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 
 /// The English words a swipe can write and what is known of their order.
 pub struct English {
@@ -79,22 +79,25 @@ fn read_words(list: &[u8]) -> Result<Vocabulary, TouchError> {
                 Some((word, count.parse::<u64>().ok()?))
             })
     };
-    let mut total = 0u64;
+    let (mut total, mut count_of_words) = (0u64, 0);
     for word in words() {
         let (_, count) = word.ok_or(TouchError::MalformedEnglish("a line is no word and count"))?;
         total += count;
+        count_of_words += 1;
     }
-    let entries = words().flatten().filter_map(|(word, count)| {
-        Some(Entry {
-            path: WordPath::of_letters(word)?,
+    let mut vocabulary = Builder::with_capacity(count_of_words);
+    for (word, count) in words().flatten() {
+        let Some(path) = WordPath::of_letters(word) else {
+            continue;
+        };
+        let is_plain = word.bytes().all(|byte| byte.is_ascii_lowercase());
+        vocabulary.add(Entry {
+            path,
             cost: -((count.max(1) as f64 / total as f64).ln()) as f32,
-            written: word
-                .bytes()
-                .any(|byte| !byte.is_ascii_lowercase())
-                .then(|| word.into()),
-        })
-    });
-    Ok(Vocabulary::new(entries.collect()))
+            written: (!is_plain).then(|| word.into()),
+        });
+    }
+    Ok(vocabulary.finish())
 }
 
 /// What one word adds to or takes from the next: a hash table on disk, looked

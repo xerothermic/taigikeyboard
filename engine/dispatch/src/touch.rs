@@ -11,8 +11,11 @@ use protos::engine::{
     PrepareTouchResult, ReadSwipe, SwipeReadings, TouchRequest, TouchResponse,
 };
 use touch::swipe::{candidates, contenders, rank, SHORTLIST};
-use touch::vocabulary::{Entry, Vocabulary, WordPath};
+use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
+
+/// Room for the Taigi words: about what the whole dictionary has.
+const MOST_READINGS: usize = 1 << 17;
 
 /// Answers one touch request — the `Touch` arm of `crate::run`.
 pub(crate) fn handle(
@@ -133,22 +136,22 @@ impl Taigi {
             installation: lexicon::EngineHandle::installation(),
         };
         handle.taigi(scope, || {
-            let readings = lexicon::readings(self.mode, self.sources).map_err(dictionary)?;
-            let mut entries = Vec::with_capacity(readings.len());
-            for (reading, cost) in &readings {
+            let mut words = Builder::with_capacity(MOST_READINGS);
+            lexicon::for_each_reading(self.mode, self.sources, |reading, cost| {
                 // `oo` is two touches of `o`, or one of the key POJ layouts have for it.
                 let with_key = poj
                     .then(|| WordPath::of_letters_with_o_dot_key(reading))
                     .flatten();
                 for path in WordPath::of_letters(reading).into_iter().chain(with_key) {
-                    entries.push(Entry {
+                    words.add(Entry {
                         path,
-                        cost: *cost,
+                        cost,
                         written: None,
                     });
                 }
-            }
-            Ok(Vocabulary::new(entries))
+            })
+            .map_err(dictionary)?;
+            Ok(words.finish())
         })
     }
 }
