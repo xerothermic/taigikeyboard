@@ -11,7 +11,7 @@ use thiserror::Error;
 /// Keyboard input mode, mirroring the `AppConfig.input_mode` string. The TPS layout composes with
 /// the TL tables ([`composing_mode`]); `composing::requests` upgrades to `Tps` once
 /// `contains_tps(raw)` fires, so the `Tps` variant mostly circulates inside the engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InputMode {
     /// Tâi-lô romanization mode.
     Tl,

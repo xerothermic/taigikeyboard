@@ -26,6 +26,7 @@ mod external_insert;
 mod f_hyphen;
 mod lattice;
 mod nailed;
+mod pending;
 mod shadow;
 pub mod telex;
 mod transition;

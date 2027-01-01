@@ -93,6 +93,7 @@ fn listed(cfg: &AppConfig, generation: u64, raw: &str, now_ms: i64) -> Vec<Candi
         composing_request::Method::FetchAtPos(FetchAtPos {
             now_ms,
             literal_roman_candidate_disabled: true,
+            alternative_raws: Vec::new(),
         }),
     )
     .continuous

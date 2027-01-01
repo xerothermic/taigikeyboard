@@ -4,6 +4,7 @@ use super::dedupe::{
     dedupe_rendered_continuous, dedupe_same_commit_hanji, dedupe_same_commit_hanji_and_truncate,
     retain_absent_from, retain_absent_from_slices,
 };
+use super::edge::WalkedEdges;
 use super::partial_prefix::fetch_via_lexicon_partial_inner;
 use super::recase::{
     recase_all, recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
@@ -67,6 +68,35 @@ pub(crate) enum ListShape {
     /// keeps its row — then the sentence list's order within a tier, longer
     /// words first among the front-segment rows.
     Word,
+    /// Another reading of the pending tail (§68): the rows that read the whole
+    /// buffer, as [`Self::Sentence`] ranks them, and nothing else — no front
+    /// segment, extension or abbreviation, and no path whose last word is
+    /// not one the dictionary or the user has, which would only romanize a
+    /// guess.
+    Alternative,
+}
+
+impl ListShape {
+    /// Whether the list takes the walker's path `cut`.
+    fn lists_cut(self, cut: &SynthCut) -> bool {
+        match self {
+            Self::Sentence => true,
+            Self::Word => cut.path.edges.len() == 1,
+            Self::Alternative => cut.path.choices.last().is_some_and(|word| word.dict_hit),
+        }
+    }
+}
+
+/// What the sentence walk of a list reads that the list never shows.
+pub(crate) struct WalkInputs<'a> {
+    /// The user rows filed under the walk's inner edges
+    /// (`UserRows::edge_custom` / `edge_learned`); a row of the list covers the
+    /// whole buffer.
+    pub(crate) edge_custom: &'a [CustomEntry],
+    pub(crate) edge_learned: &'a [LearnedEntry],
+    /// The edges the walks of the same fetch's other lists looked up (§68);
+    /// `None` when it has no other list.
+    pub(crate) walked: Option<&'a mut WalkedEdges>,
 }
 
 /// The rows [`assemble_candidates`] lists, and how it read the buffer — what
@@ -81,7 +111,7 @@ pub(crate) struct Assembled {
     /// The keys and shadow the fetch built; `None` without an inventory.
     pub(crate) keys: Option<ContinuousKeys>,
     /// The walker cut slot 0 was built from; `None` when no synth was listed
-    /// (suppressed, or a several-word path in a [`ListShape::Word`] list).
+    /// (suppressed, or a path the [`ListShape`] does not take).
     pub(crate) synth: Option<SynthCut>,
 }
 
@@ -236,8 +266,8 @@ fn apply_hanji_display(
 /// Output is the unwrapped `Vec<RawCandidate>` the caller maps to
 /// `CandidateMessage` via `raw_to_proto_candidate`.
 ///
-/// `shape` is the list's: the whole tail's, or a Hanji conversion's list of
-/// the word before the caret ([`ListShape`]).
+/// `shape` is the list's: the whole tail's, a Hanji conversion's list of the
+/// word before the caret, or another reading's ([`ListShape`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn assemble_candidates(
     raw: &str,
@@ -246,7 +276,7 @@ pub(crate) fn assemble_candidates(
     custom: &[CustomEntry],
     learned: &[LearnedEntry],
     abbreviated_learned: &[LearnedEntry],
-    edge_rows: (&[CustomEntry], &[LearnedEntry]),
+    walk_inputs: WalkInputs<'_>,
     mode: phonetics::InputMode,
     context: &ranking::ContextRanks,
     config: &protos::engine::AppConfig,
@@ -378,12 +408,16 @@ pub(crate) fn assemble_candidates(
         // ahead of the retained prefix reading.
         let mut absorbed_prefix_rows: Vec<RawCandidate> = Vec::new();
 
-        // ---- Step 2: empty-keys partial-prefix vs span-local fetch. Nothing
-        // extends a word the user ended with a space (§67), so that buffer
-        // takes the exact arm with or without a key: a custom `iPhone` answers
-        // `iphone ` there.
-        let mut candidates: Vec<RawCandidate> = if keys.is_empty() && !ends_in_word_space(raw, mode)
-        {
+        // Nothing completes a word the user ended with a space (§67), nor one
+        // of an alternative's (§68): no prefix scan (Steps 2a, 4b), no
+        // abbreviation (Step 4c).
+        let completes_words = shape != ListShape::Alternative && !ends_in_word_space(raw, mode);
+        let completing_ctx = lex_ctx.as_ref().filter(|_| completes_words);
+
+        // ---- Step 2: empty-keys partial-prefix vs span-local fetch. A buffer
+        // whose words nothing completes takes the exact arm with or without a
+        // key: a custom `iPhone` answers `iphone ` there.
+        let mut candidates: Vec<RawCandidate> = if keys.is_empty() && completes_words {
             // v3.5.8 Phase 9 Item 10 — partial-prefix fallthrough.
             // The syllabifier produced no valid ending (e.g. `raw =
             // "gu"`, `"t"`, `"ㄉ"`), so the lookup-exact path is dead.
@@ -433,6 +467,16 @@ pub(crate) fn assemble_candidates(
         } else {
             // ---- Step 2b: span-local fetch.
             let mut c = match (continuous_keys.as_ref(), lex_ctx.as_ref()) {
+                (Some(continuous_keys), Some(ctx)) if shape == ListShape::Alternative => {
+                    let whole = continuous_keys.keys_ending_at(raw_len);
+                    fetch_candidates_for_keys_with_barriers(
+                        &whole.keys,
+                        &whole.final_only,
+                        &whole.tone_pins,
+                        raw_len,
+                        ctx,
+                    )
+                }
                 (Some(continuous_keys), Some(ctx)) => fetch_candidates_for_keys_with_barriers(
                     &continuous_keys.keys,
                     &continuous_keys.final_only,
@@ -449,7 +493,7 @@ pub(crate) fn assemble_candidates(
             // to reach — the user is mid-word at least as often as done.
             // Run BOTH and let the (canonical_tl, hanji, span) dedupe collapse
             // overlaps; span results stay first.
-            if let Some(ctx) = lex_ctx.as_ref() {
+            if let Some(ctx) = completing_ctx {
                 let literal_glyph_in_inventory = inv.is_some_and(|inv| {
                     inv.contains_in(phonetics::InputMode::Tps, &crate::shadow::lookup_form(raw))
                 });
@@ -524,11 +568,11 @@ pub(crate) fn assemble_candidates(
                 if let (Some(continuous_keys), Some(inv), Some(list_ctx)) =
                     (continuous_keys.as_ref(), inv, lex_ctx.as_ref())
                 {
-                    // The walk also meets the user rows filed under its inner
-                    // edges (`UserRows::edge_custom` / `edge_learned`), which
-                    // the list never shows: a row of the list covers the
-                    // whole buffer.
-                    let (edge_custom, edge_learned) = edge_rows;
+                    let WalkInputs {
+                        edge_custom,
+                        edge_learned,
+                        walked,
+                    } = walk_inputs;
                     let walker_custom: Vec<CustomEntry>;
                     let walker_learned: Vec<LearnedEntry>;
                     let walker_ctx;
@@ -547,8 +591,8 @@ pub(crate) fn assemble_candidates(
                         };
                         &walker_ctx
                     };
-                    synth = synth_cut(raw_len, continuous_keys, inv, ctx)
-                        .filter(|cut| shape == ListShape::Sentence || cut.path.edges.len() == 1);
+                    synth = synth_cut(raw_len, continuous_keys, inv, ctx, walked)
+                        .filter(|cut| shape.lists_cut(cut));
                     if let Some(slot0) = synth.as_ref().map(|cut| {
                         walker_slot0(
                             raw,
@@ -801,8 +845,7 @@ pub(crate) fn assemble_candidates(
             // recases here at Step 3) normalizes to the same `(roman,
             // hanji, consumed_span)` triple, or carries the same
             // `(canonical_tl, hanji, consumed_span)` identity, and collapses.
-            if let (Some(continuous_keys), Some(ctx)) = (continuous_keys.as_ref(), lex_ctx.as_ref())
-            {
+            if let (Some(continuous_keys), Some(ctx)) = (continuous_keys.as_ref(), completing_ctx) {
                 if synth_consumed_span(
                     &continuous_keys.shadow_to_raw_end,
                     continuous_keys.shadow.len(),
@@ -904,7 +947,7 @@ pub(crate) fn assemble_candidates(
         // `COVERAGE_KIND_FULL` ahead of `COVERAGE_KIND_PARTIAL_PREFIX`, and
         // `abbreviation` ranks readings ahead of abbreviations on equal
         // weight). The §34 literal is prepended later by the dispatch caller.
-        if let Some(ctx) = lex_ctx.as_ref() {
+        if let Some(ctx) = completing_ctx {
             if let Some(query) = crate::shadow::abbrev_query(raw, mode) {
                 let mut abbrev = lexicon::fetch_abbrev_candidates(&query, raw_len, ctx);
                 recase_all(&mut abbrev, raw);

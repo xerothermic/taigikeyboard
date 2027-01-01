@@ -2,7 +2,7 @@
 //! toneless bodies every edge offers.
 
 use crate::shadow::{custom_toneless_key, strip_tones_for_mode, tl_literal_toneless_key};
-use lexicon::{homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx};
+use lexicon::{homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx, EdgeBest, EdgePlace};
 
 /// The rows `map` ([`edge_key_map`]) holds under an edge's `key` that `admits`
 /// lets through, in `map` order.
@@ -165,40 +165,90 @@ pub(super) fn edge_lookup(
     })
 }
 
-/// Every word the dictionary offers any edge of `continuous_keys`' lattice,
+/// What the dictionary's words on an edge depend on: what it is looked up with
+/// and where it stands.
+#[derive(PartialEq, Eq, Hash)]
+pub(crate) struct WalkedEdge {
+    pub(super) span_key: crate::shadow::SpanKey,
+    pub(super) raw_span: ConsumedSpan,
+    pub(super) place: EdgePlace,
+    /// The previous word's context ranks the first word alone.
+    pub(super) is_first: bool,
+}
+
+/// The edges the walks of one fetch have looked up. The readings of one
+/// pending input (§68) agree up to its last word, so a walk finds most of its
+/// edges here. An edge with user rows is not kept: its words depend on the
+/// rows its walk was handed.
+#[derive(Default)]
+pub(crate) struct WalkedEdges(std::collections::HashMap<WalkedEdge, Vec<EdgeBest>>);
+
+impl WalkedEdges {
+    /// The words of `edge`, which `look_up` finds the first time.
+    pub(super) fn words(
+        &mut self,
+        edge: WalkedEdge,
+        look_up: impl FnOnce(&WalkedEdge) -> Vec<EdgeBest>,
+    ) -> Vec<EdgeBest> {
+        if let Some(words) = self.0.get(&edge) {
+            return words.clone();
+        }
+        let words = look_up(&edge);
+        self.0.insert(edge, words.clone());
+        words
+    }
+}
+
+/// Every word the dictionary offers any edge of the lattices of `buffers`,
 /// deduplicated, in edge order — the words whose user counts can change what
 /// [`walk_buffer`] picks (the homophone it shows, and the user weight that
 /// prices the edge). The dictionary's only: the caller adds the custom and
 /// learned rows' words.
 ///
 /// [`walk_buffer`]: super::walk::walk_buffer
-pub(crate) fn edge_homophone_words(
-    continuous_keys: &crate::shadow::ContinuousKeys,
+pub(crate) fn edge_homophone_words<'a>(
+    buffers: impl IntoIterator<Item = &'a crate::shadow::ContinuousKeys>,
     ctx: &ContinuousFetchCtx<'_>,
 ) -> Vec<String> {
+    let mut looked_up = std::collections::HashSet::new();
     let mut seen = std::collections::HashSet::new();
     let mut words = Vec::new();
-    for &(start, end) in continuous_keys.lattice.edges() {
-        let Some(EdgeLookup {
-            raw_span, span_key, ..
-        }) = edge_lookup(continuous_keys, start, end, ctx.mode)
-        else {
-            continue;
-        };
-        let edge_words = homophone_words_for_key(
-            &span_key.key,
-            &span_key.final_only,
-            &span_key.tone_pin,
-            raw_span,
-            ctx,
-        );
-        words.extend(
-            edge_words
-                .into_iter()
-                .filter(|word| seen.insert(word.clone())),
-        );
+    for continuous_keys in buffers {
+        for &(start, end) in continuous_keys.lattice.edges() {
+            let Some(EdgeLookup {
+                raw_span, span_key, ..
+            }) = edge_lookup(continuous_keys, start, end, ctx.mode)
+            else {
+                continue;
+            };
+            if looked_up.contains(&span_key) {
+                continue;
+            }
+            let edge_words = homophone_words_for_key(
+                &span_key.key,
+                &span_key.final_only,
+                &span_key.tone_pin,
+                raw_span,
+                ctx,
+            );
+            words.extend(
+                edge_words
+                    .into_iter()
+                    .filter(|word| seen.insert(word.clone())),
+            );
+            looked_up.insert(span_key);
+        }
     }
     words
+}
+
+/// The toneless body of the whole of `raw` as one edge — what a user row that
+/// reads all of it is filed under, also where no lattice edge covers it (a
+/// custom `iPhone`).
+pub(crate) fn whole_toneless_body(raw: &str, mode: phonetics::InputMode) -> Option<String> {
+    let key = custom_toneless_key(raw, mode)?;
+    key.strip_prefix(phonetics::KeyFamily::for_input_mode(mode).prefix())
+        .map(str::to_owned)
 }
 
 /// The toneless body of every edge of `continuous_keys`' lattice,

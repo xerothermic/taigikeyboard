@@ -45,6 +45,7 @@ pub(crate) fn explain_composition(
     let sent = protos::engine::FetchAtPos {
         now_ms,
         literal_roman_candidate_disabled,
+        alternative_raws: Vec::new(),
     };
     #[cfg(feature = "user-data")]
     if let Some(stores) = userdata::UserDataHandle::instance().stores() {

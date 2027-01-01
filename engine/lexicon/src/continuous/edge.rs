@@ -90,7 +90,7 @@ pub struct EdgeUserRows<'a> {
 }
 
 /// Where an edge sits in the input.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EdgePlace {
     /// Neighbouring words can help to choose this edge's word.
     pub in_sentence: bool,
@@ -443,7 +443,7 @@ pub fn homophone_words_for_key(
 /// One lattice edge's word, as picked by
 /// [`best_candidate_for_key_with_barriers`], plus the evidence that the
 /// edge's span IS a dictionary word.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct EdgeBest {
     /// The homophone the user sees for this edge — user-selected word
     /// first, then the tone a TPS space writes, then the previous word's

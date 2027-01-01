@@ -25,7 +25,7 @@
 | `CommitPreeditThenInsertExternal` | Commit the preedit as shown and append external text without candidate acceptance or auto spacing; idle inserts the text |
 | `ConfirmCompositionThenInsert` | Desktop, and iOS with Space Picks First Candidate: accept an optional candidate, finalize the whole composition and append a mapped literal with auto spacing in one write; rejected picks, idle state and empty literals change nothing |
 | `Reset` | Abort: drop the composition, nothing written |
-| `FetchAtPos` | Read-only candidate fetch |
+| `FetchAtPos` | Read-only candidate fetch: the pending tail's list, with the best rows of its other readings when the request names some (behavioral-invariants §68) |
 | `CommitContinuous` | Pick a candidate: nail a prefix or finalize the composition |
 | `CommitPrediction` | Mobile: a NextWord prediction tap — the document text it writes and its usage; the composition is untouched |
 | `MoveCaret` | Desktop: step the caret inside the pending tail, or jump to its start / end; with a Hanji conversion, step over a converted word or re-open the last nailed segment |

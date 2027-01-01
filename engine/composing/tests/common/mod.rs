@@ -485,6 +485,7 @@ pub fn custom(roman: &str, hanji: &str) -> CustomEntry {
 pub struct Fetch {
     pub now_ms: i64,
     pub literal_roman_candidate_disabled: bool,
+    pub alternative_raws: Vec<String>,
     pub frequency: Vec<Selected>,
     pub custom: Vec<CustomEntry>,
     pub learned: Vec<LearnedEntry>,
@@ -564,6 +565,7 @@ impl Fetch {
         Intent::FetchAtPos {
             now_ms: self.now_ms,
             literal_roman_candidate_disabled: self.literal_roman_candidate_disabled,
+            alternative_raws: self.alternative_raws,
             user_rows: UserRows {
                 frequency,
                 custom: self.custom,

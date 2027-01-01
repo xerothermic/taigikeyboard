@@ -76,12 +76,18 @@
 //! dedupe) MUST run after step 4 (slot-0 prepend). Reordering changes the
 //! visible candidate vector.
 //!
+//! A fetch that names other readings of the pending tail (§68) runs the same
+//! steps over each ([`ListShape::Alternative`]: whole-input rows only, no
+//! steps 4b and 4c), and [`with_alternatives`] sets their best rows into the
+//! tail's list.
+//!
 //! [`fetch_via_lexicon_partial_inner`]: partial_prefix::fetch_via_lexicon_partial_inner
 //! [`WalkerSlot0`]: walk::WalkerSlot0
 //! [`recase_tl_as_poj_display`]: recase::recase_tl_as_poj_display
 //! [`dedupe_rendered_continuous`]: dedupe::dedupe_rendered_continuous
 //! [`assemble_candidates`]: assemble::assemble_candidates
 
+mod alternatives;
 mod assemble;
 mod dedupe;
 mod edge;
@@ -91,9 +97,14 @@ mod recase;
 mod segmentation;
 mod walk;
 
-pub(crate) use assemble::{assemble_candidates, is_one_syllable_prefix_pick, Assembled, ListShape};
+pub(crate) use alternatives::{alternative_buffers, walk_user_rows, with_alternatives, BufferRow};
+pub(crate) use assemble::{
+    assemble_candidates, is_one_syllable_prefix_pick, Assembled, ListShape, WalkInputs,
+};
 pub(crate) use dedupe::retain_first_by_key;
-pub(crate) use edge::{edge_homophone_words, edge_toneless_bodies};
+pub(crate) use edge::{
+    edge_homophone_words, edge_toneless_bodies, whole_toneless_body, WalkedEdges,
+};
 #[cfg(test)]
 pub(crate) use listing::tests::row as candidate_row;
 pub(crate) use listing::{

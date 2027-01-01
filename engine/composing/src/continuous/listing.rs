@@ -3,7 +3,9 @@
 //! Romanization Only dedupe (`listed_candidates`), and the learned-phrase
 //! filter both the fetch and the edge-word read apply.
 
-use super::{assemble_candidates, retain_first_by_key, Assembled, ListShape};
+use super::{
+    assemble_candidates, retain_first_by_key, Assembled, ListShape, WalkInputs, WalkedEdges,
+};
 use crate::api::{Engine, Phase, UserRows};
 use crate::derived::buffer_input_mode;
 use crate::WordListStart;
@@ -19,6 +21,7 @@ pub(crate) struct Listed {
     /// The string the walk and the syllable grid were built on.
     pub(crate) segment_raw: String,
     pub(crate) shift: u32,
+    pub(crate) shape: ListShape,
     pub(crate) mode: phonetics::InputMode,
     /// The fetch's keys and slot-0 cut (`Assembled::keys` / `synth`), for the
     /// explain view.
@@ -124,7 +127,8 @@ pub(crate) fn listing_buffer(engine: &Engine, config: &AppConfig) -> Option<List
 }
 
 /// The candidate list `requests::handle_fetch_at_pos` encodes, plus the buffer it
-/// was built from. `None` when the engine is not composing.
+/// was built from. `None` when the engine is not composing. `walked` keeps the
+/// edges of its walk for the lists of a fetch with alternatives (§68).
 pub(crate) fn listed_candidates(
     engine: &Engine,
     now_ms: i64,
@@ -132,6 +136,7 @@ pub(crate) fn listed_candidates(
     context: &ranking::ContextRanks,
     literal_roman_candidate_disabled: bool,
     config: &AppConfig,
+    walked: Option<&mut WalkedEdges>,
 ) -> Option<Listed> {
     let ListingBuffer {
         tail,
@@ -155,6 +160,7 @@ pub(crate) fn listed_candidates(
             raw: raw.to_owned(),
             segment_raw: String::new(),
             shift: 0,
+            shape,
             mode: phonetics::InputMode::Tl,
             keys: None,
             synth: None,
@@ -193,10 +199,11 @@ pub(crate) fn listed_candidates(
         &user_rows.custom,
         &learned,
         &first_learned_per_reading(&user_rows.abbreviated_learned, roman_twins),
-        (
-            &user_rows.edge_custom,
-            &first_learned_per_reading(&user_rows.edge_learned, roman_twins),
-        ),
+        WalkInputs {
+            edge_custom: &user_rows.edge_custom,
+            edge_learned: &first_learned_per_reading(&user_rows.edge_learned, roman_twins),
+            walked,
+        },
         mode,
         context,
         config,
@@ -260,6 +267,7 @@ pub(crate) fn listed_candidates(
         },
         segment_raw: listed,
         shift,
+        shape,
         mode,
         keys,
         synth,

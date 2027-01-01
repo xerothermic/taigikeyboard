@@ -30,9 +30,12 @@ use crate::api::{
     ListedAbbreviations, UserRows,
 };
 use crate::continuous::{
-    first_learned_per_reading, listed_candidates, listing_buffer, lists_roman_twins, ListingBuffer,
+    alternative_buffers, edge_homophone_words, edge_toneless_bodies, listed_candidates,
+    listing_buffer, lists_roman_twins, walk_user_rows, whole_toneless_body, with_alternatives,
+    BufferRow, ListingBuffer, WalkedEdges,
 };
-use lexicon::{ConsumedSpan, LearnedEntry, RawCandidate, SyllableInventory, COVERAGE_KIND_ABBREV};
+use crate::shadow::build_continuous_keys;
+use lexicon::{ConsumedSpan, RawCandidate, SyllableInventory, COVERAGE_KIND_ABBREV};
 use phonetics::api::is_hanji;
 use protos::engine::{
     composing_request, AppConfig, CandidateMessage, CellScript, CommitScript as WireCommitScript,
@@ -124,6 +127,7 @@ pub fn fetch_at_pos_intent(
     Intent::FetchAtPos {
         now_ms: fetch.now_ms,
         literal_roman_candidate_disabled: fetch.literal_roman_candidate_disabled,
+        alternative_raws: fetch.alternative_raws.clone(),
         user_rows,
         context,
     }
@@ -191,6 +195,7 @@ pub fn query_listing(
         Intent::FetchAtPos {
             now_ms,
             literal_roman_candidate_disabled,
+            alternative_raws,
             user_rows,
             context,
         } => handle_fetch_at_pos(
@@ -199,6 +204,7 @@ pub fn query_listing(
             user_rows,
             context,
             *literal_roman_candidate_disabled,
+            alternative_raws,
             config,
         ),
         mutating => unreachable!("query_listing() called with mutating intent {mutating:?}"),
@@ -225,15 +231,21 @@ pub fn query_listing(
 /// [`crate::continuous::ListShape::Word`], spans shifted back into the tail's coordinates — or,
 /// for the last nailed segment's list, left in those of the tail its pick
 /// re-opens (that segment's raw text followed by the tail).
+///
+/// The best rows of `alternative_raws` join that list (§68,
+/// `continuous::alternatives`), each under the number of the buffer it reads.
+/// None of them is an abbreviation, so the listing recorded is the tail's.
 fn handle_fetch_at_pos(
     engine: &Engine,
     now_ms: i64,
     user_rows: &UserRows,
     context: &ranking::ContextRanks,
     literal_roman_candidate_disabled: bool,
+    alternative_raws: &[String],
     config: &AppConfig,
 ) -> (ComposingResponse, Option<ListedAbbreviations>) {
     let snapshot = engine.snapshot(config);
+    let mut walked = (!alternative_raws.is_empty()).then(WalkedEdges::default);
     let Some(listed) = listed_candidates(
         engine,
         now_ms,
@@ -241,6 +253,7 @@ fn handle_fetch_at_pos(
         context,
         literal_roman_candidate_disabled,
         config,
+        walked.as_mut(),
     ) else {
         return (snapshot, None);
     };
@@ -262,10 +275,26 @@ fn handle_fetch_at_pos(
         ListedAbbreviations::new(basis, rows)
     });
     let roman_twins = listed.roman_twins;
-    let candidates: Vec<CandidateMessage> = listed
-        .candidates
+    let rows = with_alternatives(
+        listed,
+        alternative_raws,
+        now_ms,
+        user_rows,
+        context,
+        config,
+        walked.unwrap_or_default(),
+    );
+    let candidates: Vec<CandidateMessage> = rows
         .into_iter()
-        .map(|candidate| raw_to_proto_candidate(candidate, config))
+        .map(
+            |BufferRow {
+                 buffer_index,
+                 candidate,
+             }| CandidateMessage {
+                buffer_index,
+                ..raw_to_proto_candidate(candidate, config)
+            },
+        )
         .collect();
     let candidates = if config.splits_single_script_cells() {
         // With roman twins a Hanji row whose reading's roman-only row made the
@@ -304,24 +333,40 @@ fn handle_fetch_at_pos(
     )
 }
 
-/// The toneless body of every edge of the sentence walk a fetch of `engine`
-/// makes now, and the mode they are keyed in — what the dispatch layer reads
-/// the custom words and learned phrases filed inside the buffer with
-/// (`UserRows::edge_custom` / `edge_learned`), so `m̄知影` meets its edge in
-/// `guamtsaiiann`. `None` when not composing, or for a buffer the fetch
-/// blocks (Hanji leaked in).
+/// The toneless body of every edge of the sentence walks a fetch of `engine`
+/// makes now — the listed buffer's, then those of each of `alternative_raws` it
+/// reads, whose whole body follows its edges' — and the mode they are keyed
+/// in. The dispatch layer reads the custom words and learned phrases filed
+/// inside the buffers with them (`UserRows::edge_custom` / `edge_learned`), so
+/// `m̄知影` meets its edge in `guamtsaiiann`. `None` when not composing, or for
+/// a buffer the fetch blocks (Hanji leaked in).
 pub fn walker_edge_keys(
     engine: &Engine,
+    alternative_raws: &[String],
     config: &AppConfig,
 ) -> Option<(Vec<String>, phonetics::InputMode)> {
-    let ListingBuffer { listed, mode, .. } = listing_buffer(engine, config)?;
+    let ListingBuffer {
+        listed,
+        shape,
+        mode,
+        ..
+    } = listing_buffer(engine, config)?;
     if listed.is_empty() || is_hanji(&listed) {
         return None;
     }
+    let alternatives = alternative_buffers(alternative_raws, &listed, shape, mode, config);
     lexicon::EngineHandle::with_state(|state| {
         Ok(state.syllable_inventory.as_ref().map(|inv| {
-            let keys = crate::shadow::build_continuous_keys(&listed, inv, mode);
-            crate::continuous::edge_toneless_bodies(&keys, mode)
+            let edge_bodies =
+                |raw: &str| edge_toneless_bodies(&build_continuous_keys(raw, inv, mode), mode);
+            let mut bodies = edge_bodies(&listed);
+            for (_, raw) in alternatives {
+                bodies.extend(edge_bodies(raw));
+                bodies.extend(whole_toneless_body(raw, mode));
+            }
+            let mut seen = std::collections::HashSet::new();
+            bodies.retain(|body| seen.insert(body.clone()));
+            bodies
         }))
     })
     .ok()
@@ -329,36 +374,35 @@ pub fn walker_edge_keys(
     .map(|bodies| (bodies, mode))
 }
 
-/// Every word the sentence walk of a fetch of `engine` could write on any of
-/// its edges — the dictionary's homophones (under Hàn-Lô lām each reading's
+/// Every word the sentence walks of a fetch of `engine` could write on any of
+/// their edges, the listed buffer's and those of the `alternative_raws` it
+/// reads — the dictionary's homophones (under Hàn-Lô lām each reading's
 /// romanization too) and the words of `user_rows`' custom entries and learned
 /// phrases, the inner edges' included — deduplicated: the words whose user
-/// counts can change the sentence, which the dispatch layer reads before the
+/// counts can change a sentence, which the dispatch layer reads before the
 /// fetch it ranks with (a picked `tsia̍h` inside `guatsiah`, a picked 予
 /// inside `uhootsinghu`). Empty when not composing.
-pub fn walker_edge_words(engine: &Engine, user_rows: &UserRows, config: &AppConfig) -> Vec<String> {
-    let Some(ListingBuffer { listed, mode, .. }) = listing_buffer(engine, config) else {
+pub fn walker_edge_words(
+    engine: &Engine,
+    alternative_raws: &[String],
+    user_rows: &UserRows,
+    config: &AppConfig,
+) -> Vec<String> {
+    let Some(ListingBuffer {
+        listed,
+        shape,
+        mode,
+        ..
+    }) = listing_buffer(engine, config)
+    else {
         return Vec::new();
     };
     if listed.is_empty() || is_hanji(&listed) {
         return Vec::new();
     }
-    let custom: Vec<lexicon::CustomEntry> = user_rows
-        .custom
-        .iter()
-        .chain(&user_rows.edge_custom)
-        .cloned()
-        .collect();
     let roman_twins = lists_roman_twins(config, mode);
-    let learned: Vec<LearnedEntry> = first_learned_per_reading(
-        &user_rows
-            .learned
-            .iter()
-            .chain(&user_rows.edge_learned)
-            .cloned()
-            .collect::<Vec<_>>(),
-        roman_twins,
-    );
+    let (custom, learned) = walk_user_rows(user_rows, roman_twins);
+    let alternatives = alternative_buffers(alternative_raws, &listed, shape, mode, config);
     let mut words = lexicon::EngineHandle::with_state(|state| {
         let (Some(inv), Some(prefix_index), Some(dict)) = (
             state.syllable_inventory.as_ref(),
@@ -367,7 +411,10 @@ pub fn walker_edge_words(engine: &Engine, user_rows: &UserRows, config: &AppConf
         ) else {
             return Ok(Vec::new());
         };
-        let keys = crate::shadow::build_continuous_keys(&listed, inv, mode);
+        let buffers: Vec<_> = std::iter::once(listed.as_str())
+            .chain(alternatives.iter().map(|&(_, raw)| raw))
+            .map(|raw| build_continuous_keys(raw, inv, mode))
+            .collect();
         let ctx = lexicon::ContinuousFetchCtx {
             enabled_sources_bitmask: source_filter_bitmask(config),
             freq_map: &ranking::FrequencyMap::new(),
@@ -379,13 +426,14 @@ pub fn walker_edge_words(engine: &Engine, user_rows: &UserRows, config: &AppConf
             prefix_index,
             dict,
             mode,
-            tone_pin: crate::shadow::whole_buffer_tone_pin(&listed, mode, Some(inv)),
+            // Every edge is read with its own.
+            tone_pin: lexicon::TonePin::None,
             whole_buffer_key: None,
             khinsiann_in_hanji: config.khinsiann_in_hanji,
             han_lo_in_word_joiner: config.effective_han_lo_in_word_joiner(),
             roman_twins,
         };
-        Ok(crate::continuous::edge_homophone_words(&keys, &ctx))
+        Ok(edge_homophone_words(&buffers, &ctx))
     })
     .unwrap_or_default();
     let mut seen: std::collections::HashSet<String> = words.iter().cloned().collect();
@@ -442,6 +490,8 @@ fn raw_to_proto_candidate(c: RawCandidate, config: &AppConfig) -> CandidateMessa
         canonical_tl: c.canonical_tl,
         tps_text,
         cell_script: CellScript::Paired as i32,
+        // The pending tail's; `handle_fetch_at_pos` stamps an alternative's.
+        buffer_index: 0,
     }
 }
 

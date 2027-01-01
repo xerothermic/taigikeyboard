@@ -43,7 +43,7 @@ pub(crate) fn fetch_at_pos(
     let Some(engine) = handle.engine_at(generation) else {
         return Engine::idle_snapshot(config);
     };
-    let (mut rows, context) = ranking_inputs(source, &engine, config, sent.now_ms);
+    let (mut rows, context) = ranking_inputs(source, &engine, sent, config);
     let (response, listing) = match source {
         None => query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config),
         Some(source) => {
@@ -52,7 +52,7 @@ pub(crate) fn fetch_at_pos(
                 &engine,
                 config,
             );
-            let frequency = candidate_frequency(source, &neutral.0, &engine, &rows, config);
+            let frequency = candidate_frequency(source, &neutral.0, &engine, sent, &rows, config);
             if frequency.is_empty() {
                 neutral
             } else {
@@ -74,7 +74,7 @@ pub(crate) fn explain(
     generation: u64,
 ) -> Option<composing::explain::Mechanism> {
     let engine = EngineHandle::instance().engine_at(generation)?;
-    let (mut rows, context) = ranking_inputs(source, &engine, config, sent.now_ms);
+    let (mut rows, context) = ranking_inputs(source, &engine, sent, config);
     if let Some(source) = source {
         let neutral = query_listing(
             &fetch_at_pos_intent(sent, rows.clone(), context.clone()),
@@ -82,7 +82,7 @@ pub(crate) fn explain(
             config,
         )
         .0;
-        rows.frequency = candidate_frequency(source, &neutral, &engine, &rows, config);
+        rows.frequency = candidate_frequency(source, &neutral, &engine, sent, &rows, config);
     }
     mechanism(
         &engine,
@@ -100,11 +100,11 @@ pub(crate) fn explain(
 fn ranking_inputs(
     source: Option<&dyn UserRowSource>,
     engine: &Engine,
+    sent: &FetchAtPos,
     config: &AppConfig,
-    now_ms: i64,
 ) -> (UserRows, ContextRanks) {
     let snapshot = engine.pending_snapshot(config);
-    let previous = context_word(&snapshot, now_ms);
+    let previous = context_word(&snapshot, sent.now_ms);
     let mut context = bundled_ranks(previous.as_ref());
     let Some(source) = source else {
         return (UserRows::default(), context);
@@ -112,8 +112,9 @@ fn ranking_inputs(
     let mut rows = source.buffer_rows(&snapshot.listed_raw, config);
     // The custom words and learned phrases filed under the sentence walk's
     // inner edges (`m̄知影` inside `guamtsaiiann`): the walk's only — the
-    // buffer's own rows are the list's.
-    if let Some((edge_keys, mode)) = walker_edge_keys(engine, config) {
+    // buffer's own rows are the list's. One read for the buffer and every
+    // alternative (§68), whose own rows are among these.
+    if let Some((edge_keys, mode)) = walker_edge_keys(engine, &sent.alternative_raws, config) {
         let edge = source.rows_for_edge_keys(&edge_keys, mode);
         rows.edge_custom = edge
             .custom
@@ -143,6 +144,7 @@ fn candidate_frequency(
     source: &dyn UserRowSource,
     neutral: &ComposingResponse,
     engine: &Engine,
+    sent: &FetchAtPos,
     rows: &UserRows,
     config: &AppConfig,
 ) -> FrequencyMap {
@@ -153,7 +155,12 @@ fn candidate_frequency(
         .flat_map(|continuous| &continuous.candidates)
         .map(|candidate| candidate.display_text.clone());
     let words: Vec<String> = listed
-        .chain(walker_edge_words(engine, rows, config))
+        .chain(walker_edge_words(
+            engine,
+            &sent.alternative_raws,
+            rows,
+            config,
+        ))
         .filter(|word| seen.insert(word.clone()))
         .collect();
     if words.is_empty() {

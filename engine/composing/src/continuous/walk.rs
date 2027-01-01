@@ -2,6 +2,7 @@
 
 use super::edge::{
     custom_edge_keys, edge_key_map, edge_lookup, learned_edge_keys, rows_for_edge, EdgeLookup,
+    WalkedEdge, WalkedEdges,
 };
 use super::recase::{
     recase_hanji, recase_roman, recase_tl_as_poj_display, shows_poj_roman_in_hanji,
@@ -101,11 +102,14 @@ impl crate::lattice::WalkerBigram for DictionaryBigram<'_> {
 /// (with the learned rows competing) or OOV content. `None` when no edge
 /// chain spans the buffer. Shared by the slot-0 synthesis
 /// ([`synth_cut`]) and the preedit conversion
-/// (`crate::conversion`), which present the same path differently.
+/// (`crate::conversion`), which present the same path differently. `walked`:
+/// the edges the other walks of the same fetch looked up, `None` for the only
+/// one.
 pub(crate) fn walk_buffer(
     continuous_keys: &crate::shadow::ContinuousKeys,
     inv: &SyllableInventory,
     ctx: &ContinuousFetchCtx<'_>,
+    mut walked: Option<&mut WalkedEdges>,
 ) -> Option<crate::lattice::BestPath> {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -174,16 +178,12 @@ pub(crate) fn walk_buffer(
             let Some(EdgeLookup {
                 toneless,
                 raw_span,
-                span_key:
-                    crate::shadow::SpanKey {
-                        key: dict_key,
-                        final_only: edge_final_only,
-                        tone_pin: edge_tone_pin,
-                    },
+                span_key,
             }) = edge_lookup(continuous_keys, start, end, mode)
             else {
                 return Vec::new();
             };
+            let edge_tone_pin = &span_key.tone_pin;
             // v3.5.9 B-2 — walker edge key is mode-aware: the same `mode`
             // feeding the shadow + lattice (`build_shadow_lattice_with_barriers`) above
             // also feeds the key prefix here, so the lookup family is
@@ -250,23 +250,36 @@ pub(crate) fn walk_buffer(
                 || (mode == phonetics::InputMode::Tps && barriers.contains(&shadow.len()));
             let one_toned_syllable = whole_input
                 && tone_typed
-                && edge_tone_pin != lexicon::TonePin::None
+                && *edge_tone_pin != lexicon::TonePin::None
                 && span_min_syllable_count(shadow, inv, mode, barriers) == Some(1);
-            let ctx = if start == 0 { ctx } else { &later_words };
-            let words = edge_words_for_key_with_barriers(
-                &dict_key,
-                &edge_final_only,
-                &edge_tone_pin,
+            let is_first = start == 0;
+            let ctx = if is_first { ctx } else { &later_words };
+            let has_user_row = !custom_for_edge.is_empty() || !learned_for_edge.is_empty();
+            let edge = WalkedEdge {
+                span_key,
                 raw_span,
-                EdgeUserRows {
-                    custom: &custom_for_edge,
-                    learned: &learned_for_edge,
-                },
-                ctx,
                 place,
-            );
+                is_first,
+            };
+            let look_up = |edge: &WalkedEdge| {
+                edge_words_for_key_with_barriers(
+                    &edge.span_key.key,
+                    &edge.span_key.final_only,
+                    &edge.span_key.tone_pin,
+                    edge.raw_span,
+                    EdgeUserRows {
+                        custom: &custom_for_edge,
+                        learned: &learned_for_edge,
+                    },
+                    ctx,
+                    edge.place,
+                )
+            };
+            let words = match walked.as_deref_mut() {
+                Some(walked) if !has_user_row => walked.words(edge, look_up),
+                _ => look_up(&edge),
+            };
             if !words.is_empty() {
-                let has_user_row = !custom_for_edge.is_empty() || !learned_for_edge.is_empty();
                 let toneless_len = toneless.chars().count();
                 return words
                     .into_iter()
@@ -418,6 +431,7 @@ pub(super) fn synth_cut(
     continuous_keys: &crate::shadow::ContinuousKeys,
     inv: &SyllableInventory,
     ctx: &ContinuousFetchCtx<'_>,
+    walked: Option<&mut WalkedEdges>,
 ) -> Option<SynthCut> {
     let crate::shadow::ContinuousKeys {
         shadow,
@@ -431,7 +445,7 @@ pub(super) fn synth_cut(
     // `(0, raw_len)` synth would mis-commit the pending `-`).
     // Cheap early-out before walking.
     synth_consumed_span(shadow_to_raw_end, shadow.len(), raw_len)?;
-    let path = walk_buffer(continuous_keys, inv, ctx)?;
+    let path = walk_buffer(continuous_keys, inv, ctx, walked)?;
 
     // v3.5.8 S5 (Codex pre-impl Q2, 2026-05-17) — no-dict carve-out.
     // "No dictionary hit anywhere" is detected via the explicit

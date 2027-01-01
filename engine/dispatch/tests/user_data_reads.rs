@@ -180,6 +180,7 @@ fn engine_reads_answer_what_the_same_rows_answer() {
                 context: ranking::ContextRanks::new(),
                 now_ms: NOW_MS,
                 literal_roman_candidate_disabled: false,
+                alternative_raws: Vec::new(),
                 user_rows: rows,
             },
             &tl_config(true),

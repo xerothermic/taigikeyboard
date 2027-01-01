@@ -18,7 +18,7 @@ use super::toneless_match::tps_matched_body;
 /// through [`TonePin::admits`] on every candidate path — span-local,
 /// walker slot 0, partial-prefix, custom merge — so the layers cannot
 /// disagree on which readings qualify.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TonePin {
     /// No tone constraint: a toneless TL/POJ span (the deliberate
     /// "show all tones" affordance, §17 case 2), any English span (a
@@ -93,7 +93,7 @@ pub enum TonePin {
 /// another of its syllables follows, separate the two the same way: a
 /// typed `--` keeps 去啊 `khì--ah` and drops 忍氣 `jím-khì`-shaped words;
 /// a typed `-` does the reverse (a dictionary space counts as plain).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TypedBoundary {
     /// Byte offset into `typed` where the separator sits.
     pub at: usize,
@@ -104,7 +104,7 @@ pub struct TypedBoundary {
 /// One syllable close the user typed inside (or at the end of) a TPS span:
 /// `body_end` is the byte offset into the span's TONELESS body where the
 /// closed syllable ends.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TpsClose {
     /// Byte offset into the toneless TPS body where this syllable ends.
     pub body_end: usize,
@@ -113,7 +113,7 @@ pub struct TpsClose {
 }
 
 /// What a [`TpsClose`] asks of the syllable ending there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TpsCloseKind {
     /// A typed tone mark: the syllable carries exactly this numeric tone.
     Marked(char),

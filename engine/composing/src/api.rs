@@ -314,13 +314,14 @@ pub struct UserRows {
     /// (Step 4c), never a reading's row or a walker edge.
     pub abbreviated_learned: Vec<lexicon::LearnedEntry>,
     /// The custom-dictionary entries filed under an edge of the buffer's
-    /// sentence walk that `custom` does not already hold (`m̄知影` inside
-    /// `guamtsaiiann`): the walker's edge pick only, never a listed row — a
-    /// row of the list covers the whole buffer.
+    /// sentence walk, or of an alternative's (§68), that `custom` does not
+    /// already hold (`m̄知影` inside `guamtsaiiann`): the walker's edge pick
+    /// only, never a listed row of the buffer — a row of its list covers the
+    /// whole buffer. One that reads an alternative whole is a row of that
+    /// alternative.
     pub edge_custom: Vec<lexicon::CustomEntry>,
-    /// The learned phrases (§50) filed under an edge of the buffer's sentence
-    /// walk that `learned` does not already hold, most-learned first: the
-    /// walker's edge pick only, never a listed row.
+    /// The learned phrases (§50) filed under such an edge that `learned` does
+    /// not already hold, most-learned first, used as `edge_custom` is.
     pub edge_learned: Vec<lexicon::LearnedEntry>,
 }
 
@@ -457,6 +458,10 @@ pub enum Intent {
         now_ms: i64,
         /// Suppresses the §34 forced prepend of the preedit-literal roman candidate.
         literal_roman_candidate_disabled: bool,
+        /// The whole pending tail with its last word read otherwise, likeliest
+        /// first: their best rows join the list (§68). Empty = the tail's
+        /// own list alone.
+        alternative_raws: Vec<String>,
         /// User frequency, custom dictionary, and learned-phrase rows for ranking.
         user_rows: UserRows,
         /// The previous word's continuations, user-learned and bundled
@@ -578,6 +583,19 @@ pub enum ComposingError {
     /// Request arrived without a `method` oneof set.
     #[error("composing request missing method")]
     MissingMethod,
+    /// A pending tail handed over whole is empty.
+    #[error("the pending input handed over is empty")]
+    PendingRawEmpty,
+    /// A pending tail handed over whole is longer than the engine takes.
+    #[error("the pending input handed over is too long ({bytes} bytes)")]
+    PendingRawTooLong {
+        /// Its length.
+        bytes: usize,
+    },
+    /// A pending tail handed over whole holds a character the request's input
+    /// mode does not type.
+    #[error("the pending input handed over holds a character the input mode does not type")]
+    PendingRawCharacter,
 }
 
 /// State machine. Held inside `Mutex<Engine>` at the FFI boundary.

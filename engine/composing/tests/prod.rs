@@ -3,6 +3,7 @@
 
 mod common;
 
+mod alternatives_prod;
 mod candidate_dump;
 mod continuous_context_rerank;
 mod cross_mode_parity;

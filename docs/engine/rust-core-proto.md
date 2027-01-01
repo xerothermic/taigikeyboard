@@ -101,7 +101,7 @@ Each slice dispatches on its own `oneof method` and answers through `oneof resul
 
 `ComposingRequest.host_cursor` (51: `HostCursorContext` with `HostContextAvailability`: `UNSPECIFIED = 0`, `AVAILABLE = 1`, `UNAVAILABLE = 2`, `SELECTION = 3`). `ConfirmCompositionThenInsert` legacy tags `3` (`auto_space_enabled`) and `4` (`candidate_spacing_enabled`) are retired and reserved; spacing is driven exclusively by `AppConfig` tags `23–25`.
 
-`ComposingResponse`: `preedit` (1: `raw_input`, `display_text`, `caret_utf16`), ordered `effect` list (2), `is_composing` (4), `continuous` (5, `FetchAtPos` only), `commit` (6, `CommitResolution` for a `CommitContinuous`, `CommitPrediction`, `ConfirmCompositionThenInsert`, `CommitPreeditThenInsertExternal`, or a finalizing `CommitRaw` / `CommitAsShown`: outcome, document text, `wrote_romanization`, `earns_auto_space`, `swallows_preceding_auto_space`, `prepends_leading_space`, `appends_trailing_space`, `next_arm`), `idle_auto_space` (7, `IdleAutoSpaceResolution`).
+`ComposingResponse`: `preedit` (1: `raw_input`, `display_text`, `caret_utf16`), ordered `effect` list (2), `is_composing` (4), `continuous` (5, `FetchAtPos` only; a row's `buffer_index` is 0 for the pending tail, *i* for the *i*-th of `FetchAtPos.alternative_raws`), `commit` (6, `CommitResolution` for a `CommitContinuous`, `CommitPrediction`, `ConfirmCompositionThenInsert`, `CommitPreeditThenInsertExternal`, or a finalizing `CommitRaw` / `CommitAsShown`: outcome, document text, `wrote_romanization`, `earns_auto_space`, `swallows_preceding_auto_space`, `prepends_leading_space`, `appends_trailing_space`, `next_arm`), `idle_auto_space` (7, `IdleAutoSpaceResolution`).
 
 `Effect.oneof kind`:
 

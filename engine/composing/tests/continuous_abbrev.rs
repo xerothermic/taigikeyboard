@@ -1223,6 +1223,7 @@ fn hyphenated_and_unhyphenated_abbreviations_share_abbrev_learning_bucket() {
         Intent::FetchAtPos {
             now_ms: crate::common::NOW_MS,
             literal_roman_candidate_disabled: false,
+            alternative_raws: Vec::new(),
             user_rows: composing::UserRows {
                 frequency: freq,
                 ..Default::default()
@@ -2212,6 +2213,7 @@ fn tps_boundary_and_unseparated_abbreviations_share_bucket_and_user_rows() {
             Intent::FetchAtPos {
                 now_ms: crate::common::NOW_MS,
                 literal_roman_candidate_disabled: false,
+                alternative_raws: Vec::new(),
                 user_rows: composing::UserRows {
                     frequency: freq.clone(),
                     ..Default::default()

@@ -260,6 +260,7 @@ pub fn fetch_at_pos(
         // CROSS-PLATFORM INVARIANT — iOS `ComposingManager.swift` inverts the same
         // setting onto the same field.
         literal_roman_candidate_disabled: !settings.is_literal_roman_candidate_enabled,
+        alternative_raws: Vec::new(),
     };
     let response = composing_response(
         composing_request::Method::FetchAtPos(fetch),

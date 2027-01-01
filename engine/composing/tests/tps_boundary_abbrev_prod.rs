@@ -209,6 +209,7 @@ fn tps_standalone_aliases_khinsiann_and_leading_boundary_on_production() {
             Intent::FetchAtPos {
                 now_ms: crate::common::NOW_MS,
                 literal_roman_candidate_disabled: false,
+                alternative_raws: Vec::new(),
                 user_rows: composing::UserRows {
                     frequency: freq.clone(),
                     ..Default::default()

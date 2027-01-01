@@ -172,6 +172,7 @@ pub fn mechanism(
         context,
         literal_roman_candidate_disabled,
         config,
+        None,
     )?;
     let mut segmentation = if listed.blocked {
         crate::continuous::Segmentation::default()

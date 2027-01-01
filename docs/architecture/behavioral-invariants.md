@@ -82,6 +82,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 65. [Space-bar flick switches between English and the last-used Taigi input mode](#65--space-bar-flick-switches-between-english-and-the-last-used-taigi-input-mode)
 66. [Temporarily pausing adaptive learning suppresses writes without affecting reads](#66--temporarily-pausing-adaptive-learning-suppresses-writes-without-affecting-reads)
 67. [A space typed in a TL / POJ buffer ends a word](#67--a-space-typed-in-a-tl--poj-buffer-ends-a-word)
+68. [The other readings of a swiped word share its list](#68--the-other-readings-of-a-swiped-word-share-its-list)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1526,6 +1527,29 @@ Words typed one after another with a space between them, as a swiped word is add
 **Engine sites**: `composing/src/shadow/mod.rs` (`separator_layers`, `build_separator_shadow`), `composing/src/shadow/lattice.rs` (`lattice_from_canonical_with_barriers`), `composing/src/shadow/keys.rs` (`span_tone_pin`, `ends_in_word_space`), `composing/src/syllabifier/mod.rs` (`one_syllable_segments`), `lexicon/src/continuous/tone_pin.rs` (`TonePin::TypedWords`), `phonetics/src/syllable.rs` (`tl_syllable_word_space_flags`), `phonetics/src/tone_render.rs` (`literal_learning_text`), `composing/src/continuous/{assemble,listing,recase,walk}.rs`, `composing/src/derived.rs` (`space_ends_a_word`, `trim_word_spaces`), `composing/src/{nailed,commit_text,telex,transition}.rs`.
 
 **Tests**: `composing/tests/continuous_word_space.rs` (the list, picks, Enter, backspace, tones, capitals, hyphens, user rows, learning, and every buffer of up to four pieces), `composing/tests/word_space_prod.rs` (production dictionary), `composing/tests/continuous_keys_tl_lattice.rs` (`tl_poj_space_ends_the_word_before_it`, `a_word_space_closes_the_dead_end_before_it`), `composing/src/shadow/{mod,lattice,keys}.rs`, `composing/src/nailed.rs` (`typed_word_space_parts_a_compound_run`, `tps_space_parts_no_compound_run`), `composing/src/continuous/{listing,recase}.rs`, `composing/src/derived.rs` (`only_a_tl_or_poj_space_ends_a_word`, `display_caret_word_space_is_one_step_and_no_fold`), `lexicon/src/continuous/tone_pin.rs` (`a_typed_word_space_*`), `phonetics/src/syllable.rs`, `phonetics/src/tone_render.rs`.
+
+---
+
+## §68 — The other readings of a swiped word share its list
+
+### `INVARIANT_ALTERNATIVE_READINGS`
+
+One swipe can spell several words. The client keeps the likeliest in the pending tail and sends the others along with the fetch (`FetchAtPos.alternative_raws`): each the whole tail with its last word read otherwise, likeliest first. One list answers them all, and every row names the string it reads (`CandidateMessage.buffer_index`: 0 the tail, *i* the *i*-th entry), which its `consumed_span_end` is an offset in. Over `taigi` with `taiji` and `tauki`, 大二 and 投機 stand between 台語 and the words of `tai`.
+
+- **Without other readings nothing changes.** The list is the tail's own, row for row.
+- **The tail's own list keeps its order and its lead.** It is the list a fetch without other readings answers from the same user rows. The §34 literal and its first two rows that read the whole tail lead, one row if fewer do; then the first row of each other reading and the next own row take turns. The further rows of the other readings follow the last own row that reads the whole tail.
+- **Another reading lists words, at most three.** Only rows that read all of it as typed: the dictionary's words, the user's own, the sentence the walk reads in it. No literal, no abbreviation, no extension, no front segment — what it only begins or abbreviates is a guess on a guess.
+- **Each reading is ranked as the tail it would be.** Whether a row consumes the whole input is measured on its own buffer, and each has its own sentence walk. The word before the composition and the user's counts weigh on all of them.
+- **No cell twice, whichever buffer it reads**, told apart by what the display shows of it (§42, §44): the word — (漢字, canonical TL) —, the Hanji alone where a cell commits it alone, or the romanization. A repeating row of another reading gives way to that reading's next one; an own row is left out only where another reading's row ahead of it shows its cell.
+- **The user's rows are read once per fetch**, over every reading together: the custom words and learned phrases filed under any edge of any walk, then the counts of every word any of them lists or could write.
+- **Seven entries are read**, 512 bytes of them in all, for the time a reading takes grows with the tail. One that no keyboard of the mode types, one equal to the tail or to an earlier entry, one in another input mode, and every entry under a Hanji conversion or over Hanji lists nothing; the numbers of the others stay.
+- **The fetch stays read-only.** The abbreviation rows it remembers for a pick are the tail's.
+
+**Scope**: shared Rust engine (`composing`, `dispatch`). A keyboard that reads swipes sends the readings; every other fetch names none.
+
+**Engine sites**: `composing/src/continuous/alternatives.rs` (`alternative_buffers`, `with_alternatives`, `merge`), `composing/src/continuous/assemble.rs` (`ListShape::Alternative`), `composing/src/continuous/edge.rs` (`WalkedEdges`, the edges the walks of one fetch share), `composing/src/requests.rs` (`handle_fetch_at_pos`, `walker_edge_keys`, `walker_edge_words`), `dispatch/src/fetch.rs`.
+
+**Tests**: `composing/src/continuous/alternatives.rs` (the order, the cells, the entries read), `composing/tests/continuous_alternatives.rs`, `composing/tests/alternatives_prod.rs` (production dictionary, every display), `dispatch/tests/user_data_alternatives.rs` (the open stores).
 
 ---
 

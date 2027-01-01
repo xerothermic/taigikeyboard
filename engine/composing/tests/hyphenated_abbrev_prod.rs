@@ -129,6 +129,7 @@ fn standalone_syllable_segments_and_khinsiann_boundaries_work_on_production_lexi
             composing::Intent::FetchAtPos {
                 now_ms: crate::common::NOW_MS,
                 literal_roman_candidate_disabled: false,
+                alternative_raws: Vec::new(),
                 user_rows: composing::UserRows {
                     frequency: freq.clone(),
                     ..Default::default()

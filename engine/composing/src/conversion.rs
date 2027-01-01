@@ -418,7 +418,7 @@ pub(crate) fn convert(
             // edge's word and prices its span.
             let rows = frequency
                 .map(|frequency| {
-                    let mut words = edge_homophone_words(&continuous_keys, &ctx);
+                    let mut words = edge_homophone_words([&continuous_keys], &ctx);
                     let mut seen: std::collections::HashSet<String> =
                         words.iter().cloned().collect();
                     let user_words = user_rows
@@ -645,7 +645,7 @@ fn walk_closed_part(
     prev_in_neutral: bool,
 ) -> Option<Vec<ConvertedSegment>> {
     let shadow_to_raw_end = &continuous_keys.shadow_to_raw_end;
-    let path = walk_buffer(continuous_keys, inventory, ctx)?;
+    let path = walk_buffer(continuous_keys, inventory, ctx, None)?;
     let raw_leading_run = if at_buffer_start {
         crate::nailed::typed_separator_run(closed)
     } else {

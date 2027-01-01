@@ -195,6 +195,17 @@ message Reset {}
 // Windows); the platform sets `disabled = !enabled` — mobile in
 // `ComposingManager`, desktop in the engine bridge.
 //
+// `alternative_raws` asks for one list over several readings of the pending
+// input. Each entry is the whole pending tail with its last word read
+// otherwise, likeliest first: the other spellings a swipe decoder offers for
+// the word just swiped. The tail's own list is answered as without them, and
+// the likeliest whole-input rows of each alternative are set into it, the
+// first one near the top, no word twice
+// (`composing::continuous::alternatives`). The engine reads the first 7
+// entries, 512 bytes of them in all. One that typing could not have made, one
+// equal to the tail or to an earlier entry, and every entry under a Hanji
+// conversion lists nothing.
+//
 // Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
 // a TPS composition) the list is the word before the caret's, never the whole
 // tail's: the engine resolves its start from its own words — the word ending
@@ -225,6 +236,7 @@ message FetchAtPos {
   // `AppConfig.dictionary_sources` instead (2026-11-08).
   reserved 9;
   reserved "toggles";
+  repeated string alternative_raws         = 10;
 }
 
 // v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
@@ -702,6 +714,10 @@ message CandidateMessage {
   // Under a split, a candidate appears as up to two rows sharing every
   // identity field; the cell index is the row index.
   CellScript     cell_script         = 12;
+  // The string the row reads, which `consumed_span_end` is an offset in: 0 is
+  // the pending tail (or the text a Hanji conversion lists), i the i-th entry
+  // of the request's `alternative_raws`, counted from 1.
+  uint32         buffer_index        = 13;
 }
 
 // Platform-neutral effects. The wrapper maps document-mutation effects

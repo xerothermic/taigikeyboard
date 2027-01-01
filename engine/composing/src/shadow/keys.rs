@@ -220,10 +220,28 @@ pub(crate) struct ContinuousKeys {
 /// The three parallel per-key vectors [`left_anchored_keys_and_restrictions`]
 /// emits, kept together so the indices cannot drift apart at a call site.
 /// [`ContinuousKeys`] carries the same three plus the shadow/lattice base.
+#[derive(Default)]
 pub(crate) struct LeftAnchoredKeys {
     pub keys: Vec<(ConsumedSpan, String)>,
     pub final_only: Vec<Vec<usize>>,
     pub tone_pins: Vec<TonePin>,
+}
+
+impl ContinuousKeys {
+    /// The keys whose span ends at `raw_end`, each with its restriction and
+    /// its pin.
+    pub(crate) fn keys_ending_at(&self, raw_end: u32) -> LeftAnchoredKeys {
+        let mut ending = LeftAnchoredKeys::default();
+        let parallel = self.keys.iter().zip(&self.final_only).zip(&self.tone_pins);
+        for ((key, final_only), tone_pin) in parallel {
+            if key.0 .1 == raw_end {
+                ending.keys.push(key.clone());
+                ending.final_only.push(final_only.clone());
+                ending.tone_pins.push(tone_pin.clone());
+            }
+        }
+        ending
+    }
 }
 
 pub(crate) fn build_continuous_keys(
@@ -530,6 +548,7 @@ fn remainder_has_closed_syllable(
 /// One span's FST lookup key plus its §35 / §41 barrier metadata, as
 /// [`span_key`] derives it for both the left-anchored keys and the walker
 /// edges.
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct SpanKey {
     /// `"{prefix}{body}"` — [`KeyFamily::prefix`] + [`fst_body_for_span`].
     pub key: String,
