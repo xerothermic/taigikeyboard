@@ -1,6 +1,8 @@
 //! Helpers the user-data integration suites share.
 
 #[allow(dead_code)]
+pub mod keys;
+#[allow(dead_code)]
 pub mod touch;
 
 use prost::Message;

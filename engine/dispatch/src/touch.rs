@@ -211,20 +211,20 @@ impl EnglishWords {
 }
 
 /// What is typed.
-enum Language {
+pub(crate) enum Language {
     English,
     Taigi(Taigi),
 }
 
 /// The Taigi words of a request: the readings of a romanization, from the
 /// dictionaries switched on.
-struct Taigi {
+pub(crate) struct Taigi {
     mode: InputMode,
     sources: u32,
 }
 
 impl Language {
-    fn of(config: &AppConfig) -> Result<Self, TouchError> {
+    pub(crate) fn of(config: &AppConfig) -> Result<Self, TouchError> {
         match phonetics::api::parse_input_mode(&config.input_mode) {
             InputMode::English => Ok(Self::English),
             mode @ (InputMode::Tl | InputMode::Poj) => Ok(Self::Taigi(Taigi {
@@ -243,6 +243,11 @@ impl Taigi {
             sources: self.sources,
             installation: lexicon::EngineHandle::installation(),
         }
+    }
+
+    /// The words if they are loaded, for the fetch: it must not wait for them.
+    pub(crate) fn words_at_hand(&self, handle: &EngineHandle) -> Option<Arc<TaigiWords>> {
+        handle.taigi_at_hand(self.scope())
     }
 
     fn words(&self, handle: &EngineHandle) -> Result<Arc<TaigiWords>, TouchError> {

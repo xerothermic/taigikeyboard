@@ -239,7 +239,7 @@ pub struct Listing {
 /// Phase 6 read-only continuous-input candidate query.
 ///
 /// Returns a `ComposingResponse` snapshot of the current engine state
-/// with `continuous: Some(ContinuousResponse { candidates })` populated
+/// with `continuous: Some(ContinuousResponse { candidates, .. })` populated
 /// when `Phase::Continuous` and lexicon state is available; in any
 /// other case returns the snapshot with `continuous = None` (an empty
 /// candidate list is encoded as the carrier present with empty
@@ -360,7 +360,10 @@ fn handle_fetch_at_pos(
     } else {
         candidates
     };
-    let continuous = ContinuousResponse { candidates };
+    let continuous = ContinuousResponse {
+        candidates,
+        alternative_raws: Vec::new(),
+    };
     Listing {
         response: with_continuous(snapshot, continuous),
         abbreviations,

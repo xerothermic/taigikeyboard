@@ -46,4 +46,25 @@ public interface FetchAtPosOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAlternativeRawsBytes(int index);
+
+  /**
+   * <pre>
+   * How the pending letters were typed. Left out, as by a sender that does not
+   * know it: they are what was meant.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   * @return Whether the pendingWord field is set.
+   */
+  boolean hasPendingWord();
+  /**
+   * <pre>
+   * How the pending letters were typed. Left out, as by a sender that does not
+   * know it: they are what was meant.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   * @return The pendingWord.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.PendingWord getPendingWord();
 }

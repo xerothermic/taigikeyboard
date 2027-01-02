@@ -1,9 +1,9 @@
 # Typing by touch: swipes and key presses
 
 > **Type**: Feature
-> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `touch crate`, `ReadSwipe`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `CTC`, `noisy channel`, `swipe_network.kvsw`
+> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `touch crate`, `ReadSwipe`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `PendingWord`, `CTC`, `noisy channel`, `swipe_network.kvsw`
 > **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md and ../architecture/ios-english-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
-> **Status**: Active. iOS is the only caller; the request is platform-neutral.
+> **Status**: Active. iOS is the only caller; the request is platform-neutral. No platform sends `FetchAtPos.pending_word` yet.
 
 ---
 
@@ -12,16 +12,17 @@
 - A finger drawn across the letter keys writes a word. `engine/touch` reads the path and answers the words it may mean, each with a probability.
 - A small neural network says for each stretch of the path which key was meant; an exact search finds the words that spell it; the words' keys, frequency and the word before rank them. The network knows key positions, not letters or words, so one network serves English, TL, POJ and every layout.
 - English letter keys pressed one by one are read from where each finger came down (`taps.rs`): which word was meant, what Space should write in its place, and how an unfinished one goes on. No network here: a noisy channel over the same words and word pairs.
+- Taigi letter keys pressed one by one are read the same way, several words without a space between them and the last one maybe unfinished (`run.rs`, `taigi.rs`). What they may have been meant to spell comes with the candidates of the letters as typed, and stands in for them where it is far likelier.
 - An English word that no list has is learned from who types it (`learning.rs`), and read from then on like a listed one.
 - Everything runs on the device. No path and no touch is stored or sent; of what is typed, only the words learned are kept.
 
 ## Request
 
-`TouchRequest` ([`touch.proto`](../../engine/protos/proto/touch.proto), payload tag 16); the language is `AppConfig.input_mode`. TPS has no swipes, and only English reads key presses (`FAIL_INVARIANT`).
+`TouchRequest` ([`touch.proto`](../../engine/protos/proto/touch.proto), payload tag 16); the language is `AppConfig.input_mode`. TPS has no swipes, and only English reads key presses here (`FAIL_INVARIANT`): under TL / POJ they come with the fetch of the candidates (§ Taigi typed key by key).
 
 | Op | What it does |
 |---|---|
-| `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet; in English the learned words are read from their file again, for what another process has changed. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
+| `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet; in English the learned words are read from their file again, for what another process has changed. Idempotent; sent off the main thread before the first swipe or key press, and again when the input mode, the dictionary switches or the dictionary change |
 | `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
 | `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place (the rest of the word too with `may_finish`), and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
@@ -68,6 +69,46 @@ Simulated typing (the word pairs of typed sentences, where fingers really come d
 `may_finish` changes these by less than one in 100. A space as soon as it writes the right word saves 18 % of the letters of ordinary typing.
 
 About 0.3 ms a word, 2–3 ms for letters that are no word, 30 ms at worst, on one core of a server.
+
+## Taigi typed key by key
+
+`FetchAtPos.pending_word` says how the pending tail was typed (`PendingWord`): `typed.typed` is the tail without the spaces at its two ends, and `keys`, `x` and `y` are the touches, one for each of its characters. With `corrects` and under TL / POJ the engine reads how else it may be spelled (`touch::taigi::spellings`) and lists those spellings as other readings of the tail (`../architecture/behavioral-invariants.md` §71); `ContinuousResponse.alternative_raws` names them, and a pick brings the one it reads as `CommitContinuous.pending_raw`. Without the field, without `corrects`, for touches of another text, and until `PrepareTouch` has loaded the words, the list is the one of the letters as typed: a fetch waits for nothing.
+
+Costs are −ln p, and the slips of a hand cost what they do in § Reading key presses.
+
+- **Parts** — a digit, a hyphen or a space stays where it is, and the letters on its two sides are read by themselves: no word goes across. Letters with a tone mark or another sign among them stay as they are, for nobody types those by mistake. So does a letter with no known touch (NaN), such as one a swipe has written: nothing is left out in front of it and it changes places with no other. Capitals come back as they were typed.
+- **Reading** (`run.rs`) — where one word ends and the next begins is not known, so the search goes along the touches. After each of them it keeps the 200 best ways to read the touches so far that cost at most 10 nats more than the best one: where in the word tree the word begun stands, and the words before it, each at its own −ln p. A word may stop at the end of the letters for 3 nats.
+- **The letters as typed** — a reading of their own. As Taigi they cost what the cheapest words cost that they are made of, 1 nat more where the last word is unfinished, 11 as the first letters of the syllables of a word (§46), and 6 and 2.5 for each letter at most: a name or an English word is not Taigi, but it was typed all the same.
+- **What comes of it** — another spelling stands in for the letters where it costs 5 nats less, so is 150 times as likely. Whole-word spellings within 4 nats of the likeliest are offered: two, or one and the letters as typed where another spelling stands in.
+
+The words are those a swipe can mean (`TaigiWords`, § Words), and those of one key, which no swipe writes. At most 64 letters are read.
+
+Simulated typing (words by how often they are used, pairs and runs of five words of sentences, no tones and no hyphens, the whole tail written before a candidate is picked; where fingers come down and the rate of slips as above). Of 100, the word, the pair or the run meant is the first candidate / among the first three / among the first ten:
+
+| | TL, letters as typed alone | TL, with the touches | POJ, with the touches |
+|---|---|---|---|
+| Keys hit in the middle: words | 80 / 92 / 96 | 80 / 91 / 96 | 80 / 91 / 96 |
+| … pairs, runs | 80 / 81 / 81, 72 / 72 / 72 | 80 / 81 / 81, 72 / 72 / 72 | 80 / 81 / 81, 72 / 72 / 72 |
+| Ordinary typing: words | 44 / 51 / 54 | 68 / 86 / 93 | 69 / 87 / 94 |
+| … pairs, runs | 27 / 28 / 28, 5 / 5 / 5 | 64 / 75 / 76, 48 / 57 / 59 | 65 / 75 / 76, 52 / 60 / 62 |
+| Sloppy typing (spread × 1.3): words | 30 / 35 / 38 | 62 / 83 / 91 | 63 / 84 / 92 |
+| … pairs, runs | 14 / 14 / 14, 1 / 1 / 1 | 57 / 70 / 73, 35 / 46 / 46 | 58 / 70 / 73, 40 / 49 / 51 |
+| Narrow keys (24 pt across, 40 pt down): words | 19 / 22 / 24 | 56 / 79 / 87 | 57 / 80 / 87 |
+| … pairs, runs | 6 / 6 / 6, 0 / 0 / 0 | 48 / 62 / 65, 25 / 34 / 34 | 49 / 63 / 67, 29 / 39 / 40 |
+
+While a word is still being typed, its Hanji is the first candidate after 19 of 100 key presses of ordinary typing instead of 14, and among the first three after 31 instead of 21.
+
+With every key hit in its middle the first candidate changed for none of 2,000 words and their beginnings and of 1,000 pairs, and for 1 of 500 runs, in both romanizations; over the beginnings of pairs and runs (12,000) for 3 in TL and 2 in POJ. No first candidate that was right was lost. Of 344 English words of chats typed like that under TL another spelling stands in for 41, mostly three or four letters long. None of 870 abbreviations lost its first candidate.
+
+Reading takes 0.15 ms for a word, 0.8 ms for 20 letters and 4 ms at worst, on one core of a server. The list takes longer, for another spelling has a list too:
+
+| Mean (95 of 100 within), ms | Words | 17–24 letters | 25–32 letters |
+|---|---|---|---|
+| Letters as typed alone, every key right | 0.7 (1.2) | 2.2 (3.4) | 3.3 (4.9) |
+| With the touches, every key right | 0.9 (1.4) | 4.1 (6.5) | 5.7 (9.3) |
+| With the touches, ordinary typing | 1.1 (2.0) | 5.2 (8.8) | 7.7 (13.1) |
+
+With a user's picks to rank by (1,000 of them) a list is made twice: 2.1, 6.9 and 10.2 ms for the letters as typed, and 2.8, 12.6 and 18.3 ms with the touches of ordinary typing; the longest texts, 40 letters, took up to 67 ms. The words of one key are all that is added to the memory of a swipe's words.
 
 ## Words
 

@@ -24,6 +24,7 @@ mod context;
 mod fetch;
 mod next_word_handshake;
 mod predict;
+mod spellings;
 mod touch;
 #[cfg(feature = "e2e-trace")]
 pub mod trace;

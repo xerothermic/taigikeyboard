@@ -7,6 +7,7 @@ option java_multiple_files = true;
 
 import "lexicon.proto";
 import "nextword.proto";
+import "touch.proto";
 
 // Composing slice — Intent → Effect state machine.
 //
@@ -254,6 +255,32 @@ message FetchAtPos {
   reserved 9;
   reserved "toggles";
   repeated string alternative_raws         = 10;
+  // How the pending letters were typed. Left out, as by a sender that does not
+  // know it: they are what was meant.
+  PendingWord pending_word                 = 11;
+}
+
+// How the letters waiting to be written, behind the segments already picked, came
+// to be there.
+//
+// With `corrects` and under TL / POJ the engine reads how else they may be
+// spelled if a key was hit beside the one meant (`docs/engine/touch.md`), and
+// lists the other spellings beside the `alternative_raws` of the request;
+// `ContinuousResponse.alternative_raws` has them all. Where one is far likelier
+// than the letters as typed the list is its own, as if it had been typed, and the
+// letters as typed are one of the alternatives. Otherwise the first row stays
+// what it is. Needs the mode's words (`PrepareTouch`); a fetch does not wait for
+// them and lists the letters as typed until they are loaded.
+message PendingWord {
+  oneof origin {
+    // Key by key. `typed` is the pending letters without the spaces at their two
+    // ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
+    // press is known of, which then stays as it is. The other fields are for
+    // English alone and not read.
+    ReadTaps typed = 1;
+  }
+  // Whether letters may be read as other ones.
+  bool corrects = 3;
 }
 
 // v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
@@ -662,6 +689,10 @@ message ComposingResponse {
 // `fetch_candidates_for_endings` helper lives in the lexicon tests only.
 message ContinuousResponse {
   repeated CandidateMessage candidates = 1;
+  // What `CandidateMessage.buffer_index` counts, where that is more than the
+  // request's `alternative_raws`: those first, then the spellings the engine
+  // has read from `FetchAtPos.pending_word`. Empty: the request's.
+  repeated string alternative_raws = 2;
 }
 
 // v3.5.8 Phase 6 — single span-local continuous candidate. Wire mirror of
@@ -740,8 +771,9 @@ message CandidateMessage {
   CellScript     cell_script         = 12;
   // The string the row reads, which `consumed_span_end` is an offset in: 0 is
   // the pending tail (or the text a Hanji conversion lists), i the i-th entry
-  // of the request's `alternative_raws`, counted from 1, which a pick of the
-  // row sends back as `CommitContinuous.pending_raw`.
+  // of `ContinuousResponse.alternative_raws`, or where that is empty of the
+  // request's, counted from 1, which a pick of the row sends back as
+  // `CommitContinuous.pending_raw`.
   uint32         buffer_index        = 13;
 }
 

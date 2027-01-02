@@ -21,7 +21,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `engine/tone.md` | Tone marks, tone numbers, nasal marker — `engine/phonetics` | Active |
 | `engine/tps.md` | TPS (Taiwanese Phonetic Symbols) — `engine/phonetics::tps` | Active |
 | `engine/nextword.md` | Next-word association lookup and scoring — `engine/nextword` | Active |
-| `engine/touch.md` | Swipes and English key presses: network, search, ranking, `ReadSwipe`, `ReadTaps`; the words the user teaches the keyboard, `LearnWord` — `engine/touch` | Active |
+| `engine/touch.md` | Swipes, and English and Taigi key presses: network, search, ranking, `ReadSwipe`, `ReadTaps`, `PendingWord`; the words the user teaches the keyboard, `LearnWord` — `engine/touch` | Active |
 | `engine/custom-dictionary.md` | Custom dictionary, CSV and `.taigi` backup — `engine/userdata` | Active |
 | `engine/binary-format.md` | `dictionary.fst`, `dictionary.bin`, `association.bin`, `syllables.fst` formats | Active |
 | `engine/rust-core-proto.md` | Proto envelope and per-slice request / response map | Active |

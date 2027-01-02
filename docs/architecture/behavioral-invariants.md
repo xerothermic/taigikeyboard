@@ -84,6 +84,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 67. [A space typed in a TL / POJ buffer ends a syllable, most likely a word](#67--a-space-typed-in-a-tl--poj-buffer-ends-a-syllable-most-likely-a-word)
 68. [The other readings of a swiped word share its list](#68--the-other-readings-of-a-swiped-word-share-its-list)
 69. [The pending tail is swapped in one step](#69--the-pending-tail-is-swapped-in-one-step)
+71. [A key hit beside the one meant is put right](#71--a-key-hit-beside-the-one-meant-is-put-right)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1540,7 +1541,7 @@ Words typed one after another with a space between them, as a swiped word is add
 
 One swipe can spell several words. The client keeps the likeliest in the pending tail and sends the others along with the fetch (`FetchAtPos.alternative_raws`): each the whole tail with its last word read otherwise, likeliest first. One list answers them all, and every row names the string it reads (`CandidateMessage.buffer_index`: 0 the tail, *i* the *i*-th entry), which its `consumed_span_end` is an offset in. Over `taigi` with `taiji` and `tauki`, 大二 and 投機 stand between 台語 and the words of `tai`.
 
-- **Without other readings nothing changes.** The list is the tail's own, row for row.
+- **Without other readings nothing changes.** The list is the tail's own, row for row. Those read from its key presses (§71) leave its first row where it is.
 - **The tail's own list keeps its order, and its lead as long as it reads the whole tail.** It is the list a fetch without other readings answers from the same user rows. The §34 literal and its first two rows that read the whole tail lead; then the first row of each other reading and the next own row take turns. Where no own row reads the whole tail, another reading's therefore leads: `tshiau8` is no word, and a pick of 車 for its front would leave `u8` of a word swiped as one, but `tsiah8` is 食. The further rows of the other readings follow the last own row that reads the whole tail.
 - **Another reading lists words, at most three.** Only rows that read all of it as typed: the dictionary's words, the user's own, the sentence the walk reads in it. No literal, no abbreviation, no extension, no front segment — what it only begins or abbreviates is a guess on a guess.
 - **Each reading is ranked as the tail it would be.** Whether a row consumes the whole input is measured on its own buffer, and each has its own sentence walk. The word before the composition and the user's counts weigh on all of them.
@@ -1573,6 +1574,27 @@ A swipe keyboard gives the word just swiped another of its readings. Deleted let
 **Engine sites**: `composing/src/transition.rs` (`replace_pending`, `replace_tail`, `commit_pick`), `composing/src/pending.rs` (`check_pending_raw`), `composing/src/requests.rs` (`checked_intent`).
 
 **Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire); iOS `ActionHandlerContinuousPickTests.testCellOfAnotherReading_sendsTheTextItReads`, `ComposingManagerSwipeTests` (`testPickOfAnotherReading_*`).
+
+---
+
+## §71 — A key hit beside the one meant is put right
+
+### `INVARIANT_KEYS_HIT_BESIDE`
+
+A client that knows where the keys of the pending tail were hit sends it along with the fetch (`FetchAtPos.pending_word`, a `PendingWord` with `corrects`). The engine reads how else the tail may be spelled (`docs/engine/touch.md` § Taigi typed key by key) and lists those spellings as other readings of it (§68). Over `raigi`, typed with the `r` hit beside the `t`, 台語 leads.
+
+- **Whoever hits the keys in their middle gets what they typed.** The first candidate of letters that are Taigi, or the beginning of it, changes only for a spelling 150 times as likely by the touches and the words. Otherwise the spellings are alternatives behind the first row, which stays first even where it does not read the whole tail.
+- **Where a spelling is that much likelier the list is its own**, as if it had been typed, and the letters as typed are its first alternative. It lists no abbreviation (§46), for nobody typed its letters as one.
+- **Not over the user's own words.** Where a row that takes the whole tail is a word of their dictionary, a phrase they have written or one they have picked, the list stays the tail's.
+- **What was typed stays what is written.** The preedit, the tail and the §34 literal, which leads where it is shown, are the letters as typed until a row is picked. Its `buffer_index` names the string it reads in `ContinuousResponse.alternative_raws`, and the pick brings that string (§69). It counts and teaches what a pick of the word does; of the slip nothing is learned.
+- **Only letters.** Digits, hyphens, spaces, letters with a tone mark and letters without a known touch stay.
+- **Nothing known, nothing changed.** Without the field, without `corrects`, for the touches of another text than the tail, under TPS and English, and as long as the words are not loaded (`PrepareTouch`), the answer is that of a fetch without it, byte for byte.
+
+**Scope**: shared Rust engine (`touch`, `dispatch`, `composing`). No platform sends the field yet.
+
+**Engine sites**: `touch/src/taigi.rs` (`spellings`), `touch/src/run.rs` (`read`), `dispatch/src/spellings.rs` (`spellings_of_tail`, `list_spellings`), `composing/src/continuous/alternatives.rs` (`merge`, `first_row_stays`), `composing/src/api.rs` (`with_pending`, `has_abbreviation`).
+
+**Tests**: `touch/src/taigi.rs` and `touch/src/run.rs` (slips by the geometry of the keys), `composing/src/continuous/alternatives.rs` (the first row that stays), `dispatch/tests/keys_hit_beside.rs` (production dictionary, the whole exchange), `dispatch/tests/user_data_keys_hit_beside.rs` (the user's own words, what a pick teaches).
 
 ---
 

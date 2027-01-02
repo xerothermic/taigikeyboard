@@ -67,6 +67,7 @@ pub(crate) fn explain_composition(
         now_ms,
         literal_roman_candidate_disabled,
         alternative_raws: Vec::new(),
+        pending_word: None,
     };
     #[cfg(feature = "user-data")]
     if let Some(stores) = userdata::UserDataHandle::instance().stores() {

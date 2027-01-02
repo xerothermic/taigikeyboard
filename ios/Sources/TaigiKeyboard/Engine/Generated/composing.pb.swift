@@ -809,7 +809,67 @@ public nonisolated struct Taigi_Engine_FetchAtPos: Sendable {
 
   public var alternativeRaws: [String] = []
 
+  /// How the pending letters were typed. Left out, as by a sender that does not
+  /// know it: they are what was meant.
+  public var pendingWord: Taigi_Engine_PendingWord {
+    get {_pendingWord ?? Taigi_Engine_PendingWord()}
+    set {_pendingWord = newValue}
+  }
+  /// Returns true if `pendingWord` has been explicitly set.
+  public var hasPendingWord: Bool {self._pendingWord != nil}
+  /// Clears the value of `pendingWord`. Subsequent reads from it will return its default value.
+  public mutating func clearPendingWord() {self._pendingWord = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _pendingWord: Taigi_Engine_PendingWord? = nil
+}
+
+/// How the letters waiting to be written, behind the segments already picked, came
+/// to be there.
+///
+/// With `corrects` and under TL / POJ the engine reads how else they may be
+/// spelled if a key was hit beside the one meant (`docs/engine/touch.md`), and
+/// lists the other spellings beside the `alternative_raws` of the request;
+/// `ContinuousResponse.alternative_raws` has them all. Where one is far likelier
+/// than the letters as typed the list is its own, as if it had been typed, and the
+/// letters as typed are one of the alternatives. Otherwise the first row stays
+/// what it is. Needs the mode's words (`PrepareTouch`); a fetch does not wait for
+/// them and lists the letters as typed until they are loaded.
+public nonisolated struct Taigi_Engine_PendingWord: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var origin: Taigi_Engine_PendingWord.OneOf_Origin? = nil
+
+  /// Key by key. `typed` is the pending letters without the spaces at their two
+  /// ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
+  /// press is known of, which then stays as it is. The other fields are for
+  /// English alone and not read.
+  public var typed: Taigi_Engine_ReadTaps {
+    get {
+      if case .typed(let v)? = origin {return v}
+      return Taigi_Engine_ReadTaps()
+    }
+    set {origin = .typed(newValue)}
+  }
+
+  /// Whether letters may be read as other ones.
+  public var corrects: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Origin: Equatable, Sendable {
+    /// Key by key. `typed` is the pending letters without the spaces at their two
+    /// ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
+    /// press is known of, which then stays as it is. The other fields are for
+    /// English alone and not read.
+    case typed(Taigi_Engine_ReadTaps)
+
+  }
 
   public init() {}
 }
@@ -1403,6 +1463,11 @@ public nonisolated struct Taigi_Engine_ContinuousResponse: Sendable {
 
   public var candidates: [Taigi_Engine_CandidateMessage] = []
 
+  /// What `CandidateMessage.buffer_index` counts, where that is more than the
+  /// request's `alternative_raws`: those first, then the spellings the engine
+  /// has read from `FetchAtPos.pending_word`. Empty: the request's.
+  public var alternativeRaws: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1496,8 +1561,9 @@ public nonisolated struct Taigi_Engine_CandidateMessage: Sendable {
 
   /// The string the row reads, which `consumed_span_end` is an offset in: 0 is
   /// the pending tail (or the text a Hanji conversion lists), i the i-th entry
-  /// of the request's `alternative_raws`, counted from 1, which a pick of the
-  /// row sends back as `CommitContinuous.pending_raw`.
+  /// of `ContinuousResponse.alternative_raws`, or where that is empty of the
+  /// request's, counted from 1, which a pick of the row sends back as
+  /// `CommitContinuous.pending_raw`.
   public var bufferIndex: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -2453,7 +2519,7 @@ nonisolated extension Taigi_Engine_Reset: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".FetchAtPos"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{3}now_ms\0\u{4}\u{3}literal_roman_candidate_disabled\0\u{4}\u{4}alternative_raws\0\u{b}position\0\u{b}frequency_entries\0\u{b}custom_entries\0\u{b}learned_entries\0\u{b}enabled_sources_bitmask\0\u{b}custom_dictionary_disabled\0\u{b}toggles\0\u{c}\u{1}\u{1}\u{c}\u{2}\u{1}\u{c}\u{4}\u{1}\u{c}\u{7}\u{1}\u{c}\u{5}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{3}now_ms\0\u{4}\u{3}literal_roman_candidate_disabled\0\u{4}\u{4}alternative_raws\0\u{3}pending_word\0\u{b}position\0\u{b}frequency_entries\0\u{b}custom_entries\0\u{b}learned_entries\0\u{b}enabled_sources_bitmask\0\u{b}custom_dictionary_disabled\0\u{b}toggles\0\u{c}\u{1}\u{1}\u{c}\u{2}\u{1}\u{c}\u{4}\u{1}\u{c}\u{7}\u{1}\u{c}\u{5}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2464,12 +2530,17 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
       case 3: try { try decoder.decodeSingularInt64Field(value: &self.nowMs) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.literalRomanCandidateDisabled) }()
       case 10: try { try decoder.decodeRepeatedStringField(value: &self.alternativeRaws) }()
+      case 11: try { try decoder.decodeSingularMessageField(value: &self._pendingWord) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.nowMs != 0 {
       try visitor.visitSingularInt64Field(value: self.nowMs, fieldNumber: 3)
     }
@@ -2479,6 +2550,9 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
     if !self.alternativeRaws.isEmpty {
       try visitor.visitRepeatedStringField(value: self.alternativeRaws, fieldNumber: 10)
     }
+    try { if let v = self._pendingWord {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2486,6 +2560,58 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
     if lhs.nowMs != rhs.nowMs {return false}
     if lhs.literalRomanCandidateDisabled != rhs.literalRomanCandidateDisabled {return false}
     if lhs.alternativeRaws != rhs.alternativeRaws {return false}
+    if lhs._pendingWord != rhs._pendingWord {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_PendingWord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PendingWord"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}typed\0\u{2}\u{2}corrects\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try {
+        var v: Taigi_Engine_ReadTaps?
+        var hadOneofValue = false
+        if let current = self.origin {
+          hadOneofValue = true
+          if case .typed(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.origin = .typed(v)
+        }
+      }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.corrects) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if case .typed(let v)? = self.origin {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.corrects != false {
+      try visitor.visitSingularBoolField(value: self.corrects, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_PendingWord, rhs: Taigi_Engine_PendingWord) -> Bool {
+    if lhs.origin != rhs.origin {return false}
+    if lhs.corrects != rhs.corrects {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3229,7 +3355,7 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
 
 nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ContinuousResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}candidates\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}candidates\0\u{3}alternative_raws\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3238,6 +3364,7 @@ nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, Sw
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.candidates) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.alternativeRaws) }()
       default: break
       }
     }
@@ -3247,11 +3374,15 @@ nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, Sw
     if !self.candidates.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.candidates, fieldNumber: 1)
     }
+    if !self.alternativeRaws.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.alternativeRaws, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_ContinuousResponse, rhs: Taigi_Engine_ContinuousResponse) -> Bool {
     if lhs.candidates != rhs.candidates {return false}
+    if lhs.alternativeRaws != rhs.alternativeRaws {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

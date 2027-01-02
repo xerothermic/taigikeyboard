@@ -23,4 +23,53 @@ public interface ContinuousResponseOrBuilder extends
    * <code>repeated .taigi.engine.CandidateMessage candidates = 1;</code>
    */
   int getCandidatesCount();
+
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @return A list containing the alternativeRaws.
+   */
+  java.util.List<java.lang.String>
+      getAlternativeRawsList();
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @return The count of alternativeRaws.
+   */
+  int getAlternativeRawsCount();
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param index The index of the element to return.
+   * @return The alternativeRaws at the given index.
+   */
+  java.lang.String getAlternativeRaws(int index);
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param index The index of the element to return.
+   * @return The alternativeRaws at the given index.
+   */
+  com.google.protobuf.ByteString
+      getAlternativeRawsBytes(int index);
 }

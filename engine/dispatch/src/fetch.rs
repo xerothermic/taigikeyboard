@@ -15,6 +15,7 @@ use protos::engine::{AppConfig, ComposingResponse, FetchAtPos};
 use ranking::{ContextRanks, FrequencyMap, CONTEXT_RANK_USER};
 
 use crate::context::{bundled_ranks, context_word, CONTEXT_ROWS};
+use crate::spellings::{list_spellings, spellings_of_tail};
 
 /// The user data a fetch ranks with — the open stores
 /// (`user_data::with_stores`). A trait because the `user-data` feature gates
@@ -43,13 +44,16 @@ pub(crate) fn fetch_at_pos(
     let Some(engine) = handle.engine_at(generation) else {
         return Engine::idle_snapshot(config);
     };
-    let listing = list(source, &engine, sent, false, config);
+    let listing = match spellings_of_tail(&engine, sent, config) {
+        None => list(source, &engine, sent, false, config),
+        Some(spellings) => list_spellings(source, &engine, sent, spellings, config),
+    };
     handle.remember_listing(generation, listing.abbreviations, config);
     listing.response
 }
 
 /// The list of `engine`'s composition, ranked with what the user picked before.
-fn list(
+pub(crate) fn list(
     source: Option<&dyn UserRowSource>,
     engine: &Engine,
     sent: &FetchAtPos,
@@ -66,7 +70,7 @@ fn list(
 
 /// The list before it is ranked with the learned counts, and what ranks it:
 /// the user's rows with those counts, and the continuations.
-fn neutral_list(
+pub(crate) fn neutral_list(
     source: Option<&dyn UserRowSource>,
     engine: &Engine,
     sent: &FetchAtPos,

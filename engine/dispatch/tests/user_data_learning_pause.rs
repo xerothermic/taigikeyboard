@@ -313,6 +313,7 @@ fn learning_pause_suppresses_all_writes_while_preserving_reads_and_resume_bounda
                 now_ms,
                 literal_roman_candidate_disabled: true,
                 alternative_raws: Vec::new(),
+                pending_word: None,
             }),
             None,
         );

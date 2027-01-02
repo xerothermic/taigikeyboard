@@ -24,6 +24,7 @@ public  final class ContinuousResponse extends
     ContinuousResponseOrBuilder {
   private ContinuousResponse() {
     candidates_ = emptyProtobufList();
+    alternativeRaws_ = emptyProtobufList();
   }
   public static final int CANDIDATES_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.CandidateMessage> candidates_;
@@ -117,6 +118,153 @@ public  final class ContinuousResponse extends
   private void removeCandidates(int index) {
     ensureCandidatesIsMutable();
     candidates_.remove(index);
+  }
+
+  public static final int ALTERNATIVE_RAWS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> alternativeRaws_;
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @return A list containing the alternativeRaws.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getAlternativeRawsList() {
+    return alternativeRaws_;
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @return The count of alternativeRaws.
+   */
+  @java.lang.Override
+  public int getAlternativeRawsCount() {
+    return alternativeRaws_.size();
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param index The index of the element to return.
+   * @return The alternativeRaws at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getAlternativeRaws(int index) {
+    return alternativeRaws_.get(index);
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the alternativeRaws at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAlternativeRawsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        alternativeRaws_.get(index));
+  }
+  private void ensureAlternativeRawsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        alternativeRaws_;  if (!tmp.isModifiable()) {
+      alternativeRaws_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param index The index to set the value at.
+   * @param value The alternativeRaws to set.
+   */
+  private void setAlternativeRaws(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAlternativeRawsIsMutable();
+    alternativeRaws_.set(index, value);
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param value The alternativeRaws to add.
+   */
+  private void addAlternativeRaws(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAlternativeRawsIsMutable();
+    alternativeRaws_.add(value);
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param values The alternativeRaws to add.
+   */
+  private void addAllAlternativeRaws(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureAlternativeRawsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, alternativeRaws_);
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   */
+  private void clearAlternativeRaws() {
+    alternativeRaws_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * What `CandidateMessage.buffer_index` counts, where that is more than the
+   * request's `alternative_raws`: those first, then the spellings the engine
+   * has read from `FetchAtPos.pending_word`. Empty: the request's.
+   * </pre>
+   *
+   * <code>repeated string alternative_raws = 2;</code>
+   * @param value The bytes of the alternativeRaws to add.
+   */
+  private void addAlternativeRawsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureAlternativeRawsIsMutable();
+    alternativeRaws_.add(value.toStringUtf8());
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.ContinuousResponse parseFrom(
@@ -326,6 +474,152 @@ public  final class ContinuousResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @return A list containing the alternativeRaws.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getAlternativeRawsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAlternativeRawsList());
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @return The count of alternativeRaws.
+     */
+    @java.lang.Override
+    public int getAlternativeRawsCount() {
+      return instance.getAlternativeRawsCount();
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @param index The index of the element to return.
+     * @return The alternativeRaws at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getAlternativeRaws(int index) {
+      return instance.getAlternativeRaws(index);
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the alternativeRaws at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAlternativeRawsBytes(int index) {
+      return instance.getAlternativeRawsBytes(index);
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @param index The index to set the value at.
+     * @param value The alternativeRaws to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAlternativeRaws(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setAlternativeRaws(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @param value The alternativeRaws to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAlternativeRaws(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addAlternativeRaws(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @param values The alternativeRaws to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllAlternativeRaws(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllAlternativeRaws(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAlternativeRaws() {
+      copyOnWrite();
+      instance.clearAlternativeRaws();
+      return this;
+    }
+    /**
+     * <pre>
+     * What `CandidateMessage.buffer_index` counts, where that is more than the
+     * request's `alternative_raws`: those first, then the spellings the engine
+     * has read from `FetchAtPos.pending_word`. Empty: the request's.
+     * </pre>
+     *
+     * <code>repeated string alternative_raws = 2;</code>
+     * @param value The bytes of the alternativeRaws to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAlternativeRawsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addAlternativeRawsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ContinuousResponse)
   }
   @java.lang.Override
@@ -344,9 +638,11 @@ public  final class ContinuousResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "candidates_",
             com.siansiansu.taigikeyboard.engine.proto.CandidateMessage.class,
+            "alternativeRaws_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u001b\u0002\u021a" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
