@@ -73,26 +73,24 @@ final class SwipeAlternativesTests: XCTestCase {
     func testEnglishSwipeStrip_theSwipedWordLeadsItsAlternatives() throws {
         let strip = try englishStrip(["best", "breast", "beat", "beast", "vest"], nextWords: ["of"])
 
-        XCTAssertEqual(strip.map(\.text), ["best", "breast", "beat", "beast"])
-        XCTAssertEqual(strip.map { $0.additionalInfo[SwipeAlternatives.infoKey] }, ["best", "breast", "beat", "beast"])
+        XCTAssertEqual(strip.map(\.text), ["best", "breast", "beat"])
+        XCTAssertEqual(strip.map { $0.additionalInfo[SwipeAlternatives.infoKey] }, ["best", "breast", "beat"])
     }
 
     /// A swipe read with certainty has one alternative: the words likely to come next have room.
     func testEnglishSwipeStrip_nextWordsFillTheFreeCells() throws {
         let strip = try englishStrip(["good", "hood"], nextWords: ["morning", "luck", "for"])
 
-        XCTAssertEqual(strip.map(\.text), ["good", "hood", "morning", "luck"])
-        XCTAssertEqual(strip.map { $0.additionalInfo[SwipeAlternatives.infoKey] }, ["good", "hood", nil, nil])
-        XCTAssertEqual(
-            strip.map { $0.additionalInfo[EnglishWordEdit.previousWordInfoKey] }, [nil, nil, "good", "good"],
-        )
+        XCTAssertEqual(strip.map(\.text), ["good", "hood", "morning"])
+        XCTAssertEqual(strip.map { $0.additionalInfo[SwipeAlternatives.infoKey] }, ["good", "hood", nil])
+        XCTAssertEqual(strip.map { $0.additionalInfo[EnglishWordEdit.previousWordInfoKey] }, [nil, nil, "good"])
     }
 
     /// A word is never offered twice: the swipe's cell stays.
     func testEnglishSwipeStrip_neverRepeatsAWord() throws {
         XCTAssertEqual(
             try englishStrip(["so", "do"], nextWords: ["do", "much", "so", "far"]).map(\.text),
-            ["so", "do", "much", "far"],
+            ["so", "do", "much"],
         )
     }
 

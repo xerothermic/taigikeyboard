@@ -433,7 +433,7 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         XCTAssertEqual(handler.swipeQuestion(about: path).composition, "gua")
     }
 
-    /// The finger has come a bit farther since the strip's last read, or stood there a while longer.
+    /// A finger that lifts on its way has come a bit farther since the strip's last read.
     func testLift_isReadAnew() {
         let lastPath = answerZebraForTheStrip()
         let finger = down(on: "h")
@@ -441,6 +441,18 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
         up(finger, from: "h")
         XCTAssertEqual(proxy.fullDocument, "hello ")
+    }
+
+    /// A finger that has rested writes the word the strip highlights.
+    func testLift_afterARest_isNotReadAnew() {
+        let lastPath = answerZebraForTheStrip()
+        let finger = down(on: "h")
+        draw(finger, over: "hello")
+        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
+        time += 0.4
+        finger.time = time
+        up(finger, from: "h")
+        XCTAssertEqual(proxy.fullDocument, "zebra ")
     }
 
     /// Another finger ends the swipe where the strip's last read found it.
