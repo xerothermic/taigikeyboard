@@ -125,6 +125,41 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         XCTAssertEqual(proxy.fullDocument, "hello world ")
     }
 
+    /// The strip follows the finger, and the document waits for it to lift.
+    func testSwipeUnderWay_hasItsWordsOnTheStrip() throws {
+        readEnglish()
+        let way = try "hello".map(place)
+        let preview = try XCTUnwrap(controller.actionHandler).swipeReader.preview
+        let before = try picture()
+        try fingers.down(at: way[0])
+        for point in way[1 ... 2] {
+            try fingers.slide(to: point, in: 0.4)
+        }
+        wait { !preview.cells.isEmpty }
+        XCTAssertFalse(preview.cells.isEmpty)
+        XCTAssertTrue(try isStripChanged(in: picture("swipe-under-way"), since: before))
+        XCTAssertEqual(proxy.fullDocument, "")
+        for point in way[3...] {
+            try fingers.slide(to: point, in: 0.4)
+        }
+        try fingers.up(then: 0.1)
+        XCTAssertEqual(proxy.fullDocument, "hello ")
+        let strip = controller.state.autocompleteContext
+        wait { strip.suggestions.first?.text == "hello" }
+        XCTAssertEqual(strip.suggestions.first?.text, "hello")
+        XCTAssertEqual(preview.cells, [], "the strip has its own words again")
+    }
+
+    /// Whether the strip, behind the button at its left, looks different from `before`.
+    private func isStripChanged(in picture: RenderedPixels, since before: RenderedPixels) throws -> Bool {
+        let top = try XCTUnwrap(surface.anchorView).convert(CGPoint.zero, to: window).y
+        let rows = Int((top + 10) * Self.pictureScale) ..< Int((top + 45) * Self.pictureScale)
+        let columns = Int(40 * Self.pictureScale) ..< picture.width
+        return rows.contains { y in
+            columns.contains { x in picture.rgb(x: x, y: y) != before.rgb(x: x, y: y) }
+        }
+    }
+
     func testLongPress_writesAnAccent() throws {
         write(in: .tl)
         try fingers.down(at: place("e"), then: 0.8)

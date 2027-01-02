@@ -20,14 +20,17 @@ final class SwipeReadingTests: KeyGestureTestCase {
         limit: Int = 5,
     ) -> [RustEngineBridge.TouchReading] {
         RustEngineBridge.readSwipe(
-            DrawnSwipe.path(letters, on: keys),
-            previousWord: previousWord,
-            takenBack: takenBack,
-            limit: limit,
+            RustEngineBridge.SwipeQuestion(
+                path: DrawnSwipe.path(letters, on: keys),
+                previousWord: previousWord,
+                composition: "",
+                takenBack: takenBack,
+                limit: limit,
+                config: RustEngineBridge.continuousAppConfig(StubEngineSettings(inputMode: inputMode)),
+                generation: handler.composingManager.currentGeneration,
+            ),
             // A word committed by another test is not the one before.
             nowMs: Int64(Date(timeIntervalSinceNow: 86400).timeIntervalSince1970 * 1000),
-            settings: StubEngineSettings(inputMode: inputMode),
-            generation: handler.composingManager.currentGeneration,
         )
     }
 

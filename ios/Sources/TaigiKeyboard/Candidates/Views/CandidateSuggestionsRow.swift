@@ -4,7 +4,7 @@ import KeyboardKit
 import SwiftUI
 
 /// Horizontal candidate list plus the expand chevron, or the words of English mode. Empty suggestions
-/// render a spacer.
+/// render a spacer. While a swipe is under way its words stand over them.
 struct CandidateSuggestionsRow: View {
     let suggestions: [AutocompleteSuggestion]
     let selectedCandidateIndex: Int
@@ -44,6 +44,7 @@ struct CandidateSuggestionsRow: View {
                 }
             }
         }
+        .modifier(SwipePreviewOverlay())
     }
 
     private static let expandSlotWidth: CGFloat = 42

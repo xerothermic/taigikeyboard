@@ -11,8 +11,8 @@ final class EnglishCandidateRowTests: XCTestCase {
     /// The middle of a cell is a word, its left edge is not: this far in it has only its background.
     private static let edge = 5
 
-    private func draw(_ cells: [EnglishStrip.Cell]) throws -> RenderedPixels {
-        let suggestions = cells.map { EnglishAutocompleteService.suggestion($0, for: "typed") }
+    private func draw(_ cells: [EnglishStrip.Cell?]) throws -> RenderedPixels {
+        let suggestions = cells.map { cell in cell.map { EnglishAutocompleteService.suggestion($0, for: "typed") } }
         return try RenderedPixels(
             hosting: EnglishCandidateRow(suggestions: suggestions, onSuggestionTap: { _ in })
                 .frame(width: Self.size.width, height: Self.size.height)
@@ -56,6 +56,13 @@ final class EnglishCandidateRowTests: XCTestCase {
         let first = try XCTUnwrap(word.first), last = try XCTUnwrap(word.last)
         XCTAssertLessThan(last, column)
         XCTAssertEqual(Double(first + last) / 2, Double(column) / 2, accuracy: 3, "the word stands in the middle of its column")
+    }
+
+    func testEmptyCell_leavesTheOthersInTheirColumns() throws {
+        let pixels = try draw([.init(text: "hello", role: nil), nil, .init(text: "hell", role: nil)])
+        let column = pixels.width / 3
+        let words = (0 ..< 3).map { ink(in: pixels, from: $0 * column + 2, to: ($0 + 1) * column - 2) }
+        XCTAssertEqual(words.map(\.isEmpty), [false, true, false])
     }
 
     /// A long word is drawn smaller and stays clear of the next one.

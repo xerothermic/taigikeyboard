@@ -164,6 +164,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
+    /// Swipe typing: reads the swipes, the one under way for the candidate strip (`ActionHandler+SwipeTyping`).
+    lazy var swipeReader = SwipeReader(
+        questionAbout: { [unowned self] in swipeQuestion(about: $0) },
+        shownText: { [unowned self] in shownSwipeWord($0) },
+        uptime: { [unowned self] in uptime() },
+    )
+
     /// Swipe typing in English: the words the last swipe could also have meant, which the
     /// autocomplete service offers in the candidate strip (`ActionHandler+SwipeTyping`).
     let swipeAlternatives = SwipeAlternativesStore()
@@ -921,8 +928,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         TaigiCallouts.isSwipeTypingActive = false
         switch end {
         case .abandoned:
-            break
+            swipeReader.drop()
         case let .tap(character):
+            swipeReader.drop()
             performRelease(of: .character(character))
         case let .path(path):
             writeSwipe(path)

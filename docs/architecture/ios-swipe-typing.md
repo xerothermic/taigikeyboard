@@ -1,7 +1,7 @@
 # iOS swipe typing — design
 
 > **Type**: Reference
-> **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `SwipedTail`, `TouchReadingData`, `ios-lexicons`, `experimental`
+> **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `SwipedTail`, `SwipeReader`, `SwipePreview`, `TouchReadingData`, `ios-lexicons`, `experimental`
 > **Status**: Experimental, off by default (Settings: Swipe Typing). English is the more mature mode; Tâi-lô and Pe̍h-ōe-jī are alpha.
 > **Related**: ../engine/touch.md (how the path is read), ios-english-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), ../BUILDING.md §4–5
 
@@ -10,6 +10,7 @@
 ## Summary
 
 - With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
+- While the finger is on its way, the strip shows the word it would write now.
 - With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS no gesture recogniser is installed and no key is measured either; English always notes where a typed letter's finger came down (ios-english-typing.md).
 - iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
@@ -22,7 +23,7 @@
 | `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
 | `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
 | `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |
-| `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; tells `TypedTouches` where each finger came down, and hands the end of a swipe to `ActionHandler.endSwipeTyping(_:)` |
+| `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; tells `TypedTouches` where each finger came down, and hands a swipe on its way to `SwipeReader` and its end to `ActionHandler.endSwipeTyping(_:)` |
 | `SwipeTypingTrailView` | same | The line that follows the finger |
 
 Keys are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom layouts are read as drawn; there is no fixed QWERTY table. Bent rows are the exception: they are read on the straight keyboard (ios-ergonomic-layouts.md). A letter the split keyboard draws in both halves is the one the finger came nearer to. `o͘` is a key of its own.
@@ -43,11 +44,29 @@ When a touch becomes a swipe its key preview goes, and until it ends no callout 
 
 ## Reading
 
-`TouchReadingData.load(for:)` has the engine load the network and the words of the input mode, off the main thread, whenever the settings are synced; once loaded that costs next to nothing. `ActionHandler.writeSwipe(_:)` sends the path with the word before it (`RustEngineBridge.readSwipe`) and gets up to five words with their probabilities, those the engine finds worth showing (`../engine/touch.md` § Reading a path):
+`TouchReadingData.load(for:)` has the engine load the network and the words of the input mode, off the main thread, whenever the settings are synced; once loaded that costs next to nothing. When the finger lifts, `SwipeReader.finish(_:)` sends the path with the word before it (`RustEngineBridge.readSwipe`) and gets up to five words with their probabilities, those the engine finds worth showing (`../engine/touch.md` § Reading a path):
 
 - English: the word before the caret, when only spaces part it from the swipe (`SwipeTypingText.previousWord`).
 - Taigi: the engine takes it from the pre-edit, or from the last word committed.
 - Words just taken back with Backspace go along, so that the same swipe drawn again writes the next likely word.
+
+## The strip while the finger is on its way
+
+The strip shows the word that a lift would write now, highlighted, and the next two likely ones. Nothing is written and the composition stays as it is; in Taigi the Hanji come with the lift.
+
+| Piece | File | Role |
+| --- | --- | --- |
+| `SwipePreviewTiming` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure: when to read, and whose answer still counts |
+| `SwipeReader` | `ios/Sources/TaigiKeyboard/Actions/` | Puts the questions to the engine: those for the strip off the main thread (`TouchReadingData.read`), the one at the lift on it |
+| `SwipePreview` | `ios/Sources/TaigiKeyboard/Candidates/Services/` | The words and the cells they stand in |
+| `SwipePreviewOverlay` | `ios/Sources/TaigiKeyboard/Candidates/Views/` | Draws them in place of the strip's own |
+
+- **When it reads.** As soon as the touch is a swipe, but not in its first 70 ms, when it may still be a hurried tap. Then every 0.125 s at most, one read at a time and always the newest path, and only when the finger has gone a quarter of a key from where the last read found it. A finger that stops is read where it stopped.
+- **What it shows.** Three cells of equal width in every mode, like those for a typed word (ios-english-typing.md § The strip, also for the guideline). The best word stands in the first. Another word that is still among the three keeps its cell, so a cell in the middle may be empty. Nothing shows before the best word has a probability of 0.25; from then on the strip follows the finger, for it would write even an unlikely word. The words look as they will when written: in the case of the keyboard, and with the marks of Pe̍h-ōe-jī (`PojMarkerOptions.rendered`, held to the engine's by `PojMarkerOptionsTests`).
+- **The lift does not wait.** The whole path is read at once. A read for the strip that is still under way does not hold that up (`../engine/touch.md` § Request), and its answer is dropped. Only an answer to the very same question (`SwipeQuestion`: path, word before, composition, settings) is taken in place of a read: that is when another finger ends the swipe where the last read found it. A lift adds a sample of its own.
+- **The strip's own words** stay underneath as they are. A refresh that is under way when the swipe begins does not mix with the swipe's words, and after a swipe that writes nothing (the system took the finger, Backspace dropped it, the finger shapes the keys, the keyboard goes away) the strip is at once what it was. After one that writes a word, the swipe's words stay until the strip has its own for it, for 0.25 s at most (`SwipeReader.stripChanged(isEmpty:)`), so no older ones flash up in between.
+
+On recorded English swipes (How We Swipe, 607) that is 7.6 reads a second. The word shown last is the one the lift writes in 94 of 100, and the first word changes three times on the way. On the Tâi-lô swipes put together from English ones it is 91 of 100.
 
 ## Writing the word
 
@@ -86,4 +105,5 @@ To add a word, or to have one win over another, edit `english_vocabulary.txt`; a
 - There are no recorded Taigi swipes: how well Taigi is read is measured on swipes put together from English ones (`../engine/touch.md` § Measured).
 - A letter tapped behind a swiped Taigi word begins the next word, as in English, also where it would complete the syllable: `h` behind `tsia` gives `tsia h`, not `tsiah`, and two taps on `n` behind `sia` give `sia nn`, not the nasal `siann` (`siaⁿ`), whatever Double-tap nn → ⁿ says. The other readings in the strip and a Backspace for the whole word are the way there, and for the nasal mark a long press on `n`.
 - A swiped Taigi word that a pick settled and a Backspace brought back comes without its other readings.
+- The strip's last look at a swipe may be an eighth of a second old when the finger lifts, so the word written can be another one than the strip had highlighted (the shares above).
 - iOS only. Android can send the same requests.
