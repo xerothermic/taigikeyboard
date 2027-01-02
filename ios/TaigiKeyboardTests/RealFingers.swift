@@ -133,6 +133,6 @@ private struct HID {
         createFinger = try function("IOHIDEventCreateDigitizerFingerEvent", in: ioKit)
         append = try function("IOHIDEventAppendEvent", in: ioKit)
         setInteger = try function("IOHIDEventSetIntegerValue", in: ioKit)
-        setDigitizerInfo = try function("BKHIDEventSetDigitizerInfo", in: backBoard)
+        setDigitizerInfo = try function("BKSHIDEventSetDigitizerInfo", in: backBoard)
     }
 }
