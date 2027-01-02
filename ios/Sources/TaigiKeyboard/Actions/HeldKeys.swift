@@ -40,7 +40,8 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
 
     private struct Held: Equatable {
         let key: Key
-        let page: Page
+        /// Nil once the keyboard has left it by itself.
+        var page: Page?
         var state: State
         var lastHeard: TimeInterval
     }
@@ -128,7 +129,8 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         releasedKey = key
         let own = keys.firstIndex { $0.key == key && $0.state == .waiting } ?? keys.firstIndex { $0.key == key }
         let turned = keys.indices.filter { keys[$0].page != page && time - keys[$0].lastHeard <= Self.silenceLimit }
-        let sameKind = turned.first { (keys[$0].state != .system) == isText }
+        // The newest of those that type no text: it is the one that turned the page. Return may be held from before it.
+        let sameKind = isText ? turned.first { keys[$0].state != .system } : turned.last { keys[$0].state == .system }
         guard let index = own ?? sameKind ?? turned.first else { return .unclaimed }
         let held = keys.remove(at: index)
         switch held.state {
@@ -138,6 +140,13 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
             return .nothing
         case .system:
             return own == nil ? .nothing : .types(held.key)
+        }
+    }
+
+    /// The keyboard goes back to a page by itself: the lifts still to come are those of the keys held until now.
+    mutating func pageTurned() {
+        for index in keys.indices {
+            keys[index].page = nil
         }
     }
 
