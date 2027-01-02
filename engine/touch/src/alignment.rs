@@ -305,8 +305,6 @@ mod tests {
         assert_eq!(Aligner::new(&keyboard, &samples).fit(&word), None);
     }
 
-    /// The cost of the way by its definition: the lowest over every way to lay the keys between
-    /// the ends onto the points, in order.
     #[test]
     fn the_times_are_those_the_finger_was_near_the_keys_at() {
         let keyboard = qwerty();
@@ -341,6 +339,8 @@ mod tests {
         assert_eq!(times.len(), 3);
     }
 
+    /// The cost of the way by its definition: the lowest over every way to lay the keys between
+    /// the ends onto the points, in order.
     #[test]
     fn the_way_is_the_best_of_all_alignments() {
         let keyboard = qwerty();
