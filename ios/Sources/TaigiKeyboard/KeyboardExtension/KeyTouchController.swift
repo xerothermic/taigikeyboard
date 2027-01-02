@@ -142,14 +142,18 @@ final class KeyTouchController: KeyTouchObserver {
             handler.swipeTouches.leave(at: touch.timestamp)
             return
         }
+        // Taigi has none of them.
+        let missingLetters = handler.settings.isEnglishAmongTaigi
+            ? SwipeTypingKeys.letters(missingFrom: surface.keys, marks: surface.otherKeys) : []
         handler.swipeTouches.land(
             ObjectIdentifier(touch),
             on: touched.key,
             width: touched.drawnWidth,
             at: touch.location(in: anchor),
             time: touch.timestamp,
-            path: SwipePath(keys: surface.keys, bend: surface.bend),
-            halves: handler.readsBothThumbs ? KeyboardHalves(of: surface.keys, bend: surface.bend) : nil,
+            path: SwipePath(keys: surface.keys, missingLetters: missingLetters, bend: surface.bend),
+            halves: handler.readsBothThumbs
+                ? KeyboardHalves(of: surface.keys, missingLetters: missingLetters, bend: surface.bend) : nil,
         )
     }
 

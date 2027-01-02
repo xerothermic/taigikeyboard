@@ -11,6 +11,16 @@ enum DrawnSwipe {
     /// The Pe̍h-ōe-jī page has `o͘` at the end of its middle row.
     static let qwertyPOJ = keys(["qwertyuiop", "asdfghjklo\u{0358}", "zxcvbnm"])
 
+    /// The letters of PhahTaigi's page, and the marks that stand where QWERTY has `q`, `w`, `z` and `x`.
+    static let phahTaigi = {
+        let all = keys(["!?ertyuiop", "asdfghjkl-", ",.cvbnm"])
+        return (letters: all.filter { isLetter($0) }, marks: all.filter { !isLetter($0) })
+    }()
+
+    private static func isLetter(_ key: SwipePath.Key) -> Bool {
+        SwipeTypingKeys.letter(forCharacter: key.letter) != nil
+    }
+
     /// The letters in two halves with a gap between them, as the split keyboard draws them: `g` and `v` are on both.
     static let halves: [SwipePath.Key] = {
         let (left, right) = (["qwert", "asdfg", "zxcv"], ["yuiop", "ghjkl", "vbnm"])

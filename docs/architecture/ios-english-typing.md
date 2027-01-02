@@ -100,7 +100,7 @@ English Words in Taigi (Settings, off by default, without effect in TPS): in TL 
 
 - **In a field for an address**, and in front of `@`, nothing is picked and the letters stay.
 - **What the keyboard learns**: nothing. An English word typed here is no Taigi word and teaches no next word, and the learning of English words (§ Learning) is for the English input mode.
-- **Keys**: a layout without Q, W, X and Z, as PhahTaigi's, types no word with one of them (`wifi`, `show`, `new`): one in nine of the English words mixed into Taigi. The QWERTY layout has them all.
+- **Keys**: a layout without Q, W, X and Z, as PhahTaigi's, types no word with one of them (`wifi`, `show`, `new`): one in nine of the English words mixed into Taigi. Swiped they are all the same: a mark in the place of a QWERTY letter, in front of the next letter of its row (`?` in front of `e` is `w`), counts for that letter (`SwipeTypingKeys.letters(missingFrom:marks:)`). A tap there types the mark. The QWERTY layout has them all.
 
 ## Known limits
 

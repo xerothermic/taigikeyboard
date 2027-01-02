@@ -17,24 +17,32 @@ struct KeyboardHalves: Equatable {
     /// How far beyond it a finger is on the other half for certain: half a key.
     private let margin: CGFloat
 
-    /// `keys` are the letter keys, and `bend` says where they are drawn when their rows are bent. Nil where there are
-    /// none on either side.
-    init?(of keys: [SwipePath.Key], bend: BentKeys?) {
-        let drawn: [(key: SwipePath.Key, middle: CGFloat, width: CGFloat)] = if let bend {
-            bend.rows.joined().compactMap { bent in
-                keys.first { $0.frame == bent.straight }.map { ($0, bent.center.x, bent.size.width) }
-            }
-        } else {
-            keys.map { ($0, $0.frame.origin.x + $0.frame.size.width / 2, $0.frame.size.width) }
-        }
+    /// `keys` are the letter keys and `missingLetters` those of a swipe alone (`SwipePath.missingLetters`), and `bend` says
+    /// where they are drawn when their rows are bent. Nil where there are no letter keys on either side.
+    init?(of keys: [SwipePath.Key], missingLetters: [SwipePath.Key] = [], bend: BentKeys?) {
+        let drawn = Self.drawn(keys, bend: bend)
         guard let first = drawn.map(\.middle).min(), let last = drawn.map(\.middle).max(),
               let width = drawn.map(\.width).min(), first < last
         else { return nil }
         let middle = (first + last) / 2
         self.middle = middle
         margin = width / 2
-        left = drawn.filter { $0.middle < middle }.map(\.key)
-        right = drawn.filter { $0.middle >= middle }.map(\.key)
+        let all = drawn + Self.drawn(missingLetters, bend: bend)
+        left = all.filter { $0.middle < middle }.map(\.key)
+        right = all.filter { $0.middle >= middle }.map(\.key)
+    }
+
+    /// `keys` with their middles, from left to right, and their widths as they are drawn; one that is drawn twice, twice.
+    private static func drawn(
+        _ keys: [SwipePath.Key],
+        bend: BentKeys?,
+    ) -> [(key: SwipePath.Key, middle: CGFloat, width: CGFloat)] {
+        guard let bend else {
+            return keys.map { ($0, $0.frame.origin.x + $0.frame.size.width / 2, $0.frame.size.width) }
+        }
+        return bend.rows.joined().compactMap { bent in
+            keys.first { $0.frame == bent.straight }.map { ($0, bent.center.x, bent.size.width) }
+        }
     }
 
     /// The half a finger at `point` is on.

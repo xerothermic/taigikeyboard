@@ -153,6 +153,29 @@ enum SwipeTypingKeys {
         return letter
     }
 
+    /// The letters that a layout has given up for marks, each on its mark: `q` and `w` on the `!` and `?` in front of `e`
+    /// in PhahTaigi's. Who knows QWERTY still goes there with the finger.
+    static func letters(missingFrom keys: [SwipePath.Key], marks: [SwipePath.Key]) -> [SwipePath.Key] {
+        var missing: [SwipePath.Key] = []
+        let marks = marks.filter { letter(forCharacter: $0.letter) == nil }
+        // From right to left: the letter of a mark says what the mark in front of it has.
+        for mark in marks.sorted(by: { $0.frame.origin.x > $1.frame.origin.x }) {
+            let next = (keys + missing).first { mark.isRightBefore($0) }
+            guard let letter = next.flatMap({ letterBefore[$0.letter] }),
+                  !(keys + missing).contains(where: { $0.letter == letter })
+            else { continue }
+            missing.append(SwipePath.Key(letter: letter, frame: mark.frame))
+        }
+        return missing
+    }
+
+    /// Each letter of QWERTY but the first ones of its rows, with the one before it.
+    private static let letterBefore: [String: String] = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].reduce(into: [:]) { before, row in
+        for (letter, next) in zip(row, row.dropFirst()) {
+            before[String(next)] = String(letter)
+        }
+    }
+
     /// Whether swiping may start: on a letter page whose keys are Latin letters (Taigi
     /// romanization or English), not on Bopomofo keys.
     static func isAllowed(inputMode: InputMode, isAlphabeticPage: Bool, isPanelOpen: Bool) -> Bool {
@@ -161,6 +184,14 @@ enum SwipeTypingKeys {
         case .tl, .poj, .english: return true
         case .tps: return false
         }
+    }
+}
+
+private extension SwipePath.Key {
+    /// Whether `next` is the key after this one in its row. The touch areas of a row leave no gap.
+    func isRightBefore(_ next: SwipePath.Key) -> Bool {
+        abs(frame.origin.x + frame.size.width - next.frame.origin.x) < frame.size.width / 2
+            && abs(frame.origin.y - next.frame.origin.y) < frame.size.height / 2
     }
 }
 

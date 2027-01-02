@@ -60,6 +60,7 @@ final class KeyboardHalvesTests: XCTestCase {
 
     func testKeyboardWithoutKeys_hasNoHalves() {
         XCTAssertNil(KeyboardHalves(of: [], bend: nil))
+        XCTAssertNil(KeyboardHalves(of: [], missingLetters: DrawnSwipe.halves, bend: nil))
         XCTAssertNil(KeyboardHalves(of: Array(DrawnSwipe.qwerty.prefix(1)), bend: nil))
     }
 }

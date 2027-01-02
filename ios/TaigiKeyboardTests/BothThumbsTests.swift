@@ -218,6 +218,67 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// PhahTaigi's page has marks where QWERTY has `q`, `w`, `z` and `x`: English words are swiped over them all the same.
+    func testEnglishWordsAmongTaigi_passOverTheMarksInPlaceOfLetters() {
+        SharedSettings.shared.isSplitKeyboardShown = false
+        (surface.keys, surface.otherKeys) = DrawnSwipe.phahTaigi
+        func swipe(_ word: String) {
+            let path = DrawnSwipe.samples(word)
+            let key = surface.touchedPlace(at: path[0].point)!.key.letter
+            time += 1
+            let finger = down(at: path[0].point, on: .character(key))
+            let start = time
+            path.dropFirst().forEach { move(finger, to: $0.point, at: start + $0.time) }
+            upFarAway(finger, from: .character(key))
+            settle()
+        }
+        for word in ["with", "show", "new", "what", "zero", "next", "quick"] {
+            startTaigi(hasEnglish: true)
+            swipe(word)
+            XCTAssertEqual(text, word)
+            swipe("gua")
+            XCTAssertEqual(text, "gua")
+            XCTAssertEqual(proxy.fullDocument, "\(word) gua")
+        }
+        startTaigi()
+        swipe("with")
+        XCTAssertFalse(text.contains("w"), text)
+    }
+
+    /// The other thumb may join once the one on the mark swipes: until then that one may mean the mark.
+    func testBothThumbs_passOverTheMarksInPlaceOfLetters() {
+        let marks = ["q", "w", "z", "x"]
+        let halves = DrawnSwipe.halves
+        surface.keys = halves.filter { !marks.contains($0.letter) }
+        surface.otherKeys = halves.filter { marks.contains($0.letter) }
+            .map { SwipePath.Key(letter: "?", frame: $0.frame) }
+        startTaigi(hasEnglish: true)
+        time += 1
+        let (w, t) = (DrawnSwipe.center(of: "w", on: halves), DrawnSwipe.center(of: "t", on: halves))
+        let (i, h) = (DrawnSwipe.center(of: "i", on: halves), DrawnSwipe.center(of: "h", on: halves))
+        let start = time
+        let left = down(at: w, on: .character("?"))
+        func draw(_ finger: Finger, from: CGPoint, to: CGPoint, _ share: CGFloat, at time: TimeInterval) {
+            let point = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
+            move(finger, to: point, at: time)
+        }
+        for step in 1 ... 10 {
+            draw(left, from: w, to: t, CGFloat(step) / 20, at: start + 0.01 * Double(step))
+        }
+        let right = down(at: i, on: .character("i"))
+        for step in 11 ... 20 {
+            draw(left, from: w, to: t, CGFloat(step) / 20, at: start + 0.01 * Double(step))
+            draw(right, from: i, to: h, CGFloat(step - 10) / 20, at: start + 0.01 * Double(step))
+        }
+        upFarAway(left, from: .character("?"))
+        for step in 21 ... 30 {
+            draw(right, from: i, to: h, CGFloat(step - 10) / 20, at: start + 0.01 * Double(step))
+        }
+        upFarAway(right, from: .character("i"))
+        settle()
+        XCTAssertEqual(text, "with")
+    }
+
     /// The first thumb wrote a Taigi word, which waits with the one before it; with the other thumb it is English.
     func testOtherThumb_makesAnEnglishWordOfATaigiOne() {
         for order in Order.allCases {
