@@ -306,7 +306,10 @@ final class KeyTouchControllerTests: KeyTouchTestCase {
         let lastPath = answerZebraForTheStrip()
         let finger = down(on: "h")
         draw(finger, over: "hello")
-        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
+        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") }
+        // The answer comes in the next turn of the main thread.
+        settle()
+        XCTAssertEqual(stripWords.first, "zebra")
         up(finger, from: "h")
         XCTAssertEqual(proxy.fullDocument, "hello ")
     }
@@ -316,7 +319,10 @@ final class KeyTouchControllerTests: KeyTouchTestCase {
         let lastPath = answerZebraForTheStrip()
         let finger = down(on: "h")
         draw(finger, over: "hello")
-        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
+        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") }
+        // The answer comes in the next turn of the main thread.
+        settle()
+        XCTAssertEqual(stripWords.first, "zebra")
         time += 0.4
         finger.time = time
         up(finger, from: "h")
@@ -328,7 +334,10 @@ final class KeyTouchControllerTests: KeyTouchTestCase {
         let lastPath = answerZebraForTheStrip()
         let first = down(on: "h")
         draw(first, over: "hello")
-        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
+        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") }
+        // The answer comes in the next turn of the main thread.
+        settle()
+        XCTAssertEqual(stripWords.first, "zebra")
         let second = down(on: "x")
         XCTAssertEqual(proxy.fullDocument, "zebra ")
         up(first, from: "h")
