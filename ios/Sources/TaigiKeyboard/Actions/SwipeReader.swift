@@ -21,7 +21,7 @@ final class SwipeReader {
 
     private let logger = DebugLogger(category: "SwipeReader")
     private let questionAbout: (SwipePath) -> Question
-    private let shownText: (String) -> String
+    private let shownText: (RustEngineBridge.TouchReading) -> String
     private let uptime: () -> TimeInterval
     private let readInBackground: ReadInBackground
 
@@ -36,7 +36,7 @@ final class SwipeReader {
     /// `questionAbout` is what to ask about a path now, `shownText` a word of the answer as the strip shows it.
     init(
         questionAbout: @escaping (SwipePath) -> Question,
-        shownText: @escaping (String) -> String,
+        shownText: @escaping (RustEngineBridge.TouchReading) -> String,
         uptime: @escaping () -> TimeInterval,
         readInBackground: @escaping ReadInBackground = TouchReadingData.read,
     ) {
@@ -123,7 +123,7 @@ final class SwipeReader {
                 + "ms=\(Int((uptime() - askedAt) * 1000))",
         )
         lastAnswer = (question, readings)
-        preview.show(readings.map { shownText($0.word) }, probability: readings.first?.probability ?? 0)
+        preview.show(readings.map(shownText), probability: readings.first?.probability ?? 0)
         readWhenDue()
     }
 

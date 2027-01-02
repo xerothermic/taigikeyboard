@@ -161,6 +161,7 @@ public enum RustEngineBridge {
         isAutoSpaceEnabled: Bool = false,
         isHanLoAutoSpaceEnabled: Bool = false,
         isHanLoInWordHyphenEnabled: Bool = false,
+        isEnglishInTaigiEnabled: Bool = false,
         dictionarySources: Taigi_Engine_DictionarySourceToggles? = nil,
         // Invert of the Enable Custom Dictionary setting: the engine reads the
         // user's dictionary only with it on. Default `false` = read it.
@@ -185,6 +186,7 @@ public enum RustEngineBridge {
         cfg.autoSpaceEnabled = isAutoSpaceEnabled
         cfg.hanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled
         cfg.hanLoInWordHyphenEnabled = isHanLoInWordHyphenEnabled
+        cfg.englishInTaigi = isEnglishInTaigiEnabled
         if let dictionarySources {
             cfg.dictionarySources = dictionarySources
         }

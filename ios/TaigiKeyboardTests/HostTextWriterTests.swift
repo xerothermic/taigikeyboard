@@ -163,6 +163,26 @@ final class HostTextWriterTests: XCTestCase {
         XCTAssertFalse(writer.isEchoOfOwnCommit(), "an echo is consumed once")
     }
 
+    /// The host shows the preedit for a moment after the commit. What the keyboard writes next, and what the
+    /// host says once the echo was due, is in its own text.
+    func testTextBeforeCaret_isWhatTheCommitLeftUntilSomethingFollowsIt() {
+        proxy.textBeforeCaret = "台語gua"
+        XCTAssertEqual(writer.textBeforeCaret, "台語gua")
+        commitGuaAsWo()
+        proxy.textBeforeCaret = "台語gua"
+        XCTAssertEqual(writer.textBeforeCaret, "台語我")
+        clock = 1
+        XCTAssertEqual(writer.textBeforeCaret, "台語gua", "no echo came")
+
+        for write in [{ self.writer.insert("，") }, { self.writer.deleteBackward() }, { _ = self.writer.isEchoOfOwnCommit() }] {
+            commitGuaAsWo()
+            XCTAssertEqual(writer.textBeforeCaret, "台語我")
+            write()
+            proxy.textBeforeCaret = "有"
+            XCTAssertEqual(writer.textBeforeCaret, "有")
+        }
+    }
+
     func testHostTextWriter_echoOfOwnCommit_rejectsRealEdits() {
         // (case, seconds after the commit, text before the caret, text after it)
         let cases: [(String, TimeInterval, String?, String?)] = [

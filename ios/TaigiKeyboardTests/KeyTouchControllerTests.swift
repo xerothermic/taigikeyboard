@@ -392,7 +392,7 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         var path: SwipePath?
         handler.swipeReader = SwipeReader(
             questionAbout: { [unowned self] in handler.swipeQuestion(about: $0) },
-            shownText: { $0 },
+            shownText: { $0.word },
             uptime: { [unowned self] in time },
             readInBackground: { question, then in
                 path = question.path

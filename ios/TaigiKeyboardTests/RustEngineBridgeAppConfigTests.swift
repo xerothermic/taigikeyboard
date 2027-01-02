@@ -66,6 +66,13 @@ final class RustEngineBridgeAppConfigTests: XCTestCase {
         XCTAssertTrue(config.dictionarySources.hasKautianSubcollections)
     }
 
+    func testContinuousAppConfig_carriesEnglishWordsInTaigi() {
+        for isEnabled in [true, false] {
+            let config = RustEngineBridge.continuousAppConfig(StubEngineSettings(isEnglishInTaigiEnabled: isEnabled))
+            XCTAssertEqual(config.englishInTaigi, isEnabled)
+        }
+    }
+
     /// Nextword and case transform pass only what they read; the rest keeps the proto defaults.
     func testAppConfig_unpassedFields_keepTheProtoDefaults() {
         let config = RustEngineBridge.appConfig(mode: .tps, isHanjiFirst: true)

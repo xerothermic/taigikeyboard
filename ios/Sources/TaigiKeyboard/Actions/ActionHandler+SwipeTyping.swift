@@ -15,7 +15,9 @@ extension ActionHandler {
     func swipeQuestion(about path: SwipePath) -> RustEngineBridge.SwipeQuestion {
         RustEngineBridge.SwipeQuestion(
             path: path,
-            previousWord: settings.inputMode == .english ? englishWordBeforeSwipe() : "",
+            previousWord: settings.inputMode == .english
+                ? englishWordBeforeSwipe()
+                : composingManager.englishWordBeforeSwipe,
             composition: composingManager.rawInput,
             takenBack: takenBackSwipes,
             limit: 1 + SwipeAlternatives.maxCount,
@@ -25,9 +27,9 @@ extension ActionHandler {
     }
 
     /// A word a swipe under way may mean, as it will be written.
-    func shownSwipeWord(_ word: String) -> String {
-        let text = SwipeTypingText.cased(word, as: keyboardContext.keyboardCase.asLetterCase)
-        return settings.inputMode == .poj ? settings.pojMarkerOptions.rendered(text) : text
+    func shownSwipeWord(_ reading: RustEngineBridge.TouchReading) -> String {
+        let text = SwipeTypingText.cased(reading.word, as: keyboardContext.keyboardCase.asLetterCase)
+        return settings.inputMode == .poj && !reading.isEnglish ? settings.pojMarkerOptions.rendered(text) : text
     }
 
     /// The word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes
@@ -50,7 +52,7 @@ extension ActionHandler {
         if settings.inputMode == .english {
             writeSwipedEnglishWord(best.word, words: readings.map(\.word))
         } else {
-            writeSwipedTaigiWord(best.word, otherWords: readings.dropFirst().map(\.word))
+            composeSwipedWord(best, among: readings)
         }
         logger.debug("[SWIPE] wrote wordLength=\(best.word.count) readingCount=\(readings.count)")
     }
@@ -59,23 +61,30 @@ extension ActionHandler {
     /// the word in front of it. The candidates that come with it hold the words of the other readings as
     /// well (`ComposingManager.appendSwipedWord`). A Backspace pressed next takes it out again
     /// (`takeBackSwipedText`).
-    private func writeSwipedTaigiWord(_ best: String, otherWords: [String]) {
+    private func composeSwipedWord(
+        _ best: RustEngineBridge.TouchReading,
+        among readings: [RustEngineBridge.TouchReading],
+    ) {
         let letterCase = keyboardContext.keyboardCase.asLetterCase
         TraceContext.with(TraceId.next()) {
             performInputEvent {
                 if !composingManager.isComposing, nextWordController.isShowing {
                     nextWordController.clearDisplay()
                 }
-                let rawInputBefore = composingManager.rawInput
-                composingManager.appendSwipedWord(
-                    SwipeTypingText.cased(best, as: letterCase),
-                    otherWords: otherWords.map { SwipeTypingText.cased($0, as: letterCase) },
-                )
+                let front = beginWord(isEnglish: best.isEnglish) {
+                    composingManager.appendSwipedWord(readings.map { reading in
+                        RustEngineBridge.TouchReading(
+                            word: SwipeTypingText.cased(reading.word, as: letterCase),
+                            probability: reading.probability,
+                            isEnglish: reading.isEnglish,
+                        )
+                    })
+                }
                 noteSwipedText(
                     composingManager.isComposing
-                        ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
+                        ? SwipedText.typed(before: front, after: composingManager.rawInput)
                         : nil,
-                    of: best,
+                    of: best.word,
                     keepsArmBefore: false,
                 )
             }

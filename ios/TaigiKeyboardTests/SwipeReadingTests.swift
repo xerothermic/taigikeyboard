@@ -125,6 +125,32 @@ final class SwipeReadingTests: KeyGestureTestCase {
         XCTAssertEqual(handler.composingManager.rawInput, "tsin ho")
     }
 
+    // INVARIANT_ENGLISH_IN_TAIGI (behavioral-invariants.md §70)
+    /// English Words in Taigi: the words of both languages, each in its own spelling.
+    func testTaigi_readsEnglishWordsAmongThem() throws {
+        func words(_ letters: String, isEnglishInTaigiEnabled: Bool) throws -> [RustEngineBridge.TouchReading] {
+            let settings = StubEngineSettings(inputMode: .tl, isEnglishInTaigiEnabled: isEnglishInTaigiEnabled)
+            XCTAssertTrue(TouchReadingData.loadNow(for: settings))
+            let question = RustEngineBridge.SwipeQuestion(
+                path: DrawnSwipe.path(letters),
+                previousWord: "",
+                composition: "",
+                takenBack: [],
+                limit: 5,
+                config: RustEngineBridge.continuousAppConfig(settings),
+                generation: handler.composingManager.currentGeneration,
+            )
+            return RustEngineBridge.readSwipe(question, nowMs: 0)
+        }
+        let friday = try words("friday", isEnglishInTaigiEnabled: true)
+        XCTAssertEqual(friday.first?.word, "Friday")
+        XCTAssertEqual(friday.first?.isEnglish, true)
+        let taigi = try words("taigi", isEnglishInTaigiEnabled: true)
+        XCTAssertEqual(taigi.first?.word, "taigi")
+        XCTAssertEqual(taigi.first?.isEnglish, false)
+        XCTAssertFalse(try words("friday", isEnglishInTaigiEnabled: false).contains(where: \.isEnglish))
+    }
+
     /// The words stay apart in the pre-edit (`behavioral-invariants.md` §67).
     func testTaigi_writesASentence() throws {
         try prepare(.tl)

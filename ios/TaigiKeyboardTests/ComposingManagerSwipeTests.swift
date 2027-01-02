@@ -45,7 +45,7 @@ final class ComposingManagerSwipeTests: XCTestCase {
     }
 
     private func swipe(_ word: String, or otherWords: String...) {
-        manager.appendSwipedWord(word, otherWords: otherWords)
+        manager.appendSwipedWord(([word] + otherWords).map { RustEngineBridge.TouchReading(word: $0, probability: 0) })
     }
 
     private func type(_ letters: String) {

@@ -51,6 +51,14 @@ final class SwipedTailTests: XCTestCase {
         )
     }
 
+    /// What the swipe may mean stays with its word (English Words in Taigi), until a tone makes it a Taigi one.
+    func testReadings_goWithTheWordUntilAToneIsAdded() {
+        let readings = [RustEngineBridge.TouchReading(word: "line", probability: 0.6, isEnglish: true)]
+        let tail = SwipedTail(rawInput: "gua line", otherRawInputs: [], readings: readings)
+        XCTAssertEqual(tail.removing(front: "gua ")?.readings, readings)
+        XCTAssertEqual(tail.adding("2")?.readings, [])
+    }
+
     func testRemoving_theWholeText_orTextThatBeginsOtherwise_leavesNothing() {
         XCTAssertNil(tail.removing(front: "gua tshi"))
         XCTAssertNil(tail.removing(front: "gua tshi an"))

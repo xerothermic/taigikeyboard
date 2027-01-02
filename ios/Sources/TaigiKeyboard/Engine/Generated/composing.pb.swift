@@ -38,6 +38,11 @@ public nonisolated enum Taigi_Engine_CommitScript: SwiftProtobuf.Enum, Swift.Cas
 
   /// a §42 split romanization cell
   case roman // = 4
+
+  /// An English word (`CELL_SCRIPT_ENGLISH`): `roman` as it is, under every
+  /// display mode. It is no Taigi word, so it is not counted, learned or
+  /// predicted from, and the words on its two sides are no pair.
+  case english // = 5
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -51,6 +56,7 @@ public nonisolated enum Taigi_Engine_CommitScript: SwiftProtobuf.Enum, Swift.Cas
     case 2: self = .other
     case 3: self = .hanji
     case 4: self = .roman
+    case 5: self = .english
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -62,6 +68,7 @@ public nonisolated enum Taigi_Engine_CommitScript: SwiftProtobuf.Enum, Swift.Cas
     case .other: return 2
     case .hanji: return 3
     case .roman: return 4
+    case .english: return 5
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -73,6 +80,7 @@ public nonisolated enum Taigi_Engine_CommitScript: SwiftProtobuf.Enum, Swift.Cas
     .other,
     .hanji,
     .roman,
+    .english,
   ]
 
 }
@@ -809,7 +817,71 @@ public nonisolated struct Taigi_Engine_FetchAtPos: Sendable {
 
   public var alternativeRaws: [String] = []
 
+  /// What is known of the word being typed, for the English candidates
+  /// (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+  /// or not about the pending letters: they are read by themselves.
+  public var pendingWord: Taigi_Engine_PendingWord {
+    get {_pendingWord ?? Taigi_Engine_PendingWord()}
+    set {_pendingWord = newValue}
+  }
+  /// Returns true if `pendingWord` has been explicitly set.
+  public var hasPendingWord: Bool {self._pendingWord != nil}
+  /// Clears the value of `pendingWord`. Subsequent reads from it will return its default value.
+  public mutating func clearPendingWord() {self._pendingWord = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _pendingWord: Taigi_Engine_PendingWord? = nil
+}
+
+/// How the letters waiting to be written, behind the segments already picked, came
+/// to be there.
+public nonisolated struct Taigi_Engine_PendingWord: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var origin: Taigi_Engine_PendingWord.OneOf_Origin? = nil
+
+  /// Key by key: `typed` is the letters, `previous_word` the English word that
+  /// stands right before the composition or empty (one picked within it the engine
+  /// knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+  /// English alone and not read.
+  public var typed: Taigi_Engine_ReadTaps {
+    get {
+      if case .typed(let v)? = origin {return v}
+      return Taigi_Engine_ReadTaps()
+    }
+    set {origin = .typed(newValue)}
+  }
+
+  /// By a swipe: everything it may mean, as `SwipeReadings` had it.
+  public var swiped: Taigi_Engine_SwipeReadings {
+    get {
+      if case .swiped(let v)? = origin {return v}
+      return Taigi_Engine_SwipeReadings()
+    }
+    set {origin = .swiped(newValue)}
+  }
+
+  /// Whether an English word may be written in place of letters that are nearly
+  /// it and cannot be Taigi (`helko`).
+  public var corrects: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Origin: Equatable, Sendable {
+    /// Key by key: `typed` is the letters, `previous_word` the English word that
+    /// stands right before the composition or empty (one picked within it the engine
+    /// knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+    /// English alone and not read.
+    case typed(Taigi_Engine_ReadTaps)
+    /// By a swipe: everything it may mean, as `SwipeReadings` had it.
+    case swiped(Taigi_Engine_SwipeReadings)
+
+  }
 
   public init() {}
 }
@@ -1742,7 +1814,7 @@ public nonisolated struct Taigi_Engine_NextWordClearForNewComposing: Sendable {
 fileprivate nonisolated let _protobuf_package = "taigi.engine"
 
 nonisolated extension Taigi_Engine_CommitScript: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0COMMIT_SCRIPT_UNSPECIFIED\0\u{1}COMMIT_SCRIPT_LEAD\0\u{1}COMMIT_SCRIPT_OTHER\0\u{1}COMMIT_SCRIPT_HANJI\0\u{1}COMMIT_SCRIPT_ROMAN\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0COMMIT_SCRIPT_UNSPECIFIED\0\u{1}COMMIT_SCRIPT_LEAD\0\u{1}COMMIT_SCRIPT_OTHER\0\u{1}COMMIT_SCRIPT_HANJI\0\u{1}COMMIT_SCRIPT_ROMAN\0\u{1}COMMIT_SCRIPT_ENGLISH\0")
 }
 
 nonisolated extension Taigi_Engine_HostContextAvailability: SwiftProtobuf._ProtoNameProviding {
@@ -2453,7 +2525,7 @@ nonisolated extension Taigi_Engine_Reset: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".FetchAtPos"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{3}now_ms\0\u{4}\u{3}literal_roman_candidate_disabled\0\u{4}\u{4}alternative_raws\0\u{b}position\0\u{b}frequency_entries\0\u{b}custom_entries\0\u{b}learned_entries\0\u{b}enabled_sources_bitmask\0\u{b}custom_dictionary_disabled\0\u{b}toggles\0\u{c}\u{1}\u{1}\u{c}\u{2}\u{1}\u{c}\u{4}\u{1}\u{c}\u{7}\u{1}\u{c}\u{5}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{3}now_ms\0\u{4}\u{3}literal_roman_candidate_disabled\0\u{4}\u{4}alternative_raws\0\u{3}pending_word\0\u{b}position\0\u{b}frequency_entries\0\u{b}custom_entries\0\u{b}learned_entries\0\u{b}enabled_sources_bitmask\0\u{b}custom_dictionary_disabled\0\u{b}toggles\0\u{c}\u{1}\u{1}\u{c}\u{2}\u{1}\u{c}\u{4}\u{1}\u{c}\u{7}\u{1}\u{c}\u{5}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2464,12 +2536,17 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
       case 3: try { try decoder.decodeSingularInt64Field(value: &self.nowMs) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.literalRomanCandidateDisabled) }()
       case 10: try { try decoder.decodeRepeatedStringField(value: &self.alternativeRaws) }()
+      case 11: try { try decoder.decodeSingularMessageField(value: &self._pendingWord) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.nowMs != 0 {
       try visitor.visitSingularInt64Field(value: self.nowMs, fieldNumber: 3)
     }
@@ -2479,6 +2556,9 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
     if !self.alternativeRaws.isEmpty {
       try visitor.visitRepeatedStringField(value: self.alternativeRaws, fieldNumber: 10)
     }
+    try { if let v = self._pendingWord {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2486,6 +2566,79 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
     if lhs.nowMs != rhs.nowMs {return false}
     if lhs.literalRomanCandidateDisabled != rhs.literalRomanCandidateDisabled {return false}
     if lhs.alternativeRaws != rhs.alternativeRaws {return false}
+    if lhs._pendingWord != rhs._pendingWord {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_PendingWord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PendingWord"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}typed\0\u{1}swiped\0\u{1}corrects\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try {
+        var v: Taigi_Engine_ReadTaps?
+        var hadOneofValue = false
+        if let current = self.origin {
+          hadOneofValue = true
+          if case .typed(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.origin = .typed(v)
+        }
+      }()
+      case 2: try {
+        var v: Taigi_Engine_SwipeReadings?
+        var hadOneofValue = false
+        if let current = self.origin {
+          hadOneofValue = true
+          if case .swiped(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.origin = .swiped(v)
+        }
+      }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.corrects) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    switch self.origin {
+    case .typed?: try {
+      guard case .typed(let v)? = self.origin else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    }()
+    case .swiped?: try {
+      guard case .swiped(let v)? = self.origin else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    }()
+    case nil: break
+    }
+    if self.corrects != false {
+      try visitor.visitSingularBoolField(value: self.corrects, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_PendingWord, rhs: Taigi_Engine_PendingWord) -> Bool {
+    if lhs.origin != rhs.origin {return false}
+    if lhs.corrects != rhs.corrects {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

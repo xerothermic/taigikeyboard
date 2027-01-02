@@ -70,6 +70,10 @@ protocol EngineSettings {
     // CROSS-PLATFORM INVARIANT — mirrors android/app/src/main/java/com/siansiansu/taigikeyboard/ime/settings/EngineSettings.kt:isHanLoInWordHyphenEnabled.
     var isHanLoInWordHyphenEnabled: Bool { get }
 
+    /// English Words in Taigi (`AppConfig.english_in_taigi`): under TL / POJ the candidates hold the English
+    /// words the letters may be, and a swipe is read as the words of both languages. iOS only so far.
+    var isEnglishInTaigiEnabled: Bool { get }
+
     /// The POJ marker options (double-tap folds + Nasal mark in POJ capitals, §53) bundled as a
     /// live-read value so `ComposingState` / `ToneConverter` can stay
     /// Foundation-pure.
@@ -109,4 +113,11 @@ protocol EngineSettings {
     var isKautianAccentTaichungEnabled: Bool { get }
     var isKautianNameAppendixEnabled: Bool { get }
     var isKautianAltReadingEnabled: Bool { get }
+}
+
+extension EngineSettings {
+    /// Whether letters being composed may be an English word.
+    var isEnglishAmongTaigi: Bool {
+        isEnglishInTaigiEnabled && (inputMode == .tl || inputMode == .poj)
+    }
 }

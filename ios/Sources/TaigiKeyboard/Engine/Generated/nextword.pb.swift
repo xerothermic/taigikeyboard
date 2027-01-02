@@ -78,6 +78,11 @@ public nonisolated enum Taigi_Engine_CellScript: SwiftProtobuf.Enum, Swift.CaseI
 
   /// the romanization alone; a tap commits it
   case roman // = 2
+
+  /// An English word among Taigi candidates (`AppConfig.english_in_taigi`), in
+  /// no script of theirs; a tap commits it as it is written
+  /// (`COMMIT_SCRIPT_ENGLISH`). Never an `EnginePrediction`.
+  case english // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -89,6 +94,7 @@ public nonisolated enum Taigi_Engine_CellScript: SwiftProtobuf.Enum, Swift.CaseI
     case 0: self = .paired
     case 1: self = .hanji
     case 2: self = .roman
+    case 3: self = .english
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -98,6 +104,7 @@ public nonisolated enum Taigi_Engine_CellScript: SwiftProtobuf.Enum, Swift.CaseI
     case .paired: return 0
     case .hanji: return 1
     case .roman: return 2
+    case .english: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -107,6 +114,7 @@ public nonisolated enum Taigi_Engine_CellScript: SwiftProtobuf.Enum, Swift.CaseI
     .paired,
     .hanji,
     .roman,
+    .english,
   ]
 
 }
@@ -743,7 +751,7 @@ nonisolated extension Taigi_Engine_Source: SwiftProtobuf._ProtoNameProviding {
 }
 
 nonisolated extension Taigi_Engine_CellScript: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CELL_SCRIPT_PAIRED\0\u{1}CELL_SCRIPT_HANJI\0\u{1}CELL_SCRIPT_ROMAN\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CELL_SCRIPT_PAIRED\0\u{1}CELL_SCRIPT_HANJI\0\u{1}CELL_SCRIPT_ROMAN\0\u{1}CELL_SCRIPT_ENGLISH\0")
 }
 
 nonisolated extension Taigi_Engine_NextWordRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

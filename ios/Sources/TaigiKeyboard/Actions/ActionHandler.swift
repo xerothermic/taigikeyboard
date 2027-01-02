@@ -22,7 +22,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     let logger = DebugLogger(category: "ActionHandler")
 
     let settings = SharedSettings.shared
-    public let composingManager = ComposingManager()
+    public private(set) lazy var composingManager: ComposingManager = .init(englishInTaigi: EnglishInTaigi(
+        typedTouches: typedTouches,
+        textBeforeCaret: { [weak self] in self?.hostText.textBeforeCaret ?? "" },
+        isCorrecting: { [weak self] in
+            guard let self else { return false }
+            return settings.isEnglishAutocorrectEnabled && isEnglishAutocorrectionAllowed
+        },
+    ))
     let nextWordController = NextWordController()
 
     /// The keyboard's own writes to the host document (issue #352).
@@ -36,7 +43,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         typedTouches: typedTouches,
     )
 
-    /// English: where the fingers came down for the letters written last.
+    /// English, also among Taigi: where the fingers came down for the letters written last.
     let typedTouches = TypedTouches()
 
     /// Tracks engine `idle_arm` space state (`RomanSpace` / `BracketSpace`)
@@ -1647,7 +1654,7 @@ extension ActionHandler: AutocompleteContextUpdater {
         predictions.map { prediction in
             let roman = romanization(of: prediction)
             switch prediction.cellScript {
-            case .hanji, .roman:
+            case .hanji, .roman, .english:
                 return singleScriptCell(
                     showingHanji: prediction.cellScript == .hanji,
                     hanji: prediction.hanji,

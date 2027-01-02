@@ -26,7 +26,7 @@ final class HostTextWriter {
     private let now: () -> TimeInterval
     private let performAsSelfCommit: (@escaping () -> Void) -> Void
     private let schedule: (@escaping () -> Void) -> Void
-    /// Follows the literal text, all that is ever written in English.
+    /// Follows the literal text, all that is ever written in the English input mode.
     private let typedTouches: TypedTouches?
     private let logger = DebugLogger(category: "HostTextWriter")
 
@@ -94,7 +94,12 @@ final class HostTextWriter {
         textAfterCaret: String?,
         commit: String,
         writtenAt: TimeInterval,
-    )?
+    )? {
+        didSet { isCommitLast = true }
+    }
+
+    /// Nothing was written or deleted since the commit whose echo is expected.
+    private var isCommitLast = true
 
     init(
         proxy: @escaping () -> UITextDocumentProxy,
@@ -254,6 +259,15 @@ final class HostTextWriter {
             after: effectiveAfterText(),
             caretMatchesArm: caretMatchesArm,
         )
+    }
+
+    /// The text before the caret while nothing is composed. Right after a commit the host may still show what
+    /// was there before, so for as long as its echo is due this is what the commit left.
+    var textBeforeCaret: String {
+        if let expectedEcho, isCommitLast, now() - expectedEcho.writtenAt <= Self.commitEchoWindow {
+            return expectedEcho.textBeforeCaret
+        }
+        return proxy().documentContextBeforeInput ?? ""
     }
 
     /// Drops any queued Turn 2 write without running it (e.g. when
@@ -429,6 +443,7 @@ final class HostTextWriter {
         if let held = pendingCommit {
             pendingCommit = held + text
         } else {
+            isCommitLast = false
             proxy().insertText(text)
         }
     }
@@ -469,6 +484,7 @@ final class HostTextWriter {
         flushDeferredWrite()
         writeHeldCommitBeforeUnsupportedWrite("deleteBackward")
         typedTouches?.deletedBackward()
+        isCommitLast = false
         proxy().deleteBackward()
     }
 
