@@ -1,23 +1,22 @@
-New in this build: search for an emoji by a word, and fixes for letters that could get lost.
+New in this build: one word swiped with both thumbs, and English words while typing Taigi.
 
-Search for an emoji
-- Open the emoji keyboard and tap Search Emoji at the top. Type a word in English or in Taigi (TL or POJ, tone marks are not needed), for example dog, happy birthday, kau, tshia.
-- Tap an emoji, or press Return for the first one. Touch and hold one for its skin tones. The cross ends the search.
-- Nothing you type there goes into your message. The obvious emoji should come first. If it does not, tell me the word and the emoji you wanted.
+One word with both thumbs
+- On the split keyboard and on the fan, each thumb can draw the letters of its own half and together they write one word: something, people, work, with. One thumb may also just tap its letter.
+- To get the fan: two fingers on D and J, hold until a name shows at the top, then move both apart.
+- Nothing waits for the other thumb. If one lifts early its word shows for a moment (no) and grows when the other goes on (now). Two thumbs taking turns still write two words.
+- It works in English and in Taigi. Backspace right after it takes the whole word back.
 
-Keys
-- A letter tapped while the keyboard was busy (just opened, or a slow app) could get lost. It is typed now.
-- After a mark on the 123 page, holding the space bar to move the cursor could leave the keys blank. Fixed.
-- English: two spaces make a full stop even when the second one comes a little later, up to one second.
-- On the unfolded phone's narrow one-hand arc, the accents of a long press are wider and easier to pick.
+English words while typing Taigi (on in this build; Settings, English Words in Taigi)
+- Stay on the Taigi keyboard and type: taigi, Space, typing in english, Space gives 台語 typing in English.
+- Try send, email, meeting, ok, google, iphone, each with Space. If an English word comes first it is written as it is; otherwise it stands among the first candidates.
+- Taigi stays first where the letters are Taigi. If an English word takes the place of a Taigi word you wanted, tell me which.
+- Swiped English words work too. On the PhahTaigi layout swipe over the marks where Q W Z X would be (? for W, ! for Q), for example with, show, next. A tap there still types the mark.
 
-Coming next: one word swiped with both thumbs, and English words while typing Taigi.
+Coming next: in Taigi, a letter you hit beside the right key is corrected, as in English.
 
-Still worth trying from build 153
-- One-hand arcs are taller, and on the unfolded phone they end where the thumb does. Right height? Keys wide enough?
-- The bar shows the likeliest word while your finger is still swiping.
-- Names and words of your own are learned the second time you type them and leave them standing (English, needs Full Access).
-- Slide from Shift or 123 to a key: one capital, or one digit or mark, and the letters come back.
-- Curved keyboards: two fingers on D and J, hold until a name shows at the top, then move both up, apart or together, or only the outer one outward for a one-hand arc.
+Still worth trying from build 154
+- Search for an emoji by an English or Taigi word: emoji keyboard, Search Emoji at the top.
+- One-hand arcs are taller, and on the unfolded phone they end where the thumb does.
+- Names and words of your own are learned the second time you type them (English, needs Full Access).
 
-If a word comes out wrong, tell me the word and which keyboard shape you were using.
+If a word comes out wrong, tell me the word, the keyboard shape, and whether you swiped or tapped.
