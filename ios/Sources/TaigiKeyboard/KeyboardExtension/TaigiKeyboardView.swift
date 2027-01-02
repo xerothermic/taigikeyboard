@@ -48,6 +48,8 @@ struct TaigiKeyboardView: View {
     /// Ergonomic layouts (iOS only, not for upstream): how the settings have the keys on a keyboard of this size; nil:
     /// straight, as on the normal keyboard.
     var ergonomicForm: ErgonomicForm?
+    /// Ergonomic layouts: how high the keys are together in straight rows, and on an arc.
+    let ergonomicHeights: ErgonomicHeights
     /// Ergonomic layouts: the keys on their way from one form to another.
     @ObservedObject var ergonomicShapeSession: ErgonomicShapeSession
     /// Ergonomic layouts: a shape was picked in the keyboard button's callout.
@@ -93,6 +95,7 @@ struct TaigiKeyboardView: View {
         onToggleSplitKeyboard: @escaping () -> Void = {},
         onNextKeyboard: @escaping () -> Void = {},
         ergonomicForm: ErgonomicForm? = nil,
+        ergonomicArcHeight: CGFloat? = nil,
         ergonomicShapeSession: ErgonomicShapeSession = ErgonomicShapeSession(),
         onSelectErgonomicShape: @escaping (ErgonomicShapeChoice) -> Void = { _ in },
         calloutContext: KeyboardCalloutContext? = nil,
@@ -121,6 +124,10 @@ struct TaigiKeyboardView: View {
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
         self.onNextKeyboard = onNextKeyboard
         self.ergonomicForm = ergonomicForm
+        ergonomicHeights = ErgonomicHeights(
+            straight: layout.totalHeight,
+            arc: ergonomicArcHeight ?? layout.totalHeight,
+        )
         self.ergonomicShapeSession = ergonomicShapeSession
         self.onSelectErgonomicShape = onSelectErgonomicShape
         self.calloutContext = calloutContext
@@ -363,7 +370,7 @@ struct TaigiKeyboardView: View {
                     GoodTaigiGrid(parent: self, mode: currentInputMode, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
                                   left: effectiveOneHandedMode == .left, selection: $gridChoice)
                         .candidateViewStyle(candidateStyle)
-                        .frame(height: layout.totalHeight)
+                        .frame(height: keyAreaHeight)
                 }
             }
         }
@@ -479,7 +486,7 @@ struct TaigiKeyboardView: View {
         let keyOpacity = ergonomicShapeSession.phase == .still ? 1 : 0.011
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
-            layout: showsErgonomicKeys ? Self.layoutOfOneCell(insteadOf: layout) : layout,
+            layout: showsErgonomicKeys || isArcCovered ? layoutOfOneCell : layout,
             services: services,
             buttonContent: { params in
                 keyContent(for: params.item.action, standardContent: params.view, p: p)
@@ -537,7 +544,7 @@ struct TaigiKeyboardView: View {
             emojiKeyboard: { _ in
                 // KeyboardKit 10: ISEmojiView requires explicit height
                 emojiKeyboardView()
-                    .frame(height: layout.totalHeight)
+                    .frame(height: keyAreaHeight)
             },
             toolbar: { _ in
                 // The one candidate bar of all modes in place of KeyboardKit's toolbar.
@@ -718,6 +725,7 @@ struct TaigiKeyboardView: View {
         ErgonomicKeyboardView(
             page: ErgonomicPage(layout.itemRows),
             form: form,
+            heights: ergonomicHeights,
             watchers: watchers,
             slideTarget: slideTarget,
             services: services,
@@ -734,14 +742,14 @@ struct TaigiKeyboardView: View {
                 keyContent(for: action, standardContent: Keyboard.ButtonContent(action: action), p: p)
             },
         )
-        .frame(height: layout.totalHeight)
+        .frame(height: keyAreaHeight)
     }
 
-    /// A layout of one empty cell, as large as the rows of `layout` together, in which the bent keys stand: KeyboardKit
-    /// then puts its callouts above them as above its own keys. Made anew, because a copy of `layout` with other rows may
-    /// still have the widths worked out for the old ones.
-    private static func layoutOfOneCell(insteadOf layout: KeyboardLayout) -> KeyboardLayout {
-        let size = KeyboardLayoutItem.Size(width: .available, height: layout.totalHeight)
+    /// A layout of one empty cell, as large as the bent keys together, in which these stand: KeyboardKit then puts its
+    /// callouts above them as above its own keys. Made anew, because a copy of `layout` with other rows may still have the
+    /// widths worked out for the old ones.
+    private var layoutOfOneCell: KeyboardLayout {
+        let size = KeyboardLayoutItem.Size(width: .available, height: keyAreaHeight)
         return KeyboardLayout(
             itemRows: [[KeyboardLayoutItem(action: .none, size: size)]],
             configuration: layout.configuration,
@@ -751,6 +759,17 @@ struct TaigiKeyboardView: View {
     /// The letter keys stand on an arc, whether they show or something else covers them, which docks to the arc's hand.
     private var isArcChosen: Bool {
         ergonomicForm?.arcSide != nil
+    }
+
+    /// The GoodTaigi grid or the emoji keyboard shows in place of an arc.
+    private var isArcCovered: Bool {
+        isArcChosen && areKeyRowsCovered
+    }
+
+    /// How high the keys are together. What shows in place of an arc is as high, so that the keyboard keeps its height.
+    private var keyAreaHeight: CGFloat {
+        guard let ergonomicForm, showsErgonomicKeys || isArcCovered else { return ergonomicHeights.straight }
+        return ergonomicForm.height(in: ergonomicHeights)
     }
 
     /// A tap on the toolbar's keyboard button (`KeyboardContext.performKeyboardToolbarAction()`). Where it docks the keys
@@ -791,7 +810,7 @@ struct TaigiKeyboardView: View {
                     keyboardContext.selectOneHandedMode(.off)
                 },
             )
-            .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: layout.totalHeight)
+            .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: keyAreaHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mode == .left ? .bottomTrailing : .bottomLeading)
         }
     }

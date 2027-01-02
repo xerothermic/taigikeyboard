@@ -65,17 +65,32 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         try XCTUnwrap(drawnLetters.first { $0.letter == letter }, letter).key
     }
 
+    /// How high the key area with the toolbar above it is now.
+    private func keyboardHeight() throws -> CGFloat {
+        try XCTUnwrap(surface.anchorView).bounds.height
+    }
+
     // MARK: - Where the keys are
 
     func testShapes_keysAreDrawnWhereTheTouchesAreReadForThem() throws {
         let anchor = try XCTUnwrap(surface.anchorView)
-        let height = anchor.bounds.height
+        let height = try keyboardHeight()
+        let straightHeight = try XCTUnwrap(normalKeys["v"]).height * 4
         let insets = KeyboardLayoutConfiguration.standard(for: controller.state.keyboardContext).buttonInsets
         _ = try picture("normal")
         for choice in Self.choices {
             choose(choice)
             let picture = try picture("\(choice)")
-            XCTAssertEqual(anchor.bounds.height, height, accuracy: 0.5, "\(choice): the keyboard keeps its height")
+            let growth = choice.shape == .oneHandArc
+                ? ErgonomicLayout.arcHeight(
+                    width: window.bounds.width,
+                    straightHeight: straightHeight,
+                    screenHeight: window.bounds.height,
+                ) - straightHeight
+                : 0
+            XCTAssertEqual(try keyboardHeight(), height + growth, accuracy: 0.5, "\(choice)")
+            let straightKey = try XCTUnwrap(normalKeys["g"]).height
+            XCTAssertGreaterThan(try key("g").size.height, straightKey * 0.8, "\(choice)")
             XCTAssertEqual(Set(drawnLetters.map(\.letter)).count, 26, "\(choice)")
             for (letter, key) in drawnLetters {
                 // Near the corners of the cap, which are round.
@@ -92,7 +107,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
 
     /// Swipes and taps are read on the straight keyboard: the one that is there without a shape.
     func testShapes_goBackToTheNormalKeyboard() throws {
-        for choice in [ErgonomicShapeChoice.smile, .fanSplit] {
+        for choice in Self.choices {
             choose(choice)
             for (letter, key) in drawnLetters {
                 let normal = try XCTUnwrap(normalKeys[letter])
@@ -110,6 +125,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         let space = controller.spaceFlickSurface
         wait { space.spaceBarFrames.count == 1 }
         let normal = try XCTUnwrap(space.spaceBarFrames.first)
+        let height = try keyboardHeight()
         for choice in Self.choices {
             choose(choice)
             // The fan has one for each hand.
@@ -117,7 +133,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             wait { space.spaceBarFrames.count == count }
             XCTAssertEqual(space.spaceBarFrames.count, count, "\(choice)")
             let lowest = try XCTUnwrap(space.spaceBarFrames.map(\.maxY).max())
-            XCTAssertLessThan(lowest, normal.maxY + 1, "\(choice)")
+            XCTAssertLessThan(lowest, try normal.maxY + keyboardHeight() - height + 1, "\(choice)")
             let letters = try (key("v").center.y, key("v").size.height)
             XCTAssertGreaterThan(lowest, letters.0 + letters.1, "\(choice): below the letters")
         }
@@ -342,10 +358,12 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 choose(choice)
                 let button = try panelButton(isArrow: false)
                 if isGrid {
+                    let height = try keyboardHeight()
                     settings.selectGoodTaigi(.tl)
                     write(in: .tl)
                     wait { surface.keys.isEmpty }
                     XCTAssertTrue(surface.keys.isEmpty, "the grid is there")
+                    XCTAssertEqual(try keyboardHeight(), height, accuracy: 0.5, "the grid is as high as the arc")
                 }
                 _ = try picture("\(choice)-panel\(isGrid ? "-grid" : "")")
                 try fingers.tap(button)

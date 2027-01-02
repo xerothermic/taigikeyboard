@@ -3,6 +3,14 @@
 
 import CoreGraphics
 
+/// How high the keys are together.
+struct ErgonomicHeights: Equatable {
+    /// In straight rows, and in every shape that bends these where they are.
+    let straight: CGFloat
+    /// On an arc, whose bow comes on top (`ErgonomicLayout.arcHeight(width:straightHeight:screenHeight:)`).
+    let arc: CGFloat
+}
+
 enum ErgonomicForm: Equatable {
     /// `side` is the hand of the arc, `curvature` how deep the rows of the smile and the fan bow: `at(_:side:curvature:)`.
     case resting(ErgonomicLayout.Shape, side: ErgonomicLayout.DockSide, curvature: CGFloat)
@@ -45,6 +53,14 @@ enum ErgonomicForm: Equatable {
         case let .shaping(source, _):
             source
         }
+    }
+
+    /// How high the keys are together. Two fingers that hold them leave them their height until they let go.
+    func height(in heights: ErgonomicHeights) -> CGFloat {
+        if case .arc = source {
+            return heights.arc
+        }
+        return heights.straight
     }
 
     /// Where the keys of `rows` are drawn in a key area of `size`.
