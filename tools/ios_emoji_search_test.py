@@ -75,6 +75,15 @@ class WordTests(unittest.TestCase):
                 search.read_taigi_words(paths), {"貓": ["貓仔", "貓咪"], "狗": ["狗仔"]}
             )
 
+    def test_a_word_that_insults_somebody_is_left_out(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "words.csv"
+            path.write_text(
+                "\ufeffHanLoTaibunKip,HoaBun\n賊頭,警察\n警察,警察\n支那,中國\n番仔餅,餅乾\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(search.read_taigi_words([path]), {"警察": ["警察"]})
+
 
 class FileTests(unittest.TestCase):
     """The file the app is built with."""
@@ -125,6 +134,12 @@ class FileTests(unittest.TestCase):
         self.assertEqual(hanji.split("|")[0], "狗")
         # 台華線頂對照典 has these Taigi words for 貓.
         self.assertLess({"貓", "貓仔", "貓公"}, set(rows["🐈"][1].split("|")))
+
+    def test_no_word_insults_somebody(self) -> None:
+        for row in self.rows:
+            words = set(row[2].split("|"))
+            self.assertEqual(words & {"賊頭", "支那", "老猴", "臭聾"}, set(), row[0])
+            self.assertFalse(any("番仔" in word for word in words), row[0])
 
     def test_the_file_names_its_sources_and_stays_small(self) -> None:
         header = self.data.decode("utf-8").split("😀")[0]

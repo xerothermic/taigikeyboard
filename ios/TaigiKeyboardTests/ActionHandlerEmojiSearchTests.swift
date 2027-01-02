@@ -38,6 +38,26 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         try await super.tearDown()
     }
 
+    // MARK: - What is found
+
+    private func find(_ query: String, in mode: InputMode) -> [String] {
+        SharedSettings.shared.inputMode = mode
+        var found: [FoundEmoji]?
+        let answer = expectation(description: query)
+        _ = EmojiFinder.find(query) {
+            found = $0
+            answer.fulfill()
+        }
+        wait(for: [answer], timeout: 10)
+        return (found ?? []).map(\.emoji)
+    }
+
+    /// A thief is no police officer, and 支那 no name for a country.
+    func testWords_insultNobody() {
+        XCTAssertFalse(find("tsha̍t", in: .tl).contains("👮"))
+        XCTAssertFalse(find("tsi-ná", in: .tl).contains("🇨🇳"))
+    }
+
     // MARK: - Writing
 
     func testOpen_bringsTheLettersUp_andLeavesTheTextAlone() {
