@@ -24,6 +24,7 @@ public  final class TouchRequest extends
     READ_SWIPE(2),
     READ_TAPS(3),
     SET_OWN_WORDS(4),
+    LEARN_WORD(5),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -43,6 +44,7 @@ public  final class TouchRequest extends
         case 2: return READ_SWIPE;
         case 3: return READ_TAPS;
         case 4: return SET_OWN_WORDS;
+        case 5: return LEARN_WORD;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -259,6 +261,56 @@ public  final class TouchRequest extends
    */
   private void clearSetOwnWords() {
     if (methodCase_ == 4) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int LEARN_WORD_FIELD_NUMBER = 5;
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   */
+  @java.lang.Override
+  public boolean hasLearnWord() {
+    return methodCase_ == 5;
+  }
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.LearnWord getLearnWord() {
+    if (methodCase_ == 5) {
+       return (com.siansiansu.taigikeyboard.engine.proto.LearnWord) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.LearnWord.getDefaultInstance();
+  }
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   */
+  private void setLearnWord(com.siansiansu.taigikeyboard.engine.proto.LearnWord value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 5;
+  }
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   */
+  private void mergeLearnWord(com.siansiansu.taigikeyboard.engine.proto.LearnWord value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 5 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.LearnWord.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.LearnWord.newBuilder((com.siansiansu.taigikeyboard.engine.proto.LearnWord) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 5;
+  }
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   */
+  private void clearLearnWord() {
+    if (methodCase_ == 5) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -565,6 +617,54 @@ public  final class TouchRequest extends
       return this;
     }
 
+    /**
+     * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+     */
+    @java.lang.Override
+    public boolean hasLearnWord() {
+      return instance.hasLearnWord();
+    }
+    /**
+     * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.LearnWord getLearnWord() {
+      return instance.getLearnWord();
+    }
+    /**
+     * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+     */
+    public Builder setLearnWord(com.siansiansu.taigikeyboard.engine.proto.LearnWord value) {
+      copyOnWrite();
+      instance.setLearnWord(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+     */
+    public Builder setLearnWord(
+        com.siansiansu.taigikeyboard.engine.proto.LearnWord.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLearnWord(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+     */
+    public Builder mergeLearnWord(com.siansiansu.taigikeyboard.engine.proto.LearnWord value) {
+      copyOnWrite();
+      instance.mergeLearnWord(value);
+      return this;
+    }
+    /**
+     * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+     */
+    public Builder clearLearnWord() {
+      copyOnWrite();
+      instance.clearLearnWord();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.TouchRequest)
   }
   @java.lang.Override
@@ -587,10 +687,11 @@ public  final class TouchRequest extends
             com.siansiansu.taigikeyboard.engine.proto.ReadSwipe.class,
             com.siansiansu.taigikeyboard.engine.proto.ReadTaps.class,
             com.siansiansu.taigikeyboard.engine.proto.SetOwnWords.class,
+            com.siansiansu.taigikeyboard.engine.proto.LearnWord.class,
           };
           java.lang.String info =
-              "\u0000\u0004\u0001\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000\u0003<\u0000\u0004<\u0000";
+              "\u0000\u0005\u0001\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003<\u0000\u0004<\u0000\u0005<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

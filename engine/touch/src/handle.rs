@@ -43,6 +43,7 @@ pub struct EngineHandle {
     english: Slot<(PathBuf, PathBuf), English>,
     taigi: Slot<TaigiScope, Vocabulary>,
     own_words: Mutex<Arc<Vocabulary>>,
+    learned_words: Slot<u64, Vocabulary>,
 }
 
 impl EngineHandle {
@@ -91,6 +92,16 @@ impl EngineHandle {
     /// Takes the user's own English words, in place of the ones before.
     pub fn set_own_words(&self, words: Vocabulary) {
         *self.own_words.lock().expect("own words mutex poisoned") = Arc::new(words);
+    }
+
+    /// The English words the keyboard has learned, made by `make` where the last ones were of
+    /// another `version`.
+    pub fn learned_words(
+        &self,
+        version: u64,
+        make: impl FnOnce() -> Vocabulary,
+    ) -> Result<Arc<Vocabulary>, TouchError> {
+        self.learned_words.get(version, |_| Ok(make()))
     }
 
     /// The Taigi readings of `scope`, made by `make` where the last ones were of another.
