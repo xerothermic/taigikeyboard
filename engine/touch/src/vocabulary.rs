@@ -337,7 +337,7 @@ impl Vocabulary {
     pub(crate) fn path(&self, word: WordId, path: &WordPath) -> WordPath {
         WordPath {
             code: path.code,
-            doubled: self.words[word.0 as usize].doubled & !LAST,
+            doubled: self.doubled(word),
         }
     }
 
@@ -356,6 +356,78 @@ impl Vocabulary {
                 .filter(move |&(word, _)| self.path(word, &path) == path)
                 .map(move |(word, cost)| (self.text(word, &path), cost))
         })
+    }
+
+    /// The words that stand at the beginning of `letters` (a-z), and those that go on from all
+    /// of them.
+    pub(crate) fn along(&self, letters: &str) -> Along {
+        let mut along = Along {
+            words: Vec::new(),
+            longer: f32::INFINITY,
+        };
+        let (mut place, mut keys, mut doubled) = (self.root(), 0, 0);
+        let mut last = None;
+        for (index, letter) in letters.chars().enumerate() {
+            let unit = unit_of_letter(letter);
+            if unit.is_some() && unit == last {
+                let mark = 1 << (keys - 1);
+                if doubled & mark != 0 {
+                    return along;
+                }
+                doubled |= mark;
+            } else {
+                let step = self.steps(place).find(|step| Some(step.unit) == unit);
+                let Some(step) = step else {
+                    return along;
+                };
+                (place, last, keys) = (step.to, unit, keys + 1);
+            }
+            let word = self
+                .words_at(place)
+                .find(|&(word, _)| self.doubled(word) == doubled);
+            if let Some((_, cost)) = word {
+                along.words.push((index + 1, cost));
+            }
+        }
+        if keys > 0 {
+            self.find_longer(place, doubled, keys, &mut along.longer);
+        }
+        along
+    }
+
+    /// Lowers `least` to the cost of a word at or below `place` that is longer than the `keys`
+    /// keys on the way there with `doubled` of them written twice, if one costs less.
+    fn find_longer(&self, place: Place, doubled: u32, keys: usize, least: &mut f32) {
+        // The last letter may still come a second time.
+        let last = 1 << (keys - 1);
+        let goes_on = |word: u32, is_below: bool| {
+            (word ^ doubled) & (last - 1) == 0
+                && (word & last >= doubled & last)
+                && (is_below || word & last != doubled & last)
+        };
+        let mut visit = vec![(place, 0.0, false)];
+        while let Some((place, lowest, is_below)) = visit.pop() {
+            if lowest >= *least {
+                continue;
+            }
+            let word = self
+                .words_at(place)
+                .find(|&(word, _)| goes_on(self.doubled(word), is_below));
+            if let Some((_, cost)) = word {
+                *least = least.min(cost);
+            }
+            let from = visit.len();
+            visit.extend(
+                self.steps(place)
+                    .map(|step| (step.to, step.lowest_cost, true)),
+            );
+            // The best one last: it is the next one visited.
+            visit[from..].sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
+        }
+    }
+
+    fn doubled(&self, word: WordId) -> u32 {
+        self.words[word.0 as usize].doubled & !LAST
     }
 
     pub(crate) fn root(&self) -> Place {
@@ -396,6 +468,15 @@ impl Vocabulary {
             Some((WordId(index), read_cost(word.cost)))
         })
     }
+}
+
+/// The words of a vocabulary along some letters.
+pub(crate) struct Along {
+    /// Those the first letters spell: how many letters, and what the likeliest of them costs.
+    pub words: Vec<(usize, f32)>,
+    /// What the likeliest word costs that all the letters begin and do not finish; infinite
+    /// where none goes on from them.
+    pub longer: f32,
 }
 
 /// Where a search stands: the keys so far, as a node of the map.

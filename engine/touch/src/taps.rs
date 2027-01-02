@@ -52,7 +52,7 @@ mod slip {
 
 /// What a word no list has costs, as −ln p, on top of its letters
 /// ([`Spelling`](crate::english::Spelling)).
-const UNLISTED: f32 = 3.3;
+pub(crate) const UNLISTED: f32 = 3.3;
 /// A digit of such a word.
 const DIGIT: f32 = 5.0;
 /// A word drawn out on purpose (`sooo`), on top of the word: one use in a thousand.
@@ -177,7 +177,7 @@ impl Touches {
     }
 
     /// What the touches `range` cost when the keys pressed were the ones meant.
-    fn as_typed(&self, range: Range<usize>) -> f32 {
+    pub(crate) fn as_typed(&self, range: Range<usize>) -> f32 {
         range
             .filter_map(|index| Some(self.hit(self.taps[index].unit?, index)))
             .sum()
@@ -502,7 +502,7 @@ impl Words<'_> {
     }
 
     /// The likeliest of them.
-    fn find(&self, letters: &str) -> Option<(String, f32)> {
+    pub(crate) fn find(&self, letters: &str) -> Option<(String, f32)> {
         self.spelled(letters).min_by(|a, b| a.1.total_cmp(&b.1))
     }
 }
@@ -618,10 +618,10 @@ pub fn read(typed: &Typed, finished: bool, words: &Words) -> Meanings {
 }
 
 /// Words that may be meant, with what each costs as −ln p up to a constant.
-type Costs = Vec<(f32, String)>;
+pub(crate) type Costs = Vec<(f32, String)>;
 
 /// What `typed` costs as each word it may be, and, where it may go on, as each it may become.
-fn costs(typed: &Typed, goes_on: bool, words: &Words) -> (Costs, Costs) {
+pub(crate) fn costs(typed: &Typed, goes_on: bool, words: &Words) -> (Costs, Costs) {
     let touches = typed.touches;
     let english = words.english;
     let as_typed = (
@@ -681,6 +681,15 @@ fn costs(typed: &Typed, goes_on: bool, words: &Words) -> (Costs, Costs) {
     (whole, begun.unwrap_or_default())
 }
 
+/// The words of `vocabulary` the touches may be all of, with what each costs.
+pub(crate) fn near(typed: &Typed, vocabulary: &Vocabulary) -> Costs {
+    let touches = typed.touches;
+    let as_typed = touches.as_typed(0..touches.len()) + 20.0;
+    let mut search = Search { touches, whole: Shortlist::new(Some(as_typed)), begun: Shortlist::new(None) };
+    search.visit(vocabulary, vocabulary.root(), WordPath::default(), 0, None, Some(&touches.first_row()), f32::INFINITY);
+    search.whole.found
+}
+
 /// The readings of a word typed with `'s` at its end as somebody's or something's, whose name
 /// was typed before it. The word list has those that are short for two words (`it's`).
 fn possessives(typed: &Typed, words: &Words) -> Costs {
@@ -716,7 +725,7 @@ fn possessives(typed: &Typed, words: &Words) -> Costs {
 
 /// What is to be written in place of a word that ends here, if anything: the likeliest of the
 /// words it may be, `readings`, where it is likely enough to be written unasked.
-fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<String> {
+pub(crate) fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<String> {
     let best = readings.first()?;
     let has_capital = |text: &str| text.contains(char::is_uppercase);
     let wants_capital = !has_capital(typed.text) && has_capital(&best.text);
@@ -816,7 +825,7 @@ fn plain(text: &str) -> String {
 }
 
 /// Whether two words have the same letter keys: capitals and apostrophes take others.
-fn same_keys(a: &str, b: &str) -> bool {
+pub(crate) fn same_keys(a: &str, b: &str) -> bool {
     let keys = |text: &str| plain(text).replace('\'', "");
     keys(a) == keys(b)
 }
