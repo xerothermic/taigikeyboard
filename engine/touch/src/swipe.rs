@@ -3,7 +3,7 @@
 use crate::alignment::{Aligner, Fit};
 use crate::geometry::{evenly_in_time, Sample};
 use crate::keyboard::Keyboard;
-use crate::network::Network;
+use crate::network::{Emissions, Network, Waves};
 use crate::reading::{ranked, Reading};
 use crate::search::{search, Found};
 use crate::vocabulary::{Vocabulary, WordPath};
@@ -12,14 +12,14 @@ use crate::vocabulary::{Vocabulary, WordPath};
 pub const SHORTLIST: usize = 60;
 /// How much a word's cost counts in the search, against the network's own
 /// judgement.
-const SEARCH_COST_WEIGHT: f32 = 0.8;
+pub(crate) const SEARCH_COST_WEIGHT: f32 = 0.8;
 
 /// What speaks against a word, each by its weight. Fitted to the bundled
 /// network by softmax regression, so the scores are on the scale of natural
 /// logarithms and make probabilities: on 6,555 recorded English swipes (How We
 /// Swipe, MIT licence) and 16,000 swipes of Taigi words put together from
 /// pieces of such recordings (`docs/engine/touch.md`).
-mod weight {
+pub(crate) mod weight {
     /// The network's −ln p that the path spells the word's keys.
     pub const SPELLED: f32 = 0.337;
     /// The parts of the word's [`Fit`](crate::alignment::Fit).
@@ -55,6 +55,8 @@ pub struct Candidate {
     pub fit: Fit,
     /// Negative natural logarithm of its probability among all words.
     pub cost: f32,
+    /// What else speaks against it when both thumbs drew it ([`crate::thumbs`]); 0 for one finger.
+    pub together: f32,
 }
 
 impl Candidate {
@@ -66,6 +68,7 @@ impl Candidate {
             + weight::END * self.fit.end
             + weight::COST * self.cost
             + weight::KEY * self.path.len() as f32
+            + self.together
     }
 }
 
@@ -78,19 +81,45 @@ pub fn candidates(
     vocabularies: &[&Vocabulary],
     limit: usize,
 ) -> Vec<Candidate> {
-    let moved = samples.iter().any(|sample| sample.at != samples[0].at);
-    if !moved {
+    if !has_moved(samples) {
         return Vec::new();
     }
+    let waves = read(network, keyboard, samples);
+    candidates_read(&waves, keyboard, samples, vocabularies, limit)
+}
+
+/// Whether a touch went anywhere. One that did not is a tap.
+pub(crate) fn has_moved(samples: &[Sample]) -> bool {
+    samples.iter().any(|sample| sample.at != samples[0].at)
+}
+
+/// A swipe as the network reads it.
+pub(crate) fn read(network: &Network, keyboard: &Keyboard, samples: &[Sample]) -> Waves {
     let path: Vec<_> = evenly_in_time(samples, network.points())
         .into_iter()
         .map(|point| keyboard.share(point))
         .collect();
+    network.read(&path)
+}
+
+/// Which of the keys on `keyboard` the swipe read as `waves` means.
+pub(crate) fn emissions(waves: &Waves, keyboard: &Keyboard) -> Emissions {
     let keys: Vec<_> = keyboard
         .keys()
         .map(|(unit, centre)| (unit, keyboard.share(centre)))
         .collect();
-    let emissions = network.read(&path, &keys);
+    waves.emissions(&keys)
+}
+
+/// [`candidates`] of a swipe the network has read already.
+pub(crate) fn candidates_read(
+    waves: &Waves,
+    keyboard: &Keyboard,
+    samples: &[Sample],
+    vocabularies: &[&Vocabulary],
+    limit: usize,
+) -> Vec<Candidate> {
+    let emissions = emissions(waves, keyboard);
     let mut aligner = Aligner::new(keyboard, samples);
     let mut candidates = Vec::with_capacity(limit);
     for vocabulary in vocabularies {
@@ -111,9 +140,15 @@ pub fn candidates(
                 spelled,
                 fit,
                 cost,
+                together: 0.0,
             });
         }
     }
+    best(candidates, limit)
+}
+
+/// The `limit` best of `candidates`, best first.
+pub(crate) fn best(mut candidates: Vec<Candidate>, limit: usize) -> Vec<Candidate> {
     candidates.sort_by(|a, b| a.cost_alone().total_cmp(&b.cost_alone()));
     candidates.truncate(limit);
     candidates
@@ -138,21 +173,29 @@ pub fn contenders(candidates: &[Candidate]) -> &[Candidate] {
 /// deleted after a swipe.
 pub fn rank(candidates: Vec<Candidate>, gains: &[f32], taken_back: &[String]) -> Vec<Reading> {
     // One word found by two paths (POJ's `oo`, with and without its key) is one reading.
-    ranked(
-        candidates
-            .into_iter()
-            .enumerate()
-            .map(|(index, candidate)| {
-                let gain = gains.get(index).copied().unwrap_or(0.0);
-                let refused = taken_back
-                    .iter()
-                    .any(|word| word.eq_ignore_ascii_case(&candidate.text));
-                let cost = candidate.cost_alone()
-                    + weight::GAIN * gain
-                    + if refused { TAKEN_BACK } else { 0.0 };
-                (cost, candidate.text)
-            }),
-    )
+    ranked(costs(candidates, gains, taken_back))
+}
+
+/// What speaks against each of `candidates` with the word before; see [`rank`].
+pub(crate) fn costs(
+    candidates: Vec<Candidate>,
+    gains: &[f32],
+    taken_back: &[String],
+) -> Vec<(f32, String)> {
+    candidates
+        .into_iter()
+        .enumerate()
+        .map(|(index, candidate)| {
+            let gain = gains.get(index).copied().unwrap_or(0.0);
+            let refused = taken_back
+                .iter()
+                .any(|word| word.eq_ignore_ascii_case(&candidate.text));
+            let cost = candidate.cost_alone()
+                + weight::GAIN * gain
+                + if refused { TAKEN_BACK } else { 0.0 };
+            (cost, candidate.text)
+        })
+        .collect()
 }
 
 /// Of all that a swipe may mean, `readings` with the likeliest first, what is
@@ -199,7 +242,7 @@ fn differ_by_an_h(one: &str, other: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::geometry::Point;
     use crate::keyboard::tests::qwerty;
@@ -208,7 +251,7 @@ mod tests {
     use crate::vocabulary::tests::vocabulary;
 
     /// A finger that slows down at each of `keys` and is fastest halfway between two.
-    fn drawn(keyboard: &Keyboard, keys: &str) -> Vec<Sample> {
+    pub(crate) fn drawn(keyboard: &Keyboard, keys: &str) -> Vec<Sample> {
         let stops: Vec<Point> = keys
             .chars()
             .map(|key| keyboard.centre(unit_of_letter(key).unwrap()).unwrap())

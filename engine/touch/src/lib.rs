@@ -26,6 +26,7 @@ pub mod requests;
 pub mod search;
 pub mod swipe;
 pub mod taps;
+pub mod thumbs;
 pub mod vocabulary;
 
 pub use error::TouchError;

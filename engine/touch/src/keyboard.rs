@@ -117,6 +117,19 @@ impl Keyboard {
         Some(keyboard)
     }
 
+    /// This keyboard with only the keys `of` tells, at the places it tells them.
+    pub fn with_only(&self, of: &[Key]) -> Self {
+        let mut keyboard = Self {
+            centres: [None; UNIT_COUNT],
+            ..self.clone()
+        };
+        for key in of {
+            keyboard.centres[usize::from(key.unit)] =
+                Some(keyboard.point(key.x + key.width / 2.0, key.y + key.height / 2.0));
+        }
+        keyboard
+    }
+
     /// The letter keys of a phone, for a platform that does not say where its own are.
     pub fn of_a_phone() -> Self {
         const ROW_HEIGHT: f32 = 1.4;
@@ -258,6 +271,20 @@ pub(crate) mod tests {
             keyboard.share(keyboard.point(200.0, 95.0)),
             Point { x: 1.0, y: 1.0 }
         );
+    }
+
+    #[test]
+    fn a_half_has_its_own_keys_on_the_scale_of_all() {
+        let keys = qwerty_keys();
+        let (_, right) = keys.split_at(5);
+        let half = qwerty().with_only(&right[..5]);
+        let units: Vec<u8> = half.keys().map(|(unit, _)| unit).collect();
+        assert_eq!(units, b"iopuy".map(|letter| letter - b'a'));
+        for (unit, centre) in half.keys() {
+            assert_eq!(qwerty().centre(unit), Some(centre));
+        }
+        assert_eq!(half.share(Point { x: 10.0, y: 0.0 }).x, 1.0);
+        assert_eq!(half.row_height(), qwerty().row_height());
     }
 
     #[test]
