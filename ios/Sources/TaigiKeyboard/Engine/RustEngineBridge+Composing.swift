@@ -131,7 +131,7 @@ public extension RustEngineBridge {
         public let associationTl: String
         /// §50 — the pick's hanji, `nil` for a hanji-less candidate.
         public let hanji: String?
-        public let consumedBytes: UInt32
+        public var consumedBytes: UInt32
         public let syllableCount: UInt32
         /// What the engine puts in the place of the pending raw buffer before it
         /// commits (`docs/architecture/behavioral-invariants.md` §69); `nil`

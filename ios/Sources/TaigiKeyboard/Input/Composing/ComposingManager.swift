@@ -274,6 +274,14 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
                 + "consumedBytes=\(pick.consumedBytes) syllCount=\(pick.syllableCount)",
         )
         guard isCurrent(pick) else { return .ignored }
+        var pick = pick
+        if pick.pendingRaw == nil, settingsProvider.current.inputMode != .tps,
+           rawInput.utf8.dropFirst(Int(pick.consumedBytes)).first == UInt8(ascii: " ")
+        {
+            // A cell drawn before the next word was written ends with its letters: the space behind them goes
+            // along, as with one drawn now (§67).
+            pick.consumedBytes += 1
+        }
         // What a pick at the front leaves composing may still end in the swiped word. (One of another
         // reading leaves nothing: it reads the whole text.)
         let front = String(decoding: rawInput.utf8.prefix(Int(pick.consumedBytes)), as: UTF8.self)

@@ -246,6 +246,29 @@ final class ComposingManagerSwipeTests: XCTestCase {
         XCTAssertEqual(spy.document, "我兜")
     }
 
+    /// A cell drawn before the next word was written ends with its letters. The space behind them goes along
+    /// all the same: none stands between the Hanji and what is left.
+    func testPickDrawnBeforeTheNextWord_takesTheSpaceBehindItsWord() {
+        let tai = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "tâi",
+            canonicalText: "台",
+            associationTl: "tâi",
+            hanji: "台",
+            consumedBytes: UInt32("tai".utf8.count),
+            syllableCount: 1,
+        )
+        for addWord in [{ self.swipe("gi") }, { self.type("gi") }] {
+            startOver()
+            swipe("tai", or: "tau")
+            addWord()
+            XCTAssertEqual(manager.commitContinuous(tai), .nailed)
+            XCTAssertEqual(manager.rawInput, "gi")
+            manager.commitComposition()
+            XCTAssertEqual(spy.document, "台gi")
+        }
+    }
+
     /// Letters typed inside the text, where the cursor key of the GoodTaigi grid put the caret, are typed as
     /// they are.
     func testCaretInsideASwipedWord_typesIntoIt() {
