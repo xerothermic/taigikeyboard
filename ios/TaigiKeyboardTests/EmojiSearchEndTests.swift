@@ -92,9 +92,10 @@ final class EmojiSearchEndTests: KeyGestureTestCase {
         surface = nil
         anchor = nil
         window = nil
-        restoreSwipeTyping()
         context.keyboardType = .alphabetic
         try await super.tearDown()
+        // The keyboard is gone: it would have the engine drop the network, under the next test.
+        restoreSwipeTyping()
     }
 
     /// Both recognisers hear of the finger; KeyboardKit says nothing yet.

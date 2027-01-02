@@ -64,11 +64,11 @@ enum TouchReadingData {
         }
     }
 
-    /// The same as `load` at once, for tests.
+    /// The same as `load` at once, for tests: after every load that was asked for before it.
     static func loadNow(for settings: EngineSettings, from bundle: Bundle = .main) -> Bool {
         guard let files = files(in: bundle, readsSwipes: true) else { return false }
         let config = RustEngineBridge.continuousAppConfig(settings)
-        guard RustEngineBridge.prepareTouch(files: files, config: config) else { return false }
+        guard queue.sync(execute: { RustEngineBridge.prepareTouch(files: files, config: config) }) else { return false }
         if settings.inputMode == .english {
             isEnglishReady = true
         }

@@ -66,8 +66,9 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         surface = nil
         anchor = nil
         window = nil
-        restoreSwipeTyping()
         try await super.tearDown()
+        // The keyboard is gone: it would have the engine drop the network, under the next test.
+        restoreSwipeTyping()
     }
 
     // MARK: - Fingers
