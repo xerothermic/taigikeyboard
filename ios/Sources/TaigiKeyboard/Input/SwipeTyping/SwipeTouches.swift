@@ -159,9 +159,10 @@ struct SwipeTouches: Equatable {
             && halves.map { isOpen($0.half(at: point), at: time) } == true
         if !goesOn {
             end(at: time)
-        } else if touches.contains(where: { $0.state == .resting && $0.isDown }) {
-            // That key types its letter for this one.
-            noteLetter(at: time)
+        } else if let last = touches.last, last.isDown, !last.isSwipe {
+            // Its key types its letter for this one.
+            typing.letterTyped(at: time)
+            touches[touches.count - 1].tracker.letterTyped(at: time)
         }
         var touch = Touch(
             finger: finger,
@@ -173,7 +174,7 @@ struct SwipeTouches: Equatable {
             tracker: typing,
         )
         touch.path.add(point, at: 0)
-        touch.tracker.begin(on: key, width: width, at: point, time: time)
+        touch.tracker.begin(on: key, width: width, at: point, time: time, isInHalves: halves != nil)
         if goesOn || touches.isEmpty {
             touches.append(touch)
         } else {
@@ -298,18 +299,11 @@ struct SwipeTouches: Equatable {
         case .brushed:
             touches[index].state = .over
             touches[index].isKeyDone = true
-            noteLetter(at: time)
+            typing.letterTyped(at: time)
         case .notSwiped:
             if isTap {
-                noteLetter(at: time)
+                typing.letterTyped(at: time)
             }
-        }
-    }
-
-    private mutating func noteLetter(at time: TimeInterval) {
-        typing.letterTyped(at: time)
-        for index in touches.indices {
-            touches[index].tracker.letterTyped(at: time)
         }
     }
 

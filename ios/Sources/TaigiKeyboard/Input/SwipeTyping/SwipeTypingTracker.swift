@@ -42,6 +42,9 @@ struct SwipeTypingTracker: Equatable {
     /// nobody swipes that soon. It eases back to `activationTravel` over `typingInfluence` seconds.
     static let activationTravelWhileTyping: CGFloat = 2
     static let typingInfluence: TimeInterval = 0.4
+    /// The same on a keyboard in two halves, where one thumb taps its letter of a word and the other one draws a short
+    /// stroke next to it: `her`, `for` (`SwipeTouches`).
+    static let typingInfluenceInHalves: TimeInterval = 0.2
 
     /// A swipe no farther than this and over this soon, in seconds, was no swipe (`Outcome.brushed`).
     static let brushTravel: CGFloat = 1.2
@@ -57,13 +60,20 @@ struct SwipeTypingTracker: Equatable {
     private var startPoint: CGPoint = .zero
     private var startTime: TimeInterval = 0
     private var keyWidth: CGFloat = 1
+    private var typingInfluence = Self.typingInfluence
     private var farthestTravel: CGFloat = 0
     /// When a tap last typed a letter, a digit or a mark.
     private var lastLetterTime = -TimeInterval.infinity
 
     /// A finger went down on `key`, or on nothing a swipe starts from (nil). The touch before it is
     /// forgotten: `end(at:)` says what it was. `width` is that of the key as drawn, where it is not its own.
-    mutating func begin(on key: SwipePath.Key?, width: CGFloat? = nil, at point: CGPoint, time: TimeInterval) {
+    mutating func begin(
+        on key: SwipePath.Key?,
+        width: CGFloat? = nil,
+        at point: CGPoint,
+        time: TimeInterval,
+        isInHalves: Bool = false,
+    ) {
         phase = .idle
         hasLeftKey = false
         guard let key, key.frame.size.width > 0 else { return }
@@ -73,6 +83,7 @@ struct SwipeTypingTracker: Equatable {
         startPoint = point
         startTime = time
         keyWidth = width ?? key.frame.size.width
+        typingInfluence = isInHalves ? Self.typingInfluenceInHalves : Self.typingInfluence
         farthestTravel = 0
     }
 
@@ -99,7 +110,7 @@ struct SwipeTypingTracker: Equatable {
         return true
     }
 
-    /// A tap typed a letter at `time`, this touch's or another one's.
+    /// A tap typed a letter at `time`, this touch's before it became a swipe or another one's.
     mutating func letterTyped(at time: TimeInterval) {
         lastLetterTime = time
     }
@@ -120,13 +131,8 @@ struct SwipeTypingTracker: Equatable {
         }
     }
 
-    /// The system took the touch, or the keyboard goes away.
-    mutating func cancel() {
-        phase = .idle
-    }
-
     private func requiredTravel(at time: TimeInterval) -> CGFloat {
-        let share = max(0, 1 - (time - lastLetterTime) / Self.typingInfluence)
+        let share = max(0, 1 - (time - lastLetterTime) / typingInfluence)
         return Self.activationTravel + CGFloat(share) * (Self.activationTravelWhileTyping - Self.activationTravel)
     }
 }

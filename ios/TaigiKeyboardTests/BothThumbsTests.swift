@@ -25,15 +25,6 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     // MARK: - Thumbs
 
-    /// How long a thumb takes from one letter to the next, in seconds.
-    private static let pace: TimeInterval = 0.13
-
-    private struct Step {
-        let time: TimeInterval
-        var isLift = false
-        let run: () -> Void
-    }
-
     private enum Lifts {
         /// Each thumb at its time.
         case apart
@@ -43,33 +34,26 @@ final class BothThumbsTests: KeyTouchTestCase {
         case none
     }
 
-    /// Writes `word`, a letter every `pace`: the small letters with the left thumb, the capitals with the right one. Each
-    /// comes down on its first letter and lifts a little after its last one; with only one it taps it. A letter that comes
-    /// twice in a row for a thumb is one of a second touch.
+    /// Draws `word` as `ThumbedWord` has it.
     private func swipe(_ word: String, order: Order = .touchFirst, lifts: Lifts = .apart) {
-        var steps: [Step] = []
-        for isRight in [false, true] {
-            var touch: [(letter: Character, time: TimeInterval)] = []
-            for (index, letter) in word.enumerated() where letter.isUppercase == isRight {
-                let letter = Character(letter.lowercased())
-                if touch.last?.letter == letter {
-                    steps += stroke(touch, isRight: isRight, order: order)
-                    touch = []
-                }
-                touch.append((letter, time + Double(index) * Self.pace))
-            }
-            if !touch.isEmpty {
-                steps += stroke(touch, isRight: isRight, order: order)
-            }
-        }
-        let end = time + Double(word.count - 1) * Self.pace + 0.01
-        for step in steps.sorted(by: { $0.time < $1.time }) where lifts != .none || step.time < end {
-            time = step.time
-            if step.isLift, lifts == .inOneTurn {
+        let steps = ThumbedWord(word, place: place(of:isRight:)).steps
+        let start = time
+        var thumbs: [Bool: (finger: Finger, start: CGPoint)] = [:]
+        for step in steps where step.event != .up || lifts != .none {
+            time = start + step.time
+            if step.event == .up, lifts == .inOneTurn {
                 hasTurns = false
                 proxy.mergesTurn = true
             }
-            step.run()
+            switch step.event {
+            case .down:
+                thumbs[step.isRight] = (down(at: step.point, on: .character(String(step.key)), order: order), step.point)
+            case .move:
+                move(thumbs[step.isRight]!.finger, to: step.point, at: time)
+            case .up:
+                let (finger, start) = thumbs[step.isRight]!
+                lift(finger, from: step.key, isNear: step.point == start, order: order)
+            }
         }
         if lifts == .inOneTurn {
             proxy.endTurn()
@@ -77,60 +61,30 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
-    private func stroke(
-        _ letters: [(letter: Character, time: TimeInterval)],
-        isRight: Bool,
-        order: Order,
-    ) -> [Step] {
-        let key = letters[0].letter
-        let keys = isRight ? surface.keys.reversed() : surface.keys
-        let points = letters.map { DrawnSwipe.center(of: $0.letter, on: keys) }
-        var finger: Finger!
-        var steps = [Step(time: letters[0].time) { [unowned self] in
-            finger = down(at: points[0], on: .character(String(key)), order: order)
-        }]
-        for index in letters.indices.dropLast() {
-            let (start, end) = (letters[index].time, letters[index + 1].time)
-            let count = Int(((end - start) * 120).rounded())
-            for step in 1 ... count {
-                let share = CGFloat(step) / CGFloat(count)
-                let eased = share * share * (3 - 2 * share)
-                let point = CGPoint(
-                    x: points[index].x + (points[index + 1].x - points[index].x) * eased,
-                    y: points[index].y + (points[index + 1].y - points[index].y) * eased,
-                )
-                steps.append(Step(time: start + (end - start) * Double(share)) { [unowned self] in
-                    move(finger, to: point, at: time)
-                })
-            }
+    private func lift(_ finger: Finger, from key: Character, isNear: Bool, order: Order) {
+        finger.time = time
+        if order == .touchFirst {
+            recognizer.touchesEnded([finger], with: UIEvent())
         }
-        steps.append(Step(time: letters[letters.count - 1].time + 0.06, isLift: true) { [unowned self] in
-            finger.time = time
-            let isNear = points.last == points.first
-            if order == .touchFirst {
-                recognizer.touchesEnded([finger], with: UIEvent())
-            }
-            if isNear {
-                handler.handle(.release, on: .character(String(key)))
-            }
-            handler.handle(.end, on: .character(String(key)))
-            if order == .keyFirst {
-                recognizer.touchesEnded([finger], with: UIEvent())
-            }
-            endTurn()
-        })
-        return steps
+        if isNear {
+            handler.handle(.release, on: .character(String(key)))
+        }
+        handler.handle(.end, on: .character(String(key)))
+        if order == .keyFirst {
+            recognizer.touchesEnded([finger], with: UIEvent())
+        }
+        endTurn()
     }
 
     /// The thumbs tap the letters of `text` in turns, so fast that each comes down before the other has lifted, and slide
-    /// a little as they do. Two letters of one half are tapped one after the other.
+    /// onto the next key as they do. Two letters of one half are tapped one after the other.
     private func typeFast(_ text: String, order: Order) {
         var last: (finger: Finger, key: Character, half: KeyboardHalves.Half)?
-        let halves = KeyboardHalves(of: surface.keys, bend: nil)!
+        let halves = KeyboardHalves(of: surface.keys, bend: surface.bend)!
         func lift() {
             guard let (finger, key, _) = last else { return }
             time += 0.015
-            move(finger, to: CGPoint(x: finger.point.x + 15, y: finger.point.y - 4), at: time)
+            move(finger, to: CGPoint(x: finger.point.x + 45, y: finger.point.y - 4), at: time)
             time += 0.005
             finger.time = time
             up(finger, from: key)
@@ -142,13 +96,28 @@ final class BothThumbsTests: KeyTouchTestCase {
                 lift()
             }
             time += 0.05
-            let keys = half == .right ? surface.keys.reversed() : surface.keys
-            let point = DrawnSwipe.center(of: letter, on: keys)
+            let point = place(of: letter, isRight: half == .right)
             let finger = down(at: point, on: .character(String(letter)), order: order)
             lift()
             last = (finger, letter, half)
         }
         lift()
+    }
+
+    /// The middle of the key of `letter`, of one on both halves that of the right one or the left one.
+    private func place(of letter: Character, isRight: Bool) -> CGPoint {
+        guard let bend = surface.bend else {
+            return DrawnSwipe.center(of: letter, on: isRight ? surface.keys.reversed() : surface.keys)
+        }
+        let places = bend.rows.joined().filter { $0.id == String(letter) }.map(\.center)
+        return (isRight ? places.last : places.first)!
+    }
+
+    private func bendIntoTheFan() {
+        SharedSettings.shared.isSplitKeyboardShown = false
+        handler.hasTwinKeys = true
+        surface.keys = DrawnSwipe.qwerty
+        surface.bend = DrawnSwipe.fan
     }
 
     /// What is in the document, or in the composition.
@@ -172,7 +141,22 @@ final class BothThumbsTests: KeyTouchTestCase {
             for (drawn, word) in [
                 ("sOMetHINg", "something"), ("wOrK", "work"), ("PeOPLe", "people"), ("tHINK", "think"),
                 ("aNd", "and"), ("wItH", "with"), ("frOM", "from"), ("Hat", "hat"), ("tHe", "the"),
-                ("KeeP", "keep"), ("gOOd", "good"), ("wILL", "will"),
+                ("fOr", "for"), ("Her", "her"), ("KeeP", "keep"), ("gOOd", "good"), ("wILL", "will"),
+            ] {
+                startEnglish()
+                time += 1
+                swipe(drawn, order: order)
+                settle()
+                XCTAssertEqual(text, "\(word) ", "\(order)")
+            }
+        }
+    }
+
+    func testBothThumbs_onTheFan_writeOneWord() {
+        bendIntoTheFan()
+        for order in Order.allCases {
+            for (drawn, word) in [
+                ("sOMetHINg", "something"), ("wOrK", "work"), ("frOM", "from"), ("Hat", "hat"), ("gIve", "give"),
             ] {
                 startEnglish()
                 time += 1
@@ -185,7 +169,7 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     func testBothThumbs_writeOneWordInTaigi() {
         for (inputMode, drawn, word) in [
-            (InputMode.tl, "taI", "tai"), (.tl, "gUa", "gua"), (.tl, "LaNg", "lang"), (.poj, "gOa", "goa"),
+            (InputMode.tl, "taI", "tai"), (.tl, "gUa", "gua"), (.tl, "LaNg", "lang"), (.tl, "IaU", "iau"), (.poj, "gOa", "goa"),
         ] {
             startTaigi(inputMode)
             time += 1
@@ -439,18 +423,24 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     func testFastTyping_isLetterByLetter() {
         let letters = "thequickbrownfoxjumpsoverthelazydog"
-        for inputMode in [InputMode.english, .tl] {
-            for order in Order.allCases {
-                if inputMode == .english {
-                    startEnglish()
-                } else {
-                    startTaigi()
+        for isFan in [false, true] {
+            if isFan {
+                bendIntoTheFan()
+            }
+            for inputMode in [InputMode.english, .tl] {
+                for order in Order.allCases {
+                    if inputMode == .english {
+                        startEnglish()
+                    } else {
+                        startTaigi()
+                    }
+                    time += 1
+                    typeFast(letters, order: order)
+                    settle()
+                    let typed = text.replacingOccurrences(of: " ", with: "")
+                    XCTAssertEqual(typed, letters, "\(inputMode) \(order), fan: \(isFan)")
+                    XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
                 }
-                time += 1
-                typeFast(letters, order: order)
-                settle()
-                XCTAssertEqual(text.replacingOccurrences(of: " ", with: ""), letters, "\(inputMode) \(order)")
-                XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
             }
         }
     }

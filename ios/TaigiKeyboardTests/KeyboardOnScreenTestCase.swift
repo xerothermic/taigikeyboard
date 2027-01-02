@@ -109,6 +109,38 @@ class KeyboardOnScreenTestCase: XCTestCase {
         return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
     }
 
+    /// The middle of a letter's key in the window, of one on both halves that of the right one or the left one.
+    func place(of letter: Character, isRight: Bool) throws -> CGPoint {
+        let middles = surface.map.keys.filter { $0.action == .character(String(letter)) }.map(\.shape.center)
+        let middle = try XCTUnwrap(middles.min { isRight ? $0.x > $1.x : $0.x < $1.x }, "no key for \(letter)")
+        return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
+    }
+
+    /// Draws `word` as `ThumbedWord` has it, in its time: on a slow Mac with fewer places on the way. The thumbs stay
+    /// where they are at the end where `lifts` is false.
+    func drawWithBothThumbs(_ word: String, lifts: Bool = true) throws {
+        let steps = try ThumbedWord(word, place: place(of:isRight:)).steps
+        let start = ProcessInfo.processInfo.systemUptime
+        for step in steps where step.event != .up || lifts {
+            let finger = step.isRight ? 2 : 1
+            let early = start + step.time - ProcessInfo.processInfo.systemUptime
+            if early > 0 {
+                fingers.wait(early)
+            }
+            switch step.event {
+            case .down:
+                try fingers.down(finger, at: step.point, then: 0)
+            case .move where early < -0.01:
+                break
+            case .move:
+                try fingers.move(finger, to: step.point, then: 0)
+            case .up:
+                try fingers.move(finger, to: step.point, then: 0)
+                try fingers.up(finger, then: 0)
+            }
+        }
+    }
+
     /// Turns to `page`, which has the key `mark`, and gives it the moment that a finger takes to come down on it. A
     /// key hears of its first finger only once it has been on screen.
     func turn(to page: Keyboard.KeyboardType, with mark: String) throws {
