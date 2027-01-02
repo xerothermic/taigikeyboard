@@ -15,6 +15,8 @@ DerivedData/
 # `make ios-libs`) from sources in the repository; bundled from this folder.
 Sources/TaigiKeyboard/Input/SwipeTyping/*.txt
 Sources/TaigiKeyboard/Input/SwipeTyping/*.bin
+# Likewise, by ios/tools/build_emoji_search.py.
+Sources/TaigiKeyboard/Emojis/emoji_search.txt
 
 # === Swift Package Manager ===
 # `Package.resolved` is committed (under `TaigiKeyboard.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`).

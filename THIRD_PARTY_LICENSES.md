@@ -61,6 +61,7 @@ no Font Awesome font file is bundled.
 | The same list, all of it, with words added and counts changed | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | SymSpell `frequency_bigramdictionary_en_243_342.txt`, its pairs of the words above and the likeliest next words | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/english_bigrams.bin`, `english_next_words.txt` | MIT © Wolf Garbe (<https://github.com/wolfgarbe/SymSpell>) |
 | KeyVox swipe encoder `swipe_encoder.kvsw` (SHA-256 `6aea857c…cdc6`), its weights tuned further for Taigi | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/swipe_network.kvsw` | MIT © 2026 Dominic Esposito (<https://github.com/macmixing/keyvox>, commit `dae848d9`); licence text beside it in `swipe_network.license` |
+| Emoji names and keywords of Unicode CLDR, with the Taigi words that 台華線頂對照典 and iTaigi 華台對照典 (ChhoeTaigi) have for them | `ios/Sources/TaigiKeyboard/Emojis/emoji_search.txt` | Unicode-3.0 (CLDR), CC BY-SA 4.0 (台華線頂對照典), CC0 (iTaigi); the ShareAlike of the second covers the file |
 
 The swipe encoder is the network behind swipe typing (`docs/engine/touch.md`);
 its author trained it on the swipes of <https://swipe.futo.org> (MIT), this
@@ -73,7 +74,9 @@ SymSpell files below by `ios/tools/build_swipe_lexicons.py` at build time
 (`make ios-lexicons`); they are bundled in the app but not committed. The words
 and rates it adds (`ios/tools/english_vocabulary.txt`,
 `english_spellings.txt`, `english_pairs_by_hand.txt`,
-`english_next_words_by_hand.txt`) are this project's own.
+`english_next_words_by_hand.txt`) are this project's own. The words of the
+emoji search are made by the same target, from `emoji/` and the two ChhoeTaigi
+lists (`ios/tools/build_emoji_search.py`).
 
 ## Third-party data in the repository, not shipped as is
 

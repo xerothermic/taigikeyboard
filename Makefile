@@ -59,12 +59,14 @@ protos:
 	@echo "==> Cleaning protos build cache"
 	cd $(ENGINE) && cargo clean -p protos
 
-# The iOS word lists for English suggestions (and swipe typing), generated from
-# sources in the repository and not committed (ios/.gitignore). Python 3 only,
-# any host; ios-libs runs it so the lists are in place before an Xcode build.
+# The iOS word lists for English suggestions (and swipe typing) and for the emoji
+# search, generated from sources in the repository and not committed
+# (ios/.gitignore). Python 3 only, any host; ios-libs runs it so the lists are in
+# place before an Xcode build.
 ios-lexicons:
 	@echo "==> Generating iOS word lists"
 	python3 -I ios/tools/build_swipe_lexicons.py
+	python3 -I ios/tools/build_emoji_search.py
 
 # One platform's engine binary — what that platform links. Each needs only its
 # own toolchain (docs/BUILDING.md § 2), so a single-platform contributor runs one.
