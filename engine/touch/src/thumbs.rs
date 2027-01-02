@@ -30,7 +30,8 @@ const SPREAD: (f32, f32) = (0.38, 0.24);
 const WRONG: f32 = 2.2e-4;
 
 /// What speaks against one word more, against every second within a word in which no finger was
-/// down, and against every second in which both thumbs were on their way, each with another word.
+/// down, and against every second in which a thumb was on its way with one word and the other one
+/// down for the next.
 const CUT: f32 = 0.5;
 const PAUSE: f32 = 10.0;
 const AT_ONCE: f32 = 25.0;
@@ -235,14 +236,16 @@ impl Drawn {
         pauses
     }
 
-    /// How long a touch before the one at `cut` and one from there on were on their way at once, in
-    /// seconds.
+    /// How long a touch before the one at `cut` was still on its way after one from there on had
+    /// come down, in seconds. That one may wait on its first key: who draws two words comes down
+    /// for the second when the first is done.
     fn at_once(&self, cut: usize) -> f32 {
         let (before, after) = self.touches.split_at(cut);
         let mut longest = 0.0f32;
         for (began, ended) in before.iter().map(Touch::moved) {
-            for other in after.iter().map(Touch::moved) {
-                longest = longest.max(ended.min(other.1) - began.max(other.0));
+            for other in after {
+                let (_, came) = other.moved();
+                longest = longest.max(ended.min(came) - began.max(other.began()));
             }
         }
         longest
@@ -865,7 +868,17 @@ mod tests {
         assert!(drawn.at_once(1) > 0.1);
         assert_eq!(read(&drawn, &list), one(2, "work"));
         // The second one comes down when the first is at its last key.
-        assert_eq!(slowly(0.07).at_once(1), 0.0);
+        let (_, came) = slowly(0.01).touches[0].moved();
+        assert_eq!(slowly(came / 5.0).at_once(1), 0.0);
+        // It comes down when the first is halfway, and waits for it on its key.
+        let mut waiting = slowly(came / 5.0);
+        let landing = Sample {
+            time: came / 2.0,
+            ..waiting.touches[1].samples[0]
+        };
+        waiting.touches[1].samples.insert(0, landing);
+        assert!(waiting.at_once(1) > 0.1);
+        assert_eq!(read(&waiting, &list), one(2, "work"));
     }
 
     #[test]
