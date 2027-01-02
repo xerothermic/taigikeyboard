@@ -66,6 +66,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The owner's Mac went to sleep in the middle of a run once. Ends with the job, whose process it waits for.
+      - name: Keep the Mac awake
+        run: nohup caffeinate -i -w "$PPID" > /dev/null 2>&1 &
+
       # Xcode 27.1 where it is installed under that name, else the default /Applications/Xcode.app.
       - name: Pick Xcode and tools
         run: |
