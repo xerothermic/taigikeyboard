@@ -25,7 +25,7 @@
 | `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place (the rest of the word too with `may_finish`), and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
 
-Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load.
+Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load. A read takes a reference to each part and holds none of these locks while it works, so two reads on two threads do not wait for each other: iOS has a swipe that is still being drawn read in the background, and the finished one on the main thread. Both are the same request, for a path need not be finished to be read.
 
 Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the network), 8 MB once English and one Taigi romanization have both been used, and 7 MB more while the words of a mode are made. An iOS keyboard is stopped at about 64 MB, so readings are handed over one at a time and never stand in a list (`vocabulary::Builder`, `lexicon::for_each_reading`).
 
@@ -37,6 +37,8 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 4. **Alignment** (`alignment.rs`) — for each of the 60, how close the path passes its keys in order, how straight it heads for the next one, and how far it begins and ends from the first and the last key.
 5. **Rank** (`swipe.rs`) — a weighted sum of the above, the word's −ln p, and what the word before adds to its ln p. The weights come from softmax regression, so the scores are on the scale of natural logarithms and the softmax over the 60 is a probability. A word just taken back is 3 nats worse.
 6. **Answer** (`swipe.rs`, `worth_showing`) — the likeliest reading, in English the second as well, the others of 2 % or more, and, however unlikely, the first one with an `h` more or less inside it (`tsi` and `tshi`, `then` and `ten`): the key lies on the way between many others, and the network can be far too sure of a finger that came past it. A second word nearly never meant would push a Hanji candidate aside in the Taigi strip.
+
+One read takes about 4 ms on one core of a server, whether a quarter of the word is drawn or all of it, and 8 ms for the longest path the engine takes (1,200 samples).
 
 ## Reading key presses
 

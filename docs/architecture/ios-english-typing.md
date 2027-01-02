@@ -30,6 +30,7 @@ The touches are kept in memory for the last 64 characters and never stored. Noth
 | Right after the keyboard replaced a word | the typed letters, in quotes · the words likely to come next |
 | After a finished word that is none | the words it may have been |
 | After any other finished word | the words likely to come next (setting: English Next-Word Suggestions) |
+| While a swipe is under way | the word a lift would write, highlighted · two others it may mean (ios-swipe-typing.md § The strip while the finger is on its way) |
 | Right after a swipe | the swiped word, highlighted · the other words of the swipe |
 
 Apple's guideline for a set of choices: "If you want to highlight the preferred or most likely option in a set," use a more prominent style for it ([HIG, Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)). On what a suggestion bar shows: `Guideline silent: searched Virtual keyboards, Entering data, Buttons`.
