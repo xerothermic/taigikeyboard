@@ -12,7 +12,7 @@ Cross-platform shared core for TaigiKeyboard. All five platforms route their pho
 | `lexicon` | Domain crate: `fst` + dictionary/association mmap reader + classification. `forbid(unsafe_code)`. |
 | `ranking` | Domain crate: continuous-input ranking primitives — source rank, user-frequency boost + decay, dictionary-derived score, previous-word context (`context.rs`). No internal deps. `forbid(unsafe_code)`. |
 | `touch` | Domain crate: reads swipes — network, exact word search, ranking — and English key presses, and says which of them teach a word, behind `EngineHandle`. `forbid(unsafe_code)`. |
-| `userdata` | Domain crate: the user's SQLite stores (`user_frequency.db`, `user_association.db`, `custom_dictionary.db`, `learned_phrases.db`) + `.taigi` backup, behind `UserDataHandle`; bundled `rusqlite`, linked only through `dispatch`'s `user-data` feature. |
+| `userdata` | Domain crate: the user's SQLite stores (`user_frequency.db`, `user_association.db`, `custom_dictionary.db`, `learned_phrases.db`, on iOS `learned_english.db`) + `.taigi` backup, behind `UserDataHandle`; bundled `rusqlite`, linked only through `dispatch`'s `user-data` feature. |
 | `protos` | `prost`-generated wire types. Single envelope shared across all domain crates. |
 | `mmap-host` | Sole loader of mmap-backed assets. One of three crates with `unsafe_code = "allow"`. |
 | `dispatch` | Top-level FFI router. Single `process_request(&[u8]) -> Vec<u8>` entry; decodes the envelope, routes by `Request.payload` variant to the matching domain crate, encodes the response. Owns `MAX_REQUEST_BYTES` and the panic-boundary `catch_unwind`. |
