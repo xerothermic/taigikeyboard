@@ -60,8 +60,12 @@ final class SwipeReader {
         readWhenDue()
     }
 
-    /// The other thumb has tapped a letter meanwhile.
-    func tapped() {
+    /// The other thumb has tapped a letter or lifted, and `path` is how far the one has come that still draws.
+    func tapped(nextTo path: SwipePath) {
+        self.path = path
+        if let point = path.samples.last?.point {
+            timing.move(to: point)
+        }
         timing.tapped()
         readWhenDue()
     }

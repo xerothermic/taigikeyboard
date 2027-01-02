@@ -34,7 +34,7 @@ extension ActionHandler {
                 noteWrittenInThisTurn()
             }
         case .withTheSwipe:
-            swipeReader.tapped()
+            break
         case .afterTheWord:
             writeTouches()
         }
@@ -105,7 +105,8 @@ extension ActionHandler {
         if swipeTouches.hasWordToWrite {
             writeTouches()
         }
-        swipeReader.tapped()
+        // The strip goes on with the one that still draws, which need not move for it.
+        swipeTouches.pathUnderWay.map(swipeReader.tapped(nextTo:))
     }
 
     /// Writes what the touches mean, word by word: all of them, or those that are over before a finger that still draws.
