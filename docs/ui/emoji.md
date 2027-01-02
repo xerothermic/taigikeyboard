@@ -90,7 +90,7 @@ Both languages are always looked for, whatever the input mode.
 
 ### Words
 
-`emoji_search.txt` has one line for each emoji of `emoji.json`, with its English and Mandarin names and its English, Mandarin and Taigi keywords. An emoji with the Mandarin word 貓 also gets the Taigi words that 台華線頂對照典 and iTaigi 華台對照典 have for it. `make ios-lexicons` generates the file (`ios/tools/build_emoji_search.py`, tests `tools/ios_emoji_search_test.py`); it is not committed, and its license is in [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md).
+`emoji_search.txt` has one line for each emoji of `emoji.json`, with its English and Mandarin names and its English, Mandarin and Taigi keywords. An emoji with the Mandarin word 貓 also gets the Taigi words that 台華線頂對照典 and iTaigi 華台對照典 have for it. A word that is missing goes into `emoji/src/overrides.tsv` ([authoring](../../emoji/docs/emoji-data-authoring.md)), a Taigi one in Hanji: how it is read comes from the lexicon. `make ios-lexicons` generates the file (`ios/tools/build_emoji_search.py`, tests `tools/ios_emoji_search_test.py`); it is not committed, and its license is in [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md).
 
 ### Memory
 
