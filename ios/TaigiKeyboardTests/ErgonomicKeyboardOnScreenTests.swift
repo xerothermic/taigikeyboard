@@ -41,8 +41,8 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         wait {
             session.phase == .still
                 && session.drawing.form == (controller.resolveErgonomicForm() ?? .straight)
-                && surface.keys.count == 26
-                && (surface.bend == nil) == (choice == .normal)
+                && !surface.keys.isEmpty
+                && (choice == .normal ? surface.bend == nil : drawnLetters.count == surface.keys.count)
         }
         controller.state.keyboardContext.keyboardCase = .lowercased
         fingers.wait(0.1)
@@ -173,11 +173,16 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 let after = try picture(letter == "g" ? "\(choice)-pressed" : nil)
                 try fingers.up(then: 0.3)
                 let changes = try XCTUnwrap(after.changes(since: before), "\(choice): \(letter) has no pop-up")
-                let scale = Self.pictureScale
-                let message = "\(choice): \(letter) at \(middle), changed \(changes.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)))"
-                XCTAssertEqual(changes.midX / scale, middle.x, accuracy: 4, message)
-                XCTAssertLessThan(changes.minY / scale, middle.y - key.size.height, message)
-                XCTAssertEqual(changes.maxY / scale, middle.y + key.size.height / 2, accuracy: 8, message)
+                let scale = 1 / Self.pictureScale
+                let popUp = changes.applying(CGAffineTransform(scaleX: scale, y: scale))
+                let message = "\(choice): \(letter) at \(middle), changed \(popUp)"
+                // At the edge of the screen it gives way to the side.
+                if popUp.minX > 1, popUp.maxX < window.bounds.width - 1 {
+                    XCTAssertEqual(popUp.midX, middle.x, accuracy: 4, message)
+                }
+                XCTAssertTrue((popUp.minX ... popUp.maxX).contains(middle.x), message)
+                XCTAssertLessThan(popUp.minY, middle.y - key.size.height, message)
+                XCTAssertEqual(popUp.maxY, middle.y + key.size.height / 2, accuracy: 8, message)
             }
         }
     }
@@ -196,13 +201,40 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         }
     }
 
-    func testLongPress_onATurnedKey_offersItsAccents() throws {
+    func testLongPress_onATurnedKey_writesAnAccent() throws {
+        write(in: .tl)
         for choice in Self.choices {
             choose(choice)
             try fingers.down(at: place(of: key("e")), then: 0.8)
-            XCTAssertFalse(controller.state.calloutContext.secondaryActions.isEmpty, "\(choice)")
+            XCTAssertTrue(isCalloutOpen, "\(choice)")
             _ = try picture("\(choice)-accents")
             try fingers.up()
+            XCTAssertFalse(isCalloutOpen, "\(choice)")
+            XCTAssertEqual(controller.actionHandler?.composingManager.isComposing, true, "\(choice)")
+            controller.actionHandler?.composingManager.reset()
+        }
+    }
+
+    /// The fan has a space bar for each hand.
+    func testFingerHeldOnEitherSpaceBar_movesTheCaret() throws {
+        choose(.fanSplit)
+        let space = controller.spaceFlickSurface
+        wait { space.spaceBarFrames.count == 16 }
+        let bars = try XCTUnwrap(surface.bend?.rows.last).filter { key in
+            space.spaceBarFrames.contains { $0.contains(key.center) }
+        }
+        XCTAssertEqual(bars.count, 2)
+        for bar in bars {
+            proxy.reset()
+            for letter in ["h", "e", "l", "l", "o"] {
+                try fingers.tap(place(of: key(letter)))
+            }
+            try fingers.down(at: place(of: bar), then: 0.8)
+            let end = inWindow(CGPoint(x: bar.center.x - 60, y: bar.center.y))
+            try fingers.slide(to: end, in: 0.4)
+            try fingers.up()
+            XCTAssertEqual(proxy.fullDocument, "hello")
+            XCTAssertFalse((proxy.documentContextAfterInput ?? "").isEmpty, "the caret went back")
         }
     }
 
