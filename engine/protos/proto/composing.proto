@@ -265,9 +265,10 @@ message FetchAtPos {
 // to be there.
 message PendingWord {
   oneof origin {
-    // Key by key: `typed` is the letters, `previous_word` the English word right
-    // before them or empty, `keys`, `x` and `y` are the touches. The other fields
-    // are for English alone and not read.
+    // Key by key: `typed` is the letters, `previous_word` the English word that
+    // stands right before the composition or empty (one picked within it the engine
+    // knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+    // English alone and not read.
     ReadTaps typed = 1;
     // By a swipe: everything it may mean, as `SwipeReadings` had it.
     SwipeReadings swiped = 2;

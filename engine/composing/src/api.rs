@@ -662,6 +662,23 @@ impl Engine {
         crate::transition::snapshot(&self.state, config)
     }
 
+    /// TL / POJ: the word picked right before the pending tail, if it is an
+    /// English one (`CommitScript::English`), else empty; `None` where nothing
+    /// is picked before it.
+    pub fn english_before_pending(&self) -> Option<&str> {
+        let Phase::Continuous { nailed, .. } = &self.state.phase else {
+            return None;
+        };
+        nailed.last().map(|segment| {
+            // Under TL / POJ every other segment is picked.
+            if segment.is_picked {
+                ""
+            } else {
+                segment.display_text.as_str()
+            }
+        })
+    }
+
     /// What a `FetchAtPos` ranks against (`PendingSnapshot`): the text it
     /// lists (`crate::WordListStart::listed` — part of the pending tail, or
     /// the last nailed segment's raw text followed by the tail) and the word

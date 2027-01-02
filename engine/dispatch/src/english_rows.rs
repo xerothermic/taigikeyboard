@@ -15,12 +15,31 @@ use touch::{requests, EngineHandle};
 
 use crate::touch::{EnglishWords, Language};
 
-/// Whether the pending letters are all of a word in the user's own dictionary,
-/// which they put there to have it written for them.
-pub(crate) fn is_custom_word(engine: &Engine, custom: &[CustomEntry], config: &AppConfig) -> bool {
-    if !config.english_in_taigi {
-        return false;
+/// What the engine knows itself of the pending letters that may be English.
+#[derive(Default)]
+pub(crate) struct Surroundings {
+    /// They are all of a word in the user's own dictionary, which they put
+    /// there to have it written for them.
+    is_custom: bool,
+    /// The English word picked right before them, empty where it is a Taigi
+    /// one; `None` where the composition starts with them.
+    previous: Option<String>,
+}
+
+impl Surroundings {
+    /// `custom`: the rows of the user's dictionary for the pending letters.
+    pub(crate) fn of(engine: &Engine, custom: &[CustomEntry], config: &AppConfig) -> Self {
+        if !config.english_in_taigi {
+            return Self::default();
+        }
+        Self {
+            is_custom: is_custom_word(engine, custom, config),
+            previous: engine.english_before_pending().map(str::to_owned),
+        }
     }
+}
+
+fn is_custom_word(engine: &Engine, custom: &[CustomEntry], config: &AppConfig) -> bool {
     let pending = engine.pending_snapshot(config).listed_raw;
     let Some(typed) = derive_custom_query_key(&pending, &config.input_mode) else {
         return false;
@@ -32,12 +51,13 @@ pub(crate) fn is_custom_word(engine: &Engine, custom: &[CustomEntry], config: &A
 }
 
 /// Sets the English words into `response`, which answers `sent`, behind the
-/// first Taigi candidate at best where that `is_custom`. None are added while
-/// the words of either language are not loaded: a fetch does not wait.
+/// first Taigi candidate at best where that is of the user's own dictionary.
+/// None are added while the words of either language are not loaded: a fetch
+/// does not wait.
 pub(crate) fn add(
     response: &mut ComposingResponse,
     sent: &FetchAtPos,
-    is_custom: bool,
+    around: &Surroundings,
     config: &AppConfig,
 ) {
     if !config.english_in_taigi {
@@ -55,7 +75,7 @@ pub(crate) fn add(
     // A space typed at either end of the letters is no part of a word (§67).
     let letters = tail.trim_matches(' ');
     let word = sent.pending_word.as_ref();
-    for offer in offered(letters, word, has_taigi, is_custom, config).unwrap_or_default() {
+    for offer in offered(letters, word, has_taigi, around, config).unwrap_or_default() {
         set_in(rows, offer, tail.len() as u32, has_literal, config);
     }
 }
@@ -66,14 +86,14 @@ fn offered(
     letters: &str,
     word: Option<&PendingWord>,
     has_taigi: bool,
-    is_custom: bool,
+    around: &Surroundings,
     config: &AppConfig,
 ) -> Option<Vec<Offer>> {
     let Ok(Language::Taigi(taigi)) = Language::of(config) else {
         return None;
     };
     let origin = word.and_then(|word| word.origin.as_ref());
-    if let (Some(Origin::Swiped(answer)), false) = (origin, is_custom) {
+    if let (Some(Origin::Swiped(answer)), false) = (origin, around.is_custom) {
         let readings = requests::swiped(answer);
         let first = readings.first();
         if first.is_some_and(|first| same_keys(&first.reading.text, letters)) {
@@ -92,11 +112,11 @@ fn offered(
         typed: &Typed {
             text: letters,
             touches: &Touches::new(&keyboard, &taps),
-            previous: &typed.previous_word,
+            previous: around.previous.as_ref().unwrap_or(&typed.previous_word),
             known_as: "",
         },
         has_taigi,
-        keeps_taigi: is_custom,
+        keeps_taigi: around.is_custom,
         corrects: word.is_some_and(|word| word.corrects),
     };
     Some(offers(&pending, &taigi, &english.as_read()))

@@ -12,9 +12,10 @@ public interface PendingWordOrBuilder extends
 
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -23,9 +24,10 @@ public interface PendingWordOrBuilder extends
   boolean hasTyped();
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>

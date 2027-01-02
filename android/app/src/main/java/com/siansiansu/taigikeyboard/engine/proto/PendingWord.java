@@ -68,9 +68,10 @@ public  final class PendingWord extends
   public static final int TYPED_FIELD_NUMBER = 1;
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -81,9 +82,10 @@ public  final class PendingWord extends
   }
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -97,9 +99,10 @@ public  final class PendingWord extends
   }
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -111,9 +114,10 @@ public  final class PendingWord extends
   }
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -131,9 +135,10 @@ public  final class PendingWord extends
   }
   /**
    * <pre>
-   * Key by key: `typed` is the letters, `previous_word` the English word right
-   * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-   * are for English alone and not read.
+   * Key by key: `typed` is the letters, `previous_word` the English word that
+   * stands right before the composition or empty (one picked within it the engine
+   * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+   * English alone and not read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -372,9 +377,10 @@ public  final class PendingWord extends
 
     /**
      * <pre>
-     * Key by key: `typed` is the letters, `previous_word` the English word right
-     * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-     * are for English alone and not read.
+     * Key by key: `typed` is the letters, `previous_word` the English word that
+     * stands right before the composition or empty (one picked within it the engine
+     * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+     * English alone and not read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -385,9 +391,10 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Key by key: `typed` is the letters, `previous_word` the English word right
-     * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-     * are for English alone and not read.
+     * Key by key: `typed` is the letters, `previous_word` the English word that
+     * stands right before the composition or empty (one picked within it the engine
+     * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+     * English alone and not read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -398,9 +405,10 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Key by key: `typed` is the letters, `previous_word` the English word right
-     * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-     * are for English alone and not read.
+     * Key by key: `typed` is the letters, `previous_word` the English word that
+     * stands right before the composition or empty (one picked within it the engine
+     * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+     * English alone and not read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -412,9 +420,10 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Key by key: `typed` is the letters, `previous_word` the English word right
-     * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-     * are for English alone and not read.
+     * Key by key: `typed` is the letters, `previous_word` the English word that
+     * stands right before the composition or empty (one picked within it the engine
+     * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+     * English alone and not read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -427,9 +436,10 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Key by key: `typed` is the letters, `previous_word` the English word right
-     * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-     * are for English alone and not read.
+     * Key by key: `typed` is the letters, `previous_word` the English word that
+     * stands right before the composition or empty (one picked within it the engine
+     * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+     * English alone and not read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -441,9 +451,10 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Key by key: `typed` is the letters, `previous_word` the English word right
-     * before them or empty, `keys`, `x` and `y` are the touches. The other fields
-     * are for English alone and not read.
+     * Key by key: `typed` is the letters, `previous_word` the English word that
+     * stands right before the composition or empty (one picked within it the engine
+     * knows itself), `keys`, `x` and `y` are the touches. The other fields are for
+     * English alone and not read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>

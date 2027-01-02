@@ -45,7 +45,7 @@ pub(crate) fn fetch_at_pos(
         return Engine::idle_snapshot(config);
     };
     let (mut rows, context) = ranking_inputs(source, &engine, sent, config);
-    let is_custom = english_rows::is_custom_word(&engine, &rows.custom, config);
+    let english = english_rows::Surroundings::of(&engine, &rows.custom, config);
     let (mut response, listing) = match source {
         None => query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config),
         Some(source) => {
@@ -64,7 +64,7 @@ pub(crate) fn fetch_at_pos(
         }
     };
     handle.remember_listing(generation, listing, config);
-    english_rows::add(&mut response, sent, is_custom, config);
+    english_rows::add(&mut response, sent, &english, config);
     response
 }
 

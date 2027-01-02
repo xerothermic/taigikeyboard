@@ -10,8 +10,9 @@ use common::touch::swipe;
 use common::{composing, production_lexicon_ready, roundtrip, tl_config};
 use protos::engine::{
     composing_request, pending_word, request, response, touch_request, touch_response, AppConfig,
-    CandidateMessage, CellScript, ErrorCode, FetchAtPos, PendingWord, PrepareTouch, ReadSwipe,
-    ReadTaps, Start, SwipeReadings, TouchReading, TouchRequest,
+    CandidateMessage, CellScript, CommitContinuous, CommitScript, ErrorCode, FetchAtPos,
+    PendingWord, PrepareTouch, ReadSwipe, ReadTaps, Start, SwipeReadings, TouchReading,
+    TouchRequest,
 };
 
 const MODES: [&str; 2] = ["tl", "poj"];
@@ -64,10 +65,23 @@ impl Keyboard {
         pending_word: Option<PendingWord>,
         shows_typed_first: bool,
     ) -> Vec<CandidateMessage> {
+        self.start(config, letters);
+        self.fetch(config, pending_word, shows_typed_first)
+    }
+
+    fn start(&mut self, config: &AppConfig, letters: &str) {
         self.generation += 1;
         let text = letters.to_owned();
         let start = composing_request::Method::Start(Start { text });
         composing(config.clone(), self.generation, start, None);
+    }
+
+    fn fetch(
+        &self,
+        config: &AppConfig,
+        pending_word: Option<PendingWord>,
+        shows_typed_first: bool,
+    ) -> Vec<CandidateMessage> {
         let fetch = composing_request::Method::FetchAtPos(FetchAtPos {
             literal_roman_candidate_disabled: !shows_typed_first,
             pending_word,
@@ -275,6 +289,52 @@ fn an_english_word_is_followed_by_another() {
         assert_eq!(leading(&alone), None);
         let after = mixed(mode, "in", typed("in", "typing"));
         assert_eq!(leading(&after), Some("in"));
+    }
+}
+
+/// The word picked in front of the letters is the one before them, whatever the document ends in.
+#[test]
+fn a_word_picked_within_the_composition_counts_as_the_one_before() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    let typing = CommitContinuous {
+        canonical_text: "typing".to_owned(),
+        roman: "typing".to_owned(),
+        consumed_bytes: 7,
+        script: CommitScript::English as i32,
+        ..CommitContinuous::default()
+    };
+    let taigi = CommitContinuous {
+        canonical_text: "台語".to_owned(),
+        roman: "tâi-gí".to_owned(),
+        association_tl: "tâi-gí".to_owned(),
+        hanji: Some("台語".to_owned()),
+        consumed_bytes: 6,
+        syllable_count: 2,
+        script: CommitScript::Lead as i32,
+        ..CommitContinuous::default()
+    };
+    for mode in MODES {
+        // What the keyboard sends of the document is the other word each time.
+        for (letters, pick, before, is_first) in [
+            ("typing in", &typing, "", true),
+            ("taigi in", &taigi, "typing", false),
+        ] {
+            let mut keyboard = KEYBOARD.lock().unwrap_or_else(PoisonError::into_inner);
+            let config = AppConfig {
+                input_mode: mode.to_owned(),
+                english_in_taigi: true,
+                ..tl_config(true)
+            };
+            keyboard.load(&config);
+            keyboard.start(&config, letters);
+            let pick = composing_request::Method::CommitContinuous(pick.clone());
+            composing(config.clone(), keyboard.generation, pick, None);
+            let rows = keyboard.fetch(&config, typed("in", before), false);
+            let lead = is_first.then_some("in");
+            assert_eq!(leading(&rows), lead, "{mode} {letters}");
+        }
     }
 }
 

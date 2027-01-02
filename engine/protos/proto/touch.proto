@@ -33,11 +33,11 @@ message TouchResponse {
 
 // Loads what the request's input mode needs and is not loaded yet: the
 // network, and the mode's words, the English ones after the Taigi ones where
-// both are wanted. Sent before the first swipe or key press and
-// again when the input mode or the dictionary switches change, always off the
-// main thread: the words take tenths of a second. Under English the words the
-// keyboard has learned are read from their file again too: another process may
-// have changed it.
+// both are wanted. Sent before the first swipe or key press and again when the
+// input mode or the dictionary switches change, always off the main thread: the
+// words take tenths of a second. With English words the ones the keyboard has
+// learned are read from their file again too: another process may have changed
+// it.
 message PrepareTouch {
   // Absolute paths of the bundled data files. An empty network path: no swipe
   // will come.
