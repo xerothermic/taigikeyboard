@@ -19,6 +19,12 @@ extension EmojiSearchTerms {
         let romanization: String
     }
 
+    /// English words that say nothing of what is looked for, as in `i love you` and `i'm sorry`, unless there are no others.
+    static let fillers: Set<String> = [
+        "a", "am", "an", "and", "are", "be", "d", "for", "i", "im", "in", "is", "it", "ll", "m", "me", "much", "my", "of", "on",
+        "our", "re", "s", "so", "t", "that", "the", "this", "to", "u", "ur", "ve", "very", "we", "with", "you", "your",
+    ]
+
     /// As many Hanji as a syllable typed without its tone commonly stands for. With more of them every search takes
     /// longer, and finds more that is not meant.
     private static let mostHanji = 10

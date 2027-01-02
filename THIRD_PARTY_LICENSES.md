@@ -76,7 +76,8 @@ and rates it adds (`ios/tools/english_vocabulary.txt`,
 `english_spellings.txt`, `english_pairs_by_hand.txt`,
 `english_next_words_by_hand.txt`) are this project's own. The words of the
 emoji search are made by the same target, from `emoji/` and the two ChhoeTaigi
-lists (`ios/tools/build_emoji_search.py`).
+lists (`ios/tools/build_emoji_search.py`); which emoji a word means first
+(`emoji/src/search_first.tsv`) is this project's own.
 
 ## Third-party data in the repository, not shipped as is
 

@@ -82,19 +82,22 @@ The GoodTaigi grid writes into the text by strokes of its own, so the letters st
 
 `EmojiFinder` looks off the main thread, on the queue on which the user data is read, and for the query as it stands: a letter more cancels the search before it.
 
-1. **English.** Every word of the query has to be one of the words in the name and the keywords of the emoji, or the plural or the beginning of one.
+1. **English.** Every word of the query has to be one of the words in the name and the keywords of the emoji, or the plural or the beginning of one. Words that say nothing of what is meant (`EmojiSearchTerms.fillers`: `i`, `you`, `the`, `my`) are not looked for next to others: `i'm sorry` finds what `sorry` finds. A flag has the two letters of its land too.
 2. **Taigi and Mandarin.** The lookup of the app's dictionary page (`RustEngineBridge.dictionarySearch`) says which Hanji the letters may be written with, tones or none, in the romanization of the input mode; English mode takes that of the Taigi mode before it, or TL after TPS. The ten likeliest are looked for among the Mandarin and Taigi words of each emoji: `kau` finds 🐕 by 狗.
-3. **Order** (`EmojiSearchIndex`). A whole name counts for more than a whole word, and that for more than the beginning or the end of one; the words of the language that the keyboard types count for more than those of the other. The many emoji of one word do not keep those of the next from the first places.
+3. **Order** (`EmojiSearchIndex`). What a word means first by the list below comes before everything else. After it a whole name counts for more than a whole word, and that for more than the beginning or the end of one. In an English name the last word says what the emoji is, so `heart` finds the red heart before the heart hands; a Taigi word for the name counts for more than one for a keyword. The many emoji of one word do not keep those of the next from the first places.
+4. **The language that the keyboard types.** Where it has the query as a whole word, one of its emoji comes first: `hi` is 👋 in English mode and 🐟 (魚) in a Taigi mode. What the other language has follows behind the first ones.
 
 Both languages are always looked for, whatever the input mode.
 
 ### Words
 
-`emoji_search.txt` has one line for each emoji of `emoji.json`, with its English and Mandarin names and its English, Mandarin and Taigi keywords. An emoji with the Mandarin word 貓 also gets the Taigi words that 台華線頂對照典 and iTaigi 華台對照典 have for it, but for those that insult somebody or are foul (`LEFT_OUT` and `CONTEMPT` in the script): 賊頭 finds no police officer. A word that is missing goes into `emoji/src/overrides.tsv` ([authoring](../../emoji/docs/emoji-data-authoring.md)), a Taigi one in Hanji: how it is read comes from the lexicon. `make ios-lexicons` generates the file (`ios/tools/build_emoji_search.py`, tests `tools/ios_emoji_search_test.py`); it is not committed, and its license is in [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md).
+`emoji_search.txt` has one line for each emoji of `emoji.json`, with its English and Mandarin names and its English, Mandarin and Taigi keywords. An emoji with the Mandarin word 貓 also gets the Taigi words that 台華線頂對照典 and iTaigi 華台對照典 have for it, but for those that insult somebody or are foul (`LEFT_OUT` and `CONTEMPT` in the script): 賊頭 finds no police officer.
+
+`emoji/src/search_first.tsv` says by hand which emoji an everyday word means first, in English and in Taigi, for the words that find the wrong one, or none, by themselves: `car` is 🚗 and not a railway car, 新年 is 🎉. A Taigi or Mandarin word is there with its reading, and the build stops at a pair of both that the lexicon does not have. Any other word that is missing goes into `emoji/src/overrides.tsv` ([authoring](../../emoji/docs/emoji-data-authoring.md)), a Taigi one in Hanji: how it is read comes from the lexicon. `make ios-lexicons` generates the file (`ios/tools/build_emoji_search.py`, tests `tools/ios_emoji_search_test.py`); it is not committed, and its license is in [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md).
 
 ### Memory
 
-The keyboard extension may have 64 MB. So the file (230 KB) is opened for each search, gone through as bytes and let go again, and the strip draws its emoji with `EmojiDrawingView`, as the cells of the emoji keyboard do. Nothing of it is there before the first search.
+The keyboard extension may have 64 MB. So the file (240 KB) is opened for each search, gone through as bytes and let go again, and the strip draws its emoji with `EmojiDrawingView`, as the cells of the emoji keyboard do. Nothing of it is there before the first search.
 
 ---
 

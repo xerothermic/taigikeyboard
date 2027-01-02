@@ -52,6 +52,26 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         return (found ?? []).map(\.emoji)
     }
 
+    /// By the whole way of a search: the lexicon, the words of the emoji, and their order. Return writes the first one.
+    func testFirstEmoji_isWhatAnEverydayWordMeans() {
+        for (mode, words) in [
+            (InputMode.english, [
+                "heart": "❤️", "car": "🚗", "cake": "🎂", "moon": "🌙", "hi": "👋", "thank you": "🙏", "i'm sorry": "🙇",
+                "I love you": "❤️", "happy new year": "🎉", "uk": "🇬🇧", "us": "🇺🇸", "usa": "🇺🇸", "korea": "🇰🇷", "jp": "🇯🇵",
+                "pizza": "🍕", "earthquake": "🫨", "broken heart": "💔", "cars": "🚗",
+            ]),
+            (.tl, [
+                "tshia": "🚗", "sin-nî": "🎉", "sin-ni": "🎉", "kuè-nî": "🎉", "to-siā": "🙏", "tsia̍h-pn̄g": "🍚",
+                "hân-kok": "🇰🇷", "gue̍h-niû": "🌙", "niau": "🐱", "hong-thai": "🌀", "bí-kok": "🇺🇸", "car": "🚗",
+            ]),
+            (.poj, ["chhia": "🚗", "to-siā": "🙏", "goe̍h-niû": "🌙", "chia̍h-pn̄g": "🍚"]),
+        ] {
+            for (word, emoji) in words {
+                XCTAssertEqual(find(word, in: mode).first, emoji, "\(word), \(mode)")
+            }
+        }
+    }
+
     /// A thief is no police officer, and 支那 no name for a country.
     func testWords_insultNobody() {
         XCTAssertFalse(find("tsha̍t", in: .tl).contains("👮"))

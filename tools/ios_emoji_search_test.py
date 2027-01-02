@@ -50,18 +50,17 @@ class WordTests(unittest.TestCase):
             "dog face|pet puppy",
         )
 
-    def test_the_hanji_words_are_the_name_the_keywords_and_then_the_taigi_words_of_them(
-        self,
-    ) -> None:
+    def test_the_hanji_words_are_the_name_the_keywords_and_the_taigi_words_of_them(self) -> None:
         taigi = {"狗": ["狗仔"], "臉": ["面", "面模仔"], "貓": ["貓仔"]}
         self.assertEqual(
             search.hanji_field("狗臉", ["狗", "臉", "寵物", "狗"], taigi),
-            "狗臉|狗|臉|寵物|狗仔|面|面模仔",
+            "狗臉||狗|臉|寵物||狗仔|面|面模仔",
         )
+        self.assertEqual(search.hanji_field("貓", ["貓", "臉"], taigi), "貓|貓仔||臉||面|面模仔")
         # `旗子：日本` is a flag of Japan: its name is the land, and the kind is a word of it.
-        self.assertEqual(search.hanji_field("旗子：日本", ["旗子"], {}), "日本|旗子")
+        self.assertEqual(search.hanji_field("旗子：日本", ["旗子"], {}), "日本||旗子")
         self.assertEqual(
-            search.hanji_field("鞋", ["鞋子，運動鞋、球鞋"], {}), "鞋|鞋子|運動鞋|球鞋"
+            search.hanji_field("鞋", ["鞋子，運動鞋、球鞋"], {}), "鞋||鞋子|運動鞋|球鞋"
         )
 
     def test_a_taigi_word_is_one_that_is_all_hanji(self) -> None:
@@ -83,6 +82,45 @@ class WordTests(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(search.read_taigi_words([path]), {"警察": ["警察"]})
+
+    def test_a_flag_has_the_two_letters_of_its_land(self) -> None:
+        for emoji, letters in (("🇹🇼", ["tw"]), ("🇬🇧", ["gb"]), ("🏳️‍🌈", []), ("🏴󠁧󠁢󠁥󠁮󠁧󠁿", []), ("🐕", [])):
+            self.assertEqual(search.land_of(emoji), letters)
+
+
+class FirstTests(unittest.TestCase):
+    """emoji/src/search_first.tsv, the list of what a word means first."""
+
+    def read(self, text: str) -> dict[str, dict[str, int]]:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "first.tsv"
+            path.write_text(text, encoding="utf-8")
+            return search.read_first(
+                path, {"🚗", "🚙", "🎉"}, {("車", "tshia"), ("新年", "sin-nî")}
+            )
+
+    def test_each_emoji_has_its_words_and_its_place_among_those_of_each(self) -> None:
+        self.assertEqual(
+            self.read(
+                "# a comment\n\ncar|auto\t🚗 🚙\nsuv\t🚙\n車 tshia\t🚗\nnew year|新年 sin-nî\t🎉\n"
+            ),
+            {
+                "🚗": {"car": 0, "auto": 0, "車": 0},
+                "🚙": {"car": 1, "auto": 1, "suv": 0},
+                "🎉": {"new year": 0, "新年": 0},
+            },
+        )
+
+    def test_what_does_not_exist_or_is_there_twice_stops_the_build(self) -> None:
+        for line, reason in (
+            ("車 ki\t🚗", "lexicon"),
+            ("汽車 khì-tshia\t🚗", "lexicon"),
+            ("dog\t🐕", "no emoji"),
+            ("Car\t🚗", "compares"),
+            ("car\t🚗\ncar\t🚙", "two rows"),
+        ):
+            with self.subTest(line), self.assertRaisesRegex(AssertionError, reason):
+                self.read(line)
 
 
 class FileTests(unittest.TestCase):
@@ -115,7 +153,7 @@ class FileTests(unittest.TestCase):
         self,
     ) -> None:
         for row in self.rows:
-            _, english, hanji = row
+            _, english, hanji = row[:3]
             name, words = english.split("|")
             self.assertRegex(name, "^[a-z0-9]+( [a-z0-9]+)*$")
             self.assertRegex(words, "^([a-z0-9]+( [a-z0-9]+)*)?$")
@@ -123,17 +161,35 @@ class FileTests(unittest.TestCase):
             self.assertEqual(
                 (len(words), set(words) & set(names)), (len(set(words)), set()), row[0]
             )
-            hanji = hanji.split("|")
+            groups = hanji.split("||")
+            self.assertLessEqual(len(groups), 3, row[0])
+            hanji = [word for group in groups if group for word in group.split("|")]
             self.assertTrue(all(word and word == word.strip() for word in hanji), row[0])
             self.assertEqual(len(hanji), len(set(hanji)), row[0])
 
     def test_an_animal_is_found_by_its_names(self) -> None:
         rows = {row[0]: row[1:] for row in self.rows}
-        english, hanji = rows["🐕"]
+        english, hanji = rows["🐕"][:2]
         self.assertEqual(english.split("|")[0], "dog")
         self.assertEqual(hanji.split("|")[0], "狗")
         # 台華線頂對照典 has these Taigi words for 貓.
         self.assertLess({"貓", "貓仔", "貓公"}, set(rows["🐈"][1].split("|")))
+
+    def test_a_word_means_the_emoji_of_its_row_first(self) -> None:
+        first = {row[0].split(" ")[0]: row[3].split("|") for row in self.rows if len(row) == 4}
+        for emoji, word in (
+            ("❤️", "0heart"),
+            ("🚗", "0car"),
+            ("🚗", "0車"),
+            ("🎉", "0新年"),
+            ("🙏", "0thank you"),
+            ("🇬🇧", "0uk"),
+            ("🇰🇷", "0韓國"),
+        ):
+            self.assertIn(word, first[emoji])
+        for words in first.values():
+            for word in words:
+                self.assertRegex(word, "^[0-8]([a-z0-9]+( [a-z0-9]+)*|[^ a-z0-9|]+)$")
 
     def test_no_word_insults_somebody(self) -> None:
         for row in self.rows:
