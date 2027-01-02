@@ -25,6 +25,9 @@ extension ActionHandler {
         switch swipeTouches.type(letter, at: uptime(), place: placeOfNextWord) {
         case .byItself:
             performRelease(of: key)
+            if swipeTouches.standing != nil {
+                noteWrittenInThisTurn()
+            }
         case .withTheSwipe:
             swipeReader.tapped()
         case .afterTheWord:
@@ -45,6 +48,12 @@ extension ActionHandler {
     /// The touch of `finger` has become a swipe. If its key had typed its letter by then, for the other thumb was quick
     /// to follow, that letter goes again, as no swipe types the key it starts on.
     func takeBackLetters(of finger: SwipeTouches.Finger) {
+        guard !hasWrittenInThisTurn else {
+            DispatchQueue.main.async { [weak self] in
+                self?.takeBackLetters(of: finger)
+            }
+            return
+        }
         let isStanding = standingText(of: swipeTouches) != nil
         let count = swipeTouches.takeBackLetters(of: finger).count
         guard isStanding, count > 0 else { return }
@@ -115,12 +124,13 @@ extension ActionHandler {
     private func write(_ writing: SwipeTouches.Writing, over standingText: String) {
         switch writing {
         case .nothing:
-            break
+            return
         case let .letters(letters):
             letters.forEach { performRelease(of: .character($0)) }
         case let .word(readings, replacesStanding, place):
             writeSwipedWords(readings, at: place, over: replacesStanding ? standingText : "")
         }
+        noteWrittenInThisTurn()
     }
 
     /// What the touches before a swipe have written, the last thing before the caret.
@@ -142,7 +152,9 @@ extension ActionHandler {
     }
 
     private func standingText(of touches: SwipeTouches) -> StandingText? {
-        var text = settings.inputMode == .english
+        let isEnglish = settings.inputMode == .english
+        guard !isEnglish || !hasWrittenInThisTurn || touches.standing == nil else { return nil }
+        var text = isEnglish
             ? controllerContext.textDocumentProxy.documentContextBeforeInput ?? ""
             : composingManager.rawInput
         // The keyboard's own behind an English word.

@@ -133,7 +133,9 @@ extension ActionHandler {
                 let hasTrailingSpace = SwipeTypingText.needsTrailingSpace(
                     textAfterCaret: proxy.documentContextAfterInput,
                 )
-                let typedWordSubstitution = hasLeadingSpace ? pendingEnglishSubstitution() : nil
+                let typedWordSubstitution = hasLeadingSpace && !hasWrittenInThisTurn
+                    ? pendingEnglishSubstitution()
+                    : nil
                 let typedWord = hasLeadingSpace ? endedEnglishWord(replacedBy: typedWordSubstitution) : nil
                 let typedWordEdit = typedWordSubstitution
                     .map { EnglishWordEdit.edit(from: $0.typed, to: $0.written) }

@@ -228,6 +228,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Swipe typing: the touches that may write one word together, which `KeyTouchController` follows.
     var swipeTouches = SwipeTouches()
+    /// Something was written for them in this turn of the main thread. A host may get a delete of the same turn ahead of
+    /// it (`HostTextWriter`), so nothing of it is taken out before the next one.
+    private(set) var hasWrittenInThisTurn = false
 
     /// Swipe typing: swallows a character release that no key claims (`HeldKeys`) while a touch is
     /// a swipe, which KeyboardKit still tracks as a press of its start key (`KeyTouchController`).
@@ -768,7 +771,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return heldKeys.press(
             action,
             isText: isText,
-            hasTwin: settings.isSplitKeyboardShown || hasTwinKeys,
+            hasTwin: isInHalves,
             on: keyPage,
             at: uptime(),
             leaving: unsettledKeys,
@@ -1037,6 +1040,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
             endOpenSwipe?(true)
         }
         swipeTouches.settle()
+    }
+
+    func noteWrittenInThisTurn() {
+        guard !hasWrittenInThisTurn else { return }
+        hasWrittenInThisTurn = true
+        DispatchQueue.main.async { [weak self] in
+            self?.hasWrittenInThisTurn = false
+        }
     }
 
     /// A new touch went down: a release that arrives from here on is its own.
