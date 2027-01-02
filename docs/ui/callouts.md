@@ -63,6 +63,7 @@ Neither platform builds a tone map: iOS `TaigiToneMaps.poj` / `.tl` proxy `RustE
 **iOS** — single runtime chain in `taigiCalloutActions`, first match wins:
 
 1. Non-character action → KeyboardKit default English callouts.
+   English mode → `EnglishCallouts` for a letter (the letter itself first, then its accents: `e é è ê …`), else the symbol callouts without the full-width marks; nothing below applies.
 2. **Layout-specific** by `keyboardLayoutType`: `.tps` → `TPSCallouts`, `.moe1` → `MOE1Callouts`, `.moe2` → `MOE2Callouts`.
 3. **Symbol callouts** → `SymbolCallouts[char]`.
 4. **Tone variations** → `TaigiToneMaps.universal` for a universal custom layout, else `inputMode == .poj ? TaigiToneMaps.poj : TaigiToneMaps.tl`, indexed by char.
@@ -80,6 +81,7 @@ So `layout → symbol → POJ/TL tone`. TPS/MOE punctuation overrides symbols; s
 | Tone-variation source | **Engine** `GetToneVariations`, indexed live at long-press | **Engine** `GetToneVariations`, baked into `KeyData.popup` at layout load |
 | Engine cache used by UI? | Yes (`TaigiToneMaps` proxies it) | Yes (`CompositionRoot.toneVariations` → `LayoutManager`, `CustomLayoutTables`) |
 | Lookup chain | Runtime `layout → symbol → tone` | None at press time; pre-resolved into `KeyData.popup` |
+| English letters | Their accents (`EnglishCallouts`) | None yet |
 | Selection on commit | KeyboardKit `ActionsBuilder` | `KeyPopupManager.activeKeyData()` (motion hit-test) → `KeyTouchCoordinator` |
 
 ---

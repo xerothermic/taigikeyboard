@@ -1,6 +1,6 @@
 // TaigiCallouts+Maps.swift
 // Callout data: TaigiToneMaps (POJ/TL tone variations), TPSCallouts, MOE1Callouts,
-// MOE2Callouts, SymbolCallouts. Each enum provides [String: [String]] action maps.
+// MOE2Callouts, EnglishCallouts, SymbolCallouts. Each enum provides [String: [String]] action maps.
 // Some keys (e.g. ",", ".", "-") intentionally appear in both layout-specific and
 // SymbolCallouts with different values — the builder checks layout-specific first.
 
@@ -127,6 +127,32 @@ public extension TaigiCallouts {
             // Question mark (half-width)
             "?": ["?", "!", "*", "&", "/", "\\", "|"],
         ]
+    }
+
+    /// English letter callouts: the accents that English writes in names and borrowed words (`café`, `Zoë`).
+    enum EnglishCallouts {
+        static let accents: [String: [String]] = [
+            "a": ["á", "à", "â", "ä", "ã", "å", "æ", "ā"],
+            "c": ["ç", "ć", "č"],
+            "e": ["é", "è", "ê", "ë", "ē", "ė", "ę"],
+            "i": ["í", "ì", "î", "ï", "ī", "į"],
+            "l": ["ł"],
+            "n": ["ñ", "ń"],
+            "o": ["ó", "ò", "ô", "ö", "õ", "ø", "œ", "ō"],
+            "s": ["ß", "ś", "š"],
+            "u": ["ú", "ù", "û", "ü", "ū"],
+            "y": ["ÿ", "ý"],
+            "z": ["ž", "ź", "ż"],
+        ]
+
+        /// The letter itself and its accents, in the letter's case; nil for a letter without any. The letter
+        /// comes first, so a finger that only rested on its key still types it.
+        static func calloutChars(for char: String) -> [String]? {
+            guard let accents = accents[char.lowercased()] else { return nil }
+            guard char != char.lowercased() else { return [char] + accents }
+            // `ß` in capitals is two letters.
+            return [char] + accents.map { $0.uppercased() }.filter { $0.count == 1 }
+        }
     }
 
     /// Symbol keyboard callouts (long-press alternatives for numeric & symbolic pages)

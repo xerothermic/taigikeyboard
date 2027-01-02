@@ -62,8 +62,9 @@ public extension TaigiCallouts {
 
     /// Callout characters for `char`, or nil for none. `universalTones` (a universal custom layout)
     /// takes the tone marks of both scripts, both tone-9 marks, in TL and POJ alike.
-    // CROSS-PLATFORM INVARIANT — English mode offers symbol callouts only, as
-    // Android `LayoutManager.mergeLayouts` adds no tone marks there.
+    // CROSS-PLATFORM INVARIANT — English mode offers no tone marks, as Android
+    // `LayoutManager.mergeLayouts` adds none there. Its letters have accents of their own
+    // (`EnglishCallouts`): iOS only, Android to follow.
     internal static func calloutChars(
         for char: String,
         inputMode: InputMode,
@@ -71,6 +72,9 @@ public extension TaigiCallouts {
         universalTones: Bool = false,
     ) -> [String]? {
         if inputMode == .english {
+            if let letters = EnglishCallouts.calloutChars(for: char) {
+                return letters
+            }
             // English is always half-width: its callouts drop the full-width marks
             // (`.` offers `‧ ·`, never `。`; `,` offers no `，`).
             let halfWidth = SymbolCallouts.actions[char]?.filter { !isFullWidthPunctuation($0) }

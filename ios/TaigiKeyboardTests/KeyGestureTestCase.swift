@@ -142,6 +142,27 @@ class KeyGestureTestCase: XCTestCase {
         time = end
     }
 
+    /// Half a second after `key` went down KeyboardKit opens its callout. A key without one leaves an open one be.
+    func longPress(_ key: KeyboardAction) {
+        let params = KeyboardCalloutActions.BuilderParams(action: key, context: controller.state.keyboardContext)
+        time += 0.5
+        if let actions = TaigiCallouts.taigiCalloutActions(params) {
+            let callout = controller.state.calloutContext
+            callout.updateSecondaryActions(actions, for: key, in: GestureButtonGeometry())
+        }
+        handler.handle(.longPress, on: key)
+    }
+
+    /// The finger on `key` lifts while a callout is open, its own or another key's: KeyboardKit sends what is
+    /// selected there in place of `key`, and closes it.
+    func lift(_ key: KeyboardAction, picking action: KeyboardAction) {
+        let callout = controller.state.calloutContext
+        XCTAssertTrue(callout.secondaryActions.contains(action), "\(callout.secondaryActions)")
+        handler.handle(.release, on: action)
+        callout.resetSecondaryActions()
+        handler.handle(.end, on: key)
+    }
+
     /// The finger that is down on `action` moves to `travel` points left of where it went down, and
     /// `drift` points below it.
     func drag(_ action: KeyboardAction, left travel: CGFloat, drift: CGFloat = 0) {
