@@ -43,8 +43,8 @@ env:
   PROVISIONING_PROFILES: >-
     com.pcintaiwan.TaigiKeyboard=TaigiKeyboard Duo App Store;com.pcintaiwan.TaigiKeyboard.TaigiKeyboardExtension=TaigiKeyboard Duo Extension App Store
   # First upload gets build number 1 + offset; raise it if App Store Connect
-  # ever reports the number as already used.
-  BUILD_NUMBER_OFFSET: '0'
+  # ever reports the number as already used. -1: run 152 found no Mac and uploaded nothing.
+  BUILD_NUMBER_OFFSET: '-1'
 
 jobs:
   testflight:
@@ -52,7 +52,7 @@ jobs:
     # GitHub's standard macOS runner (free on a public repository). macos-15-intel does not work:
     # its newest Xcode (26.3) is below the project's floor (26.6). Or the owner's own Mac, while it is on:
     # runs-on: [self-hosted, macOS, ARM64] (never on the upstream repository).
-    runs-on: xcode-27
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 60
 
     env:
