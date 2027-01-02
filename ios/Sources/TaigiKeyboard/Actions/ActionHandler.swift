@@ -109,6 +109,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Has the key that the finger has slid to look pressed, and no other one any more.
     var showSlideTarget: ((KeyMap.Key?) -> Void)?
 
+    /// The page that the keyboard goes back to by itself, which it does as soon as no finger is on it.
+    var pageReturn = PageReturn()
+
     /// The page draws some of its keys twice, like the split keyboard: the fan of the ergonomic layouts does.
     var hasTwinKeys = false
 
@@ -579,6 +582,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         guard !isText else { return }
         beginKeySlide(on: action)
+        if case let .keyboardType(page) = action {
+            pageReturn.turn(from: keyboardContext.keyboardType, to: page)
+        }
         super.handle(.press, on: action)
         // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
         // finger, so a release on `ABC` may belong to `123`.
@@ -654,6 +660,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
         } else {
             liftKeySlide()
         }
+        turnPageBack()
+    }
+
+    /// Not while a finger is on the keyboard: its key would go from under it, and KeyboardKit might report no lift.
+    private func turnPageBack() {
+        guard untouched != nil, let page = pageReturn.take() else { return }
+        keyboardContext.keyboardType = page
     }
 
     private func isLiftOverdue(since time: TimeInterval) -> Bool {
@@ -785,6 +798,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         if action.isTextKey {
             keySlide?.noteText()
+            pageReturn.type(action, on: keyboardContext.keyboardType, in: settings.inputMode)
         }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
@@ -800,6 +814,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                     retainAutoSpaceArm()
                 }
             }
+            turnPageBack()
             if handled {
                 syncEnglishKeyboardCase()
             }

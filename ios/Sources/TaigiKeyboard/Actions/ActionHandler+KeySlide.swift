@@ -82,7 +82,7 @@ extension ActionHandler {
         case (.page, .tap):
             break
         case let (.page(before), .back):
-            keyboardContext.keyboardType = before
+            pageReturn.goBack(to: before)
         }
         logger.debug("[INPUT] fn=endKeySlide isOnShift=\(slide.isOnShift) isTap=\(end == .tap)")
     }

@@ -3,9 +3,9 @@ import KeyboardKit
 import UIKit
 import XCTest
 
-/// A finger that slides from Shift or a page key to another key, and Shift held while another finger types, the way
-/// UIKit tells `TouchPresenceRecognizer` of it and KeyboardKit the action handler. Which of the two hears of a touch
-/// first is not documented, so everything is tried in both orders.
+/// A finger that slides from Shift or a page key to another key, Shift held while another finger types, and the page that
+/// the keyboard goes back to by itself, the way UIKit tells `TouchPresenceRecognizer` of the fingers and KeyboardKit the
+/// action handler. Which of the two hears of a touch first is not documented, so everything is tried in both orders.
 @MainActor
 final class ActionHandlerKeySlideTests: KeyGestureTestCase {
     private final class Finger: UITouch {
@@ -311,6 +311,67 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
+    // MARK: - A space behind a mark
+
+    func testSpaceBehindAMark_bringsTheLetters() {
+        for mode in InputMode.allCases {
+            inBothOrders { order in
+                SharedSettings.shared.inputMode = mode
+                touch(.keyboardType(.numeric))
+                touch(.character("-"))
+                XCTAssertEqual(context.keyboardType, .numeric, "\(mode) \(order)")
+                touch(.space)
+                XCTAssertEqual(context.keyboardType, .alphabetic, "\(mode) \(order)")
+            }
+        }
+    }
+
+    /// Two fast thumbs: the next one is on a mark, or on Return, before the space bar is let go.
+    func testSpaceBehindAMark_anotherFingerOnTheNextKey_hasThatFirst() {
+        inBothOrders { order in
+            for (key, text) in [(KeyboardAction.character("?"), ". ?"), (.primary(.return), ". \n")] {
+                proxy.reset()
+                touch(.keyboardType(.numeric))
+                touch(.character("."))
+                let space = down(.space)
+                let other = down(key)
+                up(space)
+                XCTAssertEqual(context.keyboardType, .numeric, "\(order) \(key)")
+                up(other)
+                XCTAssertEqual(context.keyboardType, .alphabetic, "\(order) \(key)")
+                XCTAssertEqual(proxy.fullDocument, text, "\(order) \(key)")
+            }
+        }
+    }
+
+    /// The marks are there for as long as their key is held.
+    func testSpaceBehindAMark_withThePageKeyHeld_bringsTheLettersAfterIt() {
+        inBothOrders { order in
+            let finger = down(.keyboardType(.numeric))
+            touch(.character("."))
+            touch(.space)
+            touch(.character("?"))
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+            up(finger)
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+            XCTAssertEqual(proxy.fullDocument, ". ?", order)
+        }
+    }
+
+    /// A long press on the space bar types nothing.
+    func testSpaceBarMovesTheCursor_behindAMark_leavesTheMarks() {
+        inBothOrders { order in
+            touch(.keyboardType(.numeric))
+            touch(.character("."))
+            let space = down(.space)
+            context.isSpacebarDragGestureActive = true
+            up(space)
+            context.isSpacebarDragGestureActive = false
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+            XCTAssertEqual(proxy.fullDocument, ".", order)
+        }
+    }
+
     // MARK: - Shift held
 
     func testShiftHeld_everyLetterMeanwhileIsACapital() {
@@ -478,15 +539,16 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
-    /// The other finger came down on a mark and lifts on the letter that is in its place by then.
+    /// The page does not turn under a finger.
     func testSlideFromPageKey_anotherFingerOnTheOpenPage_typesWhatItCameDownOn() {
         inBothOrders { order in
             let finger = down(.keyboardType(.numeric))
             slide(finger, to: .character("?"))
             let other = down(.character("."))
-            XCTAssertEqual(context.keyboardType, .alphabetic, order)
-            up(other)
+            XCTAssertEqual(proxy.fullDocument, "?", order)
             up(finger)
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+            up(other)
             XCTAssertEqual(proxy.fullDocument, "?.", order)
             XCTAssertEqual(context.keyboardType, .alphabetic, order)
         }

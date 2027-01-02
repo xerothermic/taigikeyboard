@@ -396,6 +396,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         actionHandler?.nextWordController.bumpEnvelopeGeneration()
         // A space written in the old field is no auto space or double-space half here.
         actionHandler?.clearSpaceMarks()
+        // Nor is the page that this field opens on one that a key has opened.
+        actionHandler?.pageReturn = PageReturn()
     }
 
     /// FIXME: Workaround layer 1/2 for KeyboardKit 10 auto-capitalization override.
