@@ -74,6 +74,10 @@ protocol EngineSettings {
     /// words the letters may be, and a swipe is read as the words of both languages. iOS only so far.
     var isEnglishInTaigiEnabled: Bool { get }
 
+    /// Auto-Correction (Taigi) (`PendingWord.corrects_taigi`): under TL / POJ letters whose keys were hit
+    /// beside the ones meant are read as what was meant. iOS only so far.
+    var isTaigiAutocorrectEnabled: Bool { get }
+
     /// The POJ marker options (double-tap folds + Nasal mark in POJ capitals, §53) bundled as a
     /// live-read value so `ComposingState` / `ToneConverter` can stay
     /// Foundation-pure.
@@ -119,5 +123,10 @@ extension EngineSettings {
     /// Whether letters being composed may be an English word.
     var isEnglishAmongTaigi: Bool {
         isEnglishInTaigiEnabled && (inputMode == .tl || inputMode == .poj)
+    }
+
+    /// Whether letters being composed are read as another Taigi spelling where their keys were hit beside those of it.
+    var isTaigiCorrected: Bool {
+        isTaigiAutocorrectEnabled && (inputMode == .tl || inputMode == .poj)
     }
 }

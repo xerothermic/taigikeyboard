@@ -112,6 +112,9 @@ extension ActionHandler {
             // With Space Picks First Candidate on, the commit is the first candidate's.
             let wasWrittenWithCandidate = picksFirstCandidate && commitFirstCandidate(before: processedChar)
             let wasComposing = composingManager.isComposing
+            if wasComposing, picksFirstCandidate {
+                takeUpLeadingSpelling(before: processedChar)
+            }
             if wasComposing {
                 commitCompositionWithLeadingHyphenSwallow()
                 applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: true)
@@ -365,6 +368,7 @@ extension ActionHandler {
             if commitFirstCandidateWithSpace() {
                 return true
             }
+            takeUpLeadingSpelling(before: " ")
             // Model B §10.3: the engine commit (commitComposition→CommitRaw)
             // applies the terminal next-word handshake → records the
             // association (the SOLE association source; the old manual

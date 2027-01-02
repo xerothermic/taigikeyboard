@@ -9,15 +9,17 @@ import UIKit
 /// The view holds this object, never the controller (`docs/contributing/ios-guidelines.md` § Keyboard-extension
 /// memory).
 final class KeyTouchSurface {
-    /// Whether anything asks where the fingers come down on the letters: swipe typing, and English, whose
-    /// typed words are read by it (`TypedTouches`), also those among Taigi. Otherwise `keys` and `otherKeys`
-    /// are empty.
+    /// Whether anything asks where the fingers come down on the letters: swipe typing, and words that are
+    /// read by it (`TypedTouches`), in English, and in Taigi where the user wants that. Otherwise `keys` and
+    /// `otherKeys` are empty.
     static func isNeeded(
         inputMode: InputMode,
         isSwipeTypingEnabled: Bool,
         isEnglishInTaigiEnabled: Bool,
+        isTaigiAutocorrectEnabled: Bool,
     ) -> Bool {
-        isSwipeTypingEnabled || inputMode == .english || isEnglishInTaigiEnabled && inputMode != .tps
+        isSwipeTypingEnabled || inputMode == .english
+            || (isEnglishInTaigiEnabled || isTaigiAutocorrectEnabled) && inputMode != .tps
     }
 
     /// Coordinate space the key frames are in: the bounds of `anchorView`.

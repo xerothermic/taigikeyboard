@@ -1,6 +1,6 @@
-// English words: where the finger came down for each letter the keyboard wrote last, by which the engine
-// reads the word before the caret (`RustEngineBridge.readTaps`), or the one being composed among Taigi
-// (`EnglishInTaigi`). Pure value logic — Foundation only.
+// Words typed key by key: where the finger came down for each letter the keyboard wrote last, by which the
+// engine reads the English word before the caret (`RustEngineBridge.readTaps`), or the letters being composed
+// (`PendingLetters`). Pure value logic — Foundation only.
 
 import Foundation
 

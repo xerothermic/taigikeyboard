@@ -159,7 +159,7 @@ extension ActionHandler {
     /// letters that a candidate leaves over could not be looked at again, as after a Space: `hello,` would be
     /// half a word of Hanji.
     func commitFirstCandidate(before text: String) -> Bool {
-        guard text != "@", keyboardContext.textInputType != .webSearch, let pick = firstCandidatePick(),
+        guard !isPartOfAddress(text), let pick = firstCandidatePick(),
               Int(pick.consumedBytes) >= (pick.pendingRaw ?? composingManager.rawInput).utf8.count
         else {
             return false
@@ -172,6 +172,18 @@ extension ActionHandler {
         return true
     }
 
+    /// Whether the mark `text` may stand within an address and not behind a word.
+    private func isPartOfAddress(_ text: String) -> Bool {
+        text == "@" || keyboardContext.textInputType == .webSearch
+    }
+
+    /// Space Picks First Candidate off: Space, or the mark `text`, writes the letters, and with Auto-Correction
+    /// (Taigi) as they were most likely meant. Return leaves them as they are.
+    func takeUpLeadingSpelling(before text: String) {
+        guard !settings.isSpacePickEnabled, text == " " || !isPartOfAddress(text) else { return }
+        composingManager.takeUpLeadingSpelling()
+    }
+
     // MARK: - English Words in Taigi
 
     /// A word begins right behind the one being composed: swiped, or by a letter typed behind a swiped one.
@@ -180,9 +192,13 @@ extension ActionHandler {
     /// pick is made of what waits. The composition goes on with the words picked in front of it: to write them
     /// and begin another one is no single host write (`HostTextWriter`).
     ///
+    /// Typed letters that go on waiting are by then what they were most likely meant to be: behind a swiped word
+    /// their touches are not read any more (§71).
+    ///
     /// Returns the letters still waiting in front of the new word.
     @discardableResult
     func beginWord(isEnglish: Bool, _ add: () -> Void) -> String {
+        composingManager.takeUpLeadingSpelling()
         while settings.isEnglishAmongTaigi, !SwipedTail.separator(behind: composingManager.rawInput).isEmpty,
               let pick = firstCandidatePick(), pick.pendingRaw == nil, isEnglish || pick.script == .english
         {

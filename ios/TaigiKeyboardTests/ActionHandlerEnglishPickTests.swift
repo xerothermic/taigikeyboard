@@ -158,22 +158,22 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
 
     // MARK: - Auto-correction gate
 
-    func testAllowsEnglishAutocorrection_inOrdinaryTextFields() {
-        XCTAssertTrue(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: nil, keyboardType: nil))
-        XCTAssertTrue(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .default, keyboardType: .default))
-        XCTAssertTrue(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .yes, keyboardType: .webSearch))
+    func testAllowsAutocorrection_inOrdinaryTextFields() {
+        XCTAssertTrue(ActionHandler.allowsAutocorrection(autocorrectionType: nil, keyboardType: nil))
+        XCTAssertTrue(ActionHandler.allowsAutocorrection(autocorrectionType: .default, keyboardType: .default))
+        XCTAssertTrue(ActionHandler.allowsAutocorrection(autocorrectionType: .yes, keyboardType: .webSearch))
     }
 
-    func testAllowsEnglishAutocorrection_notWhereTheFieldTurnsItOffOrTakesAnAddress() {
-        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .no, keyboardType: .default))
-        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .default, keyboardType: .URL))
-        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .yes, keyboardType: .emailAddress))
-        XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: nil, keyboardType: .numberPad))
+    func testAllowsAutocorrection_notWhereTheFieldTurnsItOffOrTakesAnAddress() {
+        XCTAssertFalse(ActionHandler.allowsAutocorrection(autocorrectionType: .no, keyboardType: .default))
+        XCTAssertFalse(ActionHandler.allowsAutocorrection(autocorrectionType: .default, keyboardType: .URL))
+        XCTAssertFalse(ActionHandler.allowsAutocorrection(autocorrectionType: .yes, keyboardType: .emailAddress))
+        XCTAssertFalse(ActionHandler.allowsAutocorrection(autocorrectionType: nil, keyboardType: .numberPad))
     }
 
-    func testAllowsEnglishAutocorrection_notForWhatOneSignsInWith() {
+    func testAllowsAutocorrection_notForWhatOneSignsInWith() {
         func allows(_ contentType: UITextContentType?) -> Bool {
-            ActionHandler.allowsEnglishAutocorrection(
+            ActionHandler.allowsAutocorrection(
                 autocorrectionType: .default, keyboardType: .default, contentType: contentType,
             )
         }

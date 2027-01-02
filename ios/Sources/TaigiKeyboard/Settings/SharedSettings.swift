@@ -107,6 +107,8 @@ final class SharedSettings {
     private static let isSpacePickEnabledKey: SettingsKey<Bool> = .bool("spacePickEnabled", default: false)
     /// Off until the user turns it on. iOS only so far.
     private static let isEnglishInTaigiEnabledKey: SettingsKey<Bool> = .bool("englishInTaigiEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isTaigiAutocorrectEnabledKey: SettingsKey<Bool> = .bool("taigiAutocorrectEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
@@ -900,10 +902,19 @@ final class SharedSettings {
     // MARK: - English words in Taigi
 
     /// While composing in Taigi the candidates hold English words too (`EngineSettings`), which the engine
-    /// tells from Taigi by where the fingers came down as well (`EnglishInTaigi`). Off by default.
+    /// tells from Taigi by where the fingers came down as well (`PendingLetters`). Off by default.
     var isEnglishInTaigiEnabled: Bool {
         get { userDefaults.value(for: Self.isEnglishInTaigiEnabledKey) }
         set { userDefaults.set(newValue, for: Self.isEnglishInTaigiEnabledKey) }
+    }
+
+    // MARK: - Taigi auto-correction
+
+    /// While composing in Tâi-lô or POJ, letters whose keys were hit beside the ones meant are read as what was
+    /// meant (`PendingLetters`). Off by default.
+    var isTaigiAutocorrectEnabled: Bool {
+        get { userDefaults.value(for: Self.isTaigiAutocorrectEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isTaigiAutocorrectEnabledKey) }
     }
 
     // MARK: - Split keyboard
@@ -1403,6 +1414,7 @@ final class SharedSettings {
         isSwipeTypingEnabled = false
         isSpacePickEnabled = false
         isEnglishInTaigiEnabled = false
+        isTaigiAutocorrectEnabled = false
         isSplitKeyboardEnabled = false
         isEnglishAutocorrectEnabled = false
         isEnglishNextWordEnabled = false

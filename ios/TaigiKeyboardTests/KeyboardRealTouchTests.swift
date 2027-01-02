@@ -164,6 +164,24 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     }
 
     /// trace: 牲醴 takes in all of `single`, so the English word stands behind it; no Taigi word takes in `hello`.
+    /// A finger that comes down on R close to T, which is beside it on the page of PhahTaigi as well.
+    // INVARIANT_KEYS_HIT_BESIDE (behavioral-invariants.md §71)
+    func testSpace_writesTheTaigiWordWhoseKeyWasHitBeside() throws {
+        let settings = SharedSettings.shared
+        settings.isTaigiAutocorrectEnabled = true
+        readTaigiAndEnglish()
+        let (r, t) = try (place("r"), place("t"))
+        try fingers.tap(CGPoint(x: r.x + 0.44 * (t.x - r.x), y: r.y))
+        try type("aigi")
+        XCTAssertEqual(controller.actionHandler?.composingManager.rawInput, "raigi")
+        assertSoon(controller.state.autocompleteContext.suggestions.first?.additionalInfo["hanji"], "台語")
+        _ = try picture("taigi-word-hit-beside")
+        try type(" ")
+        assertText("台語")
+        try type("raigi")
+        XCTAssertNil(controller.actionHandler?.composingManager.fetchContinuousCandidates().first?.pendingRaw)
+    }
+
     func testEnglishWordAmongTaigi_isWrittenByATapOnTheStrip() throws {
         readTaigiAndEnglish()
         let strip = controller.state.autocompleteContext

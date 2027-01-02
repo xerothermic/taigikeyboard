@@ -5059,6 +5059,42 @@
         }
       }
     },
+    "i18n_settings_taigiAutocorrect": {
+      "comment": "Toggle label (default off): while composing in Tâi-lô or POJ, letters whose keys were hit beside the ones meant are read as what was meant. iOS only. TL/POJ: 台語 Tâi-gí and the words of englishAutocorrect; Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Correction (Taigi)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語の自動修正"
+          }
+        }
+      }
+    },
+    "i18n_settings_taigiAutocorrectInfo": {
+      "comment": "Help text for the Taigi auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 揤空白, 標點符號, 送出, 親像 as in spacePickInfo, 候選詞列 as in literalRomanCandidateInfo, 指頭仔 and 字母 as in swipeTypingInfo, 改予著, 頭前, 原本 as in englishAutocorrectInfo; 自訂詞庫 as in dictionary.customDictionary) plus the bundled dictionary (隔壁 keh-piah, 鍵 kiān, 照 tsiàu, 所在 sóo-tsāi, 揀 kíng, 捌 bat). Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While you compose in Tâi-lô or Pe̍h-ōe-jī, a key hit next to the one you meant is read by where your finger came down: raigi, with the r hit beside the t, still offers 台語 first. Space or a punctuation mark writes what was meant, and Return writes the letters exactly as you typed them. Letters hit in the middle of their keys stay as they are, and so do words in your Custom Dictionary and words you have picked before. Nothing is corrected in fields that turn auto-correction off, or that are for a user name, a password, a code or a web address."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台羅・白話字で入力しているとき、隣のキーを押してしまっても、指が触れた位置から本来の語を読み取ります。たとえば t のつもりで隣の r に触れて raigi と入力しても、台語が先頭の候補になります。スペースや句読点を入力すると本来の語を確定し、Enter を押すと入力した文字のまま確定します。キーの中央を押した文字、「カスタム辞書」の語、以前に選んだ語は変わりません。自動修正がオフの入力欄や、ユーザー名・パスワード・認証コード・URL の入力欄では修正しません。"
+          }
+        }
+      }
+    },
     "i18n_settings_tlMode": {
       "comment": "Input-mode option: Tâi-lô (TL) romanization. Also the iOS smartbar input-mode button a11y label (extension surface).",
       "extractionState": "manual",

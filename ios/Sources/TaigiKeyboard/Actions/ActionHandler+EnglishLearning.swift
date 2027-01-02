@@ -57,7 +57,7 @@ extension ActionHandler {
     /// capitals throughout, nor before the keyboard has the words to tell a new one by.
     func noteFinishedEnglishWords(_ words: [RustEngineBridge.FinishedWord?]) {
         let words = words.compactMap(\.self)
-        guard !words.isEmpty, TouchReadingData.isEnglishReady, isEnglishAutocorrectionAllowed,
+        guard !words.isEmpty, TouchReadingData.isEnglishReady, isAutocorrectionAllowed,
               controllerContext.textDocumentProxy.autocapitalizationType != .allCharacters
         else { return }
         learningMark = .finished(words)

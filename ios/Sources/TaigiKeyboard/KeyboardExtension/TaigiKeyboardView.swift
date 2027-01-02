@@ -493,6 +493,7 @@ struct TaigiKeyboardView: View {
                 inputMode: p.settings.inputMode,
                 isSwipeTypingEnabled: isSwipeTypingEnabled,
                 isEnglishInTaigiEnabled: settings.isEnglishInTaigiEnabled,
+                isTaigiAutocorrectEnabled: settings.isTaigiAutocorrectEnabled,
             )
             && SwipeTypingKeys.isAllowed(
                 inputMode: p.settings.inputMode,

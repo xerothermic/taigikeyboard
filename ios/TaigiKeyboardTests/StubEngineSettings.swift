@@ -13,6 +13,7 @@ struct StubEngineSettings: EngineSettings {
     var isHanLoMixedEnabled = false
     var isAutoSpaceEnabled = false
     var isEnglishInTaigiEnabled = false
+    var isTaigiAutocorrectEnabled = false
     var isHanLoAutoSpaceEnabled = false
     var isHanLoInWordHyphenEnabled = false
     var pojMarkerOptions = PojMarkerOptions(

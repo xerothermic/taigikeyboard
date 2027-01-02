@@ -41,10 +41,12 @@ protocol KeyboardEnvironment: AnyObject {
     // watches touches only then, and a flick in English goes back to the Taigi mode used last.
     var isSpaceFlickEnabled: Bool { get }
     var lastTaigiInputMode: InputMode { get }
-    // Live read: the letter keys publish their frames only while swipe typing is on or typed letters
-    // may be English words, and the controller watches touches only then (`KeyTouchSurface.isNeeded`).
+    // Live read: the letter keys publish their frames only while swipe typing is on or typed letters are
+    // read by where the fingers came down, and the controller watches touches only then
+    // (`KeyTouchSurface.isNeeded`).
     var isSwipeTypingEnabled: Bool { get }
     var isEnglishInTaigiEnabled: Bool { get }
+    var isTaigiAutocorrectEnabled: Bool { get }
     // Live read: the controller re-evaluates it on every size change and settings sync.
     var isSplitKeyboardEnabled: Bool { get }
     // Live read: the English service asks it for every strip it builds after a finished word.

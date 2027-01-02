@@ -87,9 +87,10 @@ public extension RustEngineBridge {
         /// then a romanization row; `.paired` under every other display, and
         /// `.english` for an English word under any (§70).
         public let cellScript: Taigi_Engine_CellScript
-        /// The entry of `composingFetchAtPos`'s `alternativeRaws` this row reads
-        /// (`CandidateMessage.buffer_index`), `nil` for a row of the pending raw
-        /// buffer itself (`docs/architecture/behavioral-invariants.md` §68).
+        /// The string this row reads (`CandidateMessage.buffer_index`): another
+        /// reading of the swipe that wrote the pending raw buffer, or another
+        /// spelling of what was typed (`docs/architecture/behavioral-invariants.md`
+        /// §68, §71); `nil` for a row of the buffer itself.
         public let pendingRaw: String?
 
         public init(
@@ -622,7 +623,7 @@ public extension RustEngineBridge {
     /// words are listed along (`docs/architecture/behavioral-invariants.md` §68).
     ///
     /// `pendingWord`: by what the pending raw buffer is read as an English word
-    /// (§70); nil where it goes by its letters alone.
+    /// (§70) and as another spelling (§71); nil where it goes by its letters alone.
     internal static func composingFetchAtPos(
         settings: EngineSettings,
         generation: UInt64,
@@ -940,13 +941,16 @@ public extension RustEngineBridge {
             return .noop
         }
         let transition = synthComposing(payload)
+        // The engine names them all where it has found more than were sent (§71).
+        let answered = payload.continuous.alternativeRaws
+        let alternativeRaws = answered.isEmpty ? fetch.alternativeRaws : answered
         let candidates: [ContinuousCandidate]? = payload.hasContinuous
             ? payload.continuous.candidates.compactMap { msg -> ContinuousCandidate? in
                 // 0 names the pending raw buffer, n the n-th alternative. A row
-                // of a string that was not sent is dropped: its offset would be
-                // taken for one in the pending raw buffer.
+                // of a string that is not among them is dropped: its offset would
+                // be taken for one in the pending raw buffer.
                 let alternative = Int(msg.bufferIndex) - 1
-                guard alternative < fetch.alternativeRaws.count else { return nil }
+                guard alternative < alternativeRaws.count else { return nil }
                 // v3.5.8 Phase 9 Item 5 — `hanji` is proto3 `optional`;
                 // SwiftProtobuf exposes presence via `hasHanji`. Map
                 // absent → `nil` (NOT empty string) so the bridge
@@ -963,7 +967,7 @@ public extension RustEngineBridge {
                     canonicalTl: msg.canonicalTl,
                     tpsText: msg.tpsText,
                     cellScript: msg.cellScript,
-                    pendingRaw: alternative < 0 ? nil : fetch.alternativeRaws[alternative],
+                    pendingRaw: alternative < 0 ? nil : alternativeRaws[alternative],
                 )
             }
             : nil

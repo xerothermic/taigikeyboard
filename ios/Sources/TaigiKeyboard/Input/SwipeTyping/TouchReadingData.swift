@@ -10,27 +10,30 @@ enum TouchReadingData {
 
     /// Whether the engine has the English words, without which it reads no English. Main thread only.
     private(set) static var isEnglishReady = false
+    /// What the words were loaded for last. Main thread only.
+    private static var readyFor: Taigi_Engine_AppConfig?
 
     /// Loads, off the main thread, what the input mode of `settings` needs and is not loaded yet, so
     /// that the first swipe does not wait for it. Called again whenever the input mode or the
     /// dictionary switches may have changed; does nothing for TPS, which takes no swipe.
-    /// `readsSwipes`: swipe typing is on. `whenEnglishIsReady` is called on the main thread, once,
-    /// by the call that gets the English words ready.
+    /// `readsSwipes`: swipe typing is on. `whenReady` is called on the main thread by the call that gets
+    /// the words ready for other settings than before: until then the letters typed are read without them.
     static func load(
         for settings: EngineSettings,
         readsSwipes: Bool,
         from bundle: Bundle = .main,
-        whenEnglishIsReady: @escaping () -> Void = {},
+        whenReady: @escaping () -> Void = {},
     ) {
         guard settings.inputMode != .tps, let files = files(in: bundle, readsSwipes: readsSwipes) else { return }
         let isEnglish = readsEnglish(settings)
         let config = RustEngineBridge.continuousAppConfig(settings)
         queue.async {
-            guard RustEngineBridge.prepareTouch(files: files, config: config), isEnglish else { return }
+            guard RustEngineBridge.prepareTouch(files: files, config: config) else { return }
             DispatchQueue.main.async {
-                guard !isEnglishReady else { return }
-                isEnglishReady = true
-                whenEnglishIsReady()
+                isEnglishReady = isEnglishReady || isEnglish
+                guard readyFor != config else { return }
+                readyFor = config
+                whenReady()
             }
         }
     }
@@ -69,9 +72,8 @@ enum TouchReadingData {
         guard let files = files(in: bundle, readsSwipes: true) else { return false }
         let config = RustEngineBridge.continuousAppConfig(settings)
         guard queue.sync(execute: { RustEngineBridge.prepareTouch(files: files, config: config) }) else { return false }
-        if readsEnglish(settings) {
-            isEnglishReady = true
-        }
+        isEnglishReady = isEnglishReady || readsEnglish(settings)
+        readyFor = config
         return true
     }
 

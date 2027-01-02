@@ -23,6 +23,7 @@ struct SettingsSelectionOverlay: View {
     @State private var literalRomanCandidateEnabled: Bool
     @State private var isSpacePickEnabled: Bool
     @State private var isEnglishInTaigiEnabled: Bool
+    @State private var isTaigiAutocorrectEnabled: Bool
     @State private var autoCapitalizationEnabled: Bool
     @State private var autoSpaceEnabled: Bool
     @State private var hanLoAutoSpaceEnabled: Bool
@@ -79,6 +80,7 @@ struct SettingsSelectionOverlay: View {
         _literalRomanCandidateEnabled = State(initialValue: s.isLiteralRomanCandidateEnabled)
         _isSpacePickEnabled = State(initialValue: s.isSpacePickEnabled)
         _isEnglishInTaigiEnabled = State(initialValue: s.isEnglishInTaigiEnabled)
+        _isTaigiAutocorrectEnabled = State(initialValue: s.isTaigiAutocorrectEnabled)
         _autoCapitalizationEnabled = State(
             initialValue: UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey),
         )
@@ -195,6 +197,11 @@ struct SettingsSelectionOverlay: View {
                         SharedSettings.shared.isSwipeTypingEnabled = $0
                     }
                     // Read live at each Space, mark and Return (`ActionHandler.allowedEnglishEdits`).
+                    // As with English Words in Taigi.
+                    settingsToggle(lang.string(.settingsTaigiAutocorrect), isOn: $isTaigiAutocorrectEnabled) {
+                        SharedSettings.shared.isTaigiAutocorrectEnabled = $0
+                    }
+                    .disabled(SharedSettings.shared.inputMode == .tps)
                     settingsToggle(lang.string(.settingsEnglishAutocorrect), isOn: $isEnglishAutocorrectEnabled) {
                         SharedSettings.shared.isEnglishAutocorrectEnabled = $0
                     }
@@ -253,6 +260,7 @@ struct SettingsSelectionOverlay: View {
             literalRomanCandidateEnabled = s.isLiteralRomanCandidateEnabled
             isSpacePickEnabled = s.isSpacePickEnabled
             isEnglishInTaigiEnabled = s.isEnglishInTaigiEnabled
+            isTaigiAutocorrectEnabled = s.isTaigiAutocorrectEnabled
             autoCapitalizationEnabled = UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey)
             autoSpaceEnabled = s.isAutoSpaceEnabled
             hanLoAutoSpaceEnabled = s.isHanLoAutoSpaceEnabled

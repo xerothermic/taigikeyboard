@@ -18,16 +18,19 @@ final class KeyTouchSurfaceTests: XCTestCase {
         let inputMode = settings.inputMode
         let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         let isEnglishInTaigiEnabled = settings.isEnglishInTaigiEnabled
+        let isTaigiAutocorrectEnabled = settings.isTaigiAutocorrectEnabled
         let keyboardLayoutType = settings.keyboardLayoutType
         restoreSettings = {
             settings.inputMode = inputMode
             settings.isSwipeTypingEnabled = isSwipeTypingEnabled
             settings.isEnglishInTaigiEnabled = isEnglishInTaigiEnabled
+            settings.isTaigiAutocorrectEnabled = isTaigiAutocorrectEnabled
             settings.keyboardLayoutType = keyboardLayoutType
         }
         settings.inputMode = .english
         settings.isSwipeTypingEnabled = false
         settings.isEnglishInTaigiEnabled = false
+        settings.isTaigiAutocorrectEnabled = false
         // A window without a scene never lays the keys out.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
@@ -93,21 +96,23 @@ final class KeyTouchSurfaceTests: XCTestCase {
         XCTAssertEqual(letters(count: 26), Self.alphabet)
     }
 
-    /// Letters that may be English words are read by where the fingers came down. The page of PhahTaigi has no Q, W, X
-    /// and Z.
-    func testTaigi_reportsItsLetterKeysWhereEnglishWordsAreReadAmongIt() {
+    /// Letters that may be English words, or whose keys may have been hit beside the ones meant, are read by where the
+    /// fingers came down. The page of PhahTaigi has no Q, W, X and Z.
+    func testTaigi_reportsItsLetterKeysWhereTypedLettersAreReadByThem() {
         let settings = SharedSettings.shared
         settings.keyboardLayoutType = .phahTaigi
         XCTAssertEqual(letters(count: 26), Self.alphabet)
         for mode in [InputMode.tl, .poj] {
-            settings.isEnglishInTaigiEnabled = true
-            change(to: mode)
-            XCTAssertEqual(letters(count: 22), "abcdefghijklmnoprstuvy", "\(mode)")
-            XCTAssertNotNil(controller.keyTouches)
-            settings.isEnglishInTaigiEnabled = false
-            controller.syncSettings()
-            XCTAssertEqual(letters(count: 0), "", "\(mode)")
-            XCTAssertNil(controller.keyTouches, "nobody watches the touches")
+            for setting in [\SharedSettings.isEnglishInTaigiEnabled, \.isTaigiAutocorrectEnabled] {
+                settings[keyPath: setting] = true
+                change(to: mode)
+                XCTAssertEqual(letters(count: 22), "abcdefghijklmnoprstuvy", "\(mode)")
+                XCTAssertNotNil(controller.keyTouches)
+                settings[keyPath: setting] = false
+                controller.syncSettings()
+                XCTAssertEqual(letters(count: 0), "", "\(mode)")
+                XCTAssertNil(controller.keyTouches, "nobody watches the touches")
+            }
         }
     }
 

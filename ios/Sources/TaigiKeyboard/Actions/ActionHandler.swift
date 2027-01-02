@@ -22,12 +22,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     let logger = DebugLogger(category: "ActionHandler")
 
     let settings = SharedSettings.shared
-    public private(set) lazy var composingManager: ComposingManager = .init(englishInTaigi: EnglishInTaigi(
+    public private(set) lazy var composingManager: ComposingManager = .init(pendingLetters: PendingLetters(
         typedTouches: typedTouches,
         textBeforeCaret: { [weak self] in self?.hostText.textBeforeCaret ?? "" },
-        isCorrecting: { [weak self] in
+        isEnglishCorrected: { [weak self] in
             guard let self else { return false }
-            return settings.isEnglishAutocorrectEnabled && isEnglishAutocorrectionAllowed
+            return settings.isEnglishAutocorrectEnabled && isAutocorrectionAllowed
+        },
+        isTaigiCorrected: { [weak self] in
+            guard let self else { return false }
+            return settings.isTaigiCorrected && isAutocorrectionAllowed
         },
     ))
     let nextWordController = NextWordController()
@@ -43,7 +47,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         typedTouches: typedTouches,
     )
 
-    /// English, also among Taigi: where the fingers came down for the letters written last.
+    /// English, and letters being composed in Taigi: where the fingers came down for the letters written last.
     let typedTouches = TypedTouches()
 
     /// Tracks engine `idle_arm` space state (`RomanSpace` / `BracketSpace`)
@@ -1517,7 +1521,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         else { return [] }
         let proxy = controllerContext.textDocumentProxy
         let isInsideWord = proxy.documentContextAfterInput?.first.map(EnglishWordEdit.isWordCharacter) ?? false
-        guard isEnglishAutocorrectionAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
+        guard isAutocorrectionAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
         return edits
     }
 
@@ -1612,10 +1616,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// `allowsEnglishAutocorrection` of the field there is.
-    var isEnglishAutocorrectionAllowed: Bool {
+    /// `allowsAutocorrection` of the field there is.
+    var isAutocorrectionAllowed: Bool {
         let proxy = controllerContext.textDocumentProxy
-        return Self.allowsEnglishAutocorrection(
+        return Self.allowsAutocorrection(
             autocorrectionType: proxy.autocorrectionType,
             keyboardType: proxy.keyboardType,
             contentType: proxy.textContentType ?? nil,
@@ -1624,7 +1628,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Whether the field takes auto-correction: not one that turned it off (code, a search), nor one that is
     /// for a name or a word to sign in with, an address or a number.
-    static func allowsEnglishAutocorrection(
+    static func allowsAutocorrection(
         autocorrectionType: UITextAutocorrectionType?,
         keyboardType: UIKeyboardType?,
         contentType: UITextContentType? = nil,

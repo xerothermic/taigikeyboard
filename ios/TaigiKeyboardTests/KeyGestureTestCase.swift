@@ -47,6 +47,7 @@ class KeyGestureTestCase: XCTestCase {
         let isHanLoAutoSpaceEnabled = settings.isHanLoAutoSpaceEnabled
         let isOutputBothScripts = settings.storedIsOutputBothScripts
         let isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
+        let isTaigiAutocorrectEnabled = settings.isTaigiAutocorrectEnabled
         let isSpacePickEnabled = settings.isSpacePickEnabled
         let keyboardLayoutType = settings.keyboardLayoutType
         settings.inputMode = .tl
@@ -54,6 +55,7 @@ class KeyGestureTestCase: XCTestCase {
         settings.isHanLoAutoSpaceEnabled = false
         settings.storedIsOutputBothScripts = false
         settings.isEnglishAutocorrectEnabled = false
+        settings.isTaigiAutocorrectEnabled = false
         settings.isSpacePickEnabled = false
 
         controller = Controller()
@@ -80,6 +82,7 @@ class KeyGestureTestCase: XCTestCase {
             settings.isHanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled
             settings.storedIsOutputBothScripts = isOutputBothScripts
             settings.isEnglishAutocorrectEnabled = isEnglishAutocorrectEnabled
+            settings.isTaigiAutocorrectEnabled = isTaigiAutocorrectEnabled
             settings.isSpacePickEnabled = isSpacePickEnabled
             settings.keyboardLayoutType = keyboardLayoutType
             keyboardSettings.isAutocapitalizationEnabled = isAutocapitalizationEnabled

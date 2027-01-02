@@ -83,8 +83,8 @@ extension RustEngineBridge {
         var isEnglish = false
     }
 
-    /// TL / POJ: how the letters being composed came to be there, by which the engine reads them as an English
-    /// word.
+    /// TL / POJ: how the letters being composed came to be there, by which the engine reads what was meant by
+    /// them.
     struct PendingWord: Equatable, Sendable {
         enum Origin: Equatable, Sendable {
             /// Key by key. `previousWord` is the English word right before the composition, else empty.
@@ -94,8 +94,10 @@ extension RustEngineBridge {
         }
 
         let origin: Origin
-        /// Whether letters that are nearly a word, and cannot be Taigi, may be written as that word.
-        let isCorrected: Bool
+        /// Whether letters that are nearly an English word, and cannot be Taigi, may be written as that word.
+        let isEnglishCorrected: Bool
+        /// Whether letters may be read as another Taigi spelling, where their keys were hit beside those of it.
+        let isTaigiCorrected: Bool
     }
 
     /// A word that touches wrote, or letters that they tapped: those have no readings.
@@ -295,7 +297,8 @@ extension RustEngineBridge {
                 return proto
             }
         }
-        proto.corrects = word.isCorrected
+        proto.correctsEnglish = word.isEnglishCorrected
+        proto.correctsTaigi = word.isTaigiCorrected
         return proto
     }
 

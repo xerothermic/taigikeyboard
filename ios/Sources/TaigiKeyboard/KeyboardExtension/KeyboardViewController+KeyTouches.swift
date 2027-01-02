@@ -1,6 +1,6 @@
 // Touches on the letter keys: starts and stops the watcher with what needs it, swipe typing
-// (experimental) and English, whose typed words are read by where the fingers came down, also those
-// among Taigi, and has the engine load what they are read with. Where nothing needs it, this
+// (experimental) and the words read by where the fingers came down, in English and, where the user
+// wants it, in Taigi, and has the engine load what they are read with. Where nothing needs it, this
 // recogniser is not installed and no word data is loaded.
 
 import KeyboardKit
@@ -17,6 +17,7 @@ extension KeyboardViewController {
             inputMode: keyboardSettings.inputMode,
             isSwipeTypingEnabled: isSwipeTypingEnabled,
             isEnglishInTaigiEnabled: keyboardSettings.isEnglishInTaigiEnabled,
+            isTaigiAutocorrectEnabled: keyboardSettings.isTaigiAutocorrectEnabled,
         )
         guard isNeeded else {
             tearDownKeyTouches()
@@ -25,9 +26,11 @@ extension KeyboardViewController {
         TouchReadingData.load(
             for: SharedSettings.shared.current,
             readsSwipes: isSwipeTypingEnabled,
-            whenEnglishIsReady: { [weak self] in
+            whenReady: { [weak self] in
+                guard let self, keyboardSettings.inputMode == .english || actionHandler?.composingManager.isComposing == true
+                else { return }
                 // The strip of a word that was there before its language was.
-                self?.performAutocomplete()
+                performAutocomplete()
             },
         )
         guard keyTouches == nil else { return }

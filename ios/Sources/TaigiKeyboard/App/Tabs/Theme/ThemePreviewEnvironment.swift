@@ -67,6 +67,10 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         false
     }
 
+    var isTaigiAutocorrectEnabled: Bool {
+        false
+    }
+
     /// The preview never splits, whatever the setting.
     var isSplitKeyboardEnabled: Bool {
         false

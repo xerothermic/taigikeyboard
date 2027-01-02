@@ -1,8 +1,8 @@
 # iOS English typing — design
 
 > **Type**: Reference
-> **Keywords**: `English`, `auto-correction`, `word completion`, `EnglishAutocompleteService`, `EnglishStrip`, `EnglishWordEdit`, `TypedTouches`, `Space`, `learned words`, `FinishedWord`, `EnglishInTaigi`
-> **Status**: Active. The strip always; what the keyboard writes unasked is off by default (Settings: Auto-Correction (English), Space Picks First Candidate), and so are English words while typing Taigi (English Words in Taigi).
+> **Keywords**: `English`, `auto-correction`, `word completion`, `EnglishAutocompleteService`, `EnglishStrip`, `EnglishWordEdit`, `TypedTouches`, `Space`, `learned words`, `FinishedWord`, `PendingLetters`
+> **Status**: Active. The strip always; what the keyboard writes unasked is off by default (Settings: Auto-Correction (English), Space Picks First Candidate), and so are English words while typing Taigi (English Words in Taigi) and Taigi read by its key presses (Auto-Correction (Taigi)).
 > **Related**: ../engine/touch.md (how typed letters are read), ios-swipe-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow)
 
 ---
@@ -76,7 +76,7 @@ A word that none of them has the keyboard learns from the user. From then on it 
 | A correction, a finished word, a pick, a swipe or another word of the swipe | written: it was used, no more | when the next event leaves it standing |
 
 - Shift and 123 write nothing and leave the question to the next event. Leaving the field or closing the keyboard leaves the word standing. A Backspace, a pick over the word, a selection or a caret moved back into it drops it.
-- Nothing is told from a field that takes no auto-correction or wants capitals throughout, from one for a name, a password or a code to sign in with (`allowsEnglishAutocorrection`, which keeps such a field from being corrected too), from an address (`EnglishWordEdit.wordFinishedBySpace`; also where a letter follows the mark at once, `example.com`), or of a word that stood in the text before, in whole or in part. Nor in Taigi or TPS.
+- Nothing is told from a field that takes no auto-correction or wants capitals throughout, from one for a name, a password or a code to sign in with (`allowsAutocorrection`, which keeps such a field from being corrected too), from an address (`EnglishWordEdit.wordFinishedBySpace`; also where a letter follows the mark at once, `example.com`), or of a word that stood in the text before, in whole or in part. Nor in Taigi or TPS.
 - With the word go where the fingers came down, the word before it, how the contacts or the system write it (`EnglishAutocompleteService.knownSpelling(atEndOf:)`) and whether its place gives a word a capital anyway. All of it is read when the word ends, so the next key cannot change it. The engine works on it off the main thread (`TouchReadingData.learn`).
 - The words are in a user-data store of the engine, which the keyboard opens only with Full Access: without it nothing is learned.
 - The app lists them (Dictionary, Learning Records, English Words). One deleted there is a stranger again to the keyboard the next time it appears.
@@ -85,7 +85,7 @@ A word that none of them has the keyboard learns from the user. From then on it 
 
 English Words in Taigi (Settings, off by default, without effect in TPS): in TL and POJ the letters being composed, or a swipe, may be an English word. Which word, and its place among the candidates, the engine decides (../engine/touch.md § English among Taigi); what holds of the outcome is behavioral-invariants.md §70. iOS says where the fingers came down and which English word stands before, and writes the pick.
 
-- **Asking.** `EnglishInTaigi` follows the letters of the composition through `TypedTouches`, and knows the English word the last commit wrote, for as long as it stands right before the caret with nothing but spaces behind it. Both go with the fetch (`RustEngineBridge.PendingWord`), and with them whether a word may be mended (Auto-Correction (English), and a field that takes corrections). Behind a swipe go its readings.
+- **Asking.** `PendingLetters` follows the letters of the composition through `TypedTouches`, and knows the English word the last commit wrote, for as long as it stands right before the caret with nothing but spaces behind it. Both go with the fetch (`RustEngineBridge.PendingWord`), and with them whether a word may be mended (Auto-Correction (English), and a field that takes corrections). Behind a swipe go its readings.
 - **The cell** is one word under every Candidate Display (`CandidateCellScript.english`), in the candidate bar as in the full grid.
 
 | The user does | The keyboard writes |
@@ -101,6 +101,22 @@ English Words in Taigi (Settings, off by default, without effect in TPS): in TL 
 - **In a field for an address**, and in front of `@`, nothing is picked and the letters stay.
 - **What the keyboard learns**: nothing. An English word typed here is no Taigi word and teaches no next word, and the learning of English words (§ Learning) is for the English input mode.
 - **Keys**: a layout without Q, W, X and Z, as PhahTaigi's, types no word with one of them (`wifi`, `show`, `new`): one in nine of the English words mixed into Taigi. Swiped they are all the same: a mark in the place of a QWERTY letter, in front of the next letter of its row (`?` in front of `e` is `w`), counts for that letter (`SwipeTypingKeys.letters(missingFrom:marks:)`). A tap there types the mark. The QWERTY layout has them all.
+
+## Auto-Correction (Taigi)
+
+Auto-Correction (Taigi) (Settings, off by default, without effect in TPS): in TL and POJ a key hit beside the one meant is read as the one meant. Which spelling that is, and whether it is likely enough to lead, the engine decides (../engine/touch.md § Taigi typed key by key); what holds of the outcome is behavioral-invariants.md §71. It has a switch of its own: whoever wants English corrected may well type Taigi names that no dictionary has.
+
+- **Asking.** The touches go with the fetch as they do for English words in Taigi, by the same `RustEngineBridge.PendingWord`, and with them whether Taigi may be corrected: the switch, in a field that takes corrections (`allowsAutocorrection`). The letter keys then report where they are, and the engine loads the Taigi words without swipe typing too (`KeyTouchSurface.isNeeded`, `TouchReadingData.load`).
+- **The letters stay as typed** in the text field until a word is written. A candidate that reads another spelling carries it (`pendingRaw`), and writes nothing once the letters have changed.
+
+| The user does, over `raigi` for `taigi` | The keyboard writes |
+| --- | --- |
+| Space or a mark, with Space Picks First Candidate on | the first candidate, 台語 |
+| Space or a mark, with it off | the letters as they were meant, `taigi` |
+| A mark in the field of a web search, or `@` | the letters as typed: they may be part of an address |
+| A tap on a candidate | that word; what it leaves over goes on being composed |
+| Return | the letters as typed, `raigi` |
+| A swipe behind the letters | `taigi` and the swiped word behind it, both still being composed |
 
 ## Known limits
 

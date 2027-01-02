@@ -25,6 +25,7 @@ struct SettingsTab: View {
     @State private var literalRomanCandidateEnabled: Bool
     @State private var isSpacePickEnabled: Bool
     @State private var isEnglishInTaigiEnabled: Bool
+    @State private var isTaigiAutocorrectEnabled: Bool
     @State private var syllableSeparator: SyllableSeparator
     @State private var isTpsOrMappedToER: Bool
     @State private var toolbarAutoCollapse: Bool
@@ -77,6 +78,7 @@ struct SettingsTab: View {
         _literalRomanCandidateEnabled = State(initialValue: settings.isLiteralRomanCandidateEnabled)
         _isSpacePickEnabled = State(initialValue: settings.isSpacePickEnabled)
         _isEnglishInTaigiEnabled = State(initialValue: settings.isEnglishInTaigiEnabled)
+        _isTaigiAutocorrectEnabled = State(initialValue: settings.isTaigiAutocorrectEnabled)
         _syllableSeparator = State(initialValue: settings.syllableSeparator)
         _isTpsOrMappedToER = State(initialValue: settings.isTpsOrMappedToER)
         _toolbarAutoCollapse = State(initialValue: settings.isToolbarAutoCollapse)
@@ -360,6 +362,17 @@ struct SettingsTab: View {
                         settings.isSwipeTypingEnabled = newValue
                     }
 
+                    Toggle(isOn: $isTaigiAutocorrectEnabled) {
+                        HStack {
+                            Text(lang.string(.settingsTaigiAutocorrect))
+                            SettingInfoButton(description: lang.string(.settingsTaigiAutocorrectInfo))
+                        }
+                    }
+                    .disabled(selectedInputMode == .tps)
+                    .onChange(of: isTaigiAutocorrectEnabled) { _, newValue in
+                        settings.isTaigiAutocorrectEnabled = newValue
+                    }
+
                     Toggle(isOn: $isEnglishAutocorrectEnabled) {
                         HStack {
                             Text(lang.string(.settingsEnglishAutocorrect))
@@ -551,6 +564,7 @@ struct SettingsTab: View {
         literalRomanCandidateEnabled = settings.isLiteralRomanCandidateEnabled
         isSpacePickEnabled = settings.isSpacePickEnabled
         isEnglishInTaigiEnabled = settings.isEnglishInTaigiEnabled
+        isTaigiAutocorrectEnabled = settings.isTaigiAutocorrectEnabled
         syllableSeparator = settings.syllableSeparator
         isTpsOrMappedToER = settings.isTpsOrMappedToER
         toolbarAutoCollapse = settings.isToolbarAutoCollapse

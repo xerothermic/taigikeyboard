@@ -76,6 +76,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     @ObservationIgnored
     private var leadingEnglishWord: String?
 
+    /// What else the letters of `rawInput` were listed as, by their touches or the swipe that wrote them: a pick
+    /// of such a row puts that in the place of `rawInput` (`isCurrent`).
+    @ObservationIgnored
+    private var listedRawInputs: Set<String> = []
+
     // MARK: - Collaborators
 
     @ObservationIgnored
@@ -93,24 +98,25 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     var nextWordContext: (() -> Taigi_Engine_NextWordContext)?
 
     private let settingsProvider: EngineSettingsProvider
-    /// What tells an English word among the letters being composed, besides the letters. Nil in a preview
-    /// keyboard and a test without one.
-    private let englishInTaigi: EnglishInTaigi?
+    /// What tells what the letters being composed were meant to write, besides the letters. Nil in a preview
+    /// keyboard and a test without it.
+    private let pendingLetters: PendingLetters?
     private let logger = DebugLogger(category: "ComposingManager")
 
     // MARK: - Init
 
     init(
         settingsProvider: EngineSettingsProvider = SharedSettings.shared,
-        englishInTaigi: EnglishInTaigi? = nil,
+        pendingLetters: PendingLetters? = nil,
     ) {
         self.settingsProvider = settingsProvider
-        self.englishInTaigi = englishInTaigi
+        self.pendingLetters = pendingLetters
     }
 
-    /// `englishInTaigi` while the letters may be an English word.
-    private var english: EnglishInTaigi? {
-        settingsProvider.current.isEnglishAmongTaigi ? englishInTaigi : nil
+    /// `pendingLetters` while the letters are read by more than themselves.
+    private var lettersRead: PendingLetters? {
+        let settings = settingsProvider.current
+        return settings.isEnglishAmongTaigi || settings.isTaigiCorrected ? pendingLetters : nil
     }
 
     func setContextSink(_ sink: ComposingContextSink) {
@@ -282,8 +288,9 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// `ComposingManager::fetch_candidates`.
     ///
     /// While the text ends in a swiped word, the words of its other readings are
-    /// listed along (`behavioral-invariants.md` §68), and while the letters may be
-    /// an English word, that too (§70).
+    /// listed along (`behavioral-invariants.md` §68), while the letters may be an
+    /// English word, that too (§70), and where their keys were hit beside the ones
+    /// meant, what was meant (§71).
     ///
     /// Bridge-failure handling distinguishes "engine returned Idle" (legit
     /// reset — a `bumpGeneration` the engine saw first; apply the Idle
@@ -298,7 +305,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             generation: currentGeneration,
             nowMs: lastEditMs,
             alternativeRaws: swipedTail?.otherRawInputs ?? [],
-            pendingWord: english?.pendingWord(rawInput, swiped: swipedTail?.readings ?? []),
+            pendingWord: lettersRead?.pendingWord(rawInput, swiped: swipedTail?.readings ?? []),
             // §34/S22 — invert of the Show Typed Text First setting.
             literalRomanCandidateDisabled: !settings.isLiteralRomanCandidateEnabled,
         )
@@ -307,6 +314,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         }
         apply(fetched.transition)
         let candidates = fetched.candidates ?? []
+        listedRawInputs.formUnion(candidates.compactMap(\.pendingRaw))
         leadingEnglishWord = candidates.first.flatMap { $0.cellScript == .english ? $0.roman : nil } ?? ""
         return candidates
     }
@@ -316,13 +324,23 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// (`ActionHandler.beginWord`), or the one in the document. One picked already the engine knows itself.
     /// `standingText`: the end of the letters, of which the swipe makes one word; it comes before that then.
     func englishWordBeforeSwipe(over standingText: String) -> String {
-        guard let english else { return "" }
-        guard isComposing else { return english.wordBeforeCaret }
-        guard standingText.isEmpty else { return rawInput == standingText ? english.wordBefore : "" }
+        guard settingsProvider.current.isEnglishAmongTaigi, let pendingLetters else { return "" }
+        guard isComposing else { return pendingLetters.wordBeforeCaret }
+        guard standingText.isEmpty else { return rawInput == standingText ? pendingLetters.wordBefore : "" }
         if leadingEnglishWord == nil {
             _ = fetchContinuousCandidates()
         }
         return leadingEnglishWord ?? ""
+    }
+
+    /// Typed letters whose keys were likely hit beside the ones meant give way to what was meant: to the letters
+    /// that the first candidate reads (§71). For where no candidate is picked, yet what was typed is left behind.
+    func takeUpLeadingSpelling() {
+        guard settingsProvider.current.isTaigiCorrected, isComposing, swipedTail == nil,
+              let spelling = fetchContinuousCandidates().first?.pendingRaw
+        else { return }
+        logger.debug("[COMPOSE] fn=takeUpLeadingSpelling len=\(spelling.count)")
+        replacePending(with: spelling)
     }
 
     /// Commit one Continuous candidate. The pick MUST come verbatim from a
@@ -359,9 +377,8 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             // along, as with one drawn now (§67).
             pick.consumedBytes += 1
         }
-        // What a pick at the front leaves composing may still end in the swiped word. (One of another
-        // reading leaves nothing: it reads the whole text.)
-        let front = String(decoding: rawInput.utf8.prefix(Int(pick.consumedBytes)), as: UTF8.self)
+        // What a pick at the front leaves composing may still end in the swiped word.
+        let front = String(decoding: (pick.pendingRaw ?? rawInput).utf8.prefix(Int(pick.consumedBytes)), as: UTF8.self)
         let tailsLeft = swipedTails.compactMap { $0.removing(front: front) }
         let result = RustEngineBridge.composingCommitContinuous(
             pick,
@@ -384,11 +401,12 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         return result.outcome
     }
 
-    /// Whether `pick` still reads the text. The pick of another reading of a swiped word puts that reading in
-    /// the text's place (`ContinuousPick.pendingRaw`), which is too late once something else ends the text.
+    /// Whether `pick` still reads the text. The pick of another reading of a swiped word, or of another spelling
+    /// of typed letters, puts that in the text's place (`ContinuousPick.pendingRaw`), which is too late once the
+    /// text has changed.
     private func isCurrent(_ pick: RustEngineBridge.ContinuousPick) -> Bool {
         guard let pendingRaw = pick.pendingRaw else { return true }
-        return swipedTail?.otherRawInputs.contains(pendingRaw) == true
+        return listedRawInputs.contains(pendingRaw) || swipedTail?.otherRawInputs.contains(pendingRaw) == true
     }
 
     /// Commits the Continuous candidate `pick` with `text` right behind it, as one document write
@@ -608,12 +626,13 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         if isComposing != transition.isComposing {
             isComposing = transition.isComposing
             if isComposing {
-                english?.compositionBegins()
+                lettersRead?.compositionBegins()
             }
         }
         if rawInput != transition.rawInput {
-            english?.lettersChanged(from: rawInput, to: transition.rawInput)
+            lettersRead?.lettersChanged(from: rawInput, to: transition.rawInput)
             leadingEnglishWord = nil
+            listedRawInputs = []
             rawInput = transition.rawInput
             lastEditMs = currentTimeMs()
             swipedTails = (tails ?? swipedTails).filter { rawInput.hasPrefix($0.rawInput) }
@@ -625,7 +644,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         // Phase 2 — execute platform effects in proto-list order.
         for effect in transition.effects {
             if case let .commitTextReplacingPreedit(text) = effect {
-                englishInTaigi?.lastWord = englishWord
+                pendingLetters?.lastWord = englishWord
                 delegate?.execute(.commitTextReplacingPreedit(prependsLeadingSpace ? " " + text : text))
             } else {
                 delegate?.execute(effect)

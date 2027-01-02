@@ -1586,7 +1586,7 @@ With English Words in Taigi on (off by default), the letters of a TL / POJ compo
 
 - **Who does not ask gets what there is without it.** Unless `AppConfig.english_in_taigi` is set and the input mode is TL or POJ, a fetch and a swipe answer byte for byte as if there were no English, and none is loaded.
 - **The Taigi rows stay, in their order.** An English word is a row of its own among them (`CELL_SCRIPT_ENGLISH`): the word in `roman` and `display_text`, neither Hanji nor canonical TL, and it takes in every pending letter. Only a row that shows the same makes way: no word is there twice. Until the words of both languages are loaded there is none; a fetch does not wait.
-- **Letters that are no Taigi lead as the English word they are**: as the list writes it (`google` → Google), as typed where no list has it, and mended only where the client lets it (`PendingWord.corrects`) and the letters are not as near to a Taigi word. A digit and a hyphen are Taigi as long as the letters they part may be (`tai5`, `tai-gi`, but `mp3`, `t-shirt`); an apostrophe is not (`it's`).
+- **Letters that are no Taigi lead as the English word they are**: as the list writes it (`google` → Google), as typed where no list has it, and mended only where the client lets it (`PendingWord.corrects_english`) and the letters are not as near to a Taigi word. A digit and a hyphen are Taigi as long as the letters they part may be (`tai5`, `tai-gi`, but `mp3`, `t-shirt`); an apostrophe is not (`it's`).
 - **Two kinds of them keep the Taigi in front**: those that are far likelier Taigi with a slip in it (`gusbeh` for `guabeh`), and Taigi with an English word typed on to it (`taigihello`), so that the pick of 台語 leaves the word. What was typed is then the next candidate.
 - **Letters that may be Taigi are English only as a listed word, spelled as typed.** It leads where it is the likelier of the two (`app`, which no Taigi word is spelled like), else it has one cell, the nearer to the front the likelier it is. `ok` is no change of language and comes before 惡. A Taigi word by the first letters of its syllables counts by how common it is (`pm` is 半暝, `usb` USB and not 山葵). A lone letter is no English word unless one stands right before it. A word filed in the user's own dictionary keeps its lead.
 - **What stands right before the letters counts.** English behind an English word is likelier (`in` is 𪜶, and English behind `typing`). The engine knows what was picked within the composition; the client says which English word stands before it (`ReadTaps.previous_word`, `ReadSwipe.previous_word`), none where a Taigi word or a mark does.
@@ -1602,15 +1602,15 @@ On iOS:
 
 **Scope**: shared Rust engine (`touch`, `dispatch`, `composing`); iOS alone sets the switch. Android and the desktops send nothing new.
 
-**Engine sites**: `touch/src/mixed.rs` (`offers`, `swiped`, `offers_of_swipe`), `dispatch/src/english_rows.rs`, `dispatch/src/touch.rs` (`read_swipe`, `prepare`), `composing/src/commit_text.rs` (`CommitScript::English`), `composing/src/transition.rs` (`SegmentPick::is_english`), `composing/src/api.rs` (`english_before_pending`, `english_before_next`). iOS: `EnglishInTaigi`, `ComposingManager`, `ActionHandler.firstCandidatePick`.
+**Engine sites**: `touch/src/mixed.rs` (`offers`, `swiped`, `offers_of_swipe`), `dispatch/src/english_rows.rs`, `dispatch/src/touch.rs` (`read_swipe`, `prepare`), `composing/src/commit_text.rs` (`CommitScript::English`), `composing/src/transition.rs` (`SegmentPick::is_english`), `composing/src/api.rs` (`english_before_pending`, `english_before_next`). iOS: `PendingLetters`, `ComposingManager`, `ActionHandler.firstCandidatePick`.
 
-**Tests**: `dispatch/tests/english_in_taigi.rs` (production dictionary and word list), `composing/tests/english_pick.rs`, `touch/src/mixed.rs`, `dispatch/src/english_rows.rs`; iOS `ActionHandlerEnglishInTaigiTests`, `EnglishInTaigiTests`, `SwipeReadingTests.testTaigi_readsEnglishWordsAmongThem`, `TaigiAutocompleteServiceContinuousTests.testEnglishRow_isOneCellUnderEveryDisplay`, `KeyboardRealTouchTests.testSpace_writesTheEnglishWordsAmongTaigi`.
+**Tests**: `dispatch/tests/english_in_taigi.rs` (production dictionary and word list), `composing/tests/english_pick.rs`, `touch/src/mixed.rs`, `dispatch/src/english_rows.rs`; iOS `ActionHandlerEnglishInTaigiTests`, `PendingLettersTests`, `SwipeReadingTests.testTaigi_readsEnglishWordsAmongThem`, `TaigiAutocompleteServiceContinuousTests.testEnglishRow_isOneCellUnderEveryDisplay`, `KeyboardRealTouchTests.testSpace_writesTheEnglishWordsAmongTaigi`.
 
 ## §71 — A key hit beside the one meant is put right
 
 ### `INVARIANT_KEYS_HIT_BESIDE`
 
-A client that knows where the keys of the pending tail were hit sends it along with the fetch (`FetchAtPos.pending_word`, a `PendingWord` with `corrects`). The engine reads how else the tail may be spelled (`docs/engine/touch.md` § Taigi typed key by key) and lists those spellings as other readings of it (§68). Over `raigi`, typed with the `r` hit beside the `t`, 台語 leads.
+A client that knows where the keys of the pending tail were hit sends it along with the fetch (`FetchAtPos.pending_word`, a `PendingWord` with `corrects_taigi`). The engine reads how else the tail may be spelled (`docs/engine/touch.md` § Taigi typed key by key) and lists those spellings as other readings of it (§68). Over `raigi`, typed with the `r` hit beside the `t`, 台語 leads.
 
 - **Whoever hits the keys in their middle gets what they typed.** Where every touch is near the middle of its key the answer is that of a fetch without the field. Else the first candidate changes only for a spelling 150 times as likely by the touches and the words. Otherwise the spellings are alternatives behind the first row, which stays first even where it does not read the whole tail. The readings a request brings of its own (a swipe's, §68) come before them and lead as ever.
 - **Where a spelling is that much likelier the list is its own**, as if it had been typed, and the letters as typed are its first alternative. It lists no abbreviation (§46), for nobody typed its letters as one. A row that takes only what both begin with is the tail's (`buffer_index` 0): its pick leaves the rest as typed, with its touches still to be read.
@@ -1618,13 +1618,15 @@ A client that knows where the keys of the pending tail were hit sends it along w
 - **What was typed stays what is written.** The preedit, the tail and the §34 literal, which leads where it is shown, are the letters as typed until a row is picked. Its `buffer_index` names the string it reads in `ContinuousResponse.alternative_raws`, and the pick brings that string (§69). It counts and teaches what a pick of the word does; of the slip nothing is learned.
 - **Only letters.** Digits, hyphens, spaces, letters with a tone mark and letters without a known touch stay.
 - **An English word is no slip in Taigi.** With English Words in Taigi on (§70) another spelling has to be that much likelier than the English word the letters are as well. Where one leads, the English word comes behind it.
-- **Nothing known, nothing changed.** Without the field, without `corrects`, for the touches of another text than the tail, under TPS and English, and as long as the words are not loaded (`PrepareTouch`), the answer is that of a fetch without it, byte for byte.
+- **Nothing known, nothing changed.** Without the field, without `corrects_taigi`, for the touches of another text than the tail, under TPS and English, and as long as the words are not loaded (`PrepareTouch`), the answer is that of a fetch without it, byte for byte.
 
-**Scope**: shared Rust engine (`touch`, `dispatch`, `composing`). No platform sends the field yet.
+**Scope**: shared Rust engine (`touch`, `dispatch`, `composing`). iOS sends the field with Auto-Correction (Taigi) on (off by default); no other platform does yet.
 
 **Engine sites**: `touch/src/taigi.rs` (`spellings`), `touch/src/run.rs` (`read`), `touch/src/mixed.rs` (`cost_of_letters`), `dispatch/src/spellings.rs` (`spellings_of_tail`, `list_spellings`), `composing/src/continuous/alternatives.rs` (`merge`, `first_row_stays`), `composing/src/api.rs` (`with_pending`, `has_abbreviation`).
 
-**Tests**: `touch/src/taigi.rs` and `touch/src/run.rs` (slips by the geometry of the keys), `composing/src/continuous/alternatives.rs` (the first row that stays), `dispatch/tests/keys_hit_beside.rs` (production dictionary, the whole exchange, with English words as well), `dispatch/tests/user_data_keys_hit_beside.rs` (the user's own words, what a pick teaches).
+**iOS sites**: `PendingLetters.swift`, `ComposingManager.swift` (`isCurrent`, `takeUpLeadingSpelling`), `ActionHandler+Suggestions.swift` (`takeUpLeadingSpelling(before:)`, `beginWord`), `RustEngineBridge+Composing.swift` (`composingFetchDispatch`).
+
+**Tests**: `touch/src/taigi.rs` and `touch/src/run.rs` (slips by the geometry of the keys), `composing/src/continuous/alternatives.rs` (the first row that stays), `dispatch/tests/keys_hit_beside.rs` (production dictionary, the whole exchange, with English words as well), `dispatch/tests/user_data_keys_hit_beside.rs` (the user's own words, what a pick teaches), `ActionHandlerTaigiAutocorrectTests` and `KeyboardRealTouchTests` (what each key writes).
 
 ---
 
