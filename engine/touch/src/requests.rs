@@ -62,6 +62,13 @@ pub fn taps(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
     presses(request, Some)
 }
 
+/// The same of its letters alone, with no press for the digits and the hyphens among them.
+pub fn taps_of_letters(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
+    presses(request, |letter| {
+        Some(letter).filter(|&letter| !letter.is_ascii_digit() && letter != '-')
+    })
+}
+
 /// The same with accented letters as presses of their plain keys.
 pub fn taps_of_any_letters(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
     presses(request, plain_letter)

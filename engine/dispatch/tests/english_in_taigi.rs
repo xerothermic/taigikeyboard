@@ -304,6 +304,24 @@ fn taigi_keeps_its_candidates_and_has_an_english_word_near_them() {
     }
 }
 
+/// One key beside the one meant: 看覓, 彼號聲, 台語, 我欲. And 台語 with an English word behind it.
+/// What was typed is the next candidate, in case it was meant.
+#[test]
+fn taigi_with_a_slip_in_it_stays_in_front() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for mode in MODES {
+        for letters in ["khusnnbe", "hitlohwsiann", "taj-gi", "gusbeh", "taigihello"] {
+            let rows = mixed(mode, letters, typed(letters, ""));
+            let today = today(mode, letters);
+            assert_eq!(rows[0], today[0], "{mode} {letters}");
+            assert_eq!(leading(&rows[1..]), Some(letters), "{mode} {letters}");
+            assert_eq!(without_english(rows), today, "{mode} {letters}");
+        }
+    }
+}
+
 /// `in` is 𪜶 until the word before it is English.
 #[test]
 fn an_english_word_is_followed_by_another() {
@@ -488,6 +506,7 @@ fn a_swipe_follows_the_word_picked_within_the_composition() {
                 english_in_taigi: true,
                 ..tl_config(true)
             };
+            keyboard.load(&config);
             keyboard.start(&config, letters);
             keyboard.pick(&config, &pick);
             let delete = composing_request::Method::DeleteBackward(DeleteBackward {});

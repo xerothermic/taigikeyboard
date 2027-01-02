@@ -107,7 +107,7 @@ fn offered(
         Some(Origin::Typed(typed)) if typed.typed == letters => typed,
         _ => &untouched,
     };
-    let (keyboard, taps) = requests::taps(typed).ok()?;
+    let (keyboard, taps) = requests::taps_of_letters(typed).ok()?;
     let pending = Pending {
         typed: &Typed {
             text: letters,

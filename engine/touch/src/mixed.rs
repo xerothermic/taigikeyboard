@@ -9,7 +9,8 @@
 use crate::reading::{joined, ranked, ranked_beside, Reading};
 use crate::swipe::worth_showing;
 use crate::taps::{
-    correction, costs, near, same_keys, slip, Costs, Typed, Words, APOSTROPHES, MOST_TAPS, UNLISTED,
+    correction, costs, same_keys, slip, Costs, Run, Touches, Typed, Words, APOSTROPHES, MOST_TAPS,
+    UNLISTED,
 };
 use crate::vocabulary::Vocabulary;
 
@@ -29,6 +30,9 @@ mod price {
     pub const CAPITALS: f32 = 8.0;
     /// Taigi that the letters do not spell, such as a word by the first letters of its syllables.
     pub const UNSPELLED: f32 = 15.0;
+    /// Taigi with a slip in it. A space writes no more of it than the words in front of the slip,
+    /// so that it comes first only where the letters are hardly an English word.
+    pub const SLIPPED: f32 = 8.0;
 }
 
 /// An English word among the Taigi candidates stands in front of those that are less likely than
@@ -45,6 +49,11 @@ const FAR_PLACE: usize = 5;
 /// there.
 const WORTH_SHOWING_TOO: f32 = 0.03;
 const MOST_TOO: usize = 2;
+/// How much more than an English word Taigi with a slip in it may cost and still be weighed
+/// against it: it is meant once in twenty times.
+const WORTH_WEIGHING: f32 = 3.0;
+/// So few letters with a number are a name (`mp3`, `h2o`), not a syllable with a slip in it.
+const SHORT_NAME: usize = 3;
 /// How many of the words a swipe may mean are English at most, and how likely they must be.
 const MOST_SWIPED: usize = 2;
 const WORTH_SWIPING: f32 = 0.01;
@@ -113,6 +122,28 @@ impl TaigiWords {
         }
         Cut { whole, unfinished }
     }
+
+    /// What `letters`, which are no Taigi, cost as Taigi with slips in it, as far as that matters
+    /// beside what they cost `as_english`.
+    fn nearly(&self, letters: &str, touches: &Touches, as_english: &Costs) -> f32 {
+        let most = least(as_english, |_| true) + WORTH_WEIGHING;
+        let mut run = Run::new(touches, &self.words, most);
+        for start in 0..letters.len() {
+            for (word, cost) in &self.of_one_key {
+                if letters[start..].starts_with(&**word) {
+                    let end = start + word.len();
+                    let touched = touches.as_typed(start..end);
+                    run.whole[end] = run.whole[end].min(run.whole[start] + cost + touched);
+                }
+            }
+            run.go_on_from(start);
+        }
+        let cut = Cut {
+            whole: run.whole,
+            unfinished: run.unfinished,
+        };
+        cut.all(price::UNFINISHED)
+    }
 }
 
 impl Cut {
@@ -122,8 +153,7 @@ impl Cut {
         whole.min(self.unfinished + stopping)
     }
 
-    /// All the letters as Taigi words with an English one typed on to them. So does Taigi with a
-    /// slip in it read: the letters from the slip on are no Taigi, and hardly English.
+    /// All the letters as Taigi words with an English one typed on to them.
     fn with_english_behind(&self, letters: &str, words: &Words) -> f32 {
         (1..letters.len())
             .filter(|&end| self.whole[end].is_finite())
@@ -139,7 +169,8 @@ impl Cut {
 
 /// The letters waiting to be written, and what is known of them.
 pub struct Pending<'a> {
-    /// The letters with their touches. The word before them only where that is an English one.
+    /// The letters with their touches, none for a digit or a hyphen among them. The word before
+    /// them only where that is an English one.
     pub typed: &'a Typed<'a>,
     /// Whether there is a Taigi candidate for all of them.
     pub has_taigi: bool,
@@ -162,8 +193,10 @@ pub struct Offer {
 /// The English words to show for letters typed in a Taigi input mode, by their places.
 ///
 /// Letters that cannot be Taigi are English, whether a list has them or not; where they are
-/// nearly a listed word, that is written. Of those that may be Taigi only a listed word is taken
-/// for English, where it is the likelier of the two, and it is never mended.
+/// nearly a listed word, that is written. Where they are rather Taigi with a slip in it, or with
+/// an English word typed on to it, they come right behind the first Taigi candidate. Of letters
+/// that may be Taigi only a listed word is taken for English, where it is the likelier of the
+/// two, and it is never mended.
 pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer> {
     let typed = pending.typed;
     let letters = typed.text.to_ascii_lowercase().replace(APOSTROPHES, "");
@@ -178,12 +211,12 @@ pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer
         (taigi, pending.has_taigi)
     };
     if !letters.bytes().all(|letter| letter.is_ascii_lowercase()) {
-        let as_typed = || Offer {
+        let as_typed = |place| Offer {
             text: typed.text.to_owned(),
-            place: 0,
+            place,
         };
-        let is_english = is_english_with_signs(&letters, has_taigi, taigi, words);
-        return is_english.then(as_typed).into_iter().collect();
+        let place = place_with_signs(typed, &letters, has_taigi, taigi, words);
+        return place.map(as_typed).into_iter().collect();
     }
     let cut = taigi.cut(&letters);
     let as_taigi = |stopping: f32| match cut.all(stopping) {
@@ -208,54 +241,87 @@ pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer
     let (whole, begun) = costs(typed, true, Some(among_english), words);
     let (whole, begun) = (priced(whole, typed, words), priced(begun, typed, words));
     let is_listed = words.find(&letters).is_some();
-    let written = written(pending, &whole, may_be_taigi, taigi, words);
+    let nearly_taigi = if may_be_taigi {
+        f32::INFINITY
+    } else {
+        taigi.nearly(&letters, typed.touches, &whole) + capitals(typed.text)
+    };
+    let written = written(pending, &whole, may_be_taigi, nearly_taigi, words);
     let as_english = least(&whole, |text| same_keys(text, &written));
     let is_english = if may_be_taigi {
         is_listed && letters.len() > 1 && as_english < as_taigi(price::UNFINISHED) + touched
     } else {
-        as_english < otherwise
+        as_english < otherwise.min(nearly_taigi + price::SLIPPED)
     };
 
-    let mut others = ranked_beside(begun, otherwise);
+    let mut others = ranked_beside(begun, otherwise.min(nearly_taigi));
     let listed = words.find(&letters).filter(|(text, _)| typed.is(text));
     for other in &mut others {
         let listed = listed.iter().filter(|_| typed.is(&other.text));
         let text = listed.map(|(text, _)| text).next();
         other.text = cased(text.unwrap_or(&other.text), typed.text);
     }
-    if is_english && !pending.keeps_taigi {
-        let written = cased(&written, typed.text);
-        behind(written, Some(typed.text), others, may_be_taigi)
+    let written = cased(&written, typed.text);
+    if !may_be_taigi {
+        // Taigi with a slip in it still comes first, as do the words in front of an English one.
+        let taigi = (!is_english).then_some(0);
+        in_a_row(written, Some(typed.text), others, taigi)
+    } else if is_english && !pending.keeps_taigi {
+        in_a_row(written, Some(typed.text), others, Some(1))
     } else {
         let shown = among(others, Some(&letters), is_listed);
         shown.into_iter().collect()
     }
 }
 
-/// Whether `typed`, letters with digits or hyphens among them, is English. In Taigi those are
-/// tones and the ends of syllables: it is none where a run of letters between them is none
-/// (`mp3`, `t-shirt`). Otherwise all the letters together may still be a listed word that is
-/// likelier than the several they are in Taigi (`e-mail`).
-fn is_english_with_signs(typed: &str, has_taigi: bool, taigi: &TaigiWords, words: &Words) -> bool {
-    let is_sign = |letter: char| letter.is_ascii_digit() || letter == '-';
-    if !typed
+/// The place of `text`, letters with digits or hyphens among them, if it may be English. In Taigi
+/// those are tones and the ends of syllables: it is none where a run of letters between them is
+/// none (`mp3`, `t-shirt`), and no more than there is a slip in it. Otherwise all the letters
+/// together may still be a listed word that is likelier than the several they are in Taigi
+/// (`e-mail`).
+fn place_with_signs(
+    typed: &Typed,
+    text: &str,
+    has_taigi: bool,
+    taigi: &TaigiWords,
+    words: &Words,
+) -> Option<usize> {
+    let is_digit = |letter: char| letter.is_ascii_digit();
+    let is_sign = |letter: char| is_digit(letter) || letter == '-';
+    if !text
         .chars()
         .all(|letter| letter.is_ascii_lowercase() || is_sign(letter))
     {
-        return false;
+        return None;
     }
-    let (before, last) = typed.rsplit_once(is_sign).unwrap_or(("", typed));
+    let (before, last) = text.rsplit_once(is_sign).unwrap_or(("", text));
     let before = before.split(is_sign).map(|run| taigi.cut(run));
     let as_taigi = before.map(|cut| cut.all(f32::INFINITY)).sum::<f32>()
         + taigi.cut(last).all(price::UNFINISHED);
-    if as_taigi.is_infinite() {
-        return !has_taigi;
+    let letters: String = text.split(is_sign).collect();
+    if as_taigi.is_finite() {
+        let along = taigi.words.along(&letters).words;
+        let is_one_word = letters.len() == 1 || along.iter().any(|word| word.0 == letters.len());
+        let listed = words.find(&letters).filter(|_| !is_one_word);
+        return listed
+            .is_some_and(|(_, cost)| among_taigi(cost, false) < as_taigi)
+            .then_some(0);
     }
-    let letters: String = typed.split(is_sign).collect();
-    let along = taigi.words.along(&letters).words;
-    let is_one_word = letters.len() == 1 || along.iter().any(|word| word.0 == letters.len());
-    let listed = words.find(&letters).filter(|_| !is_one_word);
-    listed.is_some_and(|(_, cost)| among_taigi(cost, false) < as_taigi)
+    if has_taigi {
+        return None;
+    }
+    if text.contains(is_digit) && letters.len() <= SHORT_NAME {
+        return Some(0);
+    }
+    let word = Typed {
+        text: &letters,
+        ..*typed
+    };
+    let (as_english, _) = costs(&word, true, None, words);
+    let as_english = priced(as_english, &word, words);
+    let nearly_taigi = taigi.nearly(&letters, word.touches, &as_english) + capitals(typed.text);
+    let is_english = least(&as_english, |_| true) < nearly_taigi + price::SLIPPED;
+    Some(usize::from(!is_english))
 }
 
 /// How the letters are written if they are English: as typed, or as the listed word they are or
@@ -264,18 +330,11 @@ fn written(
     pending: &Pending,
     as_english: &Costs,
     may_be_taigi: bool,
-    taigi: &TaigiWords,
+    nearly_taigi: f32,
     words: &Words,
 ) -> String {
     let typed = pending.typed;
     let mends = pending.corrects && !may_be_taigi;
-    // What is nearly an English word may as well be nearly a Taigi one.
-    let nearly_taigi = if mends {
-        let costs = near(typed.touches, &taigi.words, least(as_english, |_| true));
-        joined(costs.iter().copied())
-    } else {
-        f32::INFINITY
-    };
     let readings = ranked_beside(as_english.iter().cloned(), nearly_taigi);
     let is_allowed = |word: &String| match pending.corrects {
         true => mends || same_keys(word, typed.text),
@@ -319,13 +378,13 @@ fn least(costs: &Costs, is_meant: impl Fn(&str) -> bool) -> f32 {
         .fold(f32::INFINITY, f32::min)
 }
 
-/// `written` comes first. What was `typed`, where that is something else, is one tap away, and so
-/// is the first Taigi candidate where the letters may be Taigi.
-fn behind(
+/// `written`, what was `typed`, where that is something else, and the likely ones of `others`,
+/// one behind the other, with the first Taigi candidate at the place `taigi` among them.
+fn in_a_row(
     written: String,
     typed: Option<&str>,
     others: Vec<Reading>,
-    may_be_taigi: bool,
+    taigi: Option<usize>,
 ) -> Vec<Offer> {
     let mut texts = vec![written];
     texts.extend(typed.filter(|&typed| typed != texts[0]).map(str::to_owned));
@@ -340,7 +399,7 @@ fn behind(
     texts
         .map(|(index, text)| Offer {
             text,
-            place: index + usize::from(may_be_taigi && index > 0),
+            place: index + usize::from(taigi.is_some_and(|taigi| index >= taigi)),
         })
         .collect()
 }
@@ -436,7 +495,7 @@ pub fn offers_of_swipe(readings: Vec<Swiped>) -> Vec<Offer> {
     let others = readings.filter(|word| word.is_english);
     let others = others.map(|word| word.reading).collect();
     match first {
-        Some(first) => behind(first.reading.text, None, others, true),
+        Some(first) => in_a_row(first.reading.text, None, others, Some(1)),
         None => among(others, None, false).into_iter().collect(),
     }
 }
@@ -482,10 +541,11 @@ mod tests {
                 words: vocabulary(self.taigi),
                 of_one_key: one_key.map(|&(word, cost)| (word.into(), cost)).collect(),
             };
+            let letters = typed.replace(|sign: char| sign.is_ascii_digit() || sign == '-', "");
             let pending = Pending {
                 typed: &Typed {
                     text: typed,
-                    touches: &touches(typed, None),
+                    touches: &touches(&letters, None),
                     previous: self.previous,
                     known_as: "",
                 },
@@ -513,6 +573,24 @@ mod tests {
             learned: &none,
         };
         words.find(word).unwrap().1
+    }
+
+    /// What the letters cost as the likeliest English word that they may be.
+    fn as_english(letters: &str) -> f32 {
+        let words = Words {
+            english: &english(),
+            own: &Vocabulary::default(),
+            learned: &Vocabulary::default(),
+        };
+        let touches = touches(letters, None);
+        let typed = Typed {
+            text: letters,
+            touches: &touches,
+            previous: "",
+            known_as: "",
+        };
+        let (whole, _) = costs(&typed, true, None, &words);
+        least(&priced(whole, &typed, &words), |_| true)
     }
 
     #[test]
@@ -548,15 +626,38 @@ mod tests {
         (text.to_owned(), place)
     }
 
-    /// `helko` may as well be a Taigi word with a slip in it.
+    /// `helko` is as near to a Taigi word with a `j` in it.
     #[test]
-    fn letters_near_a_word_of_either_language_stay_as_typed() {
+    fn a_slip_may_be_one_in_taigi() {
+        let even = among_taigi(listed("hello"), false);
         let near = |cost: f32| {
-            let taigi = &[("heiko", cost)];
-            Case { taigi, ..NO_TAIGI }.first("helko")
+            let offers = |taigi: &[(&str, f32)]| Case { taigi, ..NO_TAIGI }.offers("helko");
+            let one = offers(&[("heljo", cost)]);
+            // So it is to two of them typed in one run.
+            assert_eq!(one, offers(&[("hel", cost / 2.0), ("jo", cost / 2.0)]));
+            one
         };
-        assert_eq!(near(3.0).as_deref(), Some("helko"));
-        assert_eq!(near(30.0).as_deref(), Some("hello"));
+        assert_eq!(
+            near(even + 5.0)[..2],
+            [("hello", 0), ("helko", 1)].map(owned)
+        );
+        assert_eq!(near(even), [("helko", 1), ("hello", 2)].map(owned));
+    }
+
+    /// `o` stands beside `i` as `k` does beside `l`.
+    #[test]
+    fn a_word_in_no_list_may_be_taigi_with_a_slip_in_it() {
+        let slip = as_english("helko") - as_english("hello");
+        assert!(slip > 0.0);
+        let even = as_english("taogi") - slip - price::SLIPPED;
+        for (word, stopped) in [("taigi", 0.0), ("taigibun", price::UNFINISHED)] {
+            let offers = |cost: f32| {
+                let taigi = &[(word, cost - stopped)];
+                Case { taigi, ..NO_TAIGI }.offers("taogi")
+            };
+            assert_eq!(offers(even + 0.5), [owned(("taogi", 0))]);
+            assert_eq!(offers(even - 0.5), [owned(("taogi", 1))]);
+        }
     }
 
     #[test]
@@ -689,7 +790,7 @@ mod tests {
             taigi: &[("taigi", 8.0)],
             ..NO_TAIGI
         };
-        assert_eq!(case.first("taigihello"), None);
+        assert_eq!(case.offers("taigihello"), [owned(("taigihello", 1))]);
         assert_eq!(NO_TAIGI.first("taigihello").as_deref(), Some("taigihello"));
     }
 
@@ -760,8 +861,12 @@ mod tests {
         for typed in taigi.into_iter().chain(["ten5"]) {
             assert_eq!(case.offers(typed), [], "{typed}");
         }
-        for typed in ["mp3", "B2B", "t-shirt", "tai5x", "g5"] {
+        for typed in ["mp3", "B2B", "t-shirt", "help5x", "g5"] {
             assert_eq!(case.offers(typed), [owned((typed, 0))], "{typed}");
+        }
+        // With a slip in it: `o` for `i`, `h` for `g`.
+        for typed in ["tao5gi2", "tai-hi"] {
+            assert_eq!(case.offers(typed), [owned((typed, 1))], "{typed}");
         }
         let found = Case {
             has_taigi: true,
