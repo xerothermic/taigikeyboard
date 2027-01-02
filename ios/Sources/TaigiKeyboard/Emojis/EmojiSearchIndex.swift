@@ -43,12 +43,12 @@ struct EmojiSearchIndex {
     func emoji(for terms: EmojiSearchTerms, limit: Int, isShown: (String) -> Bool = { _ in true }) -> [FoundEmoji] {
         bytes.withUnsafeBytes { buffer in
             let file = Lines(buffer)
-            let english = terms.english.map { Array($0.utf8) }
+            let english = EnglishWords(terms.english)
             let hanji = terms.hanji.map(HanjiWord.init)
             var englishMatches: [Match] = []
             var hanjiMatches = [[Match]](repeating: [], count: hanji.count)
             file.forEachEmoji { emoji in
-                if !english.isEmpty, let match = file.match(english, with: emoji) {
+                if let match = file.match(english, with: emoji) {
                     englishMatches.append(match)
                 }
                 for (index, word) in hanji.enumerated() {
@@ -123,13 +123,23 @@ struct EmojiSearchIndex {
 
     private struct Match: Comparable {
         let kind: Kind
-        /// How many bytes longer the word of the emoji is.
+        /// How many bytes longer the word of the emoji is, or shorter where it is the singular.
         let rest: Int
         /// Where the line of the emoji begins.
         let line: Int
 
         static func < (lhs: Match, rhs: Match) -> Bool {
             (lhs.kind, lhs.rest, lhs.line) < (rhs.kind, rhs.rest, rhs.line)
+        }
+    }
+
+    private struct EnglishWords {
+        let each: [[UInt8]]
+        let together: [UInt8]
+
+        init(_ words: [String]) {
+            each = words.map { Array($0.utf8) }
+            together = Array(words.joined(separator: " ").utf8)
         }
     }
 
@@ -183,28 +193,57 @@ struct EmojiSearchIndex {
                 .map(String.init)
         }
 
-        /// How all of `words` meet the English of `emoji`: as the one that does worst.
-        func match(_ words: [[UInt8]], with emoji: Emoji) -> Match? {
-            if bytes[emoji.englishName].elementsEqual(words.joined(separator: [.space])) {
+        /// How all of `words` meet the English of `emoji`: as the one that does worst. A plural counts for less than the
+        /// word itself: `news` is in the newspaper before it is more than one thing that is new.
+        func match(_ words: EnglishWords, with emoji: Emoji) -> Match? {
+            if bytes[emoji.englishName].elementsEqual(words.together) {
                 return Match(kind: .name, rest: 0, line: emoji.line)
             }
+            if isPlural(words.together, of: emoji.englishName) {
+                return Match(kind: .word, rest: 0, line: emoji.line)
+            }
             var worst: Match?
-            for word in words {
+            for word in words.each {
                 var best: Match?
-                for (words, whole, beginning) in [
-                    (emoji.englishName, Kind.word, Kind.beginningOfName),
-                    (emoji.englishWords, Kind.keyword, Kind.beginningOfWord),
+                for (words, whole, plural, beginning) in [
+                    (emoji.englishName, Kind.word, Kind.keyword, Kind.beginningOfName),
+                    (emoji.englishWords, Kind.keyword, Kind.beginningOfWord, Kind.beginningOfWord),
                 ] {
                     forEachPart(of: words, endingWith: .space) { part in
-                        guard has(word, at: part.lowerBound, in: part) else { return }
                         let rest = part.count - word.count
-                        best = Self.better(best, Match(kind: rest == 0 ? whole : beginning, rest: rest, line: emoji.line))
+                        let kind: Kind? = if has(word, at: part.lowerBound, in: part) {
+                            rest == 0 ? whole : beginning
+                        } else if isPlural(word, of: part) {
+                            plural
+                        } else {
+                            nil
+                        }
+                        if let kind {
+                            best = Self.better(best, Match(kind: kind, rest: abs(rest), line: emoji.line))
+                        }
                     }
                 }
                 guard let best else { return nil }
                 worst = worst.map { max($0, best) } ?? best
             }
             return worst
+        }
+
+        /// Whether `word` is the plural of `part`: `dogs`, `boxes`, `babies`.
+        private func isPlural(_ word: [UInt8], of part: Range<Int>) -> Bool {
+            let singular = bytes[part]
+            guard word.last == UInt8(ascii: "s"), singular.count > 1, singular.count < word.count, let end = singular.last
+            else { return false }
+            let stem = word.dropLast()
+            if stem.elementsEqual(singular) {
+                return true
+            }
+            guard stem.last == UInt8(ascii: "e") else { return false }
+            return if end == UInt8(ascii: "y") {
+                stem.dropLast().last == UInt8(ascii: "i") && stem.dropLast(2).elementsEqual(singular.dropLast())
+            } else {
+                "sxzho".utf8.contains(end) && stem.dropLast().elementsEqual(singular)
+            }
         }
 
         /// How `word` meets the Hanji of `emoji`: as the best of them.

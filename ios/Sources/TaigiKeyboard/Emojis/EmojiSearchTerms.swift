@@ -4,7 +4,7 @@ import Foundation
 
 /// What a query looks for among the words of the emoji (`EmojiSearchIndex`).
 struct EmojiSearchTerms: Equatable {
-    /// Words of small letters and digits. An emoji has to have all of them, or words that begin with them.
+    /// Words of small letters and digits. An emoji has to have all of them, in the singular or with more behind them too.
     var english: [String] = []
     /// Words of Hanji, the likeliest first. An emoji has to have one of them, or a word that begins or ends with it.
     var hanji: [String] = []

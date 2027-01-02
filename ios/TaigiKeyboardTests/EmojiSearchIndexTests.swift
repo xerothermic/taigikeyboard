@@ -41,6 +41,27 @@ final class EmojiSearchIndexTests: XCTestCase {
         XCTAssertEqual(index.emoji(for: english("cat"), limit: 9).map(\.emoji), ["🐈", "🐛", "🍱"])
     }
 
+    /// Most words of the emoji are in the singular.
+    func testPlural_findsWhatTheWordFinds_butBehindTheWordItself() {
+        let index = index([
+            ("🆕", "new button", "", "新"),
+            ("📰", "newspaper", "news", "報紙"),
+            ("😺", "grinning cat", "", "笑貓"),
+            ("🐾", "paw prints", "cat", "掌印"),
+            ("🐈", "cat", "", "貓"),
+            ("🥊", "boxing glove", "box", "拳擊手套"),
+            ("👶", "baby", "", "嬰兒"),
+            ("🚗", "car", "i", "汽車"),
+        ])
+        for (query, expected) in [
+            ("cats", ["🐈", "😺", "🐾"]), ("news", ["📰", "🆕"]), ("boxes", ["🥊"]), ("babies", ["👶"]),
+            ("cares", []), ("babys", ["👶"]), ("is", []), ("s", []),
+        ] {
+            XCTAssertEqual(index.emoji(for: english(query), limit: 9).map(\.emoji), expected, query)
+        }
+        XCTAssertEqual(index.emoji(for: english("grinning", "cats"), limit: 9).map(\.emoji), ["😺"])
+    }
+
     func testEnglishWords_haveToBeThereAll() {
         let index = index([
             ("❤️", "red heart", "love", "紅心"),

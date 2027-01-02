@@ -82,7 +82,7 @@ The GoodTaigi grid writes into the text by strokes of its own, so the letters st
 
 `EmojiFinder` looks off the main thread, on the queue on which the user data is read, and for the query as it stands: a letter more cancels the search before it.
 
-1. **English.** Every word of the query has to be a word of the emoji, in its name or its keywords, or the beginning of one.
+1. **English.** Every word of the query has to be a word of the emoji, in its name or its keywords, or its plural, or the beginning of one.
 2. **Taigi and Mandarin.** The lookup of the app's dictionary page (`RustEngineBridge.dictionarySearch`) says which Hanji the letters may be written with, tones or none, in the romanization of the input mode; English mode takes that of the Taigi mode before it, or TL after TPS. The ten likeliest are looked for among the Mandarin and Taigi words of each emoji: `kau` finds 🐕 by 狗.
 3. **Order** (`EmojiSearchIndex`). A whole name counts for more than a whole word, and that for more than the beginning or the end of one; the words of the language that the keyboard types count for more than those of the other. The many emoji of one word do not keep those of the next from the first places.
 
