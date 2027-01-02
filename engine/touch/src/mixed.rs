@@ -69,7 +69,7 @@ fn among_taigi(cost: f32, follows_english: bool) -> f32 {
     at_most_as_common(cost, follows_english) + changing(follows_english)
 }
 
-/// What an English word costs by itself in a Taigi input mode: see [`price::COMMONEST`].
+/// What an English word costs by itself in a Taigi input mode: see `price::COMMONEST`.
 pub fn at_most_as_common(cost: f32, follows_english: bool) -> f32 {
     if follows_english {
         cost
@@ -498,7 +498,9 @@ pub fn swiped_alone(costs: Costs, always: usize, limit: usize) -> Vec<Swiped> {
 pub fn swiped(taigi: Costs, english: Costs, limit: usize) -> Vec<Swiped> {
     let as_taigi = joined(taigi.iter().map(|(cost, _)| *cost));
     let english = ranked_beside(english, as_taigi);
-    let is_taigi = 1.0 - english.iter().map(|word| word.probability).sum::<f32>();
+    // A little below zero by rounding, it would turn their order round.
+    let is_english: f32 = english.iter().map(|word| word.probability).sum();
+    let is_taigi = (1.0 - is_english).max(0.0);
     let taigi = worth_showing(ranked(taigi), 1, limit)
         .into_iter()
         .map(|word| Swiped {
@@ -1018,6 +1020,24 @@ mod tests {
         for word in words {
             let share = if word.reading.text == "tai" { two } else { one };
             assert!((word.reading.probability - share / (2.0 * one + two)).abs() < 1e-6);
+        }
+    }
+
+    /// Their shares then add up to a little more than 1.
+    #[test]
+    fn english_that_is_all_but_certain_leaves_the_taigi_words_in_their_order() {
+        let taigi = [(30.0, "tau"), (30.5, "tai"), (31.0, "tsau")];
+        for other in 0..200 {
+            let english = [(1.0, "tax"), (3.0 + other as f32 * 0.01, "tad")];
+            let words = swiped(costs_of(&taigi), costs_of(&english), 3);
+            let taigi = words.iter().filter(|word| !word.is_english);
+            let (mut texts, mut shares) = (Vec::new(), Vec::new());
+            for word in taigi {
+                texts.push(word.reading.text.as_str());
+                shares.push(word.reading.probability);
+            }
+            assert_eq!(texts, ["tau", "tai", "tsau"], "{other}");
+            assert!(shares.iter().all(|&share| share >= 0.0), "{shares:?}");
         }
     }
 

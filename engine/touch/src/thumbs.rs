@@ -11,7 +11,7 @@ use crate::alignment::{Aligner, Fit};
 use crate::geometry::{Point, Sample};
 use crate::keyboard::{Keyboard, UNIT_COUNT};
 use crate::network::{Emissions, Network};
-use crate::search::{search_together, Shares, MOST_FINGERS};
+use crate::search::{search_together, Bounds, Shares, MOST_FINGERS};
 use crate::swipe::{best, weight, Candidate, Swipe, SEARCH_COST_WEIGHT, SHORTLIST};
 use crate::taps::Costs;
 use crate::vocabulary::{Vocabulary, WordPath};
@@ -41,6 +41,12 @@ const NO_WORD: f32 = 7.0;
 const FIRST_LETTER: f32 = 3.2;
 /// What a swipe costs that means no word.
 const NOTHING: f32 = 30.0;
+/// How far the words of several touches are searched ([`crate::swipe::BOUNDS`]). They may be pieces
+/// of two words, and one that scores less has hardly anything to do with them.
+const BOUNDS: Bounds = Bounds {
+    lowest: -50.0,
+    ..crate::swipe::BOUNDS
+};
 
 /// A touch of one thumb: a swipe, or a tap when it went nowhere.
 #[derive(Clone, Debug)]
@@ -285,9 +291,14 @@ impl<'a> Thumbs<'a> {
         if self.swipes[touches.clone()].iter().all(Option::is_none) {
             return Some(Kind::Letters);
         }
-        let drawn = &self.drawn.touches[touches];
+        let drawn = &self.drawn.touches[touches.clone()];
         let are_both = drawn.iter().any(|touch| touch.half != drawn[0].half);
-        (drawn.len() == 1 || are_both).then_some(Kind::Word)
+        if drawn.len() == 1 || are_both {
+            return Some(Kind::Word);
+        }
+        // No thumb draws a word in several touches by itself: what stands of such are the letters of their keys, where
+        // one of the taps slid.
+        (touches == (0..self.drawn.standing)).then_some(Kind::Letters)
     }
 
     /// What it costs that `touches`, all of them taps, are just the letters they hit.
@@ -377,7 +388,7 @@ impl<'a> Thumbs<'a> {
         let mut candidates_of = |words: &Words| {
             let mut candidates = Vec::with_capacity(limit);
             for vocabulary in words.vocabularies {
-                for found in search_together(vocabulary, &read, SEARCH_COST_WEIGHT, limit) {
+                for found in search_together(vocabulary, &read, SEARCH_COST_WEIGHT, limit, BOUNDS) {
                     let path = vocabulary.path(found.word, &found.path);
                     let Some((together, times)) = fitter.fit(&path, &found.shares) else {
                         continue;
@@ -949,6 +960,20 @@ mod tests {
             standing.iter().map(|word| word.0).collect::<Vec<_>>(),
             [2, 1]
         );
+    }
+
+    /// One of the taps that typed them slid so far that it may be a swipe.
+    #[test]
+    fn letters_that_stand_in_the_text_stay_as_they_are() {
+        let list = [("we", 5.0), ("my", 5.0), ("weeny", 9.0), ("men", 8.0)];
+        let taps = [(LEFT, 0.0, "w"), (LEFT, 0.2, "e"), (RIGHT, 0.4, "my")];
+        for slid in 0..2 {
+            let mut drawn = drawn(&taps, 2);
+            let tap = &mut drawn.touches[slid].samples;
+            tap[1].at.x = tap[0].at.x - 0.8;
+            assert!(Swiped::read(&shipped(), &drawn.keyboard, tap).is_some());
+            assert_eq!(read(&drawn, &list), [one(2, ""), one(1, "my")].concat());
+        }
     }
 
     #[test]

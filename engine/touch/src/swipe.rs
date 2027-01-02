@@ -5,7 +5,7 @@ use crate::geometry::{evenly_in_time, without_long_rests, Sample};
 use crate::keyboard::Keyboard;
 use crate::network::{Emissions, Network, Waves};
 use crate::reading::{ranked, Reading};
-use crate::search::{search, Found};
+use crate::search::{search, Bounds, Found};
 use crate::taps::Costs;
 use crate::vocabulary::{Vocabulary, WordPath};
 
@@ -14,6 +14,12 @@ pub const SHORTLIST: usize = 60;
 /// How much a word's cost counts in the search, against the network's own
 /// judgement.
 pub(crate) const SEARCH_COST_WEIGHT: f32 = 0.8;
+/// How far the words of a swipe are searched: a finger waits for the answer. However little it is
+/// like any word, it means one.
+pub(crate) const BOUNDS: Bounds = Bounds {
+    lowest: f32::NEG_INFINITY,
+    frames: 500_000,
+};
 
 /// What speaks against a word, each by its weight. Fitted to the bundled
 /// network by softmax regression, so the scores are on the scale of natural
@@ -129,7 +135,13 @@ impl<'a> Drawn<'a> {
     pub fn candidates(&mut self, vocabularies: &[&Vocabulary], limit: usize) -> Vec<Candidate> {
         let mut candidates = Vec::with_capacity(limit);
         for vocabulary in vocabularies {
-            for found in search(vocabulary, &self.emissions, SEARCH_COST_WEIGHT, limit) {
+            for found in search(
+                vocabulary,
+                &self.emissions,
+                SEARCH_COST_WEIGHT,
+                limit,
+                BOUNDS,
+            ) {
                 let Found {
                     word,
                     path,
