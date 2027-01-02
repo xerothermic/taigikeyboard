@@ -13,7 +13,8 @@ public interface ThumbTouchesOrBuilder extends
   /**
    * <pre>
    * The letter keys of either half, in the coordinates of `ReadSwipe.keys`,
-   * which has them all. A letter may be on both.
+   * which has them all. A letter may be on both: a touch is read with that of
+   * its half.
    * </pre>
    *
    * <code>repeated .taigi.engine.LetterKey left_keys = 1;</code>
@@ -23,7 +24,8 @@ public interface ThumbTouchesOrBuilder extends
   /**
    * <pre>
    * The letter keys of either half, in the coordinates of `ReadSwipe.keys`,
-   * which has them all. A letter may be on both.
+   * which has them all. A letter may be on both: a touch is read with that of
+   * its half.
    * </pre>
    *
    * <code>repeated .taigi.engine.LetterKey left_keys = 1;</code>
@@ -32,7 +34,8 @@ public interface ThumbTouchesOrBuilder extends
   /**
    * <pre>
    * The letter keys of either half, in the coordinates of `ReadSwipe.keys`,
-   * which has them all. A letter may be on both.
+   * which has them all. A letter may be on both: a touch is read with that of
+   * its half.
    * </pre>
    *
    * <code>repeated .taigi.engine.LetterKey left_keys = 1;</code>

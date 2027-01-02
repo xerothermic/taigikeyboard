@@ -133,6 +133,15 @@ impl Keyboard {
         keyboard
     }
 
+    /// This keyboard with every key that `half` has where it has it.
+    pub(crate) fn with_those_of(&self, half: &Self) -> Self {
+        let mut keyboard = self.clone();
+        for (centre, of_half) in keyboard.centres.iter_mut().zip(half.centres) {
+            *centre = of_half.or(*centre);
+        }
+        keyboard
+    }
+
     /// The letter keys of a phone, for a platform that does not say where its own are.
     pub fn of_a_phone() -> Self {
         const ROW_HEIGHT: f32 = 1.4;

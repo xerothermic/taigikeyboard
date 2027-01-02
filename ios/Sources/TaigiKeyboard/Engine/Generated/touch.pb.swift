@@ -285,7 +285,8 @@ public nonisolated struct Taigi_Engine_ThumbTouches: Sendable {
   // methods supported on all messages.
 
   /// The letter keys of either half, in the coordinates of `ReadSwipe.keys`,
-  /// which has them all. A letter may be on both.
+  /// which has them all. A letter may be on both: a touch is read with that of
+  /// its half.
   public var leftKeys: [Taigi_Engine_LetterKey] = []
 
   public var rightKeys: [Taigi_Engine_LetterKey] = []

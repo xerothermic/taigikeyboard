@@ -268,10 +268,12 @@ impl<'a> Thumbs<'a> {
     pub fn candidates(&self, touches: Range<usize>, limit: usize) -> Vec<Candidate> {
         let drawn = &self.drawn.touches[touches.clone()];
         let swipes = &self.swipes[touches];
-        if let [Some(swipe)] = swipes {
-            return swipe.candidates(&self.drawn.keyboard, self.words.vocabularies, limit);
-        }
         let halves = &self.drawn.halves;
+        if let [Some(swipe)] = swipes {
+            // A letter that both halves have is the one of its own half to a thumb.
+            let keyboard = self.drawn.keyboard.with_those_of(&halves[drawn[0].half]);
+            return swipe.candidates(&keyboard, self.words.vocabularies, limit);
+        }
         let of_half = |half: usize| {
             let both = drawn.iter().zip(swipes);
             both.filter(move |(touch, _)| touch.half == half)
@@ -524,6 +526,7 @@ impl<'a> Fitted<'a> {
 mod tests {
     use super::*;
     use crate::keyboard::tests::{qwerty, qwerty_keys};
+    use crate::keyboard::Key;
     use crate::network::tests::shipped;
     use crate::swipe::tests::drawn as swiped;
     use crate::swipe::{candidates, rank};
@@ -758,6 +761,45 @@ mod tests {
                 readings: expected
             }]
         );
+    }
+
+    /// On a split keyboard either half has a `g` of its own, and the keyboard as a whole tells one.
+    #[test]
+    fn a_thumb_draws_the_letters_of_its_own_half() {
+        let keys = |letters: &str, right: f32| -> Vec<_> {
+            let of_half = |key: &Key| letters.contains(char::from(b'a' + key.unit));
+            let keys = qwerty_keys().into_iter().filter(of_half);
+            keys.map(|key| Key {
+                x: key.x + right * key.width,
+                ..key
+            })
+            .collect()
+        };
+        let halves = [keys("qwertasdfgzxcv", 0.0), keys("yuiopghjklvbnm", 4.0)];
+        let list = [("tag", 9.0), ("tap", 9.0), ("him", 9.0), ("gum", 9.0)];
+        for last in [LEFT, RIGHT] {
+            let all = [halves[1 - last].clone(), halves[last].clone()].concat();
+            let keyboard = Keyboard::new(&all).unwrap();
+            let halves = halves.each_ref().map(|keys| keyboard.with_only(keys));
+            let touch = |half: usize, start: f32, keys: &str| {
+                let mut samples = swiped(&halves[half], keys);
+                samples.iter_mut().for_each(|sample| sample.time += start);
+                Touch { half, samples }
+            };
+            let touches = vec![touch(LEFT, 0.0, "tag"), touch(RIGHT, 2.0, "gum")];
+            let drawn = Drawn {
+                keyboard,
+                halves,
+                touches,
+                standing: 0,
+            };
+            let words = [(1, "tag".to_owned()), (1, "gum".to_owned())];
+            assert_eq!(
+                read(&drawn, &list),
+                words,
+                "the keyboard's g is that of {last}"
+            );
+        }
     }
 
     #[test]

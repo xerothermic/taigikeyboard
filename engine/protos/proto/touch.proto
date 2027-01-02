@@ -73,7 +73,8 @@ message ReadSwipe {
 // word, each thumb the letters of its own half, or several.
 message ThumbTouches {
   // The letter keys of either half, in the coordinates of `ReadSwipe.keys`,
-  // which has them all. A letter may be on both.
+  // which has them all. A letter may be on both: a touch is read with that of
+  // its half.
   repeated LetterKey left_keys = 1;
   repeated LetterKey right_keys = 2;
   // In the order they came down, 8 at most.
