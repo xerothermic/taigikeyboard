@@ -944,6 +944,35 @@ final class BothThumbsTests: KeyTouchTestCase {
         XCTAssertEqual(text, "my time ")
     }
 
+    /// KeyboardKit says nothing of either thumb, and the first one swipes only when the tap of the other has been given up
+    /// on (`UnheardTaps`): both keys have typed their letters by then, in the order they went down.
+    func testSwipeBehindTwoUnheardKeys_isPartOfTheWord() {
+        startEnglish(with: "my ")
+        time += 1
+        let first = down(at: center(of: "t"), on: nil)
+        handler.finger(ObjectIdentifier(first), cameDownOn: .character("t"))
+        time += 0.1
+        let tap = down(at: center(of: "h"), on: nil)
+        handler.finger(ObjectIdentifier(tap), cameDownOn: .character("h"))
+        time += 0.06
+        tap.time = time
+        up(tap, from: nil)
+        handler.fingerLeft(ObjectIdentifier(tap), isCancelled: false)
+        time += 0.06
+        handler.typeMissedTaps()
+        endTurn()
+        XCTAssertEqual(text, "my th")
+        move(first, to: center(of: "r"), at: time + 0.03)
+        move(first, to: center(of: "e"), at: time + 0.03)
+        XCTAssertTrue(handler.swipeTouches.isDrawing)
+        time += 0.06
+        first.time = time
+        up(first, from: nil)
+        handler.fingerLeft(ObjectIdentifier(first), isCancelled: false)
+        settle()
+        XCTAssertEqual(text, "my the ")
+    }
+
     /// The press of the finger that swipes is not known: KeyboardKit has not reported it, or the lift of the key's twin
     /// has had it typed. The next key is not taken for it, and types its letter.
     func testLetterOfTheOtherThumb_isNotTakenForTheKeyOfTheSwipe() {
