@@ -11,13 +11,15 @@ extension ActionHandler {
         writeSwipedWords(swipeReader.finish(path))
     }
 
-    /// What the engine is asked about a swipe that has come as far as `path`.
+    /// What the engine is asked about a swipe that has come as far as `path`. The text says nothing about one that goes
+    /// into the search for an emoji.
     func swipeQuestion(about path: SwipePath) -> RustEngineBridge.SwipeQuestion {
-        RustEngineBridge.SwipeQuestion(
+        let isSearching = emojiSearch.isOpen
+        return RustEngineBridge.SwipeQuestion(
             path: path,
-            previousWord: settings.inputMode == .english ? englishWordBeforeSwipe() : "",
-            composition: composingManager.rawInput,
-            takenBack: takenBackSwipes,
+            previousWord: settings.inputMode == .english && !isSearching ? englishWordBeforeSwipe() : "",
+            composition: isSearching ? "" : composingManager.rawInput,
+            takenBack: isSearching ? [] : takenBackSwipes,
             limit: 1 + SwipeAlternatives.maxCount,
             config: RustEngineBridge.continuousAppConfig(settings),
             generation: composingManager.currentGeneration,
@@ -45,6 +47,11 @@ extension ActionHandler {
     func writeSwipedWords(_ readings: [RustEngineBridge.TouchReading]) {
         guard let best = readings.first else {
             logger.debug("[SWIPE] no word")
+            return
+        }
+        if emojiSearch.isOpen {
+            emojiSearch.addSwipedWord(best.word)
+            spendSingleShift()
             return
         }
         if settings.inputMode == .english {

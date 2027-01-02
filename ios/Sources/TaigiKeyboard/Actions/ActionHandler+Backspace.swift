@@ -39,10 +39,14 @@ extension ActionHandler {
         let edit = backspaceHold.slide(
             to: start.x - point.x,
             drift: abs(start.y - point.y),
-            reported: { proxy.documentContextBeforeInput },
+            reported: { emojiSearch.isOpen ? emojiSearch.query : proxy.documentContextBeforeInput },
         )
         guard let edit else { return }
         tickForSelection()
+        if emojiSearch.isOpen {
+            emojiSearch.replaceEnd(deleting: edit.deleteCount, inserting: edit.insertedText)
+            return
+        }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=slideBackspace deletes=\(edit.deleteCount) restores=\(edit.insertedText.count)")
             performInputEvent { writeSlide(edit) }
@@ -68,6 +72,13 @@ extension ActionHandler {
     }
 
     private func repeatBackspace() {
+        if emojiSearch.isOpen {
+            if !emojiSearch.query.isEmpty, backspaceHold.repeatStep(at: uptime(), takesWords: false) != .nothing {
+                tryTriggerFeedback(for: .repeatPress, on: .backspace)
+                emojiSearch.deleteBackward()
+            }
+            return
+        }
         let isComposing = composingManager.isComposing
         let proxy = controllerContext.textDocumentProxy
         let textBeforeCaret = isComposing

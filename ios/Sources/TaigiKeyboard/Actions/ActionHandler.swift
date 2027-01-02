@@ -224,6 +224,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private(set) var takenBackSwipes: [String] = []
     private var takenBackSwipesAtEventStart: [String] = []
 
+    /// The search for an emoji. While it is open the keys write into it (`ActionHandler+EmojiSearch`).
+    var emojiSearch = EmojiSearch()
+    /// Adds an emoji that was found and written to the recent ones of the emoji keyboard.
+    var noteRecentEmoji: ((String) -> Void)?
+
     /// Swipe typing: ends the swipe under way, writing its word or not; nil while there is none.
     private var endOpenSwipe: ((_ writes: Bool) -> Void)?
 
@@ -239,9 +244,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// marked text until `body` returns and then writes it together with the
     /// literals that followed it (`HostTextWriter`, issue #352). A call
     /// nested in a running event joins it, so the arm is read once per event.
-    func performInputEvent(_ body: () -> Void) {
+    ///
+    /// While an emoji is searched for the keys write into the search, and no event takes place but the few that
+    /// `isMeantInSearch`: whatever else may come here then must not touch the text.
+    func performInputEvent(isMeantInSearch: Bool = false, _ body: () -> Void) {
         guard !hostText.isInEvent else {
             body()
+            return
+        }
+        guard isMeantInSearch || !emojiSearch.isOpen else {
+            logger.debug("[EMOJI] dropped an event while searching")
             return
         }
         wasEngineSpaceArmedAtEventStart = engineSpaceArmed
@@ -304,7 +316,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// composing like a mark typed then: with Space Picks First Candidate on, the
     /// first candidate goes in front of it (`commitFirstCandidate(before:)`).
     func insertExternalText(_ text: String) {
-        performInputEvent {
+        performInputEvent(isMeantInSearch: true) {
             if !composingManager.isComposing, insertPunctuationOverEnglishSpace(text) {
                 return
             }
@@ -588,6 +600,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 beginCallout(of: action)
             }
             heldKeys.hear(action, at: uptime())
+            // KeyboardKit would have the finger move the caret in the document, while the space belongs to the search.
+            if action == .space, emojiSearch.isOpen {
+                return
+            }
             super.handle(gesture, on: action)
         case .end:
             // The pick from another key's callout took the place of this key's own release.
@@ -635,12 +651,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
         beginKeySlide(on: action)
         if case let .keyboardType(page) = action {
             pageReturn.turn(from: keyboardContext.keyboardType, to: page)
+            if page == .emojis {
+                closeEmojiSearch()
+            }
         }
         super.handle(.press, on: action)
         // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
         // finger, so a release on `ABC` may belong to `123`.
         if action == .goodTaigiEnglish {
-            performInputEvent {
+            performInputEvent(isMeantInSearch: true) {
                 showLetters(of: .english)
                 retainAutoSpaceArm()
             }
@@ -745,6 +764,17 @@ public class ActionHandler: StandardKeyboardActionHandler {
         cancelKeySlide()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
+        closeCallouts()
+    }
+
+    /// What the fingers on the keys have still to write is not written, though they lift later.
+    func settleHeldKeys() {
+        backspaceHold.interrupt()
+        spaceFlickGate.cancel()
+        endOpenSwipe?(false)
+        typePostponedKey()
+        cancelKeySlide()
+        heldKeys.waitingKeys.forEach { heldKeys.settle($0) }
         closeCallouts()
     }
 
@@ -897,17 +927,25 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// What a key does on its release (Backspace: on touch-down): the Taigi handler first,
     /// KeyboardKit for anything it leaves.
     func performRelease(of action: KeyboardAction) {
-        var handled = false
-        // A key that writes moves the text on from the last swipe; an English swipe sets its
-        // alternatives after its own release.
-        if !Self.keepsAutoSpaceArm(action) {
-            swipeAlternatives.current = nil
-        }
         if action.isTextKey {
             // A letter that Shift slid to had no gesture of its own.
             lastShiftTap = nil
             keySlide?.noteText()
             pageReturn.type(action, on: keyboardContext.keyboardType, in: settings.inputMode)
+        }
+        if emojiSearch.isOpen {
+            let isDone = searchEmoji(with: action)
+            turnPageBack()
+            if !isDone {
+                super.handle(.release, on: action)
+            }
+            return
+        }
+        var handled = false
+        // A key that writes moves the text on from the last swipe; an English swipe sets its
+        // alternatives after its own release.
+        if !Self.keepsAutoSpaceArm(action) {
+            swipeAlternatives.current = nil
         }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
@@ -969,7 +1007,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// TPS syllable boundary — before the mode switch, which would drop it (`syncSettings()`).
     func commitCompositionForSpaceFlick() {
         guard composingManager.isComposing else { return }
-        performInputEvent {
+        performInputEvent(isMeantInSearch: true) {
             commitCompositionWithoutTrailingSpace()
             // As after a Space commit: the switch leaves Taigi, so no next-word row follows.
             nextWordController.clearDisplay()
@@ -1472,7 +1510,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         guard settings.inputMode == .english else { return }
         var startsCapitalized = false
         defer { englishService?.setNextWordStartsCapitalized(startsCapitalized) }
-        guard keyboardContext.settings.isAutocapitalizationEnabled,
+        guard isAutocapitalizing,
               keyboardContext.keyboardCase != .capsLocked
         else { return }
         let proxy = controllerContext.textDocumentProxy
@@ -1589,7 +1627,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         on action: KeyboardAction,
     ) {
         let beforeCase = keyboardContext.keyboardCase
-        let isAutoCap = keyboardContext.settings.isAutocapitalizationEnabled
+        let isAutoCap = isAutocapitalizing
 
         logger.debug("[CASE][tryChange] gesture=\(String(describing: gesture)) action=\(String(describing: action)) before=\(String(describing: beforeCase)) isAutoCap=\(isAutoCap)")
 
