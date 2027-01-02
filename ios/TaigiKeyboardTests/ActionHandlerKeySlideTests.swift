@@ -1,0 +1,582 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import UIKit
+import XCTest
+
+/// A finger that slides from Shift or a page key to another key, and Shift held while another finger types, the way
+/// UIKit tells `TouchPresenceRecognizer` of it and KeyboardKit the action handler. Which of the two hears of a touch
+/// first is not documented, so everything is tried in both orders.
+@MainActor
+final class ActionHandlerKeySlideTests: KeyGestureTestCase {
+    private final class Finger: UITouch {
+        let start: CGPoint
+        var point: CGPoint
+        var currentPhase = UITouch.Phase.began
+
+        init(at point: CGPoint) {
+            start = point
+            self.point = point
+            super.init()
+        }
+
+        override var phase: UITouch.Phase {
+            currentPhase
+        }
+
+        override func location(in _: UIView?) -> CGPoint {
+            point
+        }
+    }
+
+    private final class Touches: UIEvent {
+        var fingers: Set<UITouch> = []
+
+        override var allTouches: Set<UITouch>? {
+            fingers
+        }
+    }
+
+    private static let keySize = CGSize(width: 40, height: 50)
+
+    /// Where the keys are drawn: a surface of its own, which no keyboard view writes to.
+    private let surface = KeyTouchSurface()
+    private let recognizer = TouchPresenceRecognizer(target: nil, action: nil)
+    private let event = Touches()
+    private var isRecognizerFirst = true
+
+    private var context: KeyboardContext {
+        controller.state.keyboardContext
+    }
+
+    override func setUp() async throws {
+        try await super.setUp()
+        recognizer.controller = controller
+        recognizer.surface = surface
+        surface.anchorView = controller.view
+    }
+
+    override func tearDown() async throws {
+        context.keyboardType = .alphabetic
+        try await super.tearDown()
+    }
+
+    // MARK: - The keyboard
+
+    /// The keys of the page that is open, row by row, each as large as the next one. A page key and its way back are in
+    /// the same place, as in the layouts.
+    private var rows: [[KeyboardAction]] {
+        switch context.keyboardType {
+        case .numeric: [
+                "-/:;(".map { .character(String($0)) },
+                [.keyboardType(.symbolic), .character("."), .character(","), .character("?"), .backspace],
+                [.keyboardType(.alphabetic), .keyboardType(.emojis), .space, .primary(.return)],
+            ]
+        case .symbolic: [
+                "[]{}#".map { .character(String($0)) },
+                [.keyboardType(.numeric), .character("…"), .character("—"), .character("~"), .backspace],
+                [.keyboardType(.alphabetic), .keyboardType(.emojis), .space, .primary(.return)],
+            ]
+        default: [
+                "asdfg".map { .character(String($0)) },
+                [.shift(context.keyboardCase), .character("z"), .character("x"), .character("c"), .backspace],
+                [.keyboardType(.numeric), .keyboardType(.emojis), .space, .primary(.return)],
+            ]
+        }
+    }
+
+    /// The keys as they are after SwiftUI has drawn them again.
+    private func draw() {
+        surface.map.keys = rows.enumerated().flatMap { row, actions in
+            actions.enumerated().map { column, action in
+                let size = Self.keySize
+                let origin = CGPoint(x: CGFloat(column) * size.width, y: CGFloat(row) * size.height)
+                return KeyMap.Key(action: action, shape: KeyShape(CGRect(origin: origin, size: size)))
+            }
+        }
+    }
+
+    /// The key that is drawn at `point`, for which KeyboardKit has a finger that came down there.
+    private func action(at point: CGPoint) -> KeyboardAction {
+        surface.map.key(at: point)?.action ?? .none
+    }
+
+    private func place(of action: KeyboardAction) -> CGPoint {
+        guard let key = surface.map.keys.first(where: { $0.action.pressedKey == action }) else {
+            XCTFail("\(action) is not on the page")
+            return .zero
+        }
+        return key.shape.center
+    }
+
+    // MARK: - Fingers
+
+    private func report(_ recognizerHears: () -> Void, _ keyboardKitHears: () -> Void) {
+        time += 0.02
+        if isRecognizerFirst {
+            recognizerHears()
+            keyboardKitHears()
+        } else {
+            keyboardKitHears()
+            recognizerHears()
+        }
+        draw()
+    }
+
+    private func down(_ action: KeyboardAction) -> Finger {
+        let finger = Finger(at: place(of: action))
+        event.fingers.insert(finger)
+        report(
+            { recognizer.touchesBegan([finger], with: event) },
+            {
+                let key = self.action(at: finger.start)
+                press(key)
+                // KeyboardKit has turned the page with that.
+                if case let .keyboardType(page) = key {
+                    context.keyboardType = page
+                }
+            },
+        )
+        return finger
+    }
+
+    private func move(_ finger: Finger, to point: CGPoint) {
+        finger.point = point
+        finger.currentPhase = .moved
+        report(
+            { recognizer.touchesMoved([finger], with: event) },
+            { handler.handleDrag(on: action(at: finger.start), from: finger.start, to: point) },
+        )
+    }
+
+    private func slide(_ finger: Finger, to action: KeyboardAction) {
+        let end = place(of: action)
+        let start = finger.point
+        for step in 1 ... 4 {
+            let share = CGFloat(step) / 4
+            move(finger, to: CGPoint(x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share))
+        }
+    }
+
+    private func up(_ finger: Finger) {
+        finger.currentPhase = .ended
+        report(
+            { recognizer.touchesEnded([finger], with: event) },
+            {
+                let key = action(at: finger.start)
+                // On the key or within one key size of it.
+                if abs(finger.point.x - finger.start.x) < 1.5 * Self.keySize.width,
+                   abs(finger.point.y - finger.start.y) < 1.5 * Self.keySize.height
+                {
+                    handler.handle(.release, on: key)
+                }
+                handler.handle(.end, on: key)
+            },
+        )
+        event.fingers.remove(finger)
+    }
+
+    /// The system takes the touch away, and KeyboardKit hears nothing of it.
+    private func cancel(_ finger: Finger) {
+        finger.currentPhase = .cancelled
+        recognizer.touchesCancelled([finger], with: event)
+        event.fingers.remove(finger)
+        draw()
+    }
+
+    private func touch(_ action: KeyboardAction) {
+        up(down(action))
+    }
+
+    /// Runs `test` on an English document with nothing in it, on the letters in lower case.
+    private func inBothOrders(_ test: (String) -> Void) {
+        for isRecognizerFirst in [true, false] {
+            self.isRecognizerFirst = isRecognizerFirst
+            time += 10
+            startEnglish()
+            context.keyboardType = .alphabetic
+            context.keyboardCase = .lowercased
+            draw()
+            test(isRecognizerFirst ? "recogniser first" : "KeyboardKit first")
+        }
+    }
+
+    /// KeyboardKit locks the capitals when Shift is tapped within half a second of the time it was made or last tapped.
+    private func waitOutDoubleTap() {
+        Thread.sleep(forTimeInterval: 0.6)
+    }
+
+    // MARK: - From Shift to a letter
+
+    /// `z` is next to Shift, and KeyboardKit has the lift there for one on Shift. `g` is far off.
+    func testSlideFromShift_typesACapitalAndGoesBack() {
+        inBothOrders { order in
+            for (letter, capital) in [("z", "Z"), ("g", "G")] {
+                proxy.reset()
+                let finger = down(.shift(.lowercased))
+                XCTAssertEqual(context.keyboardCase, .uppercased, "\(order): the keys show what they type")
+                slide(finger, to: .character(letter))
+                XCTAssertEqual(proxy.fullDocument, "", order)
+                up(finger)
+                XCTAssertEqual(proxy.fullDocument, capital, order)
+                XCTAssertEqual(context.keyboardCase, .lowercased, order)
+                touch(.character("a"))
+                XCTAssertEqual(proxy.fullDocument, capital + "a", order)
+            }
+        }
+    }
+
+    func testSlideFromShift_inTaigi_goesIntoTheWord() {
+        inBothOrders { order in
+            SharedSettings.shared.inputMode = .tl
+            handler.composingManager.bumpGeneration()
+            let finger = down(.shift(.lowercased))
+            slide(finger, to: .character("s"))
+            up(finger)
+            touch(.character("a"))
+            XCTAssertEqual(handler.composingManager.rawInput, "Sa", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// It is then as if Shift had been tapped.
+    func testSlideFromShift_liftedOnNoKeyThatTypes_leavesShiftOn() {
+        inBothOrders { order in
+            for action in [KeyboardAction.shift(.lowercased), .backspace, .primary(.return), .keyboardType(.numeric)] {
+                proxy.reset()
+                proxy.insertText("x")
+                context.keyboardCase = .lowercased
+                let finger = down(.shift(.lowercased))
+                slide(finger, to: .character("z"))
+                slide(finger, to: action)
+                up(finger)
+                XCTAssertEqual(proxy.fullDocument, "x", "\(order) \(action)")
+                XCTAssertNotEqual(context.keyboardCase, .lowercased, "\(order) \(action)")
+                XCTAssertEqual(context.keyboardType, .alphabetic, "\(order) \(action)")
+            }
+        }
+    }
+
+    // MARK: - From a page key
+
+    func testSlideFromPageKey_typesTheMarkAndGoesBack() {
+        inBothOrders { order in
+            for (key, mark) in [("?", "?"), ("(", "(")] {
+                proxy.reset()
+                let finger = down(.keyboardType(.numeric))
+                XCTAssertEqual(context.keyboardType, .numeric, order)
+                slide(finger, to: .character(key))
+                up(finger)
+                XCTAssertEqual(proxy.fullDocument, mark, order)
+                XCTAssertEqual(context.keyboardType, .alphabetic, order)
+                touch(.character("a"))
+                XCTAssertEqual(proxy.fullDocument, mark + "a", order)
+            }
+        }
+    }
+
+    /// The page it goes back to is the one it came from, whichever page key it is.
+    func testSlideFromPageKey_goesBackToThePageItCameFrom() {
+        inBothOrders { order in
+            context.keyboardType = .numeric
+            draw()
+            var finger = down(.keyboardType(.symbolic))
+            XCTAssertEqual(context.keyboardType, .symbolic, order)
+            slide(finger, to: .character("#"))
+            up(finger)
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+
+            finger = down(.keyboardType(.alphabetic))
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+            slide(finger, to: .character("g"))
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "#g", order)
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+        }
+    }
+
+    func testSlideFromPageKey_liftedOnNoKeyThatTypes_leavesThePageOpen() {
+        inBothOrders { order in
+            for action in [KeyboardAction.keyboardType(.alphabetic), .keyboardType(.emojis), .backspace] {
+                proxy.reset()
+                proxy.insertText("x")
+                context.keyboardType = .alphabetic
+                draw()
+                let finger = down(.keyboardType(.numeric))
+                slide(finger, to: .character("?"))
+                slide(finger, to: action)
+                up(finger)
+                XCTAssertEqual(context.keyboardType, .numeric, "\(order) \(action)")
+                XCTAssertEqual(proxy.fullDocument, "x", "\(order) \(action)")
+            }
+        }
+    }
+
+    // MARK: - Shift held
+
+    func testShiftHeld_everyLetterMeanwhileIsACapital() {
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            touch(.character("a"))
+            XCTAssertEqual(context.keyboardCase, .uppercased, order)
+            time += 2
+            touch(.character("s"))
+            up(shift)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+            touch(.character("s"))
+            XCTAssertEqual(proxy.fullDocument, "GASs", order)
+        }
+    }
+
+    /// The last letter is still down when Shift lifts.
+    func testShiftHeld_lastLetterLiftsLater_isACapitalToo() {
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            let letter = down(.character("a"))
+            up(shift)
+            XCTAssertEqual(proxy.fullDocument, "G", order)
+            up(letter)
+            XCTAssertEqual(proxy.fullDocument, "GA", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// `GA` with Shift held, then `s` and `d` before the finger on `a` lifts.
+    func testShiftHeld_fastTyping_onlyLettersPressedMeanwhileAreCapitals() {
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            let first = down(.character("g"))
+            let second = down(.character("a"))
+            up(first)
+            up(shift)
+            let third = down(.character("s"))
+            up(second)
+            up(third)
+            XCTAssertEqual(proxy.fullDocument, "GAs", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// Shift goes off though no letter spent it.
+    func testShiftHeld_forAnythingTyped_goesOff() {
+        inBothOrders { order in
+            SharedSettings.shared.inputMode = .tl
+            let shift = down(.shift(.lowercased))
+            touch(.space)
+            up(shift)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// A long press on the space bar moves the cursor and types nothing.
+    func testShiftHeld_liftedWhileTheSpaceBarMovesTheCursor_goesOffAfterIt() {
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            let space = down(.space)
+            context.isSpacebarDragGestureActive = true
+            up(shift)
+            XCTAssertEqual(context.keyboardCase, .uppercased, order)
+            up(space)
+            context.isSpacebarDragGestureActive = false
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+            XCTAssertEqual(proxy.fullDocument, "G", order)
+        }
+    }
+
+    /// A tap that runs into the next key: the letter is typed after Shift lifted, and spends it.
+    func testShiftTapped_letterDownBeforeItLifts_isOneCapital() {
+        inBothOrders { order in
+            waitOutDoubleTap()
+            let shift = down(.shift(.lowercased))
+            let letter = down(.character("g"))
+            up(shift)
+            XCTAssertEqual(proxy.fullDocument, "", order)
+            up(letter)
+            XCTAssertEqual(proxy.fullDocument, "G", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// The same to be rid of the capital that a sentence begins with.
+    func testShiftTapped_onAnAutomaticCapital_letterDownBeforeItLifts_isASmallOne() {
+        context.settings.isAutocapitalizationEnabled = true
+        inBothOrders { order in
+            waitOutDoubleTap()
+            context.keyboardCase = .uppercased
+            draw()
+            let shift = down(.shift(.lowercased))
+            let letter = down(.character("g"))
+            up(shift)
+            up(letter)
+            XCTAssertEqual(proxy.fullDocument, "g", order)
+        }
+    }
+
+    func testShiftHeld_fromCapsLock_goesOff() {
+        inBothOrders { order in
+            context.keyboardCase = .capsLocked
+            draw()
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            touch(.character("a"))
+            up(shift)
+            XCTAssertEqual(proxy.fullDocument, "GA", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// Auto-capitalization sets the case after every letter, but not while a finger is on Shift.
+    func testShiftHeld_withAutoCapitalization() {
+        context.settings.isAutocapitalizationEnabled = true
+        inBothOrders { order in
+            proxy.insertText("x ")
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            touch(.character("a"))
+            up(shift)
+            XCTAssertEqual(proxy.fullDocument, "x GA", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+
+            proxy.reset()
+            proxy.insertText("x.")
+            let again = down(.shift(.lowercased))
+            touch(.space)
+            up(again)
+            XCTAssertEqual(context.keyboardCase, .uppercased, "\(order): a new sentence")
+        }
+    }
+
+    /// A swipe is under way when Shift lifts, which had a letter to itself before.
+    func testShiftHeld_liftedDuringASwipe_staysOnUntilItsWord() {
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            press(.character("a"))
+            handler.beginSwipeTyping { _ in }
+            up(shift)
+            XCTAssertEqual(context.keyboardCase, .uppercased, order)
+            handler.endSwipeTyping(.abandoned)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+            handler.handle(.end, on: .character("a"))
+        }
+    }
+
+    // MARK: - Another finger
+
+    func testSlide_anotherFingerGoesDown_typesTheSlidesKeyFirst() {
+        inBothOrders { order in
+            let finger = down(.shift(.lowercased))
+            slide(finger, to: .character("g"))
+            let other = down(.character("a"))
+            XCTAssertEqual(proxy.fullDocument, "G", order)
+            up(finger)
+            up(other)
+            XCTAssertEqual(proxy.fullDocument, "Ga", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// The other finger came down on a mark and lifts on the letter that is in its place by then.
+    func testSlideFromPageKey_anotherFingerOnTheOpenPage_typesWhatItCameDownOn() {
+        inBothOrders { order in
+            let finger = down(.keyboardType(.numeric))
+            slide(finger, to: .character("?"))
+            let other = down(.character("."))
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+            up(other)
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "?.", order)
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+        }
+    }
+
+    /// A letter held from before is typed when Shift goes down, in the case before it.
+    func testSlideFromShift_letterHeldFromBefore_isNoCapital() {
+        inBothOrders { order in
+            let letter = down(.character("a"))
+            let finger = down(.shift(.lowercased))
+            XCTAssertEqual(proxy.fullDocument, "a", order)
+            slide(finger, to: .character("g"))
+            up(letter)
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "aG", order)
+        }
+    }
+
+    /// Like a letter under another finger: it is left out, and nothing is deleted.
+    func testSlide_backspaceGoesDown_takesTheKeyBack() {
+        inBothOrders { order in
+            proxy.insertText("x")
+            let finger = down(.shift(.lowercased))
+            slide(finger, to: .character("g"))
+            touch(.backspace)
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "x", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+            touch(.backspace)
+            XCTAssertEqual(proxy.fullDocument, "", order)
+        }
+    }
+
+    // MARK: - Touches that are no slide
+
+    /// Control Center or an alert comes.
+    func testSlide_cancelled_typesNothing() {
+        inBothOrders { order in
+            for action in [KeyboardAction.shift(.lowercased), .keyboardType(.numeric)] {
+                let finger = down(action)
+                slide(finger, to: .space)
+                cancel(finger)
+                XCTAssertEqual(proxy.fullDocument, "", "\(order) \(action)")
+                XCTAssertEqual(context.keyboardCase, .lowercased, "\(order) \(action)")
+            }
+            XCTAssertEqual(context.keyboardType, .numeric, "\(order): as after a tap")
+        }
+    }
+
+    func testSlide_cancelledWhileAnotherFingerStays_typesNothing() {
+        inBothOrders { order in
+            let letter = down(.character("g"))
+            let finger = down(.keyboardType(.numeric))
+            slide(finger, to: .character("?"))
+            cancel(finger)
+            up(letter)
+            XCTAssertEqual(proxy.fullDocument, "g", order)
+        }
+    }
+
+    /// The expanded candidates or a panel are over the keys.
+    func testSlide_underAPanel_isATap() {
+        surface.isPanelOpen = true
+        inBothOrders { order in
+            let finger = down(.keyboardType(.numeric))
+            slide(finger, to: .character("?"))
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "", order)
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+        }
+    }
+
+    // MARK: - Click and haptics
+
+    func testSlide_clicksWhenTheKeyIsTyped_asATapOnItDoes() {
+        let settings = handler.feedbackContext.settings
+        settings.isAudioFeedbackEnabled = true
+        settings.isHapticFeedbackEnabled = true
+        inBothOrders { order in
+            feedback.events = []
+            touch(.character("g"))
+            let click = feedback.events
+            XCTAssertFalse(click.isEmpty, order)
+
+            let finger = down(.shift(.lowercased))
+            feedback.events = []
+            slide(finger, to: .character("g"))
+            XCTAssertEqual(feedback.events, [], order)
+            up(finger)
+            XCTAssertEqual(feedback.events, click, order)
+        }
+    }
+}

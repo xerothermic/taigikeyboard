@@ -16,6 +16,8 @@ struct ErgonomicKeyWatchers: OptionSet {
     static let swipes = ErgonomicKeyWatchers(rawValue: 2)
     /// The space bar is flicked (`SpaceFlickSurface`).
     static let spaceFlick = ErgonomicKeyWatchers(rawValue: 4)
+    /// A finger slides from Shift or a page key to another key (`KeySlide`).
+    static let slides = ErgonomicKeyWatchers(rawValue: 8)
 }
 
 struct ErgonomicKeyboardView<Content: View>: View {
@@ -67,12 +69,20 @@ struct ErgonomicKeyboardView<Content: View>: View {
         TouchedKey.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue
     }
 
-    /// The keys as those who read touches take them: on the straight keyboard, and the way there from where they are
-    /// drawn.
+    /// Every key where it is drawn. The letters and what is around them also as those who read touches take them: on
+    /// the straight keyboard, and the way there from where they are drawn.
     private func touchedKeys(_ keys: ErgonomicPlaces.Keys, at origin: CGPoint) -> TouchedKeyFrames.Value {
-        guard watchers.contains(.touches) else { return TouchedKeyFrames.defaultValue }
+        var value = TouchedKeyFrames.defaultValue
+        if watchers.contains(.slides) {
+            value.map.keys = keys.placements.compactMap { placement in
+                page.item(of: placement.keyID).map {
+                    KeyMap.Key(action: $0.action, shape: placement.shape(at: origin))
+                }
+            }
+        }
+        guard watchers.contains(.touches) else { return value }
         let bend = keys.bend.moved(to: origin)
-        var value = TouchedKeyFrames.Value(bend: bend)
+        value.bend = bend
         // Of a key that is drawn twice there is one.
         var ids: Set<String> = []
         for key in bend.rows.joined() where ids.insert(key.id).inserted {

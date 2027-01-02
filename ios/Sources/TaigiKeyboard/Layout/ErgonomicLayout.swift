@@ -154,6 +154,15 @@ enum ErgonomicLayout {
         var center: CGPoint
         var size: CGSize
         var angle: CGFloat
+
+        /// The key with its touch area, which goes to the next one's, where the key area's corner is at `origin`.
+        func shape(at origin: CGPoint) -> KeyShape {
+            KeyShape(
+                center: CGPoint(x: origin.x + center.x, y: origin.y + center.y),
+                size: CGSize(width: size.width + ErgonomicLayout.keyGap, height: size.height + ErgonomicLayout.keyGap),
+                angle: angle,
+            )
+        }
     }
 
     struct Result: Equatable {

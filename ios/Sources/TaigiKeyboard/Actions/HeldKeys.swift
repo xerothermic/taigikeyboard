@@ -68,6 +68,11 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         keys.contains { $0.key == key && $0.state == .waiting }
     }
 
+    /// Whether the text of any key is still to come.
+    var isAnyWaiting: Bool {
+        keys.contains { $0.state == .waiting }
+    }
+
     /// `key` went down. Returns the keys to type now, oldest first: the text keys held from before
     /// it, but for the `unsettled` ones, whose text is not decided yet.
     ///

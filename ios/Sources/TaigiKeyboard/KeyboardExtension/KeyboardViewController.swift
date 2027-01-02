@@ -174,6 +174,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         setupCoreServices()
 
         touchPresence.controller = self
+        touchPresence.surface = keyTouchSurface
         view.addGestureRecognizer(touchPresence)
 
         // Observe settings changes (live sync from main app)
@@ -393,12 +394,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     }
 
     /// FIXME: Workaround layer 1/2 for KeyboardKit 10 auto-capitalization override.
-    /// Skips super's setKeyboardCase(preferredKeyboardCase) when auto-cap is off.
+    /// Skips super's setKeyboardCase(preferredKeyboardCase) when auto-cap is off, and while a finger is on Shift.
     override func textDidChangeAsync(_ textInput: UITextInput?) {
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
         logger.debug("[CASE][textDidChangeAsync] isAutoCap=\(isAutoCap) keyboardCase=\(String(describing: state.keyboardContext.keyboardCase))")
 
-        if isAutoCap {
+        if isAutoCap, !isShiftPressed {
             super.textDidChangeAsync(textInput)
         } else {
             performAutocomplete()
@@ -406,8 +407,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     }
 
     /// FIXME: Stands in for KeyboardKit 10's `autocapitalizationTypeOverride = .none`, removed in
-    /// KeyboardKit 11. Auto-cap off → the preferred case is lowercase; caps lock is kept.
+    /// KeyboardKit 11. Auto-cap off → the preferred case is lowercase; caps lock is kept, and capitals while a
+    /// finger is on Shift.
     override func setPreferredKeyboardCase() {
+        guard !isShiftPressed else { return }
         guard !state.keyboardContext.settings.isAutocapitalizationEnabled else {
             super.setPreferredKeyboardCase()
             return
@@ -419,6 +422,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         }
     }
 
+    private var isShiftPressed: Bool {
+        actionHandler?.isShiftPressed == true
+    }
+
     // MARK: - KeyboardCase Protection
 
     /// FIXME: Workaround layer 2/2 — Combine-based guard against KeyboardKit 10
@@ -428,7 +435,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// KeyboardKit 10 sets keyboardCase = preferredKeyboardCase via an internal path
     /// when keyboardType switches to alphabetic, bypassing our tryChangeKeyboardCase
     /// and setKeyboardCase overrides. This guard observes keyboardCase changes and
-    /// restores the expected state when auto-capitalization is off.
+    /// restores the expected state when auto-capitalization is off. The capitals that
+    /// Shift brings when it goes down are the user's.
     private func setupKeyboardCaseProtection() {
         // Initialize expected value
         expectedKeyboardCase = state.keyboardContext.keyboardCase
@@ -458,6 +466,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
                 // Block unexpected uppercased when auto-cap is off and just switched to alphabetic
                 if !isAutoCap,
+                   !isShiftPressed,
                    justSwitchedToAlphabetic,
                    newCase == .uppercased,
                    expectedKeyboardCase != .uppercased,

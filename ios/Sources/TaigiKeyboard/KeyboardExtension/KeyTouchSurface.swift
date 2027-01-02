@@ -1,22 +1,26 @@
-// What the SwiftUI keyboard tells the UIKit touch watcher — where the keys of the letter page are,
-// and whether a panel covers them. A plain reference object, not SwiftUI state: writing it never
-// re-renders the keyboard.
+// What the SwiftUI keyboard tells the UIKit touch watchers — where the keys are, and whether a panel
+// covers them. A plain reference object, not SwiftUI state: writing it never re-renders the keyboard.
 
 import KeyboardKit
 import SwiftUI
 import UIKit
 
-/// Shared between `TaigiKeyboardView` (writes) and `KeyTouchController` (reads). The view holds
-/// this object, never the controller (`docs/contributing/ios-guidelines.md` § Keyboard-extension memory).
+/// Shared between `TaigiKeyboardView` (writes), `KeyTouchController` and `TouchPresenceRecognizer` (read).
+/// The view holds this object, never the controller (`docs/contributing/ios-guidelines.md` § Keyboard-extension
+/// memory).
 final class KeyTouchSurface {
-    /// Whether anything asks where the fingers come down: swipe typing, and English, whose typed
-    /// words are read by it (`TypedTouches`). Otherwise the keys measure nothing.
+    /// Whether anything asks where the fingers come down on the letters: swipe typing, and English, whose
+    /// typed words are read by it (`TypedTouches`). Otherwise `keys` and `otherKeys` are empty.
     static func isNeeded(inputMode: InputMode, isSwipeTypingEnabled: Bool) -> Bool {
         isSwipeTypingEnabled || inputMode == .english
     }
 
     /// Coordinate space the key frames are in: the bounds of `anchorView`.
     static let coordinateSpaceName = "keyTouchSurface"
+
+    /// Every key on screen where it is drawn, on any page and in any mode: for a finger that slides from one to
+    /// another (`KeySlide`).
+    var map = KeyMap()
 
     /// Every letter key with its touch area. Covers whatever is on screen — split halves (the gap
     /// is no key, and a letter may be in both) and one-handed docking included; empty off the
@@ -66,10 +70,10 @@ final class KeyTouchSurface {
     }
 }
 
-/// The keys of the letter page with their frames in `KeyTouchSurface.coordinateSpaceName`
-/// (pattern: `LayoutKeyGrid.KeyFrames`).
+/// The keys with their frames in `KeyTouchSurface.coordinateSpaceName` (pattern: `LayoutKeyGrid.KeyFrames`).
 struct TouchedKeyFrames: PreferenceKey {
     struct Value: Equatable {
+        var map = KeyMap()
         var letters: [SwipePath.Key] = []
         var others: [SwipePath.Key] = []
         var bend: BentKeys?
@@ -79,50 +83,54 @@ struct TouchedKeyFrames: PreferenceKey {
 
     static func reduce(value: inout Value, nextValue: () -> Value) {
         let next = nextValue()
+        value.map.keys += next.map.keys
         value.letters += next.letters
         value.others += next.others
         value.bend = value.bend ?? next.bend
     }
 }
 
-/// A key of the letter page whose touches are watched: publishes its frame. One that swipes start on
-/// or pass through also opens its long-press callout only under a finger that rests. Changes nothing
-/// for a key that types no character, nor for any key where `action` is nil: nobody watches, or not
-/// the letter page.
+/// A key publishes its frame. One that swipes start on or pass through also opens its long-press callout only
+/// under a finger that rests.
 struct TouchedKey: ViewModifier {
     /// How far the finger may wander, in points, for the press still to become a long one: the
     /// system's own limit (`UILongPressGestureRecognizer.allowableMovement`) where KeyboardKit has
     /// 50, more than a key's width. A finger that starts a swipe slowly is past it in time.
     static let gestures = GestureButtonConfiguration(longPressMaxDragDistance: 10)
 
-    let action: KeyboardAction?
-    let isSwiped: Bool
+    let action: KeyboardAction
+    /// Touches on the letters are watched, and this is their page.
+    let isOnTouchPage: Bool
+    let isSwipeTypingEnabled: Bool
 
     func body(content: Content) -> some View {
-        if let action, Self.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue {
-            if isSwiped {
-                content
-                    .keyboardGestureConfiguration(Self.gestures)
-                    .background(frameReporter(of: action))
-            } else {
-                content
-                    .background(frameReporter(of: action))
-            }
+        // A key that types no character keeps its identity when the page is turned: the finger is still on it.
+        if isOnTouchPage, isSwipeTypingEnabled, Self.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue {
+            content
+                .keyboardGestureConfiguration(Self.gestures)
+                .background(frameReporter)
         } else {
             content
+                .background(frameReporter)
         }
     }
 
-    private func frameReporter(of action: KeyboardAction) -> some View {
+    private var frameReporter: some View {
         GeometryReader { proxy in
             Color.clear.preference(
                 key: TouchedKeyFrames.self,
-                value: Self.frames(
-                    of: action,
-                    in: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)),
-                ),
+                value: value(in: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName))),
             )
         }
+    }
+
+    private func value(in frame: CGRect) -> TouchedKeyFrames.Value {
+        var value = isOnTouchPage ? Self.frames(of: action, in: frame) : TouchedKeyFrames.defaultValue
+        // The gap of the split keyboard is no key.
+        if action != .none {
+            value.map.keys = [KeyMap.Key(action: action, shape: KeyShape(frame))]
+        }
+        return value
     }
 
     static func frames(of action: KeyboardAction, in frame: CGRect) -> TouchedKeyFrames.Value {
@@ -153,6 +161,7 @@ struct KeyTouchSurfaceHost: ViewModifier {
             .background(KeyTouchAnchor(surface: surface))
             .coordinateSpace(name: KeyTouchSurface.coordinateSpaceName)
             .onPreferenceChange(TouchedKeyFrames.self) { [surface] keys in
+                surface?.map = keys.map
                 surface?.keys = keys.letters
                 surface?.otherKeys = keys.others
                 surface?.bend = keys.bend

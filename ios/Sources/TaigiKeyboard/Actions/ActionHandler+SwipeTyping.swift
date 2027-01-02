@@ -69,14 +69,7 @@ extension ActionHandler {
                 )
             }
         }
-        resetSingleShift()
-    }
-
-    /// Reset single-shift (preserve Caps Lock), as a typed letter does.
-    private func resetSingleShift() {
-        if keyboardContext.keyboardCase == .uppercased {
-            keyboardContext.keyboardCase = .lowercased
-        }
+        spendSingleShift()
     }
 
     /// English: the word goes straight to the document under the keyboard's case, with a space
@@ -111,7 +104,7 @@ extension ActionHandler {
             }
         }
         // Then the case follows the text.
-        resetSingleShift()
+        spendSingleShift()
         syncEnglishKeyboardCase()
         swipeAlternatives.current = SwipeAlternatives(
             words: words.map { SwipeTypingText.cased($0, as: letterCase) },

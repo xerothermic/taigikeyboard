@@ -457,8 +457,7 @@ struct TaigiKeyboardView: View {
     ) -> some View {
         // The space bar measures itself only while the flick is on: nil with the setting off.
         let activeFlickSurface = settings.isSpaceFlickEnabled ? spaceFlickSurface : nil
-        // Likewise the keys of the letter page. The surface itself always hears of the keys and the panels,
-        // so that it knows of none that are gone once it is needed again.
+        // Likewise the letters and what is around them, for those who read where the fingers come down.
         let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         let isTouchPage = keyTouchSurface != nil
             && KeyTouchSurface.isNeeded(inputMode: p.settings.inputMode, isSwipeTypingEnabled: isSwipeTypingEnabled)
@@ -485,13 +484,14 @@ struct TaigiKeyboardView: View {
                 )
                 // Likewise, so the keys tile each row.
                 let touchedKey = TouchedKey(
-                    action: isTouchPage ? params.item.action : nil,
-                    isSwiped: isSwipeTypingEnabled,
+                    action: params.item.action,
+                    isOnTouchPage: isTouchPage,
+                    isSwipeTypingEnabled: isSwipeTypingEnabled,
                 )
                 if let ergonomicForm, showsErgonomicKeys, params.item.action == .none {
                     ergonomicKeys(
                         in: ergonomicForm,
-                        watchers: ErgonomicKeyWatchers()
+                        watchers: ErgonomicKeyWatchers.slides
                             .union(isTouchPage ? .touches : [])
                             .union(isTouchPage && isSwipeTypingEnabled ? .swipes : [])
                             .union(activeFlickSurface != nil ? .spaceFlick : []),
