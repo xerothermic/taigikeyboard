@@ -31,6 +31,15 @@ final class KeyTouchSurfaceTests: XCTestCase {
         settings.isSwipeTypingEnabled = false
         settings.isEnglishInTaigiEnabled = false
         settings.isTaigiAutocorrectEnabled = false
+        try openKeyboard()
+    }
+
+    override func tearDown() async throws {
+        closeKeyboard()
+        restoreSettings()
+    }
+
+    private func openKeyboard() throws {
         // A window without a scene never lays the keys out.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
@@ -39,12 +48,11 @@ final class KeyTouchSurfaceTests: XCTestCase {
         window.isHidden = false
     }
 
-    override func tearDown() async throws {
+    private func closeKeyboard() {
         window.isHidden = true
         window.rootViewController = nil
         controller = nil
         window = nil
-        restoreSettings()
     }
 
     /// Gives the keyboard up to five seconds until `isReached`.
@@ -63,12 +71,11 @@ final class KeyTouchSurfaceTests: XCTestCase {
 
     /// What the keyboard draws and for whom, should its letters not be the ones expected.
     private var onScreen: String {
-        let keys = controller.keyTouchSurface.map.keys.compactMap { key -> String? in
-            guard case let .character(character) = key.action.pressedKey else { return nil }
-            return character
-        }
+        let surface = controller.keyTouchSurface
+        let keys = surface.map.keys.map { "\($0.action)" }
         return "in \(SharedSettings.shared.inputMode) on the page \(controller.state.keyboardContext.keyboardType), "
-            + "drawn: \(keys.joined())"
+            + "panel: \(surface.isPanelOpen), anchor: \(surface.anchorView?.window != nil), "
+            + "drawn: \(keys.joined(separator: " "))"
     }
 
     private func change(to inputMode: InputMode) {
@@ -135,6 +142,31 @@ final class KeyTouchSurfaceTests: XCTestCase {
         change(to: .english)
         XCTAssertEqual(letters(count: 26), Self.alphabet, onScreen)
         XCTAssertNotNil(controller.keyTouches)
+    }
+
+    /// A keyboard that has just opened may still have something to do when the mode changes.
+    func testModeChangedJustAfterOpening_reportsTheLettersOfTheLastOne() throws {
+        let start = Date()
+        for round in 0 ..< 50 where Date().timeIntervalSince(start) < 90 {
+            closeKeyboard()
+            SharedSettings.shared.inputMode = .english
+            try openKeyboard()
+            XCTAssertEqual(letters(count: 26), Self.alphabet, "round \(round), \(onScreen)")
+            change(to: .tl)
+            XCTAssertEqual(letters(count: 0), "")
+            change(to: .english)
+            guard letters(count: 26) != Self.alphabet else { continue }
+            let before = onScreen
+            controller.state.keyboardContext.notifyDisplayChange()
+            let drawnAgain = letters(count: 26)
+            let after = onScreen
+            change(to: .tl)
+            _ = letters(count: 0)
+            change(to: .english)
+            XCTFail("round \(round): none \(before); drawn again: \(drawnAgain) \(after); "
+                + "to Taigi and back: \(letters(count: 26)) \(onScreen)")
+            return
+        }
     }
 
     /// The mode may change again before the keyboard is drawn for the last one.
