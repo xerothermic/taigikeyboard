@@ -659,6 +659,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
             keyTypedOnPress = nil
         }
         backspaceHold.interrupt()
+        // With two halves the other thumb goes on typing while the key of the swipe is not known.
+        if swipeTouches.halves != nil, !mayBeginOpenSwipe(action) {
+            heldKeys.endSwipe()
+        }
         if !heldKeys.isSwipeKeyMissing, !isPressedForTheWord(action) {
             endOpenSwipe?(true)
         }
@@ -1151,7 +1155,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         unheardTaps.allMissed(at: uptime()).forEach(typeMissedTap(of:))
         endOpenSwipe = end
         swipeReleaseGate.begin()
-        swipeTouches.forgetUntypedTaps()
+        swipeTouches.forgetUntypedTaps(but: heldKeys.waitingKeys.compactMap(\.swipeLetter))
         if let finger {
             unheardTaps.forget(finger)
         }

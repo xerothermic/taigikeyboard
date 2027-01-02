@@ -204,7 +204,7 @@ final class KeyTouchController: KeyTouchObserver {
     /// is not documented, so the swipe may still be under way. `UITouch.timestamp` and the system uptime are one clock.
     private func endOpenSwipe(writes: Bool) {
         guard let handler = dependencies.actionHandler() else { return }
-        handler.swipeTouches.end(at: ProcessInfo.processInfo.systemUptime)
+        handler.swipeTouches.end(at: handler.uptime())
         closeSwipe(writes ? handler.swipeTouches.ending : .abandoned)
     }
 
@@ -214,6 +214,11 @@ final class KeyTouchController: KeyTouchObserver {
     private func writeTouchesInNextTurn() {
         DispatchQueue.main.async { [weak self] in
             guard let self, isSwipeOpen, let handler = dependencies.actionHandler() else { return }
+            // This turn has taken back what the word's first touch typed.
+            guard !handler.hasWrittenInThisTurn else {
+                writeTouchesInNextTurn()
+                return
+            }
             if handler.swipeTouches.isDrawing {
                 handler.writeTouchesBeforeSwipe()
             } else {

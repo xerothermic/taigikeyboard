@@ -96,7 +96,7 @@ Whether two thumbs draw one word or one each, no clock tells: the second thumb c
 - A letter that is tapped while the other thumb draws types nothing by itself: it is read with the swipe.
 - Taps alone are no word. Two thumbs that tap fast type letter by letter, as on any keyboard.
 
-**The end of the turn.** On a keyboard in two halves a word is written at the end of the turn of the main thread in which a finger lifted. When the main thread is late, several touches arrive in one turn; then they are read together. It also keeps every deletion out of the turn that wrote the text: a host may get a deletion ahead of an insertion of the same turn (`HostTextWriter`), so a letter typed in this turn is taken back in the next one.
+**The end of the turn.** On a keyboard in two halves a word is written at the end of the turn of the main thread in which a finger lifted. When the main thread is late, several touches arrive in one turn; then they are read together. It also keeps every deletion out of the turn that wrote the text: a host may get a deletion ahead of an insertion of the same turn (`HostTextWriter`), so a letter typed in this turn is taken back in the next one, and the word that takes its place is written in the one after that.
 
 The strip shows the last of the words that a lift would write now, whichever thumb moves; the other readings of a written word stand there as for one finger. Backspace right behind the word takes all of it back, the tapped letters too. Backspace while a thumb draws drops what is drawn; a letter that stands already stays.
 
@@ -141,5 +141,6 @@ To add a word, or to have one win over another, edit `english_vocabulary.txt`; a
   - `form` and `from` are the same two swipes: the order of time tells them apart, or else the commoner one is written and the other one stands in the strip.
   - Who takes more than 0.25 s from one thumb's lift to the other's next touch gets two words. Backspace takes back the last one only.
   - A stroke between two neighbouring keys right behind a tapped letter counts as a tap when it is drawn as fast as one types, some 0.07 s a letter (`her`, `sui`).
+  - Where a letter is taken back just before the word is written, and the host has not reported that by then, the word may get a second space in front of it.
   - A word that begins with a tap and follows a typed word directly is not one of both thumbs, since its letter is part of that word. After a Space it is.
 - iOS only. Android can send the same requests.

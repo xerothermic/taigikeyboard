@@ -113,11 +113,16 @@ class KeyTouchTestCase: KeyGestureTestCase {
     func endTurn() {
         guard hasTurns else { return }
         for _ in 0 ..< 2 {
-            var isDone = false
-            DispatchQueue.main.async { isDone = true }
-            while !isDone {
-                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.001))
-            }
+            takeTurn()
+        }
+    }
+
+    /// The main thread does what was left for its next turn until now.
+    func takeTurn() {
+        var isDone = false
+        DispatchQueue.main.async { isDone = true }
+        while !isDone {
+            _ = RunLoop.main.run(mode: .default, before: Date())
         }
     }
 
