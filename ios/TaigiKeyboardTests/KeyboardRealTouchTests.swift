@@ -8,8 +8,10 @@ import XCTest
 /// Real fingers on the normal keyboard in a window: what reaches the document through KeyboardKit's own gestures.
 @MainActor
 final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
+    /// The middle of the key of `letter`, or of the mark that has its place.
     private func place(_ letter: Character) throws -> CGPoint {
-        let frame = try XCTUnwrap(surface.keys.first { $0.letter == String(letter) }, "no key for \(letter)").frame
+        let keys = surface.keys + SwipeTypingKeys.letters(missingFrom: surface.keys, marks: surface.otherKeys)
+        let frame = try XCTUnwrap(keys.first { $0.letter == String(letter) }, "no key for \(letter)").frame
         return try XCTUnwrap(surface.anchorView).convert(CGPoint(x: frame.midX, y: frame.midY), to: window)
     }
 
@@ -182,17 +184,21 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         assertText("hello ")
     }
 
+    /// `w` is on the question mark of PhahTaigi's page.
     func testSwipe_amongTaigi_writesAnEnglishWord() throws {
         readTaigiAndEnglish()
-        let way = try "hello".map(place)
-        try fingers.down(at: way[0])
-        for point in way.dropFirst() {
-            try fingers.slide(to: point, in: 0.16)
+        for (word, text) in [("hello", "hello "), ("with", "hello with "), ("new", "hello with new ")] {
+            let way = try word.map(place)
+            try fingers.down(at: way[0])
+            for point in way.dropFirst() {
+                try fingers.slide(to: point, in: 0.16)
+            }
+            try fingers.up()
+            assertSoon(controller.actionHandler?.composingManager.rawInput, word)
+            try type(" ")
+            assertText(text)
+            fingers.wait(0.4)
         }
-        try fingers.up()
-        assertSoon(controller.actionHandler?.composingManager.rawInput, "hello")
-        try type(" ")
-        assertText("hello ")
     }
 
     /// In fast typing the next finger is down before the last one has lifted, and may lift first.
