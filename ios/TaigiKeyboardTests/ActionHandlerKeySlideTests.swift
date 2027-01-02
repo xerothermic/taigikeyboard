@@ -225,6 +225,17 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
+    /// A fast finger lifts on another key than the one it was last heard of on. KeyboardKit has both for near Shift.
+    func testSlideFromShift_typesTheKeyItLiftsOn() {
+        inBothOrders { order in
+            let finger = down(.shift(.lowercased))
+            slide(finger, to: .character("z"))
+            finger.point = place(of: .character("a"))
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "A", order)
+        }
+    }
+
     func testSlideFromShift_inTaigi_goesIntoTheWord() {
         inBothOrders { order in
             SharedSettings.shared.inputMode = .tl
@@ -524,6 +535,22 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
+    /// A swiped word is one that Shift was held for, as typed letters are.
+    func testShiftHeld_forASwipedWord_goesOff() {
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            press(.character("w"))
+            handler.beginSwipeTyping { _ in }
+            handler.endSwipeTyping(.path(DrawnSwipe.path("world")))
+            handler.handle(.end, on: .character("w"))
+            XCTAssertEqual(proxy.fullDocument, "World ", order)
+            XCTAssertEqual(context.keyboardCase, .uppercased, order)
+            up(shift)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
     // MARK: - Another finger
 
     func testSlide_anotherFingerGoesDown_typesTheSlidesKeyFirst() {
@@ -554,15 +581,17 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
-    /// A letter held from before is typed when Shift goes down, in the case before it.
+    /// A letter held from before is typed when Shift goes down, in the case before it. Its finger may rest on.
     func testSlideFromShift_letterHeldFromBefore_isNoCapital() {
         inBothOrders { order in
             let letter = down(.character("a"))
             let finger = down(.shift(.lowercased))
             XCTAssertEqual(proxy.fullDocument, "a", order)
             slide(finger, to: .character("g"))
-            up(letter)
             up(finger)
+            XCTAssertEqual(proxy.fullDocument, "aG", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+            up(letter)
             XCTAssertEqual(proxy.fullDocument, "aG", order)
         }
     }
@@ -598,6 +627,27 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
+    /// The capital that Shift brought has been typed.
+    func testShiftHeld_cancelled_goesOff() {
+        inBothOrders { order in
+            context.keyboardCase = .uppercased
+            draw()
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            cancel(shift)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
+        }
+    }
+
+    /// The keyboard is put away with a finger on Shift, and may be shown again with the same context.
+    func testShiftHeld_keyboardGoes_leavesNoCapitals() {
+        draw()
+        _ = down(.shift(.lowercased))
+        XCTAssertEqual(context.keyboardCase, .uppercased)
+        controller.viewWillDisappear(false)
+        XCTAssertEqual(context.keyboardCase, .lowercased)
+    }
+
     func testSlide_cancelledWhileAnotherFingerStays_typesNothing() {
         inBothOrders { order in
             let letter = down(.character("g"))
@@ -609,15 +659,47 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
-    /// The expanded candidates or a panel are over the keys.
-    func testSlide_underAPanel_isATap() {
+    /// The recogniser has the finger on no key, as where the expanded candidates lie over them. KeyboardKit alone says
+    /// which one it is on, and reports no lift far from that.
+    func testFinger_thatIsNotFollowed_taps() {
         surface.isPanelOpen = true
         inBothOrders { order in
-            let finger = down(.keyboardType(.numeric))
+            var finger = down(.keyboardType(.numeric))
             slide(finger, to: .character("?"))
             up(finger)
             XCTAssertEqual(proxy.fullDocument, "", order)
             XCTAssertEqual(context.keyboardType, .numeric, order)
+
+            touch(.keyboardType(.alphabetic))
+            waitOutDoubleTap()
+            finger = down(.shift(.lowercased))
+            slide(finger, to: .character("g"))
+            up(finger)
+            touch(.character("g"))
+            touch(.character("g"))
+            XCTAssertEqual(proxy.fullDocument, "Gg", order)
+
+            cancel(down(.shift(.lowercased)))
+            touch(.character("g"))
+            XCTAssertEqual(proxy.fullDocument, "Ggg", order)
+        }
+    }
+
+    /// The other way round: for KeyboardKit it is on no key, just beside one.
+    func testFinger_besideAPageKey_leavesAHeldShiftAlone() {
+        inBothOrders { order in
+            let shift = down(.shift(.lowercased))
+            touch(.character("g"))
+            let other = Finger(at: CGPoint(x: -5, y: place(of: .keyboardType(.numeric)).y))
+            event.fingers.insert(other)
+            recognizer.touchesBegan([other], with: event)
+            other.currentPhase = .ended
+            recognizer.touchesEnded([other], with: event)
+            event.fingers.remove(other)
+            touch(.character("a"))
+            up(shift)
+            XCTAssertEqual(proxy.fullDocument, "GA", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
         }
     }
 

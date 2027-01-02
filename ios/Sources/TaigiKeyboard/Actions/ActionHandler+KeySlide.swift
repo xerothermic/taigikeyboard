@@ -29,7 +29,7 @@ extension ActionHandler {
     /// The finger that came down on `start` is at `point`, and lifts there if `isLifted`; `map` has the keys that are
     /// on screen now.
     func followKeySlide(from start: KeyMap.Key, to point: CGPoint, on map: KeyMap, isLifted: Bool) {
-        // KeyboardKit may have taken a finger beside the key for none on it.
+        // KeyboardKit may have a finger beside the key for on none, while another one is on Shift or a page key.
         guard keySlide?.key == start.action.pressedKey else { return }
         keySlide?.move(to: point, from: start, on: map)
         if isLifted {

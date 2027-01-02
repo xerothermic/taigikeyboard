@@ -613,7 +613,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 return
             }
             if case .shift = key {
-                // Which key a finger has slid to, KeyboardKit cannot tell (`TouchPresenceRecognizer`).
+                // On which key a finger lifts that has slid to one, only its touch says (`TouchPresenceRecognizer`).
                 if keySlide?.key == key, keySlide?.target == nil {
                     liftKeySlide()
                 }
