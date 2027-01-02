@@ -6,7 +6,9 @@ mod common;
 
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use common::touch::{ask, config, files, readings, swipe, tapped, taps, NOW_MS};
+use common::touch::{
+    ask, config, files, readings, swipe, tapped, taps, thumbs, words, Half, NOW_MS,
+};
 use common::{composing, production_lexicon_ready, roundtrip};
 use protos::engine::{
     composing_request, next_word_request, request, touch_request, DecisionInput, ErrorCode,
@@ -83,6 +85,110 @@ fn a_taigi_word_comes_with_its_twin_that_has_an_h_more() {
         assert!(probability(&found, "phah") > 0.0, "{found:?}");
         assert!(found.len() <= 5);
     }
+}
+
+/// Each word by how many touches drew it and its first reading; letters tapped have none.
+fn drawn(mode: &str, generation: u64, request: ReadSwipe) -> Vec<(u32, String)> {
+    let first = |readings: &[TouchReading]| {
+        let first = readings.first();
+        first.map_or_else(String::new, |reading| reading.text.clone())
+    };
+    words(mode, generation, request)
+        .iter()
+        .map(|word| (word.touches, first(&word.readings)))
+        .collect()
+}
+
+#[test]
+fn both_thumbs_write_one_word() {
+    if !ready() {
+        return;
+    }
+    let dont = thumbs(&[(Half::Left, 0.0, "dt"), (Half::Right, 0.05, "on")]);
+    let found = words("english", 0, dont.clone());
+    assert_eq!((found.len(), found[0].touches), (1, 2));
+    let texts: Vec<&str> = found[0]
+        .readings
+        .iter()
+        .map(|word| &word.text[..])
+        .collect();
+    assert_eq!(
+        texts,
+        ["don't", "dint"],
+        "the next best is shown however unlikely"
+    );
+    assert!(readings("english", 0, dont.clone()).is_empty());
+    let to = ReadSwipe {
+        taken_back: vec!["to".to_owned()],
+        limit: 1,
+        ..thumbs(&[(Half::Left, 0.0, "to")])
+    };
+    assert_eq!(drawn("english", 0, to), [(1, "too".to_owned())]);
+
+    let hero = [
+        (Half::Right, 0.0, "h"),
+        (Half::Left, 0.06, "er"),
+        (Half::Right, 0.2, "o"),
+    ];
+    assert_eq!(drawn("english", 0, thumbs(&hero)), [(3, "hero".to_owned())]);
+    for (mode, left, right, word) in [
+        ("tl", (0.0, "tsa"), (0.14, "ih"), "tsiah"),
+        ("poj", (0.0, "ca"), (0.03, "hih"), "chiah"),
+    ] {
+        let strokes = [
+            (Half::Left, left.0, left.1),
+            (Half::Right, right.0, right.1),
+        ];
+        let found = drawn(mode, 9_300, thumbs(&strokes));
+        assert_eq!(found, [(2, word.to_owned())]);
+    }
+}
+
+#[test]
+fn a_word_of_both_thumbs_follows_what_stands_before_it() {
+    if !ready() {
+        return;
+    }
+    let after = |previous: &str, standing: u32, text: &str, touches: &[(Half, f32, &str)]| {
+        let mut request = thumbs(touches);
+        request.previous_word = previous.to_owned();
+        let thumbs = request.thumbs.as_mut().unwrap();
+        (thumbs.standing, thumbs.standing_text) = (standing, text.to_owned());
+        drawn("english", 0, request).pop().unwrap()
+    };
+    // `to` after nothing and `too` after `way`, whether that is drawn with it or not.
+    let to = [(Half::Left, 0.0, "to")];
+    assert_eq!(after("", 0, "", &to), (1, "to".to_owned()));
+    assert_eq!(after("way", 0, "", &to), (1, "too".to_owned()));
+    let two = [(Half::Left, 0.0, "the"), (Half::Left, 0.9, "to")];
+    assert_eq!(after("way", 1, "the", &two), (1, "to".to_owned()));
+    assert_eq!(after("", 1, "way", &two), (1, "too".to_owned()));
+}
+
+/// As `a_taigi_swipe_knows_the_pending_word`, the right thumb's part of `png` read as `pin` already.
+#[test]
+fn a_taigi_word_of_both_thumbs_follows_what_is_before_the_letters_it_replaces() {
+    if !ready() {
+        return;
+    }
+    let _alone = COMPOSITION.lock().unwrap_or_else(PoisonError::into_inner);
+    let after = |generation: u64, pending: &str| {
+        let text = format!("{pending}pin");
+        for method in [
+            composing_request::Method::Reset(Reset::default()),
+            composing_request::Method::Start(Start { text }),
+        ] {
+            composing(config("tl"), generation, method, None);
+        }
+        let mut png = thumbs(&[(Half::Right, 0.0, "pn"), (Half::Left, 0.3, "g")]);
+        let thumbs = png.thumbs.as_mut().unwrap();
+        (thumbs.standing, thumbs.standing_text) = (1, "pin".to_owned());
+        let found = words("tl", generation, png);
+        assert_eq!(found[0].touches, 2, "{found:?}");
+        probability(&found[0].readings, "png")
+    };
+    let (alone, eaten) = (after(9_301, ""), after(9_302, "tsiah "));
+    assert!(eaten > alone, "{eaten} {alone}");
 }
 
 #[test]

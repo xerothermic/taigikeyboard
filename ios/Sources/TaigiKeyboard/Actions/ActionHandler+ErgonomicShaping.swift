@@ -27,7 +27,7 @@ extension ActionHandler {
 
     /// The fingers let go of the keyboard. `hasShaped`: they had moved its keys, or the system took them away.
     func endShaping(hasShaped: Bool) {
-        shapingPair.letGo(havingShaped: hasShaped, at: uptime()).forEach { performRelease(of: $0) }
+        shapingPair.letGo(havingShaped: hasShaped, at: uptime()).forEach { typeKey($0) }
     }
 
     /// A finger went down on `key`. True if it does nothing until it lifts: two others have moved the keys, and it sees
@@ -47,6 +47,6 @@ extension ActionHandler {
     /// The first key of the pair is a letter like any other after all: its text goes in ahead of what comes next.
     func typePostponedKey() {
         guard let key = shapingPair.takePostponedKey() else { return }
-        performRelease(of: key)
+        typeKey(key)
     }
 }

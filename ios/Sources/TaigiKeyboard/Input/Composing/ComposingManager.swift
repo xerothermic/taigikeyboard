@@ -152,6 +152,23 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         )
     }
 
+    /// Writes the swiped `word` in place of `text`, the end of the pending text, which the same swipe wrote before it
+    /// was over, or keys that went with it (`SwipeTouches`). What is in front of it stays. `otherWords` as above.
+    func replaceEnd(_ text: String, withSwipedWord word: String, otherWords: [String]) {
+        logger.debug("[COMPOSE] fn=replaceEnd len=\(text.count) by=\(word.count) others=\(otherWords.count)")
+        let textBefore = String(rawInput.dropLast(text.count))
+        let tail = SwipedTail(rawInput: textBefore + word, otherRawInputs: otherWords.map { textBefore + $0 })
+        apply(
+            RustEngineBridge.composingReplacePending(
+                with: tail.rawInput,
+                settings: settingsProvider.current,
+                generation: currentGeneration,
+                nextWordContext: nextWordContext?(),
+            ),
+            swipedTails: swipedTails.filter { textBefore.hasPrefix($0.rawInput) } + [tail],
+        )
+    }
+
     /// `tail`: the swiped word `text` leaves the composition with, if it does.
     private func append(_ text: String, leaving tail: SwipedTail? = nil) {
         apply(

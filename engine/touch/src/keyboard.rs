@@ -53,6 +53,18 @@ pub struct Key {
     pub height: f32,
 }
 
+impl Key {
+    fn is_usable(&self) -> bool {
+        usize::from(self.unit) < UNIT_COUNT
+            && self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+            && self.width > 0.0
+            && self.height > 0.0
+    }
+}
+
 /// The letter keys of a layout. Distances here and in everything built on it are in key widths,
 /// so nothing depends on the size of the keyboard.
 #[derive(Clone, Debug)]
@@ -72,16 +84,7 @@ pub struct Keyboard {
 impl Keyboard {
     /// The keyboard of `keys`. None without a key of usable size.
     pub fn new(keys: &[Key]) -> Option<Self> {
-        let usable = |key: &&Key| {
-            usize::from(key.unit) < UNIT_COUNT
-                && key.x.is_finite()
-                && key.y.is_finite()
-                && key.width.is_finite()
-                && key.height.is_finite()
-                && key.width > 0.0
-                && key.height > 0.0
-        };
-        let keys: Vec<&Key> = keys.iter().filter(usable).collect();
+        let keys: Vec<&Key> = keys.iter().filter(|key| key.is_usable()).collect();
         if keys.is_empty() {
             return None;
         }
@@ -115,6 +118,28 @@ impl Keyboard {
                 Some(keyboard.point(key.x + key.width / 2.0, key.y + key.height / 2.0));
         }
         Some(keyboard)
+    }
+
+    /// This keyboard with only the keys `of` tells, at the places it tells them.
+    pub fn with_only(&self, of: &[Key]) -> Self {
+        let mut keyboard = Self {
+            centres: [None; UNIT_COUNT],
+            ..self.clone()
+        };
+        for key in of.iter().filter(|key| key.is_usable()) {
+            keyboard.centres[usize::from(key.unit)] =
+                Some(keyboard.point(key.x + key.width / 2.0, key.y + key.height / 2.0));
+        }
+        keyboard
+    }
+
+    /// This keyboard with every key that `half` has where it has it.
+    pub(crate) fn with_those_of(&self, half: &Self) -> Self {
+        let mut keyboard = self.clone();
+        for (centre, of_half) in keyboard.centres.iter_mut().zip(half.centres) {
+            *centre = of_half.or(*centre);
+        }
+        keyboard
     }
 
     /// The letter keys of a phone, for a platform that does not say where its own are.
@@ -258,6 +283,20 @@ pub(crate) mod tests {
             keyboard.share(keyboard.point(200.0, 95.0)),
             Point { x: 1.0, y: 1.0 }
         );
+    }
+
+    #[test]
+    fn a_half_has_its_own_keys_on_the_scale_of_all() {
+        let keys = qwerty_keys();
+        let (_, right) = keys.split_at(5);
+        let half = qwerty().with_only(&right[..5]);
+        let units: Vec<u8> = half.keys().map(|(unit, _)| unit).collect();
+        assert_eq!(units, b"iopuy".map(|letter| letter - b'a'));
+        for (unit, centre) in half.keys() {
+            assert_eq!(qwerty().centre(unit), Some(centre));
+        }
+        assert_eq!(half.share(Point { x: 10.0, y: 0.0 }).x, 1.0);
+        assert_eq!(half.row_height(), qwerty().row_height());
     }
 
     #[test]

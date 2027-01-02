@@ -11,30 +11,37 @@ extension ActionHandler {
         writeSwipedWords(swipeReader.finish(path))
     }
 
-    /// What the engine is asked about a swipe that has come as far as `path`. The text says nothing about one that goes
-    /// into the search for an emoji.
+    /// What the engine is asked about a swipe that has come as far as `path`, with what the other thumb has drawn and
+    /// tapped when both may write one word. The text says nothing about one that goes into the search for an emoji.
     func swipeQuestion(about path: SwipePath) -> RustEngineBridge.SwipeQuestion {
         let isSearching = emojiSearch.isOpen
+        let standing = standingTextOfOneWord
         return RustEngineBridge.SwipeQuestion(
             path: path,
-            previousWord: settings.inputMode == .english && !isSearching ? englishWordBeforeSwipe() : "",
+            previousWord: settings.inputMode == .english && !isSearching ? englishWordBeforeSwipe(over: standing) : "",
             composition: isSearching ? "" : composingManager.rawInput,
-            takenBack: isSearching ? [] : takenBackSwipes,
+            takenBack: isSearching ? [] : swipeTouches.place?.takenBack ?? takenBackSwipes,
             limit: 1 + SwipeAlternatives.maxCount,
             config: RustEngineBridge.continuousAppConfig(settings),
             generation: composingManager.currentGeneration,
+            thumbs: standing.flatMap { RustEngineBridge.SwipeQuestion.Thumbs(swipeTouches, standingText: $0.text) },
         )
     }
 
-    /// A word a swipe under way may mean, as it will be written.
-    func shownSwipeWord(_ word: String) -> String {
-        let text = SwipeTypingText.cased(word, as: keyboardContext.keyboardCase.asLetterCase)
+    /// A word a swipe under way may mean, as it will be written. `isFirst`: of the words of the swipe; the ones after it
+    /// begin no sentence.
+    func shownSwipeWord(_ word: String, isFirst: Bool) -> String {
+        let letterCase = (swipeTouches.place ?? placeOfNextWord).letterCase
+        let text = SwipeTypingText.cased(word, as: isFirst || letterCase == .capsLocked ? letterCase : .lowercased)
         return settings.inputMode == .poj ? settings.pojMarkerOptions.rendered(text) : text
     }
 
     /// The word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes
-    /// the space behind it.
-    private func englishWordBeforeSwipe() -> String {
+    /// the space behind it. One that takes the place of `standing` comes after the word before that.
+    private func englishWordBeforeSwipe(over standing: StandingText?) -> String {
+        if let standing, !standing.text.isEmpty {
+            return SwipeTypingText.previousWord(textBeforeCaret: standing.textBefore)
+        }
         var text = controllerContext.textDocumentProxy.documentContextBeforeInput ?? ""
         if let typedWord = pendingEnglishSubstitution() {
             text = text.dropLast(typedWord.typed.count) + typedWord.written
@@ -43,8 +50,13 @@ extension ActionHandler {
     }
 
     /// Writes the likeliest word of a swipe and keeps the others. `readings` are those the engine finds
-    /// worth showing, likeliest first.
-    func writeSwipedWords(_ readings: [RustEngineBridge.TouchReading]) {
+    /// worth showing, likeliest first. The word begins at `place`, by default here, and takes the place of
+    /// `standingText`, the last thing before the caret.
+    func writeSwipedWords(
+        _ readings: [RustEngineBridge.TouchReading],
+        at place: SwipeTouches.Place? = nil,
+        over standingText: String = "",
+    ) {
         guard let best = readings.first else {
             logger.debug("[SWIPE] no word")
             return
@@ -54,10 +66,11 @@ extension ActionHandler {
             spendSingleShift()
             return
         }
+        let place = place ?? placeOfNextWord
         if settings.inputMode == .english {
-            writeSwipedEnglishWord(best.word, words: readings.map(\.word))
+            writeSwipedEnglishWord(best.word, words: readings.map(\.word), at: place, over: standingText)
         } else {
-            writeSwipedTaigiWord(best.word, otherWords: readings.dropFirst().map(\.word))
+            writeSwipedTaigiWord(best.word, otherWords: readings.dropFirst().map(\.word), at: place, over: standingText)
         }
         logger.debug("[SWIPE] wrote wordLength=\(best.word.count) readingCount=\(readings.count)")
     }
@@ -66,24 +79,33 @@ extension ActionHandler {
     /// the word in front of it. The candidates that come with it hold the words of the other readings as
     /// well (`ComposingManager.appendSwipedWord`). A Backspace pressed next takes it out again
     /// (`takeBackSwipedText`).
-    private func writeSwipedTaigiWord(_ best: String, otherWords: [String]) {
-        let letterCase = keyboardContext.keyboardCase.asLetterCase
+    private func writeSwipedTaigiWord(
+        _ best: String,
+        otherWords: [String],
+        at place: SwipeTouches.Place,
+        over standingText: String,
+    ) {
+        let word = SwipeTypingText.cased(best, as: place.letterCase)
+        let otherWords = otherWords.map { SwipeTypingText.cased($0, as: place.letterCase) }
         TraceContext.with(TraceId.next()) {
             performInputEvent {
                 if !composingManager.isComposing, nextWordController.isShowing {
                     nextWordController.clearDisplay()
                 }
-                let rawInputBefore = composingManager.rawInput
-                composingManager.appendSwipedWord(
-                    SwipeTypingText.cased(best, as: letterCase),
-                    otherWords: otherWords.map { SwipeTypingText.cased($0, as: letterCase) },
-                )
+                let rawInputBefore = String(composingManager.rawInput.dropLast(standingText.count))
+                if standingText.isEmpty {
+                    composingManager.appendSwipedWord(word, otherWords: otherWords)
+                } else {
+                    composingManager.replaceEnd(standingText, withSwipedWord: word, otherWords: otherWords)
+                }
                 noteSwipedText(
                     composingManager.isComposing
                         ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
                         : nil,
                     of: best,
+                    takenBackBefore: place.takenBack,
                     keepsArmBefore: false,
+                    replacesSwipe: !standingText.isEmpty,
                 )
             }
         }
@@ -97,30 +119,46 @@ extension ActionHandler {
     /// spaces it. The alternatives hold while the word is still the one before the caret
     /// (`EnglishAutocompleteService`). A Backspace pressed next takes the word and the spaces
     /// written with it back (`takeBackSwipedText`).
-    private func writeSwipedEnglishWord(_ word: String, words: [String]) {
-        let letterCase = keyboardContext.keyboardCase.asLetterCase
-        let best = SwipeTypingText.cased(word, as: letterCase)
+    private func writeSwipedEnglishWord(
+        _ word: String,
+        words: [String],
+        at place: SwipeTouches.Place,
+        over standingText: String,
+    ) {
+        let best = SwipeTypingText.cased(word, as: place.letterCase)
         TraceContext.with(TraceId.next()) {
             performInputEvent {
                 let proxy = controllerContext.textDocumentProxy
-                let hasLeadingSpace = SwipeTypingText.needsLeadingSpace(
-                    textBeforeCaret: proxy.documentContextBeforeInput,
-                )
+                let textBeforeCaret = proxy.documentContextBeforeInput
+                let isReplacing = !standingText.isEmpty
+                // With the space that the keyboard has written behind it.
+                let standingCount = isReplacing && HostTextWriter.isSpaceOrOwnNbsp(textBeforeCaret?.last)
+                    ? standingText.count + 1
+                    : standingText.count
+                let hasLeadingSpace = !isReplacing && SwipeTypingText.needsLeadingSpace(textBeforeCaret: textBeforeCaret)
                 let hasTrailingSpace = SwipeTypingText.needsTrailingSpace(
                     textAfterCaret: proxy.documentContextAfterInput,
                 )
-                let typedWordSubstitution = hasLeadingSpace ? pendingEnglishSubstitution() : nil
+                let typedWordSubstitution = hasLeadingSpace && !hasWrittenInThisTurn
+                    ? pendingEnglishSubstitution()
+                    : nil
                 let typedWord = hasLeadingSpace ? endedEnglishWord(replacedBy: typedWordSubstitution) : nil
                 let typedWordEdit = typedWordSubstitution
                     .map { EnglishWordEdit.edit(from: $0.typed, to: $0.written) }
                 let typedWordRest = typedWordEdit?.insertText ?? ""
                 let written = writeEnglishWord(
                     typedWordRest + (hasLeadingSpace ? " " : "") + best,
-                    over: typedWordEdit?.deleteCount ?? 0,
+                    over: typedWordEdit?.deleteCount ?? standingCount,
                     appendsSpace: hasTrailingSpace,
                 )
                 let swiped = String(written.dropFirst(typedWordRest.count))
-                noteSwipedText(.document(swiped), of: word, keepsArmBefore: !swiped.hasPrefix(" "))
+                noteSwipedText(
+                    .document(swiped),
+                    of: word,
+                    takenBackBefore: place.takenBack,
+                    keepsArmBefore: !swiped.hasPrefix(" "),
+                    replacesSwipe: isReplacing,
+                )
                 noteFinishedEnglishWords([typedWord, .written(best)])
             }
         }
@@ -128,7 +166,7 @@ extension ActionHandler {
         spendSingleShift()
         syncEnglishKeyboardCase()
         swipeAlternatives.current = SwipeAlternatives(
-            words: words.map { SwipeTypingText.cased($0, as: letterCase) },
+            words: words.map { SwipeTypingText.cased($0, as: place.letterCase) },
         )
         keyboardController?.performAutocomplete()
     }

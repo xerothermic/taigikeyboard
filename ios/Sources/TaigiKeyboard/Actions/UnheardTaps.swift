@@ -155,7 +155,7 @@ struct UnheardTaps<Key: Equatable, Finger: Hashable>: Equatable {
         taps = []
     }
 
-    /// The system took `finger` away: it taps nothing.
+    /// `finger` taps nothing: the system took it away, or it swipes.
     mutating func forget(_ finger: Finger) {
         taps.removeAll { $0.isOf(finger) }
     }
@@ -164,12 +164,5 @@ struct UnheardTaps<Key: Equatable, Finger: Hashable>: Equatable {
     mutating func forgetFingers() {
         taps = []
         earlyPresses = []
-    }
-
-    /// The newest finger swipes: its key types nothing by itself.
-    mutating func forgetNewest() {
-        if let index = taps.lastIndex(where: { $0.liftedAt == nil }) {
-            taps.remove(at: index)
-        }
     }
 }

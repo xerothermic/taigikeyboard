@@ -137,7 +137,7 @@ final class UnheardTapsTests: ReportedFingersTestCase {
         let finger = down(.character("s"))
         time += 0.03
         var ends: [Bool] = []
-        handler.beginSwipeTyping { ends.append($0) }
+        handler.beginSwipeTyping(with: ObjectIdentifier(finger)) { ends.append($0) }
         XCTAssertEqual(proxy.fullDocument, "a")
         waitOut(0.03)
         press(.character("s"))
@@ -271,7 +271,7 @@ final class UnheardTapsTests: ReportedFingersTestCase {
 
     func testSwipeWithoutAPress_typesNoLetter() {
         let finger = down(.character("a"))
-        handler.beginSwipeTyping { _ in }
+        handler.beginSwipeTyping(with: ObjectIdentifier(finger)) { _ in }
         up(finger)
         handler.endSwipeTyping(.abandoned)
         waitOut()

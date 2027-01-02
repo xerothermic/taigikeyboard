@@ -11,14 +11,28 @@ enum DrawnSwipe {
     /// The Pe̍h-ōe-jī page has `o͘` at the end of its middle row.
     static let qwertyPOJ = keys(["qwertyuiop", "asdfghjklo\u{0358}", "zxcvbnm"])
 
+    /// The letters in two halves with a gap between them, as the split keyboard draws them: `g` and `v` are on both.
+    static let halves: [SwipePath.Key] = {
+        let (left, right) = (["qwert", "asdfg", "zxcv"], ["yuiop", "ghjkl", "vbnm"])
+        return zip(left, right).enumerated().flatMap { row, letters in
+            let y = CGFloat(row) * keySize.height
+            return keys(letters.0, from: CGPoint(x: 0, y: y))
+                + keys(letters.1, from: CGPoint(x: (13 - CGFloat(letters.1.count)) * keySize.width, y: y))
+        }
+    }()
+
+    private static func keys(_ letters: String, from origin: CGPoint) -> [SwipePath.Key] {
+        letters.enumerated().map { column, letter in
+            let place = CGPoint(x: origin.x + CGFloat(column) * keySize.width, y: origin.y)
+            return SwipePath.Key(letter: String(letter), frame: CGRect(origin: place, size: keySize))
+        }
+    }
+
     /// Keys in rows, each row in the middle of the page.
     static func keys(_ rows: [String]) -> [SwipePath.Key] {
         rows.enumerated().flatMap { row, letters in
-            letters.enumerated().map { column, letter in
-                let left = (CGFloat(10 - letters.count) / 2 + CGFloat(column)) * keySize.width
-                let origin = CGPoint(x: left, y: CGFloat(row) * keySize.height)
-                return SwipePath.Key(letter: String(letter), frame: CGRect(origin: origin, size: keySize))
-            }
+            let left = CGFloat(10 - letters.count) / 2 * keySize.width
+            return keys(letters, from: CGPoint(x: left, y: CGFloat(row) * keySize.height))
         }
     }
 

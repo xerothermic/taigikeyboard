@@ -4,7 +4,7 @@
 
 import Foundation
 
-/// The newest touch on the keyboard: a tap until it proves a swipe.
+/// A touch on the keyboard: a tap until it proves a swipe.
 ///
 /// A touch may become a swipe when it goes down on a letter key while swiping is allowed (a
 /// Tâi-lô / Pe̍h-ōe-jī / English letter page, no panel open). It is one as soon as the finger is on
@@ -48,6 +48,8 @@ struct SwipeTypingTracker: Equatable {
     static let brushDuration: TimeInterval = 0.07
 
     private(set) var phase: Phase = .idle
+    /// The finger was on another letter key and `activationTravel` away: a swipe, or the slide of a hurried tap.
+    private(set) var hasLeftKey = false
     /// What the key types that the finger went down on.
     private var startCharacter = ""
     /// The letter key a swipe begins with: that one, or the first the finger comes to; nil until then.
@@ -63,6 +65,7 @@ struct SwipeTypingTracker: Equatable {
     /// forgotten: `end(at:)` says what it was. `width` is that of the key as drawn, where it is not its own.
     mutating func begin(on key: SwipePath.Key?, width: CGFloat? = nil, at point: CGPoint, time: TimeInterval) {
         phase = .idle
+        hasLeftKey = false
         guard let key, key.frame.size.width > 0 else { return }
         phase = .pending
         startCharacter = key.letter
@@ -89,9 +92,16 @@ struct SwipeTypingTracker: Equatable {
             startLetter = letter
             return false
         }
-        guard letter != startLetter, travel >= requiredTravel(at: time) else { return false }
+        guard letter != startLetter, travel >= Self.activationTravel else { return false }
+        hasLeftKey = true
+        guard travel >= requiredTravel(at: time) else { return false }
         phase = .swiping
         return true
+    }
+
+    /// A tap typed a letter at `time`, this touch's or another one's.
+    mutating func letterTyped(at time: TimeInterval) {
+        lastLetterTime = time
     }
 
     /// The touch is over: its finger lifted, or another one went down.

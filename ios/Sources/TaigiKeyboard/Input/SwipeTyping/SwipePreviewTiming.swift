@@ -49,6 +49,11 @@ struct SwipePreviewTiming {
         hasTravelled = hasTravelled || travel >= Self.leastTravel * keyWidth
     }
 
+    /// Another finger has tapped a letter: there is something to read though this one may rest.
+    mutating func tapped() {
+        hasTravelled = true
+    }
+
     /// What there is to do at `time`.
     mutating func step(at time: TimeInterval) -> Step {
         guard isSwiping, !isReading, hasTravelled else { return .rest }

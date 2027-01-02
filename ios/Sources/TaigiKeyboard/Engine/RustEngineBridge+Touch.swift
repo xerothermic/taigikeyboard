@@ -34,11 +34,40 @@ extension RustEngineBridge {
         let config: Taigi_Engine_AppConfig
         /// That of the composition.
         let generation: UInt64
+        /// What both thumbs have drawn, `path` last, on a keyboard in two halves; nil for a swipe by itself.
+        var thumbs: Thumbs?
 
         /// Whether `other` is the same but for its path.
         func isAlike(_ other: SwipeQuestion) -> Bool {
             previousWord == other.previousWord && composition == other.composition && takenBack == other.takenBack
                 && limit == other.limit && config == other.config && generation == other.generation
+                && (thumbs == other.thumbs || thumbs.flatMap { mine in other.thumbs.map(mine.isAlike) } == true)
+        }
+
+        /// Touches that may have written one word, each thumb the letters of its own half, or several.
+        struct Thumbs: Equatable, Sendable {
+            let halves: KeyboardHalves
+            /// In the order they came down.
+            let touches: [SwipeTouches.Touch]
+            /// So many of them, the first ones, have written `standingText`, the last thing before the caret.
+            /// `previousWord` is then the word before that.
+            let standing: Int
+            let standingText: String
+
+            init?(_ touches: SwipeTouches, standingText: String) {
+                guard let halves = touches.halves else { return nil }
+                self.halves = halves
+                self.touches = Array(touches.toRead)
+                standing = touches.standing?.touches ?? 0
+                self.standingText = standingText
+            }
+
+            /// Whether `other` has the same touches, as far as they had come.
+            func isAlike(_ other: Thumbs) -> Bool {
+                halves == other.halves && standing == other.standing && standingText == other.standingText
+                    && touches.count == other.touches.count
+                    && zip(touches, other.touches).allSatisfy { $0.landed == $1.landed && $0.isDrawn == $1.isDrawn }
+            }
         }
     }
 
@@ -49,6 +78,14 @@ extension RustEngineBridge {
         let word: String
         /// How likely it is what was meant, from 0 to 1.
         let probability: Double
+    }
+
+    /// A word that touches wrote, or letters that they tapped: those have no readings.
+    struct SwipedWord: Equatable, Sendable {
+        /// How many touches wrote it.
+        let touches: Int
+        /// What it may be, likeliest first.
+        let readings: [TouchReading]
     }
 
     /// What is made of an English word typed key by key.
@@ -117,6 +154,38 @@ extension RustEngineBridge {
         payload.x = path.samples.map { Float($0.point.x) }
         payload.y = path.samples.map { Float($0.point.y) }
         payload.time = path.samples.map { Float($0.time) }
+        return answer(to: payload, of: question, nowMs: nowMs).readings.map(touchReading)
+    }
+
+    /// What `question` is about, in the order it was written: a swipe by itself is one word of one touch. On any
+    /// thread.
+    static func readWords(
+        _ question: SwipeQuestion,
+        nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
+    ) -> [SwipedWord] {
+        guard let thumbs = question.thumbs else {
+            return [SwipedWord(touches: 1, readings: readSwipe(question, nowMs: nowMs))]
+        }
+        var payload = Taigi_Engine_ReadSwipe()
+        let halves = thumbs.halves
+        payload.keys = (halves.left + halves.right.filter { !halves.has($0.letter, on: .left) }).map(letterKey)
+        payload.thumbs.leftKeys = halves.left.map(letterKey)
+        payload.thumbs.rightKeys = halves.right.map(letterKey)
+        let (start, now) = (thumbs.touches[0].landed, thumbs.touches.map(\.lastHeard).max() ?? 0)
+        payload.thumbs.touches = thumbs.touches.map { thumbTouch($0, since: start, until: now) }
+        payload.thumbs.standing = UInt32(clamping: thumbs.standing)
+        payload.thumbs.standingText = thumbs.standingText
+        return answer(to: payload, of: question, nowMs: nowMs).words.map { word in
+            SwipedWord(touches: Int(word.touches), readings: word.readings.map(touchReading))
+        }
+    }
+
+    private static func answer(
+        to swipe: Taigi_Engine_ReadSwipe,
+        of question: SwipeQuestion,
+        nowMs: Int64,
+    ) -> Taigi_Engine_SwipeReadings {
+        var payload = swipe
         payload.previousWord = question.previousWord
         payload.takenBack = question.takenBack
         payload.limit = UInt32(clamping: question.limit)
@@ -126,12 +195,12 @@ extension RustEngineBridge {
             op: "readSwipe",
             generation: question.generation,
             config: question.config,
-        ) else { return [] }
+        ) else { return .init() }
         guard case let .swipeReadings(result)? = response.result else {
             recordFailure(op: "readSwipe", message: "missing swipe readings")
-            return []
+            return .init()
         }
-        return result.readings.map(touchReading)
+        return result
     }
 
     /// What the English word `word` may be that was typed key by key; `.none` when it holds anything
@@ -206,6 +275,25 @@ extension RustEngineBridge {
         proto.y = word.points.map { point in point.map { Float($0.y) } ?? .nan }
         proto.previousWord = previousWord
         proto.knownAs = knownAs ?? ""
+        return proto
+    }
+
+    /// `touch` with its times counted from `start`. One that stayed on its key is a tap there, which lasts until the
+    /// finger has lifted, or until `now`.
+    private static func thumbTouch(
+        _ touch: SwipeTouches.Touch,
+        since start: TimeInterval,
+        until now: TimeInterval,
+    ) -> Taigi_Engine_ThumbTouch {
+        var samples = touch.path.straightened.samples
+        if !touch.isDrawn, let landing = samples.first {
+            samples = [landing, SwipePath.Sample(point: landing.point, time: (touch.lifted ?? now) - touch.landed)]
+        }
+        var proto = Taigi_Engine_ThumbTouch()
+        proto.isRight = touch.half == .right
+        proto.x = samples.map { Float($0.point.x) }
+        proto.y = samples.map { Float($0.point.y) }
+        proto.time = samples.map { Float(touch.landed - start + $0.time) }
         return proto
     }
 
