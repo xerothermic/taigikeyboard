@@ -184,10 +184,10 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         assertText("hello ")
     }
 
-    /// `w` is on the question mark of PhahTaigi's page.
+    /// `w` is on the question mark of PhahTaigi's page. trace: no Taigi syllable has an `f` or a `d`.
     func testSwipe_amongTaigi_writesAnEnglishWord() throws {
         readTaigiAndEnglish()
-        for (word, text) in [("hello", "hello "), ("with", "hello with "), ("new", "hello with new ")] {
+        for (word, text) in [("friend", "friend "), ("with", "friend with "), ("new", "friend with new ")] {
             let way = try word.map(place)
             try fingers.down(at: way[0])
             for point in way.dropFirst() {
