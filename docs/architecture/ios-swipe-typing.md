@@ -11,7 +11,7 @@
 
 - With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
 - While the finger is on its way, the strip shows the word it would write now.
-- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS its gesture recogniser is not installed either; English always notes where a typed letter's finger came down (ios-english-typing.md).
+- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS its gesture recogniser is not installed either. English always notes where a typed letter's finger came down, and so do the two romanizations where English Words in Taigi is on (ios-english-typing.md).
 - iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
 ## Capture
@@ -47,7 +47,7 @@ When a touch becomes a swipe its key preview goes, and until it ends no callout 
 `TouchReadingData.load(for:)` has the engine load the network and the words of the input mode, off the main thread, whenever the settings are synced; once loaded that costs next to nothing. When the finger lifts, `SwipeReader.finish(_:)` sends the path with the word before it (`RustEngineBridge.readSwipe`) and gets up to five words with their probabilities, those the engine finds worth showing (`../engine/touch.md` § Reading a path):
 
 - English: the word before the caret, when only spaces part it from the swipe (`SwipeTypingText.previousWord`).
-- Taigi: the engine takes it from the pre-edit, or from the last word committed.
+- Taigi: the engine takes it from the pre-edit, or from the last word committed. Where English Words in Taigi is on, an English word right before the swipe goes along (`ComposingManager.englishWordBeforeSwipe`), and a word read may be English (`TouchReading.isEnglish`).
 - Words just taken back with Backspace go along, so that the same swipe drawn again writes the next likely word.
 
 ## The strip while the finger is on its way
@@ -72,6 +72,7 @@ On recorded English swipes (How We Swipe, 607) that is 7.6 reads a second. The w
 
 - **Taigi.** The word goes into the pre-edit as one event, in the case Shift or Caps Lock asks for, and stays a word of its own (`ComposingManager.appendSwipedWord`): a space parts it from the text in front of it, and from the next letter tapped behind it, which begins the next word. The engine reads the words as they were swiped (`behavioral-invariants.md` §67), so with Space Picks First Candidate on, one Space writes the whole sentence (`gua beh tsiah png` → 我欲食飯). A tone digit behind the word belongs to it, and so does the nasal mark typed with one key (`ⁿ`, by a long press on `n`, or the `nn` key); a hyphen joins it to the next one.
 - **What else a Taigi swipe may mean** goes to the engine with the request for candidates, each reading as the whole text it would make (`SwipedTail`, `FetchAtPos.alternative_raws`, §68). Their likeliest words stand among those of the swiped one in the strip, and a tap on one writes it with the text it reads (`CommitContinuous.pending_raw`, §69). They are offered while the swiped word ends the text, also once a Backspace has taken back what came behind it. A tap on a cell of theirs drawn before the last key writes nothing.
+- **An English word among Taigi** goes into the pre-edit like a Taigi one, with the other readings of both languages among the candidates. It is no part of a Taigi sentence: the next word, swiped or typed, picks it first, and where it is the next word, what waits in front of it is picked as Space would (`ActionHandler.beginWord`, ios-english-typing.md § English words in Taigi).
 - **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there (which ends a typed word as Space does, ios-english-typing.md § What Space writes), and the keyboard's own space after it as after an English pick. The strip shows the word kept, the other readings, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
 - **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the word with the space in front of it. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always; in the pre-edit the first letter of a word takes the space in front of it along (`ComposingManager.deleteBackward`).
 
