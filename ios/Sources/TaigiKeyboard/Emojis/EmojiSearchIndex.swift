@@ -352,7 +352,10 @@ struct EmojiSearchIndex {
 
         /// Where the part that begins at `start` ends: at the next `separator`, or with `range`.
         private func end(of start: Int, in range: Range<Int>, at separator: UInt8) -> Int {
-            bytes[start ..< range.upperBound].firstIndex(of: separator) ?? range.upperBound
+            guard let base = bytes.baseAddress,
+                  let found = memchr(base + start, Int32(separator), range.upperBound - start)
+            else { return range.upperBound }
+            return UnsafeRawPointer(found) - base
         }
 
         private func forEachPart(of range: Range<Int>, endingWith separator: UInt8, _ body: (Range<Int>) -> Void) {
@@ -365,8 +368,9 @@ struct EmojiSearchIndex {
         }
 
         private func has(_ word: [UInt8], at start: Int, in range: Range<Int>) -> Bool {
-            start >= range.lowerBound && start + word.count <= range.upperBound
-                && bytes[start ..< start + word.count].elementsEqual(word)
+            guard start >= range.lowerBound, start + word.count <= range.upperBound, let base = bytes.baseAddress
+            else { return false }
+            return memcmp(base + start, word, word.count) == 0
         }
     }
 }

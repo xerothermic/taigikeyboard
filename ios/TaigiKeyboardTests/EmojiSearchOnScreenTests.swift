@@ -74,11 +74,14 @@ final class EmojiSearchOnScreenTests: KeyboardOnScreenTestCase {
         return CGPoint(x: emoji.midX, y: emoji.minY - barHeight / 2)
     }
 
-    /// `emoji` in the strip of the search or in the emoji keyboard, once it is drawn there.
+    /// `emoji` in the strip of the search or in the emoji keyboard, once it is drawn there. The letters before the last one
+    /// have found it too, in another place.
     private func place(of emoji: String) throws -> CGPoint {
         func drawn() -> UIView? {
             views(EmojiDrawingView.self).first { $0.emoji == emoji }
         }
+        wait { !search.isLooking }
+        fingers.wait(0.1)
         wait { drawn() != nil }
         let frame = try frame(of: XCTUnwrap(drawn(), "\(emoji) is not there"))
         return CGPoint(x: frame.midX, y: frame.midY)
