@@ -32,14 +32,20 @@ jobs:
         include:
           - machine: the owner's Mac
             runner: [self-hosted, macOS, ARM64]
-          # Xcode 27, free for a public repository, but often there is none to be had.
+            target: aarch64-apple-ios-sim
+          # GitHub's are free for a public repository. Xcode 27 is on the first, of which there is often
+          # none to be had; on the second, which is slower, Xcode 26.
           - machine: GitHub's Mac
             runner: xcode-27
+            target: aarch64-apple-ios-sim
+          - machine: GitHub's Intel Mac
+            runner: macos-26-intel
+            target: x86_64-apple-ios
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       # As in ios.yml: the simulator slice alone, linked quickly.
-      TAIGI_IOS_TARGETS: aarch64-apple-ios-sim
+      TAIGI_IOS_TARGETS: ${{ matrix.target }}
       CARGO_PROFILE_RELEASE_LTO: "thin"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
@@ -66,7 +72,17 @@ jobs:
           echo "Using $best ($bestv)"
 
       - name: Install protoc
+        if: runner.arch == 'ARM64'
         uses: ./.github/actions/setup-protoc
+
+      # Which has none for an Intel Mac.
+      - name: Install protoc (Intel)
+        if: runner.arch == 'X64'
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: 2026.11.2
+          install_args: protoc
+          cache: false
 
       - name: Install the toolchain (engine/rust-toolchain.toml)
         working-directory: engine
@@ -109,15 +125,26 @@ jobs:
         run: bash engine/scripts/build-xcframework.sh --dev
 
       - name: Build and run the iOS unit tests
-        timeout-minutes: 40
+        timeout-minutes: 90
         run: |
           set -euo pipefail
-          device="$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')"
+          # Of the newest iOS the newest of the large phones.
+          read -r udid device < <(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+          phones = [
+              ([int(part) for part in runtime.removeprefix(prefix).split("-")], "Pro Max" in phone["name"], phone["name"], phone["udid"])
+              for runtime, devices in json.load(sys.stdin)["devices"].items() if runtime.startswith(prefix)
+              for phone in devices if phone["name"].startswith("iPhone ")
+          ]
+          version, _, name, udid = max(phones)
+          print(udid, name, "iOS", *version)
+          ')
           echo "Simulator: $device"
           rm -rf "$RUNNER_TEMP/tests.xcresult" "$RUNNER_TEMP/pictures"
           mkdir "$RUNNER_TEMP/pictures"
           # A test that hangs fails after two minutes, and the others go on. The Mac stays awake meanwhile.
-          TEST_RUNNER_PICTURES_DIR="$RUNNER_TEMP/pictures" caffeinate -i bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
+          TEST_RUNNER_PICTURES_DIR="$RUNNER_TEMP/pictures" caffeinate -i bash tools/ios-test.sh -destination "platform=iOS Simulator,id=$udid" \
             -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
             -maximum-test-execution-time-allowance 300 \
