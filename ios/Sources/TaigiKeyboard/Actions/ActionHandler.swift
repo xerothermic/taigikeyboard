@@ -109,8 +109,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Has the key that the finger has slid to look pressed, and no other one any more.
     var showSlideTarget: ((KeyMap.Key?) -> Void)?
 
-    /// The page that the keyboard goes back to by itself, which it does as soon as no finger is on it.
+    /// The page that the keyboard goes back to by itself: at once with the key that the letters come back with, else as
+    /// soon as no finger is on the keyboard.
     var pageReturn = PageReturn()
+    /// The key that typed on its press and took the marks away with that, until another one goes down.
+    private var keyTypedOnPress: KeyboardAction?
 
     /// The page draws some of its keys twice, like the split keyboard: the fan of the ergonomic layouts does.
     var hasTwinKeys = false
@@ -573,8 +576,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         case .longPress:
             let hasCallout = opensCallout(action)
             // A key typed for another one has had its say: no callout, no cursor drag. So has the one that a
-            // new page put under the finger.
-            if action.isTextKey, !heldKeys.isWaiting(action) {
+            // new page put under the finger, and an apostrophe typed on its press. The space bar still moves the
+            // cursor when it has typed on its press.
+            if action.isTextKey, !heldKeys.isWaiting(action), hasCallout || action != keyTypedOnPress {
                 if hasCallout {
                     keyboardController?.state.calloutContext.resetSecondaryActions()
                 }
@@ -601,6 +605,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// A finger went down on a key other than Backspace. The letter or space another finger still holds is
     /// typed now: behind the click of a key that types on its release, ahead of anything a key does on press.
     private func handlePress(of action: KeyboardAction) {
+        keyTypedOnPress = nil
         backspaceHold.interrupt()
         if !heldKeys.isSwipeKeyMissing {
             endOpenSwipe?(true)
@@ -617,6 +622,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         if isSlideOver {
             endKeySlide()
+        }
+        // Typed on press, as a page key acts: the next finger may be down before this one lifts, and is to find the
+        // letters. Whatever key comes under this one then, its lift types nothing more.
+        if keySlide == nil, pageReturn.isOver(with: action, on: keyboardContext.keyboardType, in: settings.inputMode) {
+            heldKeys.settle(action)
+            performRelease(of: action)
+            turnPage()
+            keyTypedOnPress = action
         }
         guard !isText else { return }
         beginKeySlide(on: action)
@@ -652,7 +665,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             }
             if case .shift = key {
                 // On which key a finger lifts that has slid to one, only its touch says (`TouchPresenceRecognizer`).
-                if keySlide?.key == key, keySlide?.target == nil {
+                if keySlide?.key == key, keySlide?.isFollowed == false {
                     liftKeySlide()
                 }
                 return
@@ -698,12 +711,22 @@ public class ActionHandler: StandardKeyboardActionHandler {
         } else {
             liftKeySlide()
         }
+        if keyTypedOnPress != nil {
+            // KeyboardKit may not have seen the lift: the key is gone.
+            closeCallouts()
+        }
         turnPageBack()
     }
 
     /// Not while a finger is on the keyboard: its key would go from under it, and KeyboardKit might report no lift.
     private func turnPageBack() {
-        guard untouched != nil, let page = pageReturn.take() else { return }
+        guard untouched != nil else { return }
+        turnPage()
+    }
+
+    private func turnPage() {
+        guard let page = pageReturn.take() else { return }
+        heldKeys.pageTurned()
         keyboardContext.keyboardType = page
     }
 

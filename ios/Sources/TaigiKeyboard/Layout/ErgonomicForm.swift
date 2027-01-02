@@ -3,12 +3,38 @@
 
 import CoreGraphics
 
-/// How high the keys are together.
-struct ErgonomicHeights: Equatable {
-    /// In straight rows, and in every shape that bends these where they are.
-    let straight: CGFloat
-    /// On an arc, whose bow comes on top (`ErgonomicLayout.arcHeight(width:straightHeight:screenHeight:)`).
-    let arc: CGFloat
+/// The room that the keys have together on a keyboard.
+struct ErgonomicRoom: Equatable {
+    /// How high they are in straight rows, and in every shape that bends these where they are.
+    let straightHeight: CGFloat
+    /// How high they are on an arc, whose bow comes on top.
+    let arcHeight: CGFloat
+    /// How far an arc goes at most from the side it is docked to.
+    let arcReach: CGFloat
+}
+
+extension ErgonomicRoom {
+    /// On a keyboard `width` wide, on a screen of `screenSize`, whose `rowCount` straight rows are `straightHeight` high
+    /// together.
+    init(keyboardWidth width: CGFloat, screenSize: CGSize, straightHeight: CGFloat, rowCount: Int) {
+        let reach = ErgonomicLayout.arcReach(keyboardWidth: width, screenWidth: screenSize.width)
+        self.init(
+            straightHeight: straightHeight,
+            arcHeight: ErgonomicLayout.arcHeight(
+                width: width,
+                reach: reach,
+                straightHeight: straightHeight,
+                rowCount: rowCount,
+                screenHeight: screenSize.height,
+            ),
+            arcReach: reach,
+        )
+    }
+
+    /// Where no arc is to be drawn.
+    init(straightHeight: CGFloat) {
+        self.init(straightHeight: straightHeight, arcHeight: straightHeight, arcReach: .infinity)
+    }
 }
 
 enum ErgonomicForm: Equatable {
@@ -56,15 +82,19 @@ enum ErgonomicForm: Equatable {
     }
 
     /// How high the keys are together. Two fingers that hold them leave them their height until they let go.
-    func height(in heights: ErgonomicHeights) -> CGFloat {
+    func height(in room: ErgonomicRoom) -> CGFloat {
         if case .arc = source {
-            return heights.arc
+            return room.arcHeight
         }
-        return heights.straight
+        return room.straightHeight
     }
 
-    /// Where the keys of `rows` are drawn in a key area of `size`.
-    func placements(of rows: [[ErgonomicLayout.Key]], in size: CGSize) -> [ErgonomicLayout.Placement] {
+    /// Where the keys of `rows` are drawn in a key area of `size`, an arc within `arcReach` (`ErgonomicRoom`).
+    func placements(
+        of rows: [[ErgonomicLayout.Key]],
+        in size: CGSize,
+        arcReach: CGFloat = .infinity,
+    ) -> [ErgonomicLayout.Placement] {
         switch self {
         case let .resting(shape, side, curvature):
             ErgonomicLayout.layout(
@@ -73,9 +103,10 @@ enum ErgonomicForm: Equatable {
                 shape: shape,
                 dockSide: side,
                 smileCurvature: curvature,
+                arcReach: arcReach,
             ).placements
         case let .shaping(source, preview):
-            ErgonomicLayout.shaped(rows: rows, size: size, source: source, preview: preview).placements
+            ErgonomicLayout.shaped(rows: rows, size: size, source: source, preview: preview, arcReach: arcReach).placements
         }
     }
 }

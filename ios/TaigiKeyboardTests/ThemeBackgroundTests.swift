@@ -346,11 +346,15 @@ final class ThemeBackgroundTests: XCTestCase {
         XCTAssertEqual(slice.keyboardRect(width: 400), CGRect(x: 0, y: -50, width: 400, height: 300))
     }
 
+    private func docked(_ mode: OneHandedMode, width: CGFloat) -> KeyboardSurfaceSlice? {
+        KeyboardSurfaceSlice.docked(mode, surfaceSize: CGSize(width: width, height: 260), keyboardWidth: 400)
+    }
+
     // trace: the expanded candidates docked to the right 80% of a 400 pt keyboard (320 pt wide)
     // see the whole keyboard 400 pt wide, starting 80 pt to their left; full width there is no slice
     func testDockedSlice_coversTheKeyAreaColumns() throws {
-        XCTAssertNil(KeyboardSurfaceSlice.docked(.off, surfaceSize: CGSize(width: 400, height: 260)))
-        let right = try XCTUnwrap(KeyboardSurfaceSlice.docked(.right, surfaceSize: CGSize(width: 320, height: 260)))
+        XCTAssertNil(docked(.off, width: 400))
+        let right = try XCTUnwrap(docked(.right, width: 320))
         let rightColumns = try XCTUnwrap(right.columns)
         XCTAssertEqual(rightColumns.fullWidth, 400, accuracy: 0.001)
         XCTAssertEqual(rightColumns.x, 80, accuracy: 0.001)
@@ -360,7 +364,7 @@ final class ThemeBackgroundTests: XCTestCase {
         XCTAssertEqual(rect.width, 400, accuracy: 0.001)
         XCTAssertEqual(rect.minY, 0)
         XCTAssertEqual(rect.height, 260)
-        let left = try XCTUnwrap(KeyboardSurfaceSlice.docked(.left, surfaceSize: CGSize(width: 320, height: 260)))
+        let left = try XCTUnwrap(docked(.left, width: 320))
         XCTAssertEqual(left.keyboardRect(width: 320).minX, 0, accuracy: 0.001)
         XCTAssertEqual(left.keyboardRect(width: 320).width, 400, accuracy: 0.001)
     }
@@ -368,7 +372,7 @@ final class ThemeBackgroundTests: XCTestCase {
     // trace: 90° runs left → right over the whole keyboard (x 0 → 1); the right-docked surface
     // covers x 80…400 of 400, so its own unit points run from (0 − 80) / 320 to (400 − 80) / 320
     func testDockedSlice_remapsAHorizontalGradientIntoTheColumns() throws {
-        let slice = try XCTUnwrap(KeyboardSurfaceSlice.docked(.right, surfaceSize: CGSize(width: 320, height: 260)))
+        let slice = try XCTUnwrap(docked(.right, width: 320))
         let points = gradient(angle: 90).unitPoints(in: slice)
         XCTAssertEqual(points.start.x, -0.25, accuracy: 0.001)
         XCTAssertEqual(points.end.x, 1, accuracy: 0.001)

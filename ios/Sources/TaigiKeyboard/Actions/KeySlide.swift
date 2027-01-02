@@ -40,6 +40,8 @@ struct KeySlide: Equatable {
     private var isHeld = false
     /// Something was typed with Shift held.
     private(set) var hasTyped = false
+    /// Its touch is known, and says where the finger lifts.
+    var isFollowed = false
     /// The finger has lifted, but not yet another one, whose text is to come in capitals too.
     private(set) var isLifted = false
 

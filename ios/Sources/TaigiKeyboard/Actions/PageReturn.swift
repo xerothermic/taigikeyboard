@@ -6,7 +6,7 @@ import KeyboardKit
 struct PageReturn: Equatable {
     private static let apostrophes = ["'", "’"]
 
-    /// The page to go back to as soon as no finger is on the keyboard.
+    /// The page to go back to, once the keyboard can (`take()`).
     private(set) var page: Keyboard.KeyboardType?
     /// Whether a mark was typed since a key opened their page. Nil where no key did: a field that opens on the marks by
     /// itself keeps them.
@@ -28,21 +28,25 @@ struct PageReturn: Equatable {
     /// A space behind a mark ends what the marks were opened for. Ahead of any it stands between a word and the mark
     /// to come. In English an apostrophe ends it too: the word goes on behind it.
     mutating func type(_ action: KeyboardAction, on page: Keyboard.KeyboardType, in mode: InputMode) {
-        guard let hasMark, Self.hasMarks(page) else { return }
-        switch action {
-        case .space where hasMark:
+        if isOver(with: action, on: page, in: mode) {
             self.page = .alphabetic
-        case let .character(character):
-            self.hasMark = true
-            if mode == .english, Self.apostrophes.contains(character) {
-                self.page = .alphabetic
-            }
-        default:
-            break
+        }
+        if hasMark != nil, Self.hasMarks(page), case .character = action {
+            hasMark = true
         }
     }
 
-    /// No finger is on the keyboard. Returns the page to turn to, once.
+    /// Whether `action` is what the letters come back with.
+    func isOver(with action: KeyboardAction, on page: Keyboard.KeyboardType, in mode: InputMode) -> Bool {
+        guard let hasMark, Self.hasMarks(page) else { return false }
+        return switch action {
+        case .space: hasMark
+        case let .character(character): mode == .english && Self.apostrophes.contains(character)
+        default: false
+        }
+    }
+
+    /// The page to turn to now, once.
     mutating func take() -> Keyboard.KeyboardType? {
         defer { page = nil }
         return page

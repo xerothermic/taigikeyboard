@@ -68,6 +68,7 @@ public nonisolated enum Taigi_Engine_WordFinish: SwiftProtobuf.Enum, Swift.CaseI
     .typed,
     .chosen,
     .written,
+    .takenBack,
   ]
 
 }

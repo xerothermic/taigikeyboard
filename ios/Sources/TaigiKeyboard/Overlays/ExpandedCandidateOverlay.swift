@@ -15,6 +15,8 @@ struct ExpandedCandidateOverlay: View {
     let isTPSLayout: Bool
     /// The one-handed side the overlay is docked to (`OneHandedDockLayout`); `.off` = full width.
     var dockMode: OneHandedMode = .off
+    /// How wide the keyboard is that the overlay covers a part of.
+    let keyboardWidth: CGFloat
 
     @Environment(\.candidateViewStyle) private var style
     @Environment(\.candidateTheme) private var theme
@@ -222,7 +224,11 @@ struct ExpandedCandidateOverlay: View {
                 // TaigiKeyboardView.candidateStyle) and render see-through.
                 ThemeBackgroundSurface(
                     surface: surface,
-                    slice: KeyboardSurfaceSlice.docked(dockMode, surfaceSize: containerSize),
+                    slice: KeyboardSurfaceSlice.docked(
+                        dockMode,
+                        surfaceSize: containerSize,
+                        keyboardWidth: keyboardWidth,
+                    ),
                 )
                 .equatable()
                 .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: -2)

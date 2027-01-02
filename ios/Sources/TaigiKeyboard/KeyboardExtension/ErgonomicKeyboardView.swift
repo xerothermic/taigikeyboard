@@ -21,7 +21,7 @@ struct ErgonomicKeyWatchers: OptionSet {
 struct ErgonomicKeyboardView<Content: View>: View {
     let page: ErgonomicPage
     let form: ErgonomicForm
-    let heights: ErgonomicHeights
+    let room: ErgonomicRoom
     let watchers: ErgonomicKeyWatchers
     /// Nil where nobody touches the keys.
     let slideTarget: KeySlideTarget?
@@ -35,7 +35,7 @@ struct ErgonomicKeyboardView<Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let keys = places.keys(of: page, in: form, heights: heights, size: proxy.size)
+            let keys = places.keys(of: page, in: form, room: room, size: proxy.size)
             let calloutOrigin = calloutContext.map { proxy.frame(in: .named($0.coordinateSpace)).origin } ?? .zero
             let touched = touchedKeys(keys, at: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)).origin)
             ZStack(alignment: .topLeading) {
@@ -119,7 +119,7 @@ private final class ErgonomicPlaces {
 
     private struct Question: Equatable {
         let size: CGSize
-        let heights: ErgonomicHeights
+        let room: ErgonomicRoom
         let form: ErgonomicForm
         let letters: Set<String>
         let rows: [[ErgonomicLayout.Key]]
@@ -127,13 +127,17 @@ private final class ErgonomicPlaces {
 
     private var last: (question: Question, keys: Keys)?
 
-    func keys(of page: ErgonomicPage, in form: ErgonomicForm, heights: ErgonomicHeights, size: CGSize) -> Keys {
-        let question = Question(size: size, heights: heights, form: form, letters: page.letters, rows: page.rows)
+    func keys(of page: ErgonomicPage, in form: ErgonomicForm, room: ErgonomicRoom, size: CGSize) -> Keys {
+        let question = Question(size: size, room: room, form: form, letters: page.letters, rows: page.rows)
         if let last, last.question == question {
             return last.keys
         }
-        let height = form.height(in: heights)
-        let placements = form.placements(of: page.rows, in: CGSize(width: size.width, height: height)).map { placement in
+        let height = form.height(in: room)
+        let placements = form.placements(
+            of: page.rows,
+            in: CGSize(width: size.width, height: height),
+            arcReach: room.arcReach,
+        ).map { placement in
             var placement = placement
             placement.center.y += size.height - height
             return placement
@@ -147,7 +151,7 @@ private final class ErgonomicPlaces {
                 ? ErgonomicLayout.bentKeys(
                     placements,
                     rows: page.rows,
-                    size: CGSize(width: size.width, height: heights.straight),
+                    size: CGSize(width: size.width, height: room.straightHeight),
                     letters: page.letters,
                 )
                 : BentKeys(rows: []),

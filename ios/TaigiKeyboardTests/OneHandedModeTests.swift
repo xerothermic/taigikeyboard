@@ -41,6 +41,12 @@ final class OneHandedModeTests: XCTestCase {
         let right = OneHandedMode.right.keyAreaSpan(inWidth: 400)
         XCTAssertEqual(right.x, 80, accuracy: 0.001)
         XCTAssertEqual(right.width, 320, accuracy: 0.001)
+        // No farther from its side than a thumb reaches.
+        let near = OneHandedMode.right.keyAreaSpan(inWidth: 740, reach: 320)
+        XCTAssertEqual(near.x, 420, accuracy: 0.001)
+        XCTAssertEqual(near.width, 320, accuracy: 0.001)
+        XCTAssertEqual(OneHandedMode.left.keyAreaSpan(inWidth: 740, reach: 320).x, 0)
+        XCTAssertEqual(OneHandedMode.off.keyAreaSpan(inWidth: 740, reach: 320).width, 740)
     }
 
     func testEffective_isOffUnderAFullWidthSurface() {

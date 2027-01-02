@@ -344,12 +344,14 @@ struct OneHandedSidePanel: View {
 /// still sits over the keys.
 struct OneHandedDockLayout: Layout {
     let mode: OneHandedMode
+    /// How far from the edge it goes at most (`OneHandedMode.keyAreaSpan(inWidth:reach:)`).
+    var reach: CGFloat = .infinity
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         guard mode != .off, let width = proposal.width, width.isFinite else {
             return fittingSize(of: subviews, proposal: proposal)
         }
-        let span = mode.keyAreaSpan(inWidth: width)
+        let span = mode.keyAreaSpan(inWidth: width, reach: reach)
         let content = fittingSize(
             of: subviews,
             proposal: ProposedViewSize(width: span.width, height: proposal.height),
@@ -358,7 +360,7 @@ struct OneHandedDockLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        let span = mode.keyAreaSpan(inWidth: bounds.width)
+        let span = mode.keyAreaSpan(inWidth: bounds.width, reach: reach)
         let origin = CGPoint(x: bounds.minX + span.x, y: bounds.minY)
         let docked = ProposedViewSize(width: span.width, height: bounds.height)
         for subview in subviews {

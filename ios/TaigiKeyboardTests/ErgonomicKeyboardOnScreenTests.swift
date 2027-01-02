@@ -30,11 +30,16 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             session.phase == .still
                 && session.drawing.form == (controller.resolveErgonomicForm() ?? .straight)
                 && !surface.keys.isEmpty
-                && (choice == .normal ? surface.bend == nil : drawnLetters.count == surface.keys.count)
+                && (choice == .normal ? surface.bend == nil : areAllLettersDrawn)
         }
         controller.state.keyboardContext.keyboardCase = .lowercased
         fingers.wait(0.1)
         proxy.reset()
+    }
+
+    /// The fan draws some letters twice.
+    private var areAllLettersDrawn: Bool {
+        Set(drawnLetters.map(\.letter)).count == 26
     }
 
     /// The letter keys where they are drawn, on the whole surface.
@@ -75,18 +80,20 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     func testShapes_keysAreDrawnWhereTheTouchesAreReadForThem() throws {
         let anchor = try XCTUnwrap(surface.anchorView)
         let height = try keyboardHeight()
-        let straightHeight = try XCTUnwrap(normalKeys["v"]).height * 4
+        // With the digits.
+        let straightHeight = try XCTUnwrap(normalKeys["v"]).height * 5
         let insets = KeyboardLayoutConfiguration.standard(for: controller.state.keyboardContext).buttonInsets
         _ = try picture("normal")
         for choice in Self.choices {
             choose(choice)
             let picture = try picture("\(choice)")
             let growth = choice.shape == .oneHandArc
-                ? ErgonomicLayout.arcHeight(
-                    width: window.bounds.width,
+                ? ErgonomicRoom(
+                    keyboardWidth: window.bounds.width,
+                    screenSize: window.bounds.size,
                     straightHeight: straightHeight,
-                    screenHeight: window.bounds.height,
-                ) - straightHeight
+                    rowCount: 5,
+                ).arcHeight - straightHeight
                 : 0
             XCTAssertEqual(try keyboardHeight(), height + growth, accuracy: 0.5, "\(choice)")
             let straightKey = try XCTUnwrap(normalKeys["g"]).height
@@ -101,6 +108,22 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                     let touched = surface.touchedPlace(at: anchor.convert(point, from: window))
                     XCTAssertEqual(touched?.key.letter, letter, "\(choice): \(letter) at \(point)")
                 }
+            }
+        }
+    }
+
+    /// On a keyboard as wide as that of a foldable's inner screen held sideways, an arc stays near its edge.
+    func testArcs_onAWideKeyboard_stayWithinReach() throws {
+        window.frame.size.width = 740
+        wait { surface.anchorView?.bounds.width == 740 }
+        for choice in [ErgonomicShapeChoice.leftArc, .rightArc] {
+            choose(choice)
+            _ = try picture("wide-\(choice)")
+            XCTAssertEqual(drawnLetters.count, 26, "\(choice)")
+            for (letter, key) in drawnLetters {
+                let place = place(of: key)
+                let distance = choice == .leftArc ? place.x : 740 - place.x
+                XCTAssertLessThan(distance, ErgonomicLayout.thumbReach - key.size.width / 2 + 1, "\(choice): \(letter)")
             }
         }
     }
@@ -171,14 +194,17 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         }
     }
 
-    /// The keys take the fingers in their new places from the first moment on, while they are still drawn on their way.
+    /// The keys take the fingers in their new places as soon as the keyboard has its new height, while they are still
+    /// drawn on their way.
     func testTaps_whileTheKeysAreOnTheirWay_typeTheirLetters() throws {
         for choice in Self.choices {
             choose(.normal)
             diary.begin("to \(choice)")
             controller.selectErgonomicShape(choice)
             controller.syncSettings()
-            wait { surface.bend != nil && drawnLetters.count == surface.keys.count }
+            wait { surface.bend != nil && areAllLettersDrawn }
+            fingers.wait(0.05)
+            XCTAssertEqual(session.phase, .settling, "\(choice)")
             for letter in ["g", "p"] {
                 diary.note("\(session.phase)")
                 try fingers.tap(place(of: key(letter)))

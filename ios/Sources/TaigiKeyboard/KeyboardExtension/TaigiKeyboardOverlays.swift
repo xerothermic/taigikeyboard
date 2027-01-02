@@ -11,8 +11,8 @@ extension View {
     ///
     /// `effectiveOneHandedMode` is the side the candidate bar is docked to right now (`.off` =
     /// full width, also while a settings / layout / symbol panel is open): the expanded
-    /// candidates and the one-handed callout follow the bar. `oneHandedMode` is the stored mode
-    /// the callout highlights. The panels stay full width.
+    /// candidates and the one-handed callout follow the bar, no farther from that side than `dockReach`.
+    /// `oneHandedMode` is the stored mode the callout highlights. The panels stay full width.
     func withKeyboardOverlays(
         panels: Binding<OverlayPanelState>,
         expandState: CandidateExpandState,
@@ -35,6 +35,7 @@ extension View {
         ergonomicShape: ErgonomicLayout.Shape?,
         offersErgonomicShapes: Bool,
         effectiveOneHandedMode: OneHandedMode,
+        dockReach: CGFloat,
         oneHandedCalloutStyle: KeyboardCalloutStyle,
         onSelectOneHandedMode: @escaping (OneHandedMode) -> Void,
         onToggleSplitKeyboard: @escaping () -> Void,
@@ -44,20 +45,23 @@ extension View {
         overlay(
             Group {
                 if expandState.isExpanded {
-                    OneHandedDockLayout(mode: effectiveOneHandedMode) {
-                        ExpandedCandidateOverlay(
-                            suggestions: suggestions,
-                            selectedCandidateIndex: selectedCandidateIndex,
-                            onSuggestionTap: onSuggestionTap,
-                            isHanjiFirst: isHanjiFirst,
-                            candidateDisplayMode: candidateDisplayMode,
-                            onTranslateToggle: onTranslateToggle,
-                            onCollapse: { expandState.collapse() },
-                            isTPSLayout: isTPSLayout,
-                            dockMode: effectiveOneHandedMode,
-                        )
-                        .candidateViewStyle(candidateStyle)
-                        .offset(y: 2)
+                    GeometryReader { keyboard in
+                        OneHandedDockLayout(mode: effectiveOneHandedMode, reach: dockReach) {
+                            ExpandedCandidateOverlay(
+                                suggestions: suggestions,
+                                selectedCandidateIndex: selectedCandidateIndex,
+                                onSuggestionTap: onSuggestionTap,
+                                isHanjiFirst: isHanjiFirst,
+                                candidateDisplayMode: candidateDisplayMode,
+                                onTranslateToggle: onTranslateToggle,
+                                onCollapse: { expandState.collapse() },
+                                isTPSLayout: isTPSLayout,
+                                dockMode: effectiveOneHandedMode,
+                                keyboardWidth: keyboard.size.width,
+                            )
+                            .candidateViewStyle(candidateStyle)
+                            .offset(y: 2)
+                        }
                     }
                 }
             },
@@ -118,7 +122,7 @@ extension View {
                     // Inset on both sides inside the docked key area: in Left-hand mode the area
                     // starts at the screen edge, and a callout that would be wider shrinks its labels
                     // rather than run past that edge.
-                    OneHandedDockLayout(mode: effectiveOneHandedMode) {
+                    OneHandedDockLayout(mode: effectiveOneHandedMode, reach: dockReach) {
                         OneHandedModeCallout(
                             currentMode: oneHandedMode,
                             showsSplit: canSplitCurrentPage,

@@ -855,12 +855,15 @@ final class ErgonomicLayoutTests: XCTestCase {
     /// The bow comes on top of the rows: keys on an arc are as high as those of the normal keyboard.
     func testOneHandArc_rowsAreAsHighAsStraightOnes() {
         for screen in Self.uprightScreens {
-            let height = Layout.arcHeight(width: screen.width, straightHeight: 235, screenHeight: screen.height)
+            let room = ErgonomicRoom(keyboardWidth: screen.width, screenSize: screen, straightHeight: 235, rowCount: 5)
+            let height = room.arcHeight
             XCTAssertGreaterThan(height, 235, "at \(screen)")
             XCTAssertLessThanOrEqual(height, screen.height * 0.45, "at \(screen)")
             for dockSide in [Layout.DockSide.left, .right] {
                 let size = CGSize(width: screen.width, height: height)
-                let result = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: dockSide)
+                let result = Layout.layout(
+                    rows: Self.page, size: size, shape: .oneHandArc, dockSide: dockSide, arcReach: room.arcReach,
+                )
                 let step = result.rowRadii[0] - result.rowRadii[1]
                 XCTAssertEqual(step, 47, accuracy: 1.5, "at \(screen)")
                 let g = result.placements.first { $0.id == "g" }!
@@ -876,11 +879,53 @@ final class ErgonomicLayoutTests: XCTestCase {
         for (width, straight, screenHeight, expected) in [
             (852, 174, 393, 393 * 0.45), (667, 174, 375, 174), (626, 330, 700, 330),
         ] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-            XCTAssertEqual(
-                Layout.arcHeight(width: width, straightHeight: straight, screenHeight: screenHeight),
-                expected, accuracy: 0.01,
+            let room = ErgonomicRoom(
+                keyboardWidth: width,
+                screenSize: CGSize(width: width, height: screenHeight),
+                straightHeight: straight,
+                rowCount: 5,
             )
+            XCTAssertEqual(room.arcHeight, expected, accuracy: 0.01)
         }
+    }
+
+    /// A foldable's inner screen (626 × 890 pt), held by its edge: 320 pt from there a thumb still gets with ease. Held
+    /// sideways, 75 pt of that are the margin beside a keyboard 740 pt wide, and the rows, 33 pt high when straight, are
+    /// 40 pt high on the arc: 5 × 40 × cos 22° + 243 × tan 11° + 2.
+    func testOneHandArc_onAScreenHeldByItsEdge_staysWithinReachOfTheThumb() {
+        let sideways = ErgonomicRoom(
+            keyboardWidth: 740, screenSize: CGSize(width: 890, height: 626), straightHeight: 165, rowCount: 5,
+        )
+        XCTAssertEqual(sideways.arcReach, 245)
+        XCTAssertEqual(sideways.arcHeight, 234.7, accuracy: 0.1)
+        let upright = ErgonomicRoom(
+            keyboardWidth: 626, screenSize: CGSize(width: 626, height: 890), straightHeight: 235, rowCount: 5,
+        )
+        XCTAssertEqual(upright.arcReach, 320)
+        for (width, room) in [(740, sideways), (626, upright)] as [(CGFloat, ErgonomicRoom)] {
+            for dockSide in [Layout.DockSide.left, .right] {
+                let result = Layout.layout(
+                    rows: Self.page,
+                    size: CGSize(width: width, height: room.arcHeight),
+                    shape: .oneHandArc,
+                    dockSide: dockSide,
+                    arcReach: room.arcReach,
+                )
+                let keys = Layout.boundingBox(of: result.placements)
+                XCTAssertEqual(keys.width, room.arcReach, accuracy: 4, "\(dockSide) at \(width)")
+                XCTAssertEqual(dockSide == .left ? keys.minX : width - keys.maxX, Layout.edgeMargin, accuracy: 2)
+                XCTAssertGreaterThanOrEqual(result.rowRadii[0] - result.rowRadii[1], 39, "\(dockSide) at \(width)")
+            }
+        }
+    }
+
+    /// Phones held upright keep the one-handed dock's 80 %, and so does a small keyboard that floats on a large screen.
+    func testArcReach_endsOnlyOnAWideKeyboard() {
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 466, screenWidth: 466), .infinity)
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 320, screenWidth: 1024), .infinity)
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 626, screenWidth: 626), 320)
+        // Never too narrow for its keys.
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 560, screenWidth: 890), 240)
     }
 
     /// The same whatever the height: nothing stays free above the highest key but where the arc is as wide as it may be.
