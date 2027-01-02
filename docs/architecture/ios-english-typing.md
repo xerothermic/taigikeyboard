@@ -92,13 +92,14 @@ English Words in Taigi (Settings, off by default, without effect in TPS): in TL 
 | --- | --- |
 | Space, where an English word comes first | the word and that space, with Space Picks First Candidate on or off |
 | A mark there | the word and the mark right behind it |
-| `'` behind letters that are an English word, or begin one (`don't`) | nothing yet: the apostrophe goes on with the word |
+| `'` or `’` behind letters that are an English word, or begin one (`don't`, `o'clock`) | nothing yet: the apostrophe goes on with the word |
 | A tap on the cell | the word, and behind it a space where the text or the line ends; the next Space takes that one up, a closing mark takes its place |
 | Return | the letters as typed |
 | Backspace after any of these | takes one character away, as after every pick in Taigi |
 | A swipe that means an English word | the word is being composed: Backspace takes it out again, and what is typed or swiped next begins another one and picks it first |
 
-- **In a field for an address**, and in front of `@`, nothing is picked and the letters stay.
+- **In a field for an address**, and in front of `@`, nothing is picked and the letters stay. No English word is picked in a field that takes no correction, or is for a name or a word to sign in with.
+- **Right behind a letter** no English word is picked either: `check`, Space, Backspace, `ed` is `checked`. Behind what Backspace left of the English word written last nothing is, so a last letter can be put right (`PendingLetters.Front`).
 - **What the keyboard learns**: nothing. An English word typed here is no Taigi word and teaches no next word, and the learning of English words (§ Learning) is for the English input mode.
 - **Keys**: a layout without Q, W, X and Z, as PhahTaigi's, types no word with one of them (`wifi`, `show`, `new`): one in nine of the English words mixed into Taigi. Swiped they are all the same: a mark in the place of a QWERTY letter, in front of the next letter of its row (`?` in front of `e` is `w`), counts for that letter (`SwipeTypingKeys.letters(missingFrom:marks:)`). A tap there types the mark. The QWERTY layout has them all.
 

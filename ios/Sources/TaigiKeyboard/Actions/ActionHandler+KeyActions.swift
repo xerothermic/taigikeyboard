@@ -105,8 +105,8 @@ extension ActionHandler {
             } else {
                 composingManager.appendCharacter(processedChar)
             }
-        } else if processedChar == "'", isApostropheOfEnglishWord {
-            composingManager.appendApostrophe()
+        } else if Self.apostrophes.contains(processedChar), isApostropheOfEnglishWord {
+            composingManager.append(apostrophe: processedChar)
         } else {
             // Non-composing char (punctuation, symbols, etc.) → commit then output (D14).
             // With Space Picks First Candidate on, the commit is the first candidate's.

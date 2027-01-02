@@ -4,8 +4,6 @@
 import KeyboardKit
 
 struct PageReturn: Equatable {
-    private static let apostrophes = ["'", "’"]
-
     /// The page to go back to, once the keyboard can (`take()`).
     private(set) var page: Keyboard.KeyboardType?
     /// Whether a mark was typed since a key opened their page. Nil where no key did: a field that opens on the marks by
@@ -41,7 +39,7 @@ struct PageReturn: Equatable {
         guard let hasMark, Self.hasMarks(page) else { return false }
         return switch action {
         case .space: hasMark
-        case let .character(character): mode == .english && Self.apostrophes.contains(character)
+        case let .character(character): mode == .english && ActionHandler.apostrophes.contains(character)
         default: false
         }
     }

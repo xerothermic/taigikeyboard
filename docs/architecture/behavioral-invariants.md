@@ -1595,14 +1595,15 @@ With English Words in Taigi on (off by default), the letters of a TL / POJ compo
 
 On iOS:
 
-- **Space and a mark write an English word that leads**, with Space Picks First Candidate off as well: it is what was typed. The Space is the one behind the word; the mark stands right behind it. Return leaves the letters as they were typed, and so does everything in a field that takes an address.
-- **An apostrophe behind it goes on with the word** (`don` + `'` + `t`) in place of ending the composition.
+- **Space and a mark write an English word that leads**, with Space Picks First Candidate off as well: it is what was typed. The Space is the one that was pressed, so Hanji behind it does not take it up; a mark stands right behind the word, and with Auto-Space on only an attaching one gets a space after it. Return leaves the letters as they were typed, and so does everything in a field that takes an address.
+- **Where the letters are to stay, no English word is written for them**: in a field that takes no correction or is for what one signs in with (`paul.smith` is no `Paul.smith`), and right behind another letter, whose word they go on with (`check` + `ed`). Behind what Backspace left of the English word written last they are its end, and nothing is picked for them at all (`hell` + `o`).
+- **An apostrophe behind it goes on with the word** (`don` + `'` + `t`, straight or curly) in place of ending the composition.
 - **A tap writes the word with the keyboard's own space** at the end of the text or a line, as a pick in the English input mode: the next Space writes nothing, and an attaching mark takes its place.
 - **A swiped English word is a word of its own.** What is typed or swiped next begins the next one, and it is picked before that; one swiped behind other letters picks those first where Space would. Taigi words swiped one after another wait together (§67).
 
 **Scope**: shared Rust engine (`touch`, `dispatch`, `composing`); iOS alone sets the switch. Android and the desktops send nothing new.
 
-**Engine sites**: `touch/src/mixed.rs` (`offers`, `swiped`, `offers_of_swipe`), `dispatch/src/english_rows.rs`, `dispatch/src/touch.rs` (`read_swipe`, `prepare`), `composing/src/commit_text.rs` (`CommitScript::English`), `composing/src/transition.rs` (`SegmentPick::is_english`), `composing/src/api.rs` (`english_before_pending`, `english_before_next`). iOS: `PendingLetters`, `ComposingManager`, `ActionHandler.firstCandidatePick`.
+**Engine sites**: `touch/src/mixed.rs` (`offers`, `swiped`, `offers_of_swipe`), `dispatch/src/english_rows.rs`, `dispatch/src/touch.rs` (`read_swipe`, `prepare`), `composing/src/commit_text.rs` (`CommitScript::English`), `composing/src/transition.rs` (`SegmentPick::is_english`, `confirm_composition_then_insert`), `composing/src/api.rs` (`english_before_pending`, `english_before_next`). iOS: `PendingLetters` (`Front`), `ComposingManager`, `ActionHandler.firstCandidatePick`.
 
 **Tests**: `dispatch/tests/english_in_taigi.rs` (production dictionary and word list), `composing/tests/english_pick.rs`, `touch/src/mixed.rs`, `dispatch/src/english_rows.rs`; iOS `ActionHandlerEnglishInTaigiTests`, `PendingLettersTests`, `SwipeReadingTests.testTaigi_readsEnglishWordsAmongThem`, `TaigiAutocompleteServiceContinuousTests.testEnglishRow_isOneCellUnderEveryDisplay`, `KeyboardRealTouchTests.testSpace_writesTheEnglishWordsAmongTaigi`.
 

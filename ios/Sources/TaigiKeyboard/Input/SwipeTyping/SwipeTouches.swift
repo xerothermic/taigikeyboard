@@ -185,7 +185,14 @@ struct SwipeTouches: Equatable {
             tracker: typing,
         )
         touch.path.add(point, at: 0)
-        touch.tracker.begin(on: key, width: width, at: point, time: time, isInHalves: halves != nil)
+        touch.tracker.begin(
+            on: key,
+            width: width,
+            missingLetter: path.missingLetters.first { $0.frame == key.frame }?.letter,
+            at: point,
+            time: time,
+            isInHalves: halves != nil,
+        )
         if goesOn || touches.isEmpty {
             touches.append(touch)
         } else {

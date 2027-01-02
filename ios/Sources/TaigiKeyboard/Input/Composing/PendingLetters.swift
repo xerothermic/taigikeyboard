@@ -7,6 +7,16 @@ import Foundation
 /// fingers came down for them, and which English word stands right before them in the document, it learns from
 /// here. Main thread only.
 final class PendingLetters {
+    /// What letters being composed go on with in the document.
+    enum Front: Equatable {
+        /// Nothing: they begin a word.
+        case nothing
+        /// A letter right before them: `ed` behind `check`.
+        case letters
+        /// What Backspace left of the English word written last: `o` behind the `hell` of `helli`.
+        case restOfLastWord
+    }
+
     private let typedTouches: TypedTouches
     private let textBeforeCaret: () -> String
     private let isEnglishCorrected: () -> Bool
@@ -16,6 +26,8 @@ final class PendingLetters {
     var lastWord: String?
     /// The English word right before the composition, empty when there is none.
     private(set) var wordBefore = ""
+    /// What the composition goes on with.
+    private(set) var front = Front.nothing
 
     /// `textBeforeCaret`: that of the document while nothing is composed. `isEnglishCorrected`: whether an English
     /// word may be written in place of letters that are nearly it, `isTaigiCorrected`: another Taigi spelling.
@@ -41,6 +53,14 @@ final class PendingLetters {
     /// A composition begins, and nothing of it is in the document yet.
     func compositionBegins() {
         wordBefore = wordBeforeCaret
+        let fragment = EnglishWordEdit.fragment(before: textBeforeCaret())
+        front = if fragment.isWordFinished || fragment.word.last?.isASCII != true {
+            .nothing
+        } else if let lastWord, lastWord != fragment.word, lastWord.hasPrefix(fragment.word) {
+            .restOfLastWord
+        } else {
+            .letters
+        }
     }
 
     /// The letters being composed were `before` and are `after` now.

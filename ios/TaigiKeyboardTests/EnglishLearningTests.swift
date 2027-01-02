@@ -381,14 +381,6 @@ final class EnglishLearningTests: EnglishTypingTestCase {
     }
 }
 
-/// A field that says how it wants to be typed into.
-private final class TraitsProxy: StatefulTextDocumentProxy {
-    @objc var autocorrectionType = UITextAutocorrectionType.default
-    @objc var autocapitalizationType = UITextAutocapitalizationType.sentences
-    @objc var textContentType: UITextContentType!
-    @objc var isSecureTextEntry = false
-}
-
 /// A field that says what of its text is selected.
 private final class SelectingProxy: StatefulTextDocumentProxy {
     private var selection: String?
