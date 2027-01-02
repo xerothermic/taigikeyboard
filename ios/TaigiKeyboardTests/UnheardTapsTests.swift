@@ -131,6 +131,34 @@ final class UnheardTapsTests: ReportedFingersTestCase {
         XCTAssertEqual(proxy.fullDocument, "as")
     }
 
+    /// Thumbs that overlap, and KeyboardKit says nothing of either. The second one lifts first, or a moment behind the
+    /// first.
+    func testFingersWithoutAPress_thatOverlap_keepTheirOrder() {
+        for isFirstDown in [true, false] {
+            startEnglish()
+            let first = down(.character("a"))
+            time += 0.06
+            let second = down(.character("s"))
+            time += 0.04
+            up(second)
+            time += 0.04
+            if !isFirstDown {
+                up(first)
+            }
+            time += 0.02
+            handler.typeMissedTaps()
+            XCTAssertEqual(proxy.fullDocument, "as", "\(isFirstDown)")
+            if isFirstDown {
+                up(first)
+            }
+            waitOut()
+            press(.character("a"))
+            lift(.character("a"))
+            XCTAssertEqual(proxy.fullDocument, "as", "\(isFirstDown), once")
+            time += 3
+        }
+    }
+
     func testTapWithoutAPress_thenASwipe_isTypedAndLeavesTheSwipe() {
         tapUnheard(.character("a"))
         time += 0.01

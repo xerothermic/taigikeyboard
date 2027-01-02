@@ -137,9 +137,11 @@ struct UnheardTaps<Key: Equatable, Finger: Hashable>: Equatable {
         take(taps.filter(\.isMissed), at: time)
     }
 
-    /// The keys of the taps that KeyboardKit has had its time for, oldest first.
+    /// The keys of the taps that KeyboardKit has had its time for, oldest first, behind those of the fingers that came down
+    /// before them: of these too it would have said something by now.
     mutating func missed(at time: TimeInterval) -> [Key] {
-        take(taps.filter { $0.isMissed && time - ($0.liftedAt ?? time) >= Self.patience }, at: time)
+        let last = taps.lastIndex { $0.isMissed && time - ($0.liftedAt ?? time) >= Self.patience }
+        return last.map { take(taps[...$0].filter { !$0.isHeard }, at: time) } ?? []
     }
 
     private mutating func take(_ missed: [Tap], at time: TimeInterval) -> [Key] {

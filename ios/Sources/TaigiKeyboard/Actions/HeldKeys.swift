@@ -176,9 +176,9 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
 
     // MARK: - Swipe typing
 
-    /// The newest touch became a swipe across the letter keys.
-    mutating func beginSwipe() {
-        guard let newest = keys.indices.last, keys[newest].state == .waiting else {
+    /// The newest touch became a swipe across the letter keys. Its key is none of `taps`, which are still to be released.
+    mutating func beginSwipe(leaving taps: [Key] = []) {
+        guard let newest = keys.indices.last, keys[newest].state == .waiting, !taps.contains(keys[newest].key) else {
             isSwipeKeyMissing = true
             return
         }

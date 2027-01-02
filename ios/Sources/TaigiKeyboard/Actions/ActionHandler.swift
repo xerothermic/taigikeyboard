@@ -1166,8 +1166,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if let finger {
             unheardTaps.forget(finger)
         }
+        // In two halves their letters say whose the keys are that are still held: the newest press may not be reported.
+        let keys = heldKeys.waitingKeys.filter(isReadWithSwipe)
         if isNewest {
-            heldKeys.beginSwipe()
+            heldKeys.beginSwipe(leaving: keys.filter { !mayBeginOpenSwipe($0) })
+        } else {
+            keys.filter(mayBeginOpenSwipe).forEach { heldKeys.settle($0) }
         }
         TaigiCallouts.isSwipeTypingActive = true
         closeCallouts()

@@ -312,6 +312,16 @@ final class HeldKeysTests: XCTestCase {
         XCTAssertEqual(keys.release("h", isText: true, on: 0, at: 0.5), .nothing)
     }
 
+    /// The start key is not reported yet, and the tap before it is still to be released.
+    func testHeldKeys_swipe_leavesTheKeyOfATap() {
+        var keys = Keys()
+        _ = keys.press("h", isText: true, on: 0, at: 0)
+        keys.beginSwipe(leaving: ["h"])
+        XCTAssertEqual(keys.release("h", isText: true, on: 0, at: 0.2), .types("h"))
+        _ = keys.press("a", isText: true, on: 0, at: 0.3)
+        XCTAssertEqual(keys.release("a", isText: true, on: 0, at: 0.4), .nothing)
+    }
+
     /// KeyboardKit may report the start key only after the swipe was recognised.
     func testHeldKeys_swipe_startKeyReportedLate_typesNothing() {
         var keys = Keys()
