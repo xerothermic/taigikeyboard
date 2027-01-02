@@ -216,7 +216,7 @@ private struct ErgonomicKey<Content: View>: View {
             middle: CGPoint(x: calloutOrigin.x + middle.x, y: calloutOrigin.y + middle.y),
             touchArea: touchArea,
             // As wide as the cell that a straight key has in its row, with the gap around the cap.
-            frame: placement.shape(at: calloutOrigin).upright,
+            key: placement.shape(at: calloutOrigin).upright,
         )
     }
 

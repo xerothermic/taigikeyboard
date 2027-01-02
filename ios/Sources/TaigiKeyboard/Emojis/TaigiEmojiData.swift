@@ -6,8 +6,8 @@ import ISEmojiView
 // Loads the bundled emoji/dist emoji set and adapts it to ISEmojiView's [EmojiCategory] model.
 enum TaigiEmojiData {
     // Slim Decodable shape — only the fields the emoji keyboard renders. emoji.json also carries
-    // keywords / keywordsByLocale / cp / name / subgroup / version; ISEmojiView has no search, so
-    // those are intentionally NOT decoded, keeping keyboard-extension memory lean.
+    // keywords / keywordsByLocale / cp / name / subgroup / version, which are intentionally NOT decoded,
+    // keeping keyboard-extension memory lean: the search has a file of its own (`EmojiSearchIndex`).
     private struct Document: Decodable {
         let categories: [CategoryEntry]
     }
@@ -79,7 +79,7 @@ enum TaigiEmojiData {
     // showing as tofu (replaces ISEmojiView's old per-iOS-version plist bucketing).
     private static let emojiFont = CTFontCreateWithName("AppleColorEmoji" as CFString, 0, nil)
 
-    private static func isRenderable(_ string: String) -> Bool {
+    static func isRenderable(_ string: String) -> Bool {
         let utf16 = Array(string.utf16)
         guard !utf16.isEmpty else { return false }
         var glyphs = [CGGlyph](repeating: 0, count: utf16.count)

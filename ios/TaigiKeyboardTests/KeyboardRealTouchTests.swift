@@ -8,8 +8,10 @@ import XCTest
 /// Real fingers on the normal keyboard in a window: what reaches the document through KeyboardKit's own gestures.
 @MainActor
 final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
+    /// The middle of the key of `letter`, or of the mark that has its place.
     private func place(_ letter: Character) throws -> CGPoint {
-        let frame = try XCTUnwrap(surface.keys.first { $0.letter == String(letter) }, "no key for \(letter)").frame
+        let keys = surface.keys + SwipeTypingKeys.letters(missingFrom: surface.keys, marks: surface.otherKeys)
+        let frame = try XCTUnwrap(keys.first { $0.letter == String(letter) }, "no key for \(letter)").frame
         return try XCTUnwrap(surface.anchorView).convert(CGPoint(x: frame.midX, y: frame.midY), to: window)
     }
 
@@ -28,6 +30,20 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
         controller.syncSettings()
         fingers.wait(0.1)
+    }
+
+    /// Tâi-lô with Hanji first and English words read among it; Space picks the first candidate.
+    private func readTaigiAndEnglish() {
+        let settings = SharedSettings.shared
+        settings.keyboardLayoutType = .phahTaigi
+        settings.isSpacePickEnabled = true
+        settings.isEnglishInTaigiEnabled = true
+        settings.storedIsHanjiFirst = true
+        settings.candidateDisplayMode = .sideBySide
+        write(in: .tl)
+        XCTAssertTrue(TouchReadingData.loadNow(for: settings))
+        // The page of PhahTaigi has no Q, W, X and Z.
+        wait { surface.keys.count == 22 }
     }
 
     private func spaceBar() throws -> CGPoint {
@@ -140,6 +156,51 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         assertText("tomorrow ")
     }
 
+    // INVARIANT_ENGLISH_IN_TAIGI (behavioral-invariants.md §70)
+    func testSpace_writesTheEnglishWordsAmongTaigi() throws {
+        readTaigiAndEnglish()
+        try type("taigi  typing in english ")
+        assertText("台語 typing in English ")
+    }
+
+    /// trace: 牲醴 takes in all of `single`, so the English word stands behind it; no Taigi word takes in `hello`.
+    func testEnglishWordAmongTaigi_isWrittenByATapOnTheStrip() throws {
+        readTaigiAndEnglish()
+        let strip = controller.state.autocompleteContext
+        func placeOfTheEnglishWord() -> Int? {
+            strip.suggestions.firstIndex { CandidateCellScript.marker(for: $0) == CandidateCellScript.english }
+        }
+        try type("single")
+        assertSoon(placeOfTheEnglishWord(), 1, "single")
+        _ = try picture("english-word-behind-a-taigi-one")
+        controller.actionHandler?.composingManager.reset()
+        proxy.reset()
+        try type("hello")
+        assertSoon(placeOfTheEnglishWord(), 0, "hello")
+        _ = try picture("english-word-first")
+        // The first cell begins behind the button at the left.
+        let top = try XCTUnwrap(surface.anchorView).convert(CGPoint.zero, to: window).y
+        try fingers.tap(CGPoint(x: 66, y: top + 30))
+        assertText("hello ")
+    }
+
+    /// `w` is on the question mark of PhahTaigi's page.
+    func testSwipe_amongTaigi_writesAnEnglishWord() throws {
+        readTaigiAndEnglish()
+        for (word, text) in [("hello", "hello "), ("with", "hello with "), ("new", "hello with new ")] {
+            let way = try word.map(place)
+            try fingers.down(at: way[0])
+            for point in way.dropFirst() {
+                try fingers.slide(to: point, in: 0.16)
+            }
+            try fingers.up()
+            assertSoon(controller.actionHandler?.composingManager.rawInput, word)
+            try type(" ")
+            assertText(text)
+            fingers.wait(0.4)
+        }
+    }
+
     /// In fast typing the next finger is down before the last one has lifted, and may lift first.
     func testFingersThatOverlap_typeInTheOrderTheyCameDown() throws {
         try fingers.down(1, at: place("t"))
@@ -164,6 +225,24 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
             }
             try fingers.up()
             assertText(text)
+        }
+    }
+
+    /// The halves of the split keyboard are for a thumb each.
+    func testBothThumbs_onTheSplitKeyboard_writeOneWord() throws {
+        try XCTSkipUnless(
+            controller.resolveSplitKeyboardState().canOfferSplit, "the screen is too narrow for a split",
+        )
+        readEnglish()
+        controller.toggleSplitKeyboard()
+        defer { controller.toggleSplitKeyboard() }
+        // `g` is on both halves.
+        assertSoon(surface.keys.count { $0.letter == "g" }, 2)
+        fingers.wait(0.1)
+        for (drawn, text) in [("wOrK", "work "), ("sOMetHINg", "work something ")] {
+            try drawWithBothThumbs(drawn)
+            assertText(text, drawn)
+            fingers.wait(0.4)
         }
     }
 

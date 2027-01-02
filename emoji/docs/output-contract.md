@@ -23,7 +23,7 @@ Change the schema only with a matching update to both platform loaders + the tes
           "version": "E1.0",             // emoji version, or "custom" for overrides add
           "variations": ["😀🏻", ...],    // skin-tone / mixed-tone forms, [] if none
           "keywords": ["grin","笑",...], // merged en+zh+tl, lowercased, deduped (search)
-          "keywordsByLocale": {          // source-of-truth split for future ranking
+          "keywordsByLocale": {          // source-of-truth split, for ranking by language
             "en": [...], "zh_Hant": [...], "taigi": [...]
           }
         }
@@ -40,8 +40,9 @@ Change the schema only with a matching update to both platform loaders + the tes
 - **Identity**: `base` is the insert string. A base never carries a skin-tone modifier —
   tone forms live only in `variations`. No `base` appears in two categories.
 - **Keywords**: `keywords` is the flat search index (substring/prefix match). It is
-  lowercased + deduped + order-stable. `keywordsByLocale` is the un-merged source if a
-  platform later wants per-locale ranking. Search reads `keywords`; do not re-merge.
+  lowercased + deduped + order-stable; do not re-merge. `keywordsByLocale` is the un-merged
+  source for a search that ranks by language, as the one on iOS does: `make ios-lexicons`
+  writes its words from there ([`docs/ui/emoji.md`](../../docs/ui/emoji.md) § Search (iOS)).
 - **Recents** are platform-side state (iOS App Group `UserDefaults`, Android prefs). Not
   in the json.
 

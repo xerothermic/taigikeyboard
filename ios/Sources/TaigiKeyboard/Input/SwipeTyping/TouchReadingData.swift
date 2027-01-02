@@ -23,7 +23,7 @@ enum TouchReadingData {
         whenEnglishIsReady: @escaping () -> Void = {},
     ) {
         guard settings.inputMode != .tps, let files = files(in: bundle, readsSwipes: readsSwipes) else { return }
-        let isEnglish = settings.inputMode == .english
+        let isEnglish = readsEnglish(settings)
         let config = RustEngineBridge.continuousAppConfig(settings)
         queue.async {
             guard RustEngineBridge.prepareTouch(files: files, config: config), isEnglish else { return }
@@ -39,11 +39,11 @@ enum TouchReadingData {
     /// `then` the answer on the main thread. Cancelled before its turn has come, it is not read.
     static func read(
         _ question: RustEngineBridge.SwipeQuestion,
-        then: @escaping ([RustEngineBridge.TouchReading]) -> Void,
+        then: @escaping ([RustEngineBridge.SwipedWord]) -> Void,
     ) -> DispatchWorkItem {
         let work = DispatchWorkItem {
-            let readings = RustEngineBridge.readSwipe(question)
-            DispatchQueue.main.async { then(readings) }
+            let words = RustEngineBridge.readWords(question)
+            DispatchQueue.main.async { then(words) }
         }
         queue.async(execute: work)
         return work
@@ -64,15 +64,20 @@ enum TouchReadingData {
         }
     }
 
-    /// The same as `load` at once, for tests.
+    /// The same as `load` at once, for tests: after every load that was asked for before it.
     static func loadNow(for settings: EngineSettings, from bundle: Bundle = .main) -> Bool {
         guard let files = files(in: bundle, readsSwipes: true) else { return false }
         let config = RustEngineBridge.continuousAppConfig(settings)
-        guard RustEngineBridge.prepareTouch(files: files, config: config) else { return false }
-        if settings.inputMode == .english {
+        guard queue.sync(execute: { RustEngineBridge.prepareTouch(files: files, config: config) }) else { return false }
+        if readsEnglish(settings) {
             isEnglishReady = true
         }
         return true
+    }
+
+    /// Whether the engine gets the English words ready for `settings`.
+    private static func readsEnglish(_ settings: EngineSettings) -> Bool {
+        settings.inputMode == .english || settings.isEnglishAmongTaigi
     }
 
     /// Nil when one of them is missing from `bundle`: `make ios-lexicons` was not run before the build.

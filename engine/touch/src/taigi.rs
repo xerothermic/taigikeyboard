@@ -9,7 +9,7 @@ use crate::vocabulary::Vocabulary;
 
 /// How much less than the letters as typed another spelling must cost to be taken for them: it is
 /// 150 times as likely.
-const LEADS: f32 = 5.0;
+pub(crate) const LEADS: f32 = 5.0;
 /// A touch that costs no more than this as the key it typed lies within 0.77 spreads of its middle.
 /// Where all do, each key was meant: whoever types with care gets what they typed.
 const IN_THE_MIDDLE: f32 = 0.3;
@@ -45,14 +45,23 @@ pub struct TaigiWords {
 }
 
 /// The least that letters cost as Taigi words typed in one run; infinite where they are none.
-struct Cut {
-    whole: f32,
-    /// The same where the last word is not finished.
-    unfinished: f32,
+pub(crate) struct Cut {
+    /// `whole[i]`: the first `i` of them.
+    pub whole: Vec<f32>,
+    /// All of them, where the last word is not finished.
+    pub unfinished: f32,
+}
+
+impl Cut {
+    /// All the letters, where it costs `stopping` not to finish the last word.
+    pub fn all(&self, stopping: f32) -> f32 {
+        let whole = self.whole.last().copied().unwrap_or(f32::INFINITY);
+        whole.min(self.unfinished + stopping)
+    }
 }
 
 impl TaigiWords {
-    fn cut(&self, letters: &str) -> Cut {
+    pub(crate) fn cut(&self, letters: &str) -> Cut {
         let mut whole = vec![f32::INFINITY; letters.len() + 1];
         whole[0] = 0.0;
         let mut unfinished = f32::INFINITY;
@@ -73,10 +82,7 @@ impl TaigiWords {
             }
             unfinished = unfinished.min(whole[start] + along.longer);
         }
-        Cut {
-            whole: whole[letters.len()],
-            unfinished,
-        }
+        Cut { whole, unfinished }
     }
 }
 
@@ -96,11 +102,13 @@ pub struct Spellings {
 /// A digit, a hyphen or a space stays where it is, and the letters on its two sides are read by
 /// themselves. Letters with a tone mark among them stay as well: nobody types that by mistake.
 ///
-/// `is_abbreviation`: they are the first letters of the syllables of a word.
+/// `is_abbreviation`: they are the first letters of the syllables of a word. `otherwise`: what the
+/// letters of a run cost that are no Taigi and were meant as they are, apart from their touches.
 pub fn spellings(
     typed: &str,
     points: &[Option<Point>],
     is_abbreviation: bool,
+    otherwise: impl Fn(&str, Place) -> f32,
     keyboard: &Keyboard,
     words: &TaigiWords,
 ) -> Spellings {
@@ -112,8 +120,12 @@ pub fn spellings(
     let meant: Vec<Meant> = runs
         .iter()
         .map(|run| {
-            let may_go_on = run.start + run.text.len() == typed.len();
-            run.read(may_go_on, is_abbreviation, words)
+            let place = Place {
+                is_first: run.start == 0,
+                is_last: run.start + run.text.len() == typed.len(),
+            };
+            let otherwise = otherwise(&run.letters, place);
+            run.read(place.is_last, is_abbreviation, otherwise, words)
         })
         .collect();
     // The whole text with what stands in place of its runs, and `other` in place of one of them.
@@ -149,6 +161,15 @@ pub fn spellings(
             .map(|(_, index, letters)| written(Some((index, letters))))
             .collect(),
     }
+}
+
+/// Where letters stand in all that is waiting to be written.
+#[derive(Clone, Copy)]
+pub struct Place {
+    /// Nothing stands before them.
+    pub is_first: bool,
+    /// Nothing stands behind them: the last word may not be finished.
+    pub is_last: bool,
 }
 
 /// The parts of `typed` that can be read.
@@ -229,15 +250,20 @@ impl<'a> Run<'a> {
     }
 
     /// `may_go_on`: the last word may not be finished.
-    fn read(&self, may_go_on: bool, is_abbreviation: bool, words: &TaigiWords) -> Meant {
+    fn read(
+        &self,
+        may_go_on: bool,
+        is_abbreviation: bool,
+        otherwise: f32,
+        words: &TaigiWords,
+    ) -> Meant {
         if self.farthest <= IN_THE_MIDDLE {
             return Meant::default();
         }
         let cut = words.cut(&self.letters);
         let letters = self.touches.len() as f32;
-        let mut as_typed = cut
-            .whole
-            .min(price::UNSPELLED + price::UNSPELLED_LETTER * letters);
+        let unspelled = price::UNSPELLED + price::UNSPELLED_LETTER * letters;
+        let mut as_typed = cut.all(f32::INFINITY).min(unspelled).min(otherwise);
         if is_abbreviation {
             as_typed = as_typed.min(price::ABBREVIATION);
         }
@@ -305,10 +331,15 @@ mod tests {
         typed.chars().enumerate().map(point).collect()
     }
 
+    /// The letters can be Taigi alone.
+    fn nothing_else(_: &str, _: Place) -> f32 {
+        f32::INFINITY
+    }
+
     fn spelled(typed: &str, slips: &[(usize, char, f32)], list: &[(&str, f32)]) -> Spellings {
         let points = points(&typed.to_ascii_lowercase(), slips);
         let keyboard = Keyboard::of_a_phone();
-        spellings(typed, &points, false, &keyboard, &words(list))
+        spellings(typed, &points, false, nothing_else, &keyboard, &words(list))
     }
 
     fn instead(typed: &str, slips: &[(usize, char, f32)], list: &[(&str, f32)]) -> Option<String> {
@@ -426,7 +457,7 @@ mod tests {
     fn letters_without_a_touch_stay() {
         let keyboard = Keyboard::of_a_phone();
         let list = words(&[("taigi", 3.0), ("gi", 3.0)]);
-        let read = |points: &[_]| spellings("raihi", points, false, &keyboard, &list);
+        let read = |points: &[_]| spellings("raihi", points, false, nothing_else, &keyboard, &list);
         let near = points("raihi", &[(0, 't', 0.45), (3, 'g', 0.45)]);
         assert_eq!(read(&near).instead.as_deref(), Some("taigi"));
         assert_eq!(read(&[None; 5]), Spellings::default());
@@ -461,7 +492,14 @@ mod tests {
         let mut points = points("tsgo", &[(2, 'h', 0.45)]);
         points[3] = None;
         points.push(None);
-        let found = spellings(typed, &points, false, &Keyboard::of_a_phone(), &words);
+        let found = spellings(
+            typed,
+            &points,
+            false,
+            nothing_else,
+            &Keyboard::of_a_phone(),
+            &words,
+        );
         assert_eq!(found.instead.as_deref(), Some("tshoo"));
     }
 
@@ -476,6 +514,7 @@ mod tests {
                 "ksu",
                 &points("ksu", &[U_OFF_ITS_MIDDLE]),
                 is_abbreviation,
+                nothing_else,
                 &keyboard,
                 &list,
             )

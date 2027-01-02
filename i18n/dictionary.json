@@ -900,7 +900,7 @@
       }
     },
     "noResults": {
-      "comment": "Empty-state message when a dictionary search returns nothing.",
+      "comment": "Empty-state message when a dictionary search returns nothing, and when the iOS emoji search finds no emoji.",
       "scope": {
         "platforms": [
           "android",
@@ -910,7 +910,8 @@
           "linux"
         ],
         "surfaces": [
-          "host"
+          "host",
+          "extension"
         ]
       },
       "values": {

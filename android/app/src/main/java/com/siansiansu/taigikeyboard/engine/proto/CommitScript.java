@@ -55,6 +55,16 @@ public enum CommitScript
    * <code>COMMIT_SCRIPT_ROMAN = 4;</code>
    */
   COMMIT_SCRIPT_ROMAN(4),
+  /**
+   * <pre>
+   * An English word (`CELL_SCRIPT_ENGLISH`): `roman` as it is, under every
+   * display mode. It is no Taigi word, so it is not counted, learned or
+   * predicted from, and the words on its two sides are no pair.
+   * </pre>
+   *
+   * <code>COMMIT_SCRIPT_ENGLISH = 5;</code>
+   */
+  COMMIT_SCRIPT_ENGLISH(5),
   UNRECOGNIZED(-1),
   ;
 
@@ -98,6 +108,16 @@ public enum CommitScript
    * <code>COMMIT_SCRIPT_ROMAN = 4;</code>
    */
   public static final int COMMIT_SCRIPT_ROMAN_VALUE = 4;
+  /**
+   * <pre>
+   * An English word (`CELL_SCRIPT_ENGLISH`): `roman` as it is, under every
+   * display mode. It is no Taigi word, so it is not counted, learned or
+   * predicted from, and the words on its two sides are no pair.
+   * </pre>
+   *
+   * <code>COMMIT_SCRIPT_ENGLISH = 5;</code>
+   */
+  public static final int COMMIT_SCRIPT_ENGLISH_VALUE = 5;
 
 
   @java.lang.Override
@@ -125,6 +145,7 @@ public enum CommitScript
       case 2: return COMMIT_SCRIPT_OTHER;
       case 3: return COMMIT_SCRIPT_HANJI;
       case 4: return COMMIT_SCRIPT_ROMAN;
+      case 5: return COMMIT_SCRIPT_ENGLISH;
       default: return null;
     }
   }

@@ -58,7 +58,7 @@ final class EmojiKeyboardMemoryTests: XCTestCase {
     }
 
     /// The figure the system holds against the keyboard extension's memory cap.
-    private static func footprintMegabytes() -> Double {
+    static func footprintMegabytes() -> Double {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let result = withUnsafeMutablePointer(to: &info) { pointer in

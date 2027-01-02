@@ -1,0 +1,741 @@
+import KeyboardKit
+@testable import TaigiKeyboard
+import UIKit
+import XCTest
+
+/// One word of both thumbs on a keyboard in two halves, from the touches to the text, with what the engine makes of
+/// them. `SwipeTouchesTests` has the decisions one by one.
+@MainActor
+final class BothThumbsTests: KeyTouchTestCase {
+    private var restoreSettings: () -> Void = {}
+
+    override func setUp() async throws {
+        try await super.setUp()
+        let settings = SharedSettings.shared
+        let isSplitKeyboardShown = settings.isSplitKeyboardShown
+        let isEnglishInTaigiEnabled = settings.isEnglishInTaigiEnabled
+        let isHanjiFirst = settings.storedIsHanjiFirst
+        let isSpacePickEnabled = settings.isSpacePickEnabled
+        restoreSettings = {
+            settings.isSplitKeyboardShown = isSplitKeyboardShown
+            settings.isEnglishInTaigiEnabled = isEnglishInTaigiEnabled
+            settings.storedIsHanjiFirst = isHanjiFirst
+            settings.isSpacePickEnabled = isSpacePickEnabled
+        }
+        settings.isSplitKeyboardShown = true
+        surface.keys = DrawnSwipe.halves
+        hasTurns = true
+    }
+
+    override func tearDown() async throws {
+        restoreSettings()
+        try await super.tearDown()
+    }
+
+    // MARK: - Thumbs
+
+    private enum Lifts {
+        /// Each thumb at its time.
+        case apart
+        /// The main thread is late, and hears in one turn of all that happens from the first one on.
+        case inOneTurn
+        /// The thumbs stay where they are at the end.
+        case none
+    }
+
+    /// Draws `word` as `ThumbedWord` has it.
+    private func swipe(_ word: String, order: Order = .touchFirst, lifts: Lifts = .apart) {
+        let steps = ThumbedWord(word, place: place(of:isRight:)).steps
+        let start = time
+        var thumbs: [Bool: (finger: Finger, start: CGPoint)] = [:]
+        for step in steps where step.event != .up || lifts != .none {
+            time = start + step.time
+            if step.event == .up, lifts == .inOneTurn {
+                hasTurns = false
+                proxy.mergesTurn = true
+            }
+            switch step.event {
+            case .down:
+                thumbs[step.isRight] = (down(at: step.point, on: .character(String(step.key)), order: order), step.point)
+            case .move:
+                move(thumbs[step.isRight]!.finger, to: step.point, at: time)
+            case .up:
+                let (finger, start) = thumbs[step.isRight]!
+                lift(finger, from: step.key, isNear: step.point == start, order: order)
+            }
+        }
+        if lifts == .inOneTurn {
+            proxy.endTurn()
+            hasTurns = true
+        }
+    }
+
+    private func lift(_ finger: Finger, from key: Character, isNear: Bool, order: Order) {
+        finger.time = time
+        if order == .touchFirst {
+            recognizer.touchesEnded([finger], with: UIEvent())
+        }
+        if isNear {
+            handler.handle(.release, on: .character(String(key)))
+        }
+        handler.handle(.end, on: .character(String(key)))
+        if order == .keyFirst {
+            recognizer.touchesEnded([finger], with: UIEvent())
+        }
+        endTurn()
+    }
+
+    /// The thumbs tap the letters of `text` in turns, so fast that each comes down before the other has lifted, and slide
+    /// onto the next key as they do. Two letters of one half are tapped one after the other.
+    private func typeFast(_ text: String, order: Order) {
+        var last: (finger: Finger, key: Character, half: KeyboardHalves.Half)?
+        let halves = KeyboardHalves(of: surface.keys, bend: surface.bend)!
+        func lift() {
+            guard let (finger, key, _) = last else { return }
+            time += 0.015
+            move(finger, to: CGPoint(x: finger.point.x + 45, y: finger.point.y - 4), at: time)
+            time += 0.005
+            finger.time = time
+            up(finger, from: key)
+            last = nil
+        }
+        for letter in text {
+            let half: KeyboardHalves.Half = halves.has(String(letter), on: .left) ? .left : .right
+            if last?.half == half {
+                lift()
+            }
+            time += 0.05
+            let point = place(of: letter, isRight: half == .right)
+            let finger = down(at: point, on: .character(String(letter)), order: order)
+            lift()
+            last = (finger, letter, half)
+        }
+        lift()
+    }
+
+    /// The middle of the key of `letter`, of one on both halves that of the right one or the left one.
+    private func place(of letter: Character, isRight: Bool) -> CGPoint {
+        guard let bend = surface.bend else {
+            return DrawnSwipe.center(of: letter, on: isRight ? surface.keys.reversed() : surface.keys)
+        }
+        let places = bend.rows.joined().filter { $0.id == String(letter) }.map(\.center)
+        return (isRight ? places.last : places.first)!
+    }
+
+    private func bendIntoTheFan() {
+        SharedSettings.shared.isSplitKeyboardShown = false
+        handler.hasTwinKeys = true
+        surface.keys = DrawnSwipe.qwerty
+        surface.bend = DrawnSwipe.fan
+    }
+
+    /// What is in the document, or in the composition.
+    private var text: String {
+        SharedSettings.shared.inputMode == .english ? proxy.fullDocument : handler.composingManager.rawInput
+    }
+
+    /// `hasEnglish`: with English Words in Taigi and Space Picks First Candidate on, and Hanji first.
+    private func startTaigi(_ inputMode: InputMode = .tl, hasEnglish: Bool = false) {
+        handler.composingManager.bumpGeneration()
+        proxy.reset()
+        SharedSettings.shared.inputMode = inputMode
+        SharedSettings.shared.isEnglishInTaigiEnabled = hasEnglish
+        SharedSettings.shared.storedIsHanjiFirst = hasEnglish
+        SharedSettings.shared.isSpacePickEnabled = hasEnglish
+        XCTAssertTrue(TouchReadingData.loadNow(for: SharedSettings.shared))
+        // The keyboard hears of new settings in a later turn.
+        settle()
+    }
+
+    // MARK: - One word
+
+    func testBothThumbs_writeOneWord() {
+        for order in Order.allCases {
+            for (drawn, word) in [
+                ("sOMetHINg", "something"), ("wOrK", "work"), ("PeOPLe", "people"), ("tHINK", "think"),
+                ("aNd", "and"), ("wItH", "with"), ("frOM", "from"), ("Hat", "hat"), ("tHe", "the"),
+                ("fOr", "for"), ("Her", "her"), ("KeeP", "keep"), ("gOOd", "good"), ("wILL", "will"),
+            ] {
+                startEnglish()
+                time += 1
+                swipe(drawn, order: order)
+                settle()
+                XCTAssertEqual(text, "\(word) ", "\(order)")
+            }
+        }
+    }
+
+    func testBothThumbs_onTheFan_writeOneWord() {
+        bendIntoTheFan()
+        for order in Order.allCases {
+            for (drawn, word) in [
+                ("sOMetHINg", "something"), ("wOrK", "work"), ("frOM", "from"), ("Hat", "hat"), ("gIve", "give"),
+            ] {
+                startEnglish()
+                time += 1
+                swipe(drawn, order: order)
+                settle()
+                XCTAssertEqual(text, "\(word) ", "\(order)")
+            }
+        }
+    }
+
+    func testBothThumbs_writeOneWordInTaigi() {
+        for (inputMode, drawn, word) in [
+            (InputMode.tl, "taI", "tai"), (.tl, "gUa", "gua"), (.tl, "LaNg", "lang"), (.tl, "IaU", "iau"), (.poj, "gOa", "goa"),
+        ] {
+            startTaigi(inputMode)
+            time += 1
+            swipe(drawn)
+            settle()
+            XCTAssertEqual(text, word)
+            time += 1
+            swipe(drawn)
+            settle()
+            XCTAssertEqual(text, "\(word) \(word)", "the next word is its own")
+        }
+    }
+
+    /// English Words in Taigi: each word is picked before one of the other language follows it.
+    func testBothThumbs_writeWordsOfBothLanguages() {
+        for lifts in [Lifts.apart, .inOneTurn] {
+            startTaigi(hasEnglish: true)
+            time += 1
+            swipe("sOMetHINg", lifts: lifts)
+            settle()
+            XCTAssertEqual(text, "something")
+            XCTAssertEqual(handler.composingManager.fetchContinuousCandidates().first?.cellScript, .english)
+            time += 1
+            swipe("gUa", lifts: lifts)
+            settle()
+            XCTAssertEqual(text, "gua")
+            XCTAssertEqual(proxy.fullDocument, "something gua", "\(lifts)")
+            time += 1
+            swipe("wOrK", lifts: lifts)
+            settle()
+            XCTAssertEqual(text, "work")
+            XCTAssertEqual(proxy.fullDocument, "something我work", "\(lifts)")
+        }
+    }
+
+    /// PhahTaigi's page has marks where QWERTY has `q`, `w`, `z` and `x`: English words are swiped over them all the same.
+    func testEnglishWordsAmongTaigi_passOverTheMarksInPlaceOfLetters() {
+        SharedSettings.shared.isSplitKeyboardShown = false
+        (surface.keys, surface.otherKeys) = DrawnSwipe.phahTaigi
+        func swipe(_ word: String) {
+            let path = DrawnSwipe.samples(word)
+            let key = surface.touchedPlace(at: path[0].point)!.key.letter
+            time += 1
+            let finger = down(at: path[0].point, on: .character(key))
+            let start = time
+            path.dropFirst().forEach { move(finger, to: $0.point, at: start + $0.time) }
+            upFarAway(finger, from: .character(key))
+            settle()
+        }
+        for word in ["with", "show", "new", "what", "zero", "next", "quick"] {
+            startTaigi(hasEnglish: true)
+            swipe(word)
+            XCTAssertEqual(text, word)
+            swipe("gua")
+            XCTAssertEqual(text, "gua")
+            XCTAssertEqual(proxy.fullDocument, "\(word) gua")
+        }
+        startTaigi()
+        swipe("with")
+        XCTAssertFalse(text.contains("w"), text)
+    }
+
+    /// The other thumb may join once the one on the mark swipes: until then that one may mean the mark.
+    func testBothThumbs_passOverTheMarksInPlaceOfLetters() {
+        let marks = ["q", "w", "z", "x"]
+        let halves = DrawnSwipe.halves
+        surface.keys = halves.filter { !marks.contains($0.letter) }
+        surface.otherKeys = halves.filter { marks.contains($0.letter) }
+            .map { SwipePath.Key(letter: "?", frame: $0.frame) }
+        startTaigi(hasEnglish: true)
+        time += 1
+        let (w, t) = (DrawnSwipe.center(of: "w", on: halves), DrawnSwipe.center(of: "t", on: halves))
+        let (i, h) = (DrawnSwipe.center(of: "i", on: halves), DrawnSwipe.center(of: "h", on: halves))
+        let start = time
+        let left = down(at: w, on: .character("?"))
+        func draw(_ finger: Finger, from: CGPoint, to: CGPoint, _ share: CGFloat, at time: TimeInterval) {
+            let point = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
+            move(finger, to: point, at: time)
+        }
+        for step in 1 ... 10 {
+            draw(left, from: w, to: t, CGFloat(step) / 20, at: start + 0.01 * Double(step))
+        }
+        let right = down(at: i, on: .character("i"))
+        for step in 11 ... 20 {
+            draw(left, from: w, to: t, CGFloat(step) / 20, at: start + 0.01 * Double(step))
+            draw(right, from: i, to: h, CGFloat(step - 10) / 20, at: start + 0.01 * Double(step))
+        }
+        upFarAway(left, from: .character("?"))
+        for step in 21 ... 30 {
+            draw(right, from: i, to: h, CGFloat(step - 10) / 20, at: start + 0.01 * Double(step))
+        }
+        upFarAway(right, from: .character("i"))
+        settle()
+        XCTAssertEqual(text, "with")
+    }
+
+    /// The first thumb wrote a Taigi word, which waits with the one before it; with the other thumb it is English.
+    func testOtherThumb_makesAnEnglishWordOfATaigiOne() {
+        for order in Order.allCases {
+            startTaigi(hasEnglish: true)
+            time += 1
+            swipe("gUa", order: order)
+            time += 1
+            let first = down(on: "s", order: order)
+            draw(first, over: "se")
+            time += 0.05
+            upFarAway(first, from: .character("s"))
+            XCTAssertEqual(text, "gua se", "\(order)")
+            time += 0.1
+            swipe("Nd", order: order)
+            settle()
+            XCTAssertEqual(text, "send", "\(order)")
+            XCTAssertEqual(proxy.fullDocument, "我send", "\(order)")
+            tap(.backspace)
+            settle()
+            XCTAssertEqual(proxy.fullDocument, "我", "\(order)")
+        }
+    }
+
+    func testWordsInARow_areKeptApart() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            for word in ["tHe", "wOrK", "wItH", "PeOPLe"] {
+                swipe(word, order: order)
+                time += 0.3
+            }
+            settle()
+            XCTAssertEqual(text, "the work with people ", "\(order)")
+        }
+    }
+
+    /// The word of the first thumb stands from its lift on, and gives way.
+    func testOtherThumbJustAfterTheFirst_goesOnWithItsWord() {
+        for order in Order.allCases {
+            startEnglish(with: "He is ")
+            let first = down(on: "f", order: order)
+            draw(first, over: "fr")
+            time += 0.05
+            upFarAway(first, from: .character("f"))
+            let wordOfOne = text
+            XCTAssertTrue(wordOfOne.hasPrefix("He is f"), wordOfOne)
+            XCTAssertTrue(wordOfOne.hasSuffix(" "), wordOfOne)
+            time += 0.1
+            swipe("OM", order: order)
+            settle()
+            XCTAssertEqual(text, "He is from ", "\(order)")
+        }
+    }
+
+    /// The main thread was busy with something else: the letter of the first tap, or the word of the first thumb, is
+    /// written in the same turn in which the other thumb lifts.
+    func testLiftsInOneTurn_writeOneWord() {
+        for order in Order.allCases {
+            for (drawn, word) in [("wOrK", "work"), ("Hat", "hat"), ("frOM", "from"), ("sOMetHINg", "something")] {
+                startEnglish(with: "my ")
+                time += 1
+                swipe(drawn, order: order, lifts: .inOneTurn)
+                settle()
+                XCTAssertEqual(text, "my \(word) ", "\(order)")
+            }
+        }
+    }
+
+    /// Later it begins the next word, as on any keyboard.
+    func testOtherThumbLongAfterTheFirst_beginsAWord() {
+        swipe("after")
+        time += 0.3
+        swipe("HIM")
+        settle()
+        XCTAssertEqual(text, "after him ")
+    }
+
+    /// Soon after as well, where the two make no word.
+    func testTwoWordsOfOneThumbEach_areWrittenAsSuch() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            swipe("after", order: order)
+            time += 0.1
+            swipe("HIM", order: order)
+            settle()
+            XCTAssertEqual(text, "after him ", "\(order)")
+        }
+    }
+
+    /// The second thumb comes down before the first one has lifted: each word is there when its own thumb lifts.
+    func testTwoWordsThatOverlap_areEachWrittenAtTheirLift() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let first = down(on: "a", order: order)
+            draw(first, over: "after")
+            let second = down(on: "h", order: order)
+            move(second, to: center(of: "h"), at: time + 0.03)
+            first.time = time
+            upFarAway(first, from: .character("a"))
+            XCTAssertEqual(text, "after ", "\(order)")
+            draw(second, over: "him")
+            upFarAway(second, from: .character("h"))
+            settle()
+            XCTAssertEqual(text, "after him ", "\(order)")
+        }
+    }
+
+    func testOneThumbAcrossTheGap_writesTheWholeWord() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let finger = down(on: "h", order: order)
+            draw(finger, over: "hello")
+            XCTAssertEqual(text, "")
+            upFarAway(finger, from: .character("h"))
+            XCTAssertEqual(text, "hello ", "\(order)")
+            // The other one begins the next word at once.
+            time += 0.05
+            swipe("after", order: order)
+            settle()
+            XCTAssertEqual(text, "hello after ", "\(order)")
+        }
+    }
+
+    /// Shift counts for the word and not for what it is made of.
+    func testCapital_isTheWordsOwn() {
+        tap(.shift(.lowercased))
+        swipe("Hat")
+        settle()
+        XCTAssertEqual(text, "Hat ")
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
+        tap(.shift(.lowercased))
+        swipe("frOM")
+        settle()
+        XCTAssertEqual(text, "Hat From ")
+    }
+
+    // MARK: - Taps and the other thumb
+
+    /// Its letter is there at once, as of any tap, and goes into the word of both.
+    func testTapBeforeTheSwipe_isPartOfTheWord() {
+        for order in Order.allCases {
+            startEnglish(with: "my ")
+            time += 1
+            let first = down(on: "h", order: order)
+            time += 0.08
+            first.time = time
+            up(first, from: "h")
+            XCTAssertEqual(text, "my h", "\(order)")
+            time += 0.03
+            swipe("at", order: order)
+            settle()
+            XCTAssertEqual(text, "my hat ", "\(order)")
+        }
+    }
+
+    /// KeyboardKit says nothing of a tap, nor of the swipe that the other thumb begins before the tap is given up on
+    /// (`UnheardTaps`).
+    func testTapWithoutItsPress_isPartOfTheWord() {
+        time += 1
+        let tap = down(at: center(of: "h"), on: nil)
+        handler.finger(ObjectIdentifier(tap), cameDownOn: .character("h"))
+        time += 0.08
+        tap.time = time
+        up(tap, from: nil)
+        handler.fingerLeft(ObjectIdentifier(tap), isCancelled: false)
+        time += 0.02
+        let swipe = down(at: center(of: "a"), on: nil)
+        handler.finger(ObjectIdentifier(swipe), cameDownOn: .character("a"))
+        draw(swipe, over: "at")
+        up(swipe, from: nil)
+        handler.fingerLeft(ObjectIdentifier(swipe), isCancelled: false)
+        settle()
+        XCTAssertEqual(text, "hat ")
+    }
+
+    /// Nothing is written before the swipe is over.
+    func testTapDuringTheSwipe_isPartOfTheWord() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let first = down(on: "w", order: order)
+            move(first, to: center(of: "e"), at: time + 0.15)
+            swipe("I", order: order)
+            XCTAssertEqual(text, "", "\(order)")
+            time += 0.05
+            move(first, to: center(of: "t"), at: time + 0.15)
+            swipe("H", order: order)
+            XCTAssertEqual(text, "", "\(order)")
+            first.time = time
+            upFarAway(first, from: .character("w"))
+            settle()
+            XCTAssertEqual(text, "with ", "\(order)")
+        }
+    }
+
+    /// The other thumb is there before the first one has moved, whose key types its letter then. No swipe types the key
+    /// it starts on.
+    func testLetterTypedBeforeItsFingerSwiped_isTakenBack() {
+        for (inputMode, keys, word) in [
+            (InputMode.english, (first: "wer", second: "ok"), "work "), (.tl, (first: "gfda", second: "u"), "gua"),
+        ] {
+            for order in Order.allCases {
+                if inputMode == .english {
+                    startEnglish(with: "my ")
+                } else {
+                    startTaigi()
+                }
+                let before = text
+                time += 1
+                let first = down(on: keys.first.first!, order: order)
+                time += 0.04
+                let second = down(on: keys.second.first!, order: order)
+                XCTAssertEqual(text, before + keys.first.prefix(1), "\(order)")
+                time += 0.1
+                for letter in keys.first.dropFirst() {
+                    move(first, to: center(of: letter), at: time + 0.1)
+                }
+                XCTAssertEqual(text, before, "\(order)")
+                for letter in keys.second.dropFirst() {
+                    move(second, to: center(of: letter), at: time + 0.15)
+                }
+                second.time = time
+                up(second, from: keys.second.first!)
+                first.time = time
+                upFarAway(first, from: .character(String(keys.first.prefix(1))))
+                settle()
+                XCTAssertEqual(text, before + word, "\(order)")
+            }
+        }
+    }
+
+    /// The first finger moves in the very event that brings the other one: a host that gets the calls of one turn merged
+    /// would have a delete take what stood there before.
+    func testLetterTypedInTheTurnItsFingerSwiped_isTakenBackInTheNext() {
+        for order in Order.allCases {
+            startEnglish(with: "my ")
+            time += 1
+            let first = down(on: "w", order: order)
+            time += 0.1
+            proxy.mergesTurn = true
+            hasTurns = false
+            let second = down(on: "o", order: order)
+            move(first, to: center(of: "e"), at: time)
+            move(first, to: center(of: "r"), at: time)
+            proxy.endTurn()
+            hasTurns = true
+            settle()
+            XCTAssertEqual(text, "my ", "\(order)")
+            move(second, to: center(of: "k"), at: time + 0.15)
+            second.time = time
+            upFarAway(second, from: .character("o"))
+            first.time = time
+            upFarAway(first, from: .character("w"))
+            settle()
+            XCTAssertEqual(text, "my work ", "\(order)")
+        }
+    }
+
+    func testFastTyping_isLetterByLetter() {
+        let letters = "thequickbrownfoxjumpsoverthelazydog"
+        for isFan in [false, true] {
+            if isFan {
+                bendIntoTheFan()
+            }
+            for inputMode in [InputMode.english, .tl] {
+                for order in Order.allCases {
+                    if inputMode == .english {
+                        startEnglish()
+                    } else {
+                        startTaigi()
+                    }
+                    time += 1
+                    typeFast(letters, order: order)
+                    settle()
+                    let typed = text.replacingOccurrences(of: " ", with: "")
+                    XCTAssertEqual(typed, letters, "\(inputMode) \(order), fan: \(isFan)")
+                    XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+                }
+            }
+        }
+    }
+
+    /// A letter tapped right behind a word that it makes no other one of.
+    func testTapBehindAWord_isTypedAsItIs() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            swipe("after", order: order)
+            time += 0.1
+            swipe("J", order: order)
+            settle()
+            XCTAssertEqual(text, "after j", "\(order)")
+        }
+    }
+
+    // MARK: - Other keys
+
+    /// Whatever else the other thumb presses ends the swipe as on any keyboard.
+    func testOtherKeyDuringTheSwipe_comesBehindItsWord() {
+        for (key, after) in [(KeyboardAction.space, "after "), (.character(","), "after, ")] {
+            for order in Order.allCases {
+                startEnglish()
+                time += 1
+                let first = down(on: "a", order: order)
+                draw(first, over: "after")
+                let second = down(at: CGPoint(x: 250, y: 190), on: key, order: order)
+                XCTAssertEqual(text, "after ", "\(key) \(order)")
+                time += 0.05
+                second.time = time
+                up(second, from: key)
+                upFarAway(first, from: .character("a"))
+                settle()
+                XCTAssertEqual(text, after, "\(key) \(order)")
+            }
+        }
+    }
+
+    func testSpaceAfterTheWord_takesUpItsOwn() {
+        swipe("wOrK")
+        time += 0.02
+        tap(.space)
+        settle()
+        XCTAssertEqual(text, "work ")
+        swipe("tHe")
+        settle()
+        XCTAssertEqual(text, "work the ")
+    }
+
+    func testBackspaceAfterTheWord_takesAllOfItBack() {
+        for inputMode in [InputMode.english, .tl] {
+            for drawn in ["frOM", "Hat", "sOMetHINg", "taI", "gUa"] {
+                if inputMode == .english {
+                    startEnglish(with: "He is ")
+                } else {
+                    startTaigi(); type("kin-")
+                }
+                let before = text
+                time += 1
+                swipe(drawn)
+                settle()
+                XCTAssertNotEqual(text, before, drawn)
+                time += 0.2
+                tap(.backspace)
+                XCTAssertEqual(text, before, "\(inputMode) \(drawn)")
+            }
+        }
+    }
+
+    /// Who draws it again means another one.
+    func testWordTakenBack_isNotWrittenAgain() {
+        swipe("sON")
+        XCTAssertEqual(text, "soon ")
+        time += 0.2
+        tap(.backspace)
+        swipe("sON")
+        settle()
+        XCTAssertEqual(text, "son ")
+    }
+
+    func testBackspaceWhileBothDraw_writesNothingAndDeletesNothing() {
+        for order in Order.allCases {
+            startEnglish(with: "say ")
+            time += 1
+            let first = down(on: "w", order: order)
+            draw(first, over: "we")
+            let second = down(on: "o", order: order)
+            draw(second, over: "ok")
+            let third = down(at: CGPoint(x: 380, y: 200), on: .backspace, order: order)
+            up(third, from: .backspace)
+            upFarAway(first, from: .character("w"))
+            upFarAway(second, from: .character("o"))
+            settle()
+            XCTAssertEqual(text, "say ", "\(order)")
+            XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+            time += 1
+            swipe("wOrK", order: order)
+            XCTAssertEqual(text, "say work ", "\(order)")
+        }
+    }
+
+    func testFingersTakenByTheSystem_writeNothing() {
+        let first = down(on: "w")
+        draw(first, over: "we")
+        let second = down(on: "o")
+        draw(second, over: "ok")
+        recognizer.touchesCancelled([first, second], with: UIEvent())
+        settle()
+        XCTAssertEqual(text, "")
+        XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+    }
+
+    // MARK: - In the search for an emoji
+
+    /// The text has nothing to do with them there, and each thumb writes words of its own.
+    func testThumbsInTheEmojiSearch_writeWordsOfTheirOwn() {
+        handler.emojiSearch = EmojiSearch { _, then in
+            then([])
+            return DispatchWorkItem {}
+        }
+        startEnglish(with: "see you ")
+        controller.state.keyboardContext.keyboardType = .emojis
+        handler.openEmojiSearch()
+        for order in Order.allCases {
+            swipe("after", order: order)
+            time += 0.05
+            swipe("HIM", order: order)
+            settle()
+            XCTAssertEqual(handler.emojiSearch.query, "after him", "\(order)")
+            for _ in 1 ... 2 {
+                tap(.backspace)
+            }
+            swipe("wOrK", order: order)
+            settle()
+            XCTAssertEqual(text, "see you ", "\(order)")
+            handler.leaveEmojiSearch()
+            handler.openEmojiSearch()
+            XCTAssertEqual(handler.emojiSearch.query, "", "\(order)")
+        }
+        handler.leaveEmojiSearch()
+        controller.state.keyboardContext.keyboardType = .alphabetic
+    }
+
+    // MARK: - The strip and the trails
+
+    func testStrip_hasTheWordOfBothWhileTheyDraw() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            swipe("wOrK", order: order, lifts: .none)
+            wait { handler.swipeReader.preview.cells.first == "work" }
+            XCTAssertEqual(text, "")
+            swipes.forgetTouch()
+            XCTAssertEqual(handler.swipeReader.preview.cells, [])
+        }
+    }
+
+    func testAlternatives_areThoseOfTheWordOfBoth() {
+        swipe("wOrK")
+        settle()
+        XCTAssertEqual(handler.swipeAlternatives.current?.word, "work")
+        XCTAssertFalse(handler.swipeAlternatives.current?.alternatives.isEmpty ?? true)
+    }
+
+    func testEachThumb_hasItsTrail() {
+        func trails() -> [SwipeTypingTrailView] {
+            window.subviews.compactMap { $0 as? SwipeTypingTrailView }
+        }
+        let first = down(on: "w")
+        draw(first, over: "we")
+        XCTAssertEqual(trails().count, 1)
+        let second = down(on: "o")
+        draw(second, over: "ok")
+        XCTAssertEqual(trails().count, 2)
+        swipes.uninstall()
+        XCTAssertEqual(trails().count, 0)
+    }
+}

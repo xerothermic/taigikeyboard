@@ -8,7 +8,8 @@ option java_multiple_files = true;
 // Typing by touch: what a finger drawn across the letter keys writes, and what
 // letter keys pressed one by one were meant to (`docs/engine/touch.md`). The
 // language is `AppConfig.input_mode`: "english", "tl" or "poj"; no swipe writes
-// TPS, and only English reads key presses.
+// TPS, and only English reads key presses. Under TL / POJ with
+// `AppConfig.english_in_taigi` a swipe may write an English word as well.
 
 message TouchRequest {
   oneof method {
@@ -31,11 +32,12 @@ message TouchResponse {
 }
 
 // Loads what the request's input mode needs and is not loaded yet: the
-// network, and the mode's words. Sent before the first swipe or key press and
-// again when the input mode or the dictionary switches change, always off the
-// main thread: the words take tenths of a second. Under English the words the
-// keyboard has learned are read from their file again too: another process may
-// have changed it.
+// network, and the mode's words, the English ones after the Taigi ones where
+// both are wanted. Sent before the first swipe or key press and again when the
+// input mode or the dictionary switches change, always off the main thread: the
+// words take tenths of a second. With English words the ones the keyboard has
+// learned are read from their file again too: another process may have changed
+// it.
 message PrepareTouch {
   // Absolute paths of the bundled data files. An empty network path: no swipe
   // will come.
@@ -46,7 +48,7 @@ message PrepareTouch {
 
 message PrepareTouchResult {}
 
-// One swipe.
+// One swipe, or what both thumbs drew.
 message ReadSwipe {
   // The letter keys as they are laid out, in any one coordinate system.
   repeated LetterKey keys = 1;
@@ -56,7 +58,9 @@ message ReadSwipe {
   repeated float y = 3;
   repeated float time = 4;
   // English: the word before the cursor, when spaces alone part it from what
-  // the swipe writes; else empty. Under TL / POJ the engine knows it itself.
+  // the swipe writes; else empty. Under TL / POJ an English word there, in the
+  // document or still to be picked; the engine knows a Taigi one itself, and one
+  // picked within the composition.
   string previous_word = 5;
   // Readings the user has just taken back: not offered first again.
   repeated string taken_back = 6;
@@ -64,6 +68,36 @@ message ReadSwipe {
   uint32 limit = 7;
   // The time, for the last committed word's association window.
   int64 now_ms = 8;
+  // Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+  // two halves.
+  ThumbTouches thumbs = 9;
+}
+
+// Touches that follow each other closely or overlap. Together they may draw one
+// word, each thumb the letters of its own half, or several.
+message ThumbTouches {
+  // The letter keys of either half, in the coordinates of `ReadSwipe.keys`,
+  // which has them all. A letter may be on both: a touch is read with that of
+  // its half.
+  repeated LetterKey left_keys = 1;
+  repeated LetterKey right_keys = 2;
+  // In the order they came down, 8 at most.
+  repeated ThumbTouch touches = 3;
+  // So many of them, the first ones, have been written already, as
+  // `standing_text`: letters typed or a word, the last thing before the cursor.
+  // They are not taken apart. `previous_word` is then the word before it.
+  uint32 standing = 4;
+  string standing_text = 5;
+}
+
+message ThumbTouch {
+  // The half it came down on.
+  bool is_right = 1;
+  // Its samples as in `ReadSwipe`, `time` on one clock for all touches. A touch
+  // that went nowhere is a tap.
+  repeated float x = 2;
+  repeated float y = 3;
+  repeated float time = 4;
 }
 
 message LetterKey {
@@ -82,6 +116,16 @@ message LetterKey {
 // or meets no word.
 message SwipeReadings {
   repeated TouchReading readings = 1;
+  // For `thumbs`, instead of `readings`: what the touches wrote, in order.
+  repeated SwipedWord words = 2;
+}
+
+// A word of some of the touches, or letters.
+message SwipedWord {
+  // How many of them, those after the word before.
+  uint32 touches = 1;
+  // As `SwipeReadings.readings`. Empty too for letters that were tapped.
+  repeated TouchReading readings = 2;
 }
 
 message TouchReading {
@@ -90,6 +134,9 @@ message TouchReading {
   string text = 1;
   // How likely it is what was meant, from 0 to 1.
   float probability = 2;
+  // TL / POJ: whether `text` is an English word, as it is written
+  // (`AppConfig.english_in_taigi`).
+  bool is_english = 3;
 }
 
 // One English word, its keys pressed one by one.

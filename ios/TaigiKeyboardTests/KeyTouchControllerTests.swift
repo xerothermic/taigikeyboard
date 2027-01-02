@@ -3,142 +3,9 @@ import KeyboardKit
 import UIKit
 import XCTest
 
-/// Fingers on the keys, from the touch to the text: `KeyTouchRecognizer` with its controller and
-/// `ActionHandler`, fed the way UIKit and KeyboardKit feed them. Which of the two hears of a finger
-/// first is not documented, so what two fingers do is tested in both orders.
+/// What one finger does at a time, and two thumbs in turns (`BothThumbsTests` has one word of both).
 @MainActor
-final class KeyTouchControllerTests: KeyGestureTestCase {
-    private final class Finger: UITouch {
-        var point = CGPoint.zero
-        var time: TimeInterval = 0
-
-        override var timestamp: TimeInterval {
-            time
-        }
-
-        override func location(in _: UIView?) -> CGPoint {
-            point
-        }
-    }
-
-    private var window: UIWindow!
-    private var anchor: UIView!
-    private var surface: KeyTouchSurface!
-    private var swipes: KeyTouchController!
-    private var recognizer: KeyTouchRecognizer!
-    private var isSwipeAllowed = true
-    private var isCalloutOpen = false
-    private var restoreSwipeTyping: () -> Void = {}
-
-    override func setUp() async throws {
-        try await super.setUp()
-        // With swipe typing off, the keyboard has the engine do without the network.
-        let isSwipeTypingEnabled = SharedSettings.shared.isSwipeTypingEnabled
-        restoreSwipeTyping = { SharedSettings.shared.isSwipeTypingEnabled = isSwipeTypingEnabled }
-        SharedSettings.shared.isSwipeTypingEnabled = true
-        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
-        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
-        anchor = UIView(frame: CGRect(x: 0, y: 0, width: 393, height: 216))
-        window.addSubview(anchor)
-        surface = KeyTouchSurface()
-        surface.anchorView = anchor
-        surface.keys = DrawnSwipe.qwerty
-        isSwipeAllowed = true
-        isCalloutOpen = false
-        swipes = KeyTouchController(
-            surface: surface,
-            dependencies: KeyTouchController.Dependencies(
-                isSwipeAllowed: { [unowned self] in isSwipeAllowed },
-                isCalloutOpen: { [unowned self] in isCalloutOpen },
-                actionHandler: { [weak self] in self?.handler },
-                trailColor: { .black },
-            ),
-        )
-        swipes.install(in: window)
-        recognizer = try XCTUnwrap(window.gestureRecognizers?.compactMap { $0 as? KeyTouchRecognizer }.first)
-        startEnglish()
-    }
-
-    override func tearDown() async throws {
-        swipes?.uninstall()
-        recognizer = nil
-        swipes = nil
-        surface = nil
-        anchor = nil
-        window = nil
-        restoreSwipeTyping()
-        try await super.tearDown()
-    }
-
-    // MARK: - Fingers
-
-    private enum Order: CaseIterable {
-        /// The recogniser hears of a finger before KeyboardKit reports its key.
-        case touchFirst
-        case keyFirst
-    }
-
-    /// Puts a finger down in the middle of `key`, which KeyboardKit reports.
-    private func down(on key: Character, order: Order = .touchFirst) -> Finger {
-        down(at: DrawnSwipe.center(of: key), on: .character(String(key)), order: order)
-    }
-
-    /// Puts a finger down at `point`, where KeyboardKit has the key `action`, or none.
-    private func down(at point: CGPoint, on action: KeyboardAction?, order: Order = .touchFirst) -> Finger {
-        let finger = Finger()
-        finger.point = point
-        finger.time = time
-        if order == .keyFirst, let action {
-            press(action)
-        }
-        recognizer.touchesBegan([finger], with: UIEvent())
-        if order == .touchFirst, let action {
-            press(action)
-        }
-        return finger
-    }
-
-    /// Draws `finger`, which is on the first key of `letters`, over the others.
-    private func draw(_ finger: Finger, over letters: String) {
-        let start = finger.time
-        for sample in DrawnSwipe.samples(letters, on: surface.keys).dropFirst() {
-            finger.point = sample.point
-            finger.time = start + sample.time
-            time = finger.time
-            recognizer.touchesMoved([finger], with: UIEvent())
-        }
-    }
-
-    /// Lifts `finger`, which went down on `action`.
-    private func up(_ finger: Finger, from action: KeyboardAction?) {
-        recognizer.touchesEnded([finger], with: UIEvent())
-        if let action {
-            lift(action)
-        }
-    }
-
-    private func up(_ finger: Finger, from key: Character) {
-        up(finger, from: .character(String(key)))
-    }
-
-    /// Lifts `finger` far from the key `action` it went down on, which KeyboardKit then does not release.
-    private func upFarAway(_ finger: Finger, from action: KeyboardAction) {
-        recognizer.touchesEnded([finger], with: UIEvent())
-        handler.handle(.end, on: action)
-    }
-
-    private func settle() {
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
-    }
-
-    private func wait(until isReached: () -> Bool) {
-        let end = Date(timeIntervalSinceNow: 5)
-        while !isReached(), Date() < end {
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.005))
-        }
-        XCTAssertTrue(isReached())
-    }
-
+final class KeyTouchControllerTests: KeyTouchTestCase {
     // MARK: - One finger
 
     func testSwipe_writesItsWordAndNotItsStartKey() {
@@ -392,11 +259,12 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         var path: SwipePath?
         handler.swipeReader = SwipeReader(
             questionAbout: { [unowned self] in handler.swipeQuestion(about: $0) },
-            shownText: { $0 },
+            shownText: { word, _ in word.word },
             uptime: { [unowned self] in time },
             readInBackground: { question, then in
                 path = question.path
-                let work = DispatchWorkItem { then([RustEngineBridge.TouchReading(word: "zebra", probability: 1)]) }
+                let zebra = RustEngineBridge.TouchReading(word: "zebra", probability: 1)
+                let work = DispatchWorkItem { then([RustEngineBridge.SwipedWord(touches: 1, readings: [zebra])]) }
                 DispatchQueue.main.async(execute: work)
                 return work
             },
@@ -482,17 +350,17 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
             events.append("began \(names[ObjectIdentifier(touch)] ?? "?")")
         }
 
-        func keyTouchMoved(_ touches: [UITouch]) {
-            events.append("moved \(names[ObjectIdentifier(touches[0])] ?? "?")")
+        func keyTouchMoved(_ touch: UITouch, samples _: [UITouch]) {
+            events.append("moved \(names[ObjectIdentifier(touch)] ?? "?")")
         }
 
-        func keyTouchFinished(_ touch: UITouch, cancelled: Bool) {
-            events.append("\(cancelled ? "cancelled" : "ended") \(names[ObjectIdentifier(touch)] ?? "?")")
+        func keyTouchesFinished(_ touches: [UITouch], cancelled: Bool) {
+            let names = touches.map { names[ObjectIdentifier($0)] ?? "?" }.joined(separator: " + ")
+            events.append("\(cancelled ? "cancelled" : "ended") \(names)")
         }
     }
 
-    /// The newest finger is the one that may swipe; an older one is heard of no more.
-    func testRecognizer_followsTheNewestFinger() {
+    func testRecognizer_reportsEveryFinger_inTheOrderTheyWentDown() {
         let recognizer = KeyTouchRecognizer(target: nil, action: nil)
         let observer = Observer()
         recognizer.observer = observer
@@ -505,16 +373,14 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
 
         recognizer.touchesBegan([first], with: event)
         recognizer.touchesMoved([first], with: event)
-        // Both in one event: in the order they went down.
+        // Two of them in one event.
         recognizer.touchesBegan([third, second], with: event)
-        recognizer.touchesMoved([first, second], with: event)
-        recognizer.touchesMoved([third], with: event)
-        recognizer.touchesEnded([first, second], with: event)
+        recognizer.touchesMoved([third, first], with: event)
+        recognizer.touchesEnded([second, first], with: event)
         recognizer.touchesCancelled([third], with: event)
-        recognizer.touchesEnded([first], with: event)
 
         XCTAssertEqual(observer.events, [
-            "began 1", "moved 1", "began 2", "began 3", "moved 3", "cancelled 3",
+            "began 1", "moved 1", "began 2", "began 3", "moved 1", "moved 3", "ended 1 + 2", "cancelled 3",
         ])
     }
 }

@@ -4,7 +4,7 @@
 
 import Foundation
 
-/// The newest touch on the keyboard: a tap until it proves a swipe.
+/// A touch on the keyboard: a tap until it proves a swipe.
 ///
 /// A touch may become a swipe when it goes down on a letter key while swiping is allowed (a
 /// Tâi-lô / Pe̍h-ōe-jī / English letter page, no panel open). It is one as soon as the finger is on
@@ -42,12 +42,17 @@ struct SwipeTypingTracker: Equatable {
     /// nobody swipes that soon. It eases back to `activationTravel` over `typingInfluence` seconds.
     static let activationTravelWhileTyping: CGFloat = 2
     static let typingInfluence: TimeInterval = 0.4
+    /// The same on a keyboard in two halves, where one thumb taps its letter of a word and the other one draws a short
+    /// stroke next to it: `her`, `for` (`SwipeTouches`).
+    static let typingInfluenceInHalves: TimeInterval = 0.2
 
     /// A swipe no farther than this and over this soon, in seconds, was no swipe (`Outcome.brushed`).
     static let brushTravel: CGFloat = 1.2
     static let brushDuration: TimeInterval = 0.07
 
     private(set) var phase: Phase = .idle
+    /// The finger was on another letter key and `activationTravel` away: a swipe, or the slide of a hurried tap.
+    private(set) var hasLeftKey = false
     /// What the key types that the finger went down on.
     private var startCharacter = ""
     /// The letter key a swipe begins with: that one, or the first the finger comes to; nil until then.
@@ -55,14 +60,22 @@ struct SwipeTypingTracker: Equatable {
     private var startPoint: CGPoint = .zero
     private var startTime: TimeInterval = 0
     private var keyWidth: CGFloat = 1
+    private var typingInfluence = Self.typingInfluence
     private var farthestTravel: CGFloat = 0
     /// When a tap last typed a letter, a digit or a mark.
     private var lastLetterTime = -TimeInterval.infinity
 
     /// A finger went down on `key`, or on nothing a swipe starts from (nil). The touch before it is
     /// forgotten: `end(at:)` says what it was. `width` is that of the key as drawn, where it is not its own.
-    mutating func begin(on key: SwipePath.Key?, width: CGFloat? = nil, at point: CGPoint, time: TimeInterval) {
+    mutating func begin(
+        on key: SwipePath.Key?,
+        width: CGFloat? = nil,
+        at point: CGPoint,
+        time: TimeInterval,
+        isInHalves: Bool = false,
+    ) {
         phase = .idle
+        hasLeftKey = false
         guard let key, key.frame.size.width > 0 else { return }
         phase = .pending
         startCharacter = key.letter
@@ -70,6 +83,7 @@ struct SwipeTypingTracker: Equatable {
         startPoint = point
         startTime = time
         keyWidth = width ?? key.frame.size.width
+        typingInfluence = isInHalves ? Self.typingInfluenceInHalves : Self.typingInfluence
         farthestTravel = 0
     }
 
@@ -89,9 +103,16 @@ struct SwipeTypingTracker: Equatable {
             startLetter = letter
             return false
         }
-        guard letter != startLetter, travel >= requiredTravel(at: time) else { return false }
+        guard letter != startLetter, travel >= Self.activationTravel else { return false }
+        hasLeftKey = true
+        guard travel >= requiredTravel(at: time) else { return false }
         phase = .swiping
         return true
+    }
+
+    /// A tap typed a letter at `time`, this touch's before it became a swipe or another one's.
+    mutating func letterTyped(at time: TimeInterval) {
+        lastLetterTime = time
     }
 
     /// The touch is over: its finger lifted, or another one went down.
@@ -110,13 +131,8 @@ struct SwipeTypingTracker: Equatable {
         }
     }
 
-    /// The system took the touch, or the keyboard goes away.
-    mutating func cancel() {
-        phase = .idle
-    }
-
     private func requiredTravel(at time: TimeInterval) -> CGFloat {
-        let share = max(0, 1 - (time - lastLetterTime) / Self.typingInfluence)
+        let share = max(0, 1 - (time - lastLetterTime) / typingInfluence)
         return Self.activationTravel + CGFloat(share) * (Self.activationTravelWhileTyping - Self.activationTravel)
     }
 }
@@ -137,6 +153,29 @@ enum SwipeTypingKeys {
         return letter
     }
 
+    /// The letters that a layout has given up for marks, each on its mark: `q` and `w` on the `!` and `?` in front of `e`
+    /// in PhahTaigi's. Who knows QWERTY still goes there with the finger.
+    static func letters(missingFrom keys: [SwipePath.Key], marks: [SwipePath.Key]) -> [SwipePath.Key] {
+        var missing: [SwipePath.Key] = []
+        let marks = marks.filter { letter(forCharacter: $0.letter) == nil }
+        // From right to left: the letter of a mark says what the mark in front of it has.
+        for mark in marks.sorted(by: { $0.frame.origin.x > $1.frame.origin.x }) {
+            let next = (keys + missing).first { mark.isRightBefore($0) }
+            guard let letter = next.flatMap({ letterBefore[$0.letter] }),
+                  !(keys + missing).contains(where: { $0.letter == letter })
+            else { continue }
+            missing.append(SwipePath.Key(letter: letter, frame: mark.frame))
+        }
+        return missing
+    }
+
+    /// Each letter of QWERTY but the first ones of its rows, with the one before it.
+    private static let letterBefore: [String: String] = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].reduce(into: [:]) { before, row in
+        for (letter, next) in zip(row, row.dropFirst()) {
+            before[String(next)] = String(letter)
+        }
+    }
+
     /// Whether swiping may start: on a letter page whose keys are Latin letters (Taigi
     /// romanization or English), not on Bopomofo keys.
     static func isAllowed(inputMode: InputMode, isAlphabeticPage: Bool, isPanelOpen: Bool) -> Bool {
@@ -145,6 +184,14 @@ enum SwipeTypingKeys {
         case .tl, .poj, .english: return true
         case .tps: return false
         }
+    }
+}
+
+private extension SwipePath.Key {
+    /// Whether `next` is the key after this one in its row. The touch areas of a row leave no gap.
+    func isRightBefore(_ next: SwipePath.Key) -> Bool {
+        abs(frame.origin.x + frame.size.width - next.frame.origin.x) < frame.size.width / 2
+            && abs(frame.origin.y - next.frame.origin.y) < frame.size.height / 2
     }
 }
 

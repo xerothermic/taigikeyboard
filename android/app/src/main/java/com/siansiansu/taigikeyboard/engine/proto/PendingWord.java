@@ -35,6 +35,7 @@ public  final class PendingWord extends
   public enum OriginCase
       implements com.google.protobuf.AbstractMessageLite.InternalOneOfEnum {
     TYPED(1),
+    SWIPED(2),
     ORIGIN_NOT_SET(0);
     private final int value;
     private OriginCase(int value) {
@@ -51,6 +52,7 @@ public  final class PendingWord extends
     public static OriginCase forNumber(int value) {
       switch (value) {
         case 1: return TYPED;
+        case 2: return SWIPED;
         case 0: return ORIGIN_NOT_SET;
         default: return null;
       }
@@ -76,9 +78,11 @@ public  final class PendingWord extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -90,9 +94,11 @@ public  final class PendingWord extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -107,9 +113,11 @@ public  final class PendingWord extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -122,9 +130,11 @@ public  final class PendingWord extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -143,9 +153,11 @@ public  final class PendingWord extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -157,11 +169,82 @@ public  final class PendingWord extends
     }
   }
 
+  public static final int SWIPED_FIELD_NUMBER = 2;
+  /**
+   * <pre>
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   */
+  @java.lang.Override
+  public boolean hasSwiped() {
+    return originCase_ == 2;
+  }
+  /**
+   * <pre>
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.SwipeReadings getSwiped() {
+    if (originCase_ == 2) {
+       return (com.siansiansu.taigikeyboard.engine.proto.SwipeReadings) origin_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   */
+  private void setSwiped(com.siansiansu.taigikeyboard.engine.proto.SwipeReadings value) {
+    java.util.Objects.requireNonNull(value);
+    origin_ = value;
+    originCase_ = 2;
+  }
+  /**
+   * <pre>
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   */
+  private void mergeSwiped(com.siansiansu.taigikeyboard.engine.proto.SwipeReadings value) {
+    java.util.Objects.requireNonNull(value);
+    if (originCase_ == 2 &&
+        origin_ != com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.getDefaultInstance()) {
+      origin_ = com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.newBuilder((com.siansiansu.taigikeyboard.engine.proto.SwipeReadings) origin_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      origin_ = value;
+    }
+    originCase_ = 2;
+  }
+  /**
+   * <pre>
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   */
+  private void clearSwiped() {
+    if (originCase_ == 2) {
+      originCase_ = 0;
+      origin_ = null;
+    }
+  }
+
   public static final int CORRECTS_FIELD_NUMBER = 3;
   private boolean corrects_;
   /**
    * <pre>
-   * Whether letters may be read as other ones.
+   * Whether letters may be read as other ones: as another Taigi spelling, or as an
+   * English word that they are nearly and that cannot be Taigi (`helko`).
    * </pre>
    *
    * <code>bool corrects = 3;</code>
@@ -173,7 +256,8 @@ public  final class PendingWord extends
   }
   /**
    * <pre>
-   * Whether letters may be read as other ones.
+   * Whether letters may be read as other ones: as another Taigi spelling, or as an
+   * English word that they are nearly and that cannot be Taigi (`helko`).
    * </pre>
    *
    * <code>bool corrects = 3;</code>
@@ -185,7 +269,8 @@ public  final class PendingWord extends
   }
   /**
    * <pre>
-   * Whether letters may be read as other ones.
+   * Whether letters may be read as other ones: as another Taigi spelling, or as an
+   * English word that they are nearly and that cannot be Taigi (`helko`).
    * </pre>
    *
    * <code>bool corrects = 3;</code>
@@ -321,9 +406,11 @@ public  final class PendingWord extends
     /**
      * <pre>
      * Key by key. `typed` is the pending letters without the spaces at their two
-     * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-     * press is known of, which then stays as it is. The other fields are for
-     * English alone and not read.
+     * ends; `previous_word` the English word that stands right before the
+     * composition or empty (one picked within it the engine knows itself); `keys`,
+     * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+     * which then stays as it is. The other fields are for English alone and not
+     * read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -335,9 +422,11 @@ public  final class PendingWord extends
     /**
      * <pre>
      * Key by key. `typed` is the pending letters without the spaces at their two
-     * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-     * press is known of, which then stays as it is. The other fields are for
-     * English alone and not read.
+     * ends; `previous_word` the English word that stands right before the
+     * composition or empty (one picked within it the engine knows itself); `keys`,
+     * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+     * which then stays as it is. The other fields are for English alone and not
+     * read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -349,9 +438,11 @@ public  final class PendingWord extends
     /**
      * <pre>
      * Key by key. `typed` is the pending letters without the spaces at their two
-     * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-     * press is known of, which then stays as it is. The other fields are for
-     * English alone and not read.
+     * ends; `previous_word` the English word that stands right before the
+     * composition or empty (one picked within it the engine knows itself); `keys`,
+     * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+     * which then stays as it is. The other fields are for English alone and not
+     * read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -364,9 +455,11 @@ public  final class PendingWord extends
     /**
      * <pre>
      * Key by key. `typed` is the pending letters without the spaces at their two
-     * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-     * press is known of, which then stays as it is. The other fields are for
-     * English alone and not read.
+     * ends; `previous_word` the English word that stands right before the
+     * composition or empty (one picked within it the engine knows itself); `keys`,
+     * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+     * which then stays as it is. The other fields are for English alone and not
+     * read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -380,9 +473,11 @@ public  final class PendingWord extends
     /**
      * <pre>
      * Key by key. `typed` is the pending letters without the spaces at their two
-     * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-     * press is known of, which then stays as it is. The other fields are for
-     * English alone and not read.
+     * ends; `previous_word` the English word that stands right before the
+     * composition or empty (one picked within it the engine knows itself); `keys`,
+     * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+     * which then stays as it is. The other fields are for English alone and not
+     * read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -395,9 +490,11 @@ public  final class PendingWord extends
     /**
      * <pre>
      * Key by key. `typed` is the pending letters without the spaces at their two
-     * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-     * press is known of, which then stays as it is. The other fields are for
-     * English alone and not read.
+     * ends; `previous_word` the English word that stands right before the
+     * composition or empty (one picked within it the engine knows itself); `keys`,
+     * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+     * which then stays as it is. The other fields are for English alone and not
+     * read.
      * </pre>
      *
      * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -410,7 +507,80 @@ public  final class PendingWord extends
 
     /**
      * <pre>
-     * Whether letters may be read as other ones.
+     * By a swipe: everything it may mean, as `SwipeReadings` had it.
+     * </pre>
+     *
+     * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+     */
+    @java.lang.Override
+    public boolean hasSwiped() {
+      return instance.hasSwiped();
+    }
+    /**
+     * <pre>
+     * By a swipe: everything it may mean, as `SwipeReadings` had it.
+     * </pre>
+     *
+     * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.SwipeReadings getSwiped() {
+      return instance.getSwiped();
+    }
+    /**
+     * <pre>
+     * By a swipe: everything it may mean, as `SwipeReadings` had it.
+     * </pre>
+     *
+     * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+     */
+    public Builder setSwiped(com.siansiansu.taigikeyboard.engine.proto.SwipeReadings value) {
+      copyOnWrite();
+      instance.setSwiped(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * By a swipe: everything it may mean, as `SwipeReadings` had it.
+     * </pre>
+     *
+     * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+     */
+    public Builder setSwiped(
+        com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.Builder builderForValue) {
+      copyOnWrite();
+      instance.setSwiped(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * By a swipe: everything it may mean, as `SwipeReadings` had it.
+     * </pre>
+     *
+     * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+     */
+    public Builder mergeSwiped(com.siansiansu.taigikeyboard.engine.proto.SwipeReadings value) {
+      copyOnWrite();
+      instance.mergeSwiped(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * By a swipe: everything it may mean, as `SwipeReadings` had it.
+     * </pre>
+     *
+     * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+     */
+    public Builder clearSwiped() {
+      copyOnWrite();
+      instance.clearSwiped();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Whether letters may be read as other ones: as another Taigi spelling, or as an
+     * English word that they are nearly and that cannot be Taigi (`helko`).
      * </pre>
      *
      * <code>bool corrects = 3;</code>
@@ -422,7 +592,8 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Whether letters may be read as other ones.
+     * Whether letters may be read as other ones: as another Taigi spelling, or as an
+     * English word that they are nearly and that cannot be Taigi (`helko`).
      * </pre>
      *
      * <code>bool corrects = 3;</code>
@@ -436,7 +607,8 @@ public  final class PendingWord extends
     }
     /**
      * <pre>
-     * Whether letters may be read as other ones.
+     * Whether letters may be read as other ones: as another Taigi spelling, or as an
+     * English word that they are nearly and that cannot be Taigi (`helko`).
      * </pre>
      *
      * <code>bool corrects = 3;</code>
@@ -467,11 +639,12 @@ public  final class PendingWord extends
             "origin_",
             "originCase_",
             com.siansiansu.taigikeyboard.engine.proto.ReadTaps.class,
+            com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.class,
             "corrects_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0001\u0000\u0001\u0003\u0002\u0000\u0000\u0000\u0001<\u0000\u0003\u0007" +
-              "";
+              "\u0000\u0003\u0001\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

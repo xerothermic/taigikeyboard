@@ -221,6 +221,9 @@ pub(crate) fn resolve_commit_text(
             })
         }
         (CommitScript::Roman, _) if !roman.is_empty() => Some(ResolvedCommit::romanization(roman)),
+        (CommitScript::English, _) => {
+            (!roman.is_empty()).then(|| ResolvedCommit::romanization(roman))
+        }
         (CommitScript::Other, Some(hanji)) => scripts.shows_hanji.then(|| {
             if scripts.hanji_leads {
                 ResolvedCommit::romanization(roman)

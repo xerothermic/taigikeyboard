@@ -15,6 +15,25 @@ struct SwipedTail: Equatable {
     /// The same text with that word read otherwise, likeliest first. The engine lists their words along with
     /// those of `rawInput` (§68).
     let otherRawInputs: [String]
+    /// All the swipe may mean, as `RustEngineBridge.readSwipe` had it, by which the engine lists the English
+    /// words among them (English Words in Taigi).
+    let readings: [RustEngineBridge.TouchReading]
+
+    init(rawInput: String, otherRawInputs: [String], readings: [RustEngineBridge.TouchReading] = []) {
+        self.rawInput = rawInput
+        self.otherRawInputs = otherRawInputs
+        self.readings = readings
+    }
+
+    /// `textBefore` with the likeliest of `readings` behind it, all that a swipe may mean; nil where it means nothing.
+    init?(_ readings: [RustEngineBridge.TouchReading], behind textBefore: String) {
+        guard let best = readings.first else { return nil }
+        self.init(
+            rawInput: textBefore + best.word,
+            otherRawInputs: readings.dropFirst().filter { !$0.isEnglish }.map { textBefore + $0.word },
+            readings: readings,
+        )
+    }
 
     /// What keeps a word apart from the pending text `rawInput` in front of it: a space, or nothing at the
     /// start and behind a hyphen, by which the user joins the two.
@@ -38,6 +57,7 @@ struct SwipedTail: Equatable {
         return SwipedTail(
             rawInput: String(rawInput.dropFirst(front.count)),
             otherRawInputs: otherRawInputs.filter { $0.hasPrefix(front) }.map { String($0.dropFirst(front.count)) },
+            readings: readings,
         )
     }
 }

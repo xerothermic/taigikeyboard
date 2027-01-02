@@ -121,6 +121,10 @@ extension KeyboardViewController {
             keySlideTarget.key = key
         }
 
+        handler.noteRecentEmoji = { [weak self] emoji, found in
+            self?.emojiServiceStorage?.addRecent(emoji, of: found)
+        }
+
         // 4. Connect TaigiAutocompleteService with handler (requires handler already created)
         wireTaigiAutocompleteProviders(from: services.autocompleteService, to: handler)
 

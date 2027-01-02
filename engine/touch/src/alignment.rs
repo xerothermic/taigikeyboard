@@ -1,7 +1,7 @@
 //! How well a path runs along a word's keys: the finger must pass them in order, close to each,
 //! and head for the next one in between.
 
-use crate::geometry::{evenly_along, length, Point, Sample};
+use crate::geometry::{length, stations, Point, Sample};
 use crate::keyboard::{Keyboard, UNIT_COUNT};
 use crate::vocabulary::WordPath;
 
@@ -29,6 +29,8 @@ const HEADING_WEIGHT: f32 = 1.56;
 pub struct Aligner<'a> {
     keyboard: &'a Keyboard,
     points: Vec<Point>,
+    /// When the finger came to each point.
+    times: Vec<f32>,
     /// The direction of travel at every point, of length one.
     headings: Vec<Point>,
     /// Distance between two points.
@@ -58,7 +60,10 @@ impl<'a> Aligner<'a> {
     pub fn new(keyboard: &'a Keyboard, samples: &[Sample]) -> Self {
         let total = length(samples.iter().map(|sample| sample.at));
         let count = ((total / SPACING).ceil() as usize + 1).clamp(*POINTS.start(), *POINTS.end());
-        let points = evenly_along(samples, count);
+        let (points, times): (Vec<_>, Vec<_>) = stations(samples, count)
+            .into_iter()
+            .map(|station| (station.at, station.time))
+            .unzip();
         let spacing = total / (count - 1) as f32;
         let reach = ((DIRECTION_REACH / spacing.max(1e-3)).round() as usize).max(1);
         let headings = (0..count)
@@ -82,6 +87,7 @@ impl<'a> Aligner<'a> {
             ways: vec![None; UNIT_COUNT * UNIT_COUNT],
             row: vec![0.0; count],
             points,
+            times,
         }
     }
 
@@ -97,25 +103,82 @@ impl<'a> Aligner<'a> {
             end: robust(x * x / (2.0 * END.x * END.x) + y * y / (2.0 * END.y * END.y)),
         };
 
+        Some(Fit {
+            way: self.align(word, |_, _, _| ())?,
+            ..fit
+        })
+    }
+
+    /// When the finger came to each key of `word`, and when it left it again; None when the layout
+    /// lacks one.
+    pub fn times(&mut self, word: &WordPath) -> Option<Vec<(f32, f32)>> {
+        /// The finger is at a key as long as it is this near to where it passes it, in key widths.
+        const NEAR: f32 = 0.5;
+        let count = self.points.len();
+        let mut left_from = vec![0; word.len().max(2) * count];
+        self.align(word, |index, point, from| {
+            left_from[index * count + point] = from
+        })?;
+        let mut passes = vec![count - 1; word.len()];
+        for index in (1..word.len()).rev() {
+            passes[index - 1] = left_from[index * count + passes[index]];
+        }
+        let is_away =
+            |from: usize, point: &Point| point.distance_squared(self.points[from]) > NEAR * NEAR;
+        Some(
+            passes
+                .into_iter()
+                .enumerate()
+                .map(|(index, pass)| {
+                    let arrived = if index == 0 {
+                        0
+                    } else if index + 1 == word.len() {
+                        self.points[..pass]
+                            .iter()
+                            .rposition(|point| is_away(pass, point))
+                            .map_or(0, |away| away + 1)
+                    } else {
+                        pass
+                    };
+                    let left = self.points[pass..]
+                        .iter()
+                        .position(|point| is_away(pass, point))
+                        .map_or(count - 1, |away| pass + away);
+                    (self.times[arrived], self.times[left])
+                })
+                .collect(),
+        )
+    }
+
+    /// The lowest cost of the way along the keys of `word`. `passed(index, point, from)` is told
+    /// for each key after the first and each point the finger may have come to it at, where it
+    /// left the key before.
+    fn align(
+        &mut self,
+        word: &WordPath,
+        mut passed: impl FnMut(usize, usize, usize),
+    ) -> Option<f32> {
         self.row.fill(f32::INFINITY);
         self.row[0] = 0.0;
-        for index in 1..word.len() {
-            let (from, to) = (word.unit(index - 1), word.unit(index));
+        // A way that means one key goes from it to it.
+        for index in 1..word.len().max(2) {
+            let (from, to) = (word.unit(index - 1), word.unit(index.min(word.len() - 1)));
             self.prepare(from, to)?;
             let way = self.ways[usize::from(from) * UNIT_COUNT + usize::from(to)].as_deref()?;
             let miss = self.misses[usize::from(to)].as_deref()?;
             // The lowest cost of having left the previous key at any point up to this one.
-            let mut left = f32::INFINITY;
-            for ((slot, way), miss) in self.row.iter_mut().zip(way).zip(miss) {
-                left = left.min(*slot - way);
+            let (mut left, mut left_at) = (f32::INFINITY, 0);
+            for (point, ((slot, way), miss)) in self.row.iter_mut().zip(way).zip(miss).enumerate() {
+                let here = *slot - way;
+                if here < left {
+                    (left, left_at) = (here, point);
+                }
+                passed(index, point, left_at);
                 // The last key is where the path ends, which `end` judges.
                 *slot = left + way + if index + 1 < word.len() { *miss } else { 0.0 };
             }
         }
-        Some(Fit {
-            way: self.row[self.row.len() - 1],
-            ..fit
-        })
+        Some(self.row[self.row.len() - 1])
     }
 
     /// Fills the tables `fit` reads for the way between two keys.
@@ -244,6 +307,40 @@ mod tests {
 
     /// The cost of the way by its definition: the lowest over every way to lay the keys between
     /// the ends onto the points, in order.
+    #[test]
+    fn the_times_are_those_the_finger_was_near_the_keys_at() {
+        let keyboard = qwerty();
+        // From `q` to `t` and back to `e`, a key width every five samples.
+        let mut samples = Vec::new();
+        for (from, to) in [('q', 't'), ('t', 'e')] {
+            let (from, to) = (centre(&keyboard, from), centre(&keyboard, to));
+            let count = (5.0 * from.distance(to)).round() as usize;
+            for step in 0..count {
+                let share = step as f32 / count as f32;
+                samples.push(Sample {
+                    at: Point {
+                        x: from.x + share * (to.x - from.x),
+                        y: from.y,
+                    },
+                    time: samples.len() as f32 * 0.01,
+                });
+            }
+        }
+        samples.push(Sample {
+            at: centre(&keyboard, 'e'),
+            time: samples.len() as f32 * 0.01,
+        });
+        let word = WordPath::of_letters("qte").unwrap();
+        let times = Aligner::new(&keyboard, &samples).times(&word).unwrap();
+        // `t` is four key widths away, `e` two more; half a key width is 0.025 s.
+        let expected = [(0.0, 0.025), (0.2, 0.225), (0.275, 0.3)];
+        for ((reached, left), (at, until)) in times.iter().zip(expected) {
+            assert!((reached - at).abs() < 0.02, "{times:?}");
+            assert!((left - until).abs() < 0.02, "{times:?}");
+        }
+        assert_eq!(times.len(), 3);
+    }
+
     #[test]
     fn the_way_is_the_best_of_all_alignments() {
         let keyboard = qwerty();

@@ -149,6 +149,12 @@ carry ShareAlike obligations. Whether one merged index can satisfy the
 ShareAlike terms of two different licence versions at once has not been
 analysed.
 
+The emoji search of the iOS keyboard has a word list of its own
+(`ios/Sources/TaigiKeyboard/Emojis/emoji_search.txt`, made by
+`ios/tools/build_emoji_search.py` and not committed). Its Taigi words come from
+`taihoa` and `itaigi` alone, so the ShareAlike of `taihoa` covers that file; its
+first lines name both lists.
+
 ## `symspell` — English reference data
 
 `sources/symspell/data/raw/frequency_dictionary_en_82_765.txt` and

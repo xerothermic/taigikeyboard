@@ -24,6 +24,13 @@ on:
       - 'tools/*.py'
       - 'tools/mise-path-prefix.sh'
       - 'tools/ios-test.sh'
+      # The iOS word lists (`make ios-lexicons`): the generators and what they read.
+      - 'ios/tools/**'
+      - 'emoji/**'
+      - 'dictionary/sources/symspell/data/raw/**'
+      - 'dictionary/sources/community/taihoa/data/raw/**'
+      - 'dictionary/sources/community/itaigi/data/raw/**'
+      - 'assets/dictionaries/dictionary.bin'
       - 'mise.toml'
       - 'tools/windows/**'
       - 'tools/layouts/**'
@@ -51,6 +58,13 @@ on:
       - 'tools/*.py'
       - 'tools/mise-path-prefix.sh'
       - 'tools/ios-test.sh'
+      # The iOS word lists (`make ios-lexicons`): the generators and what they read.
+      - 'ios/tools/**'
+      - 'emoji/**'
+      - 'dictionary/sources/symspell/data/raw/**'
+      - 'dictionary/sources/community/taihoa/data/raw/**'
+      - 'dictionary/sources/community/itaigi/data/raw/**'
+      - 'assets/dictionaries/dictionary.bin'
       - 'mise.toml'
       - 'tools/windows/**'
       - 'tools/layouts/**'
@@ -149,6 +163,9 @@ jobs:
 
       - name: iOS test wrapper tests
         run: python tools/ios_test_test.py
+
+      - name: iOS word list tests
+        run: python -m unittest tools/ios_swipe_lexicons_test.py tools/ios_emoji_search_test.py
 
       - name: Windows icon tool tests
         run: python -m pytest tools/windows/tests -q

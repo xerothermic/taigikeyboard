@@ -28,15 +28,6 @@ struct ExpandedCandidateGridCell: View {
         )
     }
 
-    private var displaySubtitle: String? {
-        CandidateCellHelper.displaySubtitle(
-            for: suggestion,
-            isHanjiFirst: isHanjiFirst,
-            isTPSLayout: isTPSLayout,
-            candidateDisplayMode: candidateDisplayMode,
-        )
-    }
-
     /// The subtitle this cell actually renders — single-sourced in
     /// `CandidateCellHelper.renderedSubtitle` (same predicate
     /// `contentHasSubtitles` scans with).
@@ -104,7 +95,7 @@ struct ExpandedCandidateGridCell: View {
             )
             .scaleEffect(isPressed ? 0.95 : 1.0)
         }
-        .accessibilityLabel(Text(verbatim: "\(displayTitle)\(displaySubtitle.map { ", " + $0 } ?? "")"))
+        .accessibilityLabel(Text(verbatim: "\(displayTitle)\(renderedSubtitle.map { ", " + $0 } ?? "")"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

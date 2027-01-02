@@ -133,7 +133,8 @@ internal fun cellScriptMarker(cellScript: CellScript): String? =
     when (cellScript) {
         CellScript.CELL_SCRIPT_HANJI -> TaigiWord.MetadataKeys.CELL_SCRIPT_HANJI
         CellScript.CELL_SCRIPT_ROMAN -> TaigiWord.MetadataKeys.CELL_SCRIPT_ROMAN
-        CellScript.CELL_SCRIPT_PAIRED, CellScript.UNRECOGNIZED -> null
+        // No English row comes: Android does not ask for them (`AppConfig.english_in_taigi`).
+        CellScript.CELL_SCRIPT_PAIRED, CellScript.CELL_SCRIPT_ENGLISH, CellScript.UNRECOGNIZED -> null
     }
 
 /**

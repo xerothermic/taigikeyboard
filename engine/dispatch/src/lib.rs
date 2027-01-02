@@ -21,6 +21,7 @@ use prost::Message;
 use protos::engine::{request, response, AppConfig, ErrorCode, Request, Response};
 
 mod context;
+mod english_rows;
 mod fetch;
 mod next_word_handshake;
 mod predict;

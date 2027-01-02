@@ -45,6 +45,7 @@ pub fn handle(req: &PhoneticsRequest) -> Result<PhoneticsResponse, PhoneticsErro
                 &payload.text_before_caret,
                 payload.millis_since_plain_space,
                 payload.full_width,
+                payload.is_english,
             )
             .unwrap_or("")
             .to_string(),

@@ -8,7 +8,9 @@ Currently pinned to **Unicode Emoji 17.0** (CLDR 48) — 1889 emoji.
 
 ## Layout
 
-- `src/overrides.tsv` — the only hand-edited file (add/curate emoji + Taigi keywords)
+- `src/overrides.tsv` — the hand-edited part of `dist/emoji.json` (add/curate emoji + Taigi keywords)
+- `src/search_first.tsv` — by hand, which emoji an everyday word means first in the search of the iOS keyboard; not part of
+  `dist/emoji.json` (`docs/ui/emoji.md` § Words in the parent repository)
 - `scripts/generate.py` — the generator (stdlib-only, runs under bare `python3`)
 - `data/` — pinned upstream snapshots (emoji-test.txt + CLDR xml); see `data/SOURCES.md`
 - `dist/emoji.json` — the generated artifact both apps read directly (committed)
@@ -16,7 +18,7 @@ Currently pinned to **Unicode Emoji 17.0** (CLDR 48) — 1889 emoji.
 
 ## Add or curate emoji
 
-Edit **`src/overrides.tsv`** (the only hand-edited file), then rebuild:
+Edit **`src/overrides.tsv`**, then rebuild:
 
 ```bash
 make build   # regenerate dist/emoji.json

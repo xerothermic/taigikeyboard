@@ -11,6 +11,8 @@ enum SwipeTypingEnd: Equatable {
     case tap(character: String)
     /// The word this path means is written.
     case path(SwipePath)
+    /// What the touches mean is written that go with the swipe (`SwipeTouches`): one word of both thumbs, or several.
+    case touches
 }
 
 /// A finger's path across the letter keys: where the keys were, and where the finger was when.
@@ -36,6 +38,9 @@ struct SwipePath: Equatable {
     /// The letter keys as they were when the finger went down. A split keyboard draws one letter
     /// in both halves.
     let keys: [Key]
+    /// Letters that the layout has no key for, each on the mark that has its place (`SwipeTypingKeys.letters(missingFrom:marks:)`).
+    /// A swipe may mean them, and no key types them.
+    var missingLetters: [Key] = []
     /// Where the keys are drawn when their rows are bent; `keys` are then those of the straight keyboard.
     var bend: BentKeys?
     private(set) var samples: [Sample] = []
@@ -58,7 +63,7 @@ struct SwipePath: Equatable {
     /// The same path across the straight keyboard, where the engine reads it.
     var straightened: SwipePath {
         guard let bend else { return self }
-        return SwipePath(keys: keys, samples: bend.straightened(samples))
+        return SwipePath(keys: keys, missingLetters: missingLetters, samples: bend.straightened(samples))
     }
 
     /// An edge shared by two keys belongs to the one right of it or below it.
@@ -73,7 +78,7 @@ struct SwipePath: Equatable {
     /// the finger came nearest to.
     var keyOfEachLetter: [Key] {
         var nearest: [Key] = []
-        for key in keys {
+        for key in keys + missingLetters {
             if let index = nearest.firstIndex(where: { $0.letter == key.letter }) {
                 if distance(to: key) < distance(to: nearest[index]) {
                     nearest[index] = key

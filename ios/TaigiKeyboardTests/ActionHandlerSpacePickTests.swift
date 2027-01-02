@@ -150,10 +150,10 @@ final class ActionHandlerSpacePickTests: KeyGestureTestCase {
     }
 
     /// The space behind the word was asked for, so a later Space is another one.
-    func testSpace_twiceSlowly_writesTwoSpaces() async throws {
+    func testSpace_twiceSlowly_writesTwoSpaces() {
         setRomanizationFirst(autoSpace: true)
         XCTAssertEqual(document(afterTyping: "taigi", then: .space), "tâi-gí ")
-        try await Task.sleep(for: .milliseconds(600))
+        time += 0.6
         inOneTurn { tap(.space) }
         XCTAssertEqual(proxy.fullDocument, "tâi-gí  ")
     }

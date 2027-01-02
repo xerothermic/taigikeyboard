@@ -179,7 +179,8 @@ public nonisolated struct Taigi_Engine_IsSpacedPunctuation: Sendable {
 /// before them (iOS one Character, Android two UTF-16 units). The platform
 /// asks only when the previous event was a space press that wrote a space (a
 /// plain one, or the one after the composition it committed) and nothing is
-/// selected; English mode sends `full_width` false.
+/// selected; English mode sends `full_width` false and `is_english` true, which
+/// leaves more time between the presses.
 public nonisolated struct Taigi_Engine_DoubleSpacePeriod: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -190,6 +191,8 @@ public nonisolated struct Taigi_Engine_DoubleSpacePeriod: Sendable {
   public var millisSincePlainSpace: Int64 = 0
 
   public var fullWidth: Bool = false
+
+  public var isEnglish: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -760,7 +763,7 @@ nonisolated extension Taigi_Engine_IsSpacedPunctuation: SwiftProtobuf.Message, S
 
 nonisolated extension Taigi_Engine_DoubleSpacePeriod: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DoubleSpacePeriod"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}text_before_caret\0\u{3}millis_since_plain_space\0\u{3}full_width\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}text_before_caret\0\u{3}millis_since_plain_space\0\u{3}full_width\0\u{3}is_english\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -771,6 +774,7 @@ nonisolated extension Taigi_Engine_DoubleSpacePeriod: SwiftProtobuf.Message, Swi
       case 1: try { try decoder.decodeSingularStringField(value: &self.textBeforeCaret) }()
       case 2: try { try decoder.decodeSingularInt64Field(value: &self.millisSincePlainSpace) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.fullWidth) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.isEnglish) }()
       default: break
       }
     }
@@ -786,6 +790,9 @@ nonisolated extension Taigi_Engine_DoubleSpacePeriod: SwiftProtobuf.Message, Swi
     if self.fullWidth != false {
       try visitor.visitSingularBoolField(value: self.fullWidth, fieldNumber: 3)
     }
+    if self.isEnglish != false {
+      try visitor.visitSingularBoolField(value: self.isEnglish, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -793,6 +800,7 @@ nonisolated extension Taigi_Engine_DoubleSpacePeriod: SwiftProtobuf.Message, Swi
     if lhs.textBeforeCaret != rhs.textBeforeCaret {return false}
     if lhs.millisSincePlainSpace != rhs.millisSincePlainSpace {return false}
     if lhs.fullWidth != rhs.fullWidth {return false}
+    if lhs.isEnglish != rhs.isEnglish {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

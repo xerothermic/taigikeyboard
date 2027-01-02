@@ -234,8 +234,10 @@ public  final class FetchAtPos extends
   private com.siansiansu.taigikeyboard.engine.proto.PendingWord pendingWord_;
   /**
    * <pre>
-   * How the pending letters were typed. Left out, as by a sender that does not
-   * know it: they are what was meant.
+   * How the pending letters came to be there. Left out, or not about the pending
+   * letters, as by a sender that does not know it: they are what was meant, and
+   * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+   * it set) read them by themselves.
    * </pre>
    *
    * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -246,8 +248,10 @@ public  final class FetchAtPos extends
   }
   /**
    * <pre>
-   * How the pending letters were typed. Left out, as by a sender that does not
-   * know it: they are what was meant.
+   * How the pending letters came to be there. Left out, or not about the pending
+   * letters, as by a sender that does not know it: they are what was meant, and
+   * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+   * it set) read them by themselves.
    * </pre>
    *
    * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -258,8 +262,10 @@ public  final class FetchAtPos extends
   }
   /**
    * <pre>
-   * How the pending letters were typed. Left out, as by a sender that does not
-   * know it: they are what was meant.
+   * How the pending letters came to be there. Left out, or not about the pending
+   * letters, as by a sender that does not know it: they are what was meant, and
+   * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+   * it set) read them by themselves.
    * </pre>
    *
    * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -271,8 +277,10 @@ public  final class FetchAtPos extends
   }
   /**
    * <pre>
-   * How the pending letters were typed. Left out, as by a sender that does not
-   * know it: they are what was meant.
+   * How the pending letters came to be there. Left out, or not about the pending
+   * letters, as by a sender that does not know it: they are what was meant, and
+   * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+   * it set) read them by themselves.
    * </pre>
    *
    * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -291,8 +299,10 @@ public  final class FetchAtPos extends
   }
   /**
    * <pre>
-   * How the pending letters were typed. Left out, as by a sender that does not
-   * know it: they are what was meant.
+   * How the pending letters came to be there. Left out, or not about the pending
+   * letters, as by a sender that does not know it: they are what was meant, and
+   * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+   * it set) read them by themselves.
    * </pre>
    *
    * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -616,8 +626,10 @@ public  final class FetchAtPos extends
 
     /**
      * <pre>
-     * How the pending letters were typed. Left out, as by a sender that does not
-     * know it: they are what was meant.
+     * How the pending letters came to be there. Left out, or not about the pending
+     * letters, as by a sender that does not know it: they are what was meant, and
+     * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+     * it set) read them by themselves.
      * </pre>
      *
      * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -628,8 +640,10 @@ public  final class FetchAtPos extends
     }
     /**
      * <pre>
-     * How the pending letters were typed. Left out, as by a sender that does not
-     * know it: they are what was meant.
+     * How the pending letters came to be there. Left out, or not about the pending
+     * letters, as by a sender that does not know it: they are what was meant, and
+     * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+     * it set) read them by themselves.
      * </pre>
      *
      * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -640,8 +654,10 @@ public  final class FetchAtPos extends
     }
     /**
      * <pre>
-     * How the pending letters were typed. Left out, as by a sender that does not
-     * know it: they are what was meant.
+     * How the pending letters came to be there. Left out, or not about the pending
+     * letters, as by a sender that does not know it: they are what was meant, and
+     * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+     * it set) read them by themselves.
      * </pre>
      *
      * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -653,8 +669,10 @@ public  final class FetchAtPos extends
       }
     /**
      * <pre>
-     * How the pending letters were typed. Left out, as by a sender that does not
-     * know it: they are what was meant.
+     * How the pending letters came to be there. Left out, or not about the pending
+     * letters, as by a sender that does not know it: they are what was meant, and
+     * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+     * it set) read them by themselves.
      * </pre>
      *
      * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -667,8 +685,10 @@ public  final class FetchAtPos extends
     }
     /**
      * <pre>
-     * How the pending letters were typed. Left out, as by a sender that does not
-     * know it: they are what was meant.
+     * How the pending letters came to be there. Left out, or not about the pending
+     * letters, as by a sender that does not know it: they are what was meant, and
+     * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+     * it set) read them by themselves.
      * </pre>
      *
      * <code>.taigi.engine.PendingWord pending_word = 11;</code>
@@ -680,8 +700,10 @@ public  final class FetchAtPos extends
     }
     /**
      * <pre>
-     * How the pending letters were typed. Left out, as by a sender that does not
-     * know it: they are what was meant.
+     * How the pending letters came to be there. Left out, or not about the pending
+     * letters, as by a sender that does not know it: they are what was meant, and
+     * the English candidates (`AppConfig.english_in_taigi`, which lists none without
+     * it set) read them by themselves.
      * </pre>
      *
      * <code>.taigi.engine.PendingWord pending_word = 11;</code>

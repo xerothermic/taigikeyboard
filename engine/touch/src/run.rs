@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use crate::keyboard::{unit_of_letter, Keyboard, O_DOT, UNIT_COUNT};
 use crate::taigi::TaigiWords;
-use crate::taps::{slip, Tap};
+use crate::taps::{slip, Tap, STOPPED};
 use crate::vocabulary::{Place, WordPath, MAX_KEYS};
 
 /// How much more than the best one a reading may cost and still be followed up.
@@ -20,8 +20,6 @@ const WIDTH: usize = 200;
 /// the most that are between two words.
 const SAME_LETTERS: usize = 4;
 const BETWEEN_WORDS: usize = 8;
-/// What it costs to stop inside a word, on top of the likeliest word it can become.
-const STOPPED: f32 = 3.0;
 /// The most that are looked at of the readings that stop inside a word. Which of its letters such a
 /// word writes twice takes a while to find out.
 const UNFINISHED: usize = 4;

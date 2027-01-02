@@ -63,7 +63,7 @@ KeyboardKit is a binary, and what it does with a touch is known from its last op
 
 - It keeps a touch with the key where it came down, also once `123` has put another key in its place. Which key the finger is on is read from the touch itself and the keys on screen (`KeyTouchSurface.map`).
 - Whether it or the recogniser hears of a finger first is not documented. `ActionHandlerKeySlideTests` plays both orders.
-- A key that goes from under a finger may take the lift of that finger with it. So a slide turns the page back only when no finger is on the keyboard. The space or the apostrophe that brings the letters back is typed on touch-down, as a page key acts, and the page turns with it: the next finger may be down before this one lifts, and has to find letters. Whoever holds the space bar right behind a mark to move the cursor has typed a space with that.
+- A key that goes from under a finger may take the lift of that finger with it. So a slide turns the page back only when no finger is on the keyboard. The space or the apostrophe that brings the letters back is typed on touch-down, as a page key acts, and the page turns with it: the next finger may be down before this one lifts, and has to find letters. Whoever holds the space bar right behind a mark to move the cursor has typed a space with that. A flick on it takes that space back. KeyboardKit reports the rest of such a touch for the letter that has come under the finger: it goes on as that of the key that went down, so the cursor moves and no letter follows.
 
 No slide starts on the emoji key or on the GoodTaigi grid, which reads its own strokes ([`good-taigi.md`](../architecture/good-taigi.md)).
 

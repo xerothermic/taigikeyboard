@@ -194,6 +194,19 @@ fn a_word_at_the_end_follows_the_last_one_there_is() {
         Preceding::Settled(ListContext::Cut)
     );
 
+    // A word that takes the place of the last letters follows what is before those.
+    for (text, before) in [
+        ("gua beh", pending("gua")),
+        ("gua beh ", pending("gua")),
+        ("guabeh", pending("gua")),
+        ("beh", Preceding::Settled(ListContext::Committed)),
+        ("tai-beh", Preceding::Settled(ListContext::Cut)),
+        ("gua be", Preceding::Settled(ListContext::Cut)),
+    ] {
+        typed(&mut engine, text);
+        assert_eq!(engine.preceding_in_place_of("beh"), before, "{text}");
+    }
+
     typed(&mut engine, "tsina");
     engine.apply(
         Intent::CommitContinuous {
@@ -208,9 +221,8 @@ fn a_word_at_the_end_follows_the_last_one_there_is() {
         &config,
     );
     assert_eq!(engine.preceding(), pending("a"));
+    let settled = Preceding::Settled(ListContext::Word("真".to_string(), "tsin".to_string()));
+    assert_eq!(engine.preceding_in_place_of("a"), settled);
     engine.apply(Intent::DeleteBackward, &config);
-    assert_eq!(
-        engine.preceding(),
-        Preceding::Settled(ListContext::Word("真".to_string(), "tsin".to_string()))
-    );
+    assert_eq!(engine.preceding(), settled);
 }

@@ -276,6 +276,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             keyTouchSurface: keyTouchSurface,
             swipePreview: swipePreview,
             keySlideTarget: keySlideTarget,
+            emojiSearchHandler: actionHandler,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,
@@ -396,12 +397,13 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         actionHandler?.clearSpaceMarks()
         // Nor is the page that this field opens on one that a key has opened.
         actionHandler?.pageReturn = PageReturn()
+        actionHandler?.closeEmojiSearch()
     }
 
     /// FIXME: Part of the workaround for KeyboardKit's capitals (`takeBackUnaskedCapitals`).
     /// Skips super's setKeyboardCase(preferredKeyboardCase) when auto-cap is off, and while a finger is on Shift.
     override func textDidChangeAsync(_ textInput: UITextInput?) {
-        let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
+        let isAutoCap = isAutocapitalizing
         logger.debug("[CASE][textDidChangeAsync] isAutoCap=\(isAutoCap) keyboardCase=\(String(describing: state.keyboardContext.keyboardCase))")
 
         if isAutoCap, !isShiftPressed {
@@ -416,7 +418,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// finger is on Shift.
     override func setPreferredKeyboardCase() {
         guard !isShiftPressed else { return }
-        guard !state.keyboardContext.settings.isAutocapitalizationEnabled else {
+        guard !isAutocapitalizing else {
             super.setPreferredKeyboardCase()
             return
         }
@@ -425,6 +427,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         {
             state.keyboardContext.keyboardCase = .lowercased
         }
+    }
+
+    private var isAutocapitalizing: Bool {
+        actionHandler?.isAutocapitalizing ?? state.keyboardContext.settings.isAutocapitalizationEnabled
     }
 
     private var isShiftPressed: Bool {
@@ -449,7 +455,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             .filter { [weak self] keyboardCase in
                 guard let self else { return false }
                 return keyboardCase == .uppercased
-                    && !state.keyboardContext.settings.isAutocapitalizationEnabled
+                    && !isAutocapitalizing
                     && actionHandler?.isHandlingShift != true
             }
             // It reports the case before the context has it.

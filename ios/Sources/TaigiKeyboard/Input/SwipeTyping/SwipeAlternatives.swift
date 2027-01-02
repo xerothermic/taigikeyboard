@@ -86,6 +86,20 @@ enum SwipedText: Equatable {
         return .preedit(rawInput: after, letterCount: after.count - before.count)
     }
 
+    /// The text of a word that has taken the place of `swiped`, the word of the same touches before there were more of
+    /// them: the space that one wrote in front of itself counts on, if it still stands there.
+    func replacing(_ swiped: SwipedText) -> SwipedText {
+        switch (self, swiped) {
+        case let (.document(written), .document(before)):
+            before.first == " " ? .document(" " + written) : self
+        case let (.preedit(rawInput, letterCount), .preedit(before, countBefore))
+            where before.suffix(countBefore).first == " " && rawInput.dropLast(letterCount).last == " ":
+            .preedit(rawInput: rawInput, letterCount: letterCount + 1)
+        default:
+            self
+        }
+    }
+
     /// How many backward deletes take an English swipe out of the document, or nil when the
     /// text before the caret no longer ends in what the swipe wrote. A host may have turned the
     /// space at its end into U+00A0.

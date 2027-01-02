@@ -15,7 +15,8 @@ final class EmojiService: NSObject {
     weak var delegate: EmojiServiceDelegate?
     private let emojiView: EmojiView
 
-    override init() {
+    /// `categories` is what the keyboard shows; only the keyboard extension has the file they come from.
+    init(categories: [ISEmojiView.EmojiCategory] = TaigiEmojiData.loadISEmojiCategories()) {
         let keyboardSettings = KeyboardSettings(bottomType: .categories)
         keyboardSettings.countOfRecentsEmojis = 30
         keyboardSettings.needToShowAbcButton = true
@@ -24,7 +25,7 @@ final class EmojiService: NSObject {
         keyboardSettings.updateRecentEmojiImmediately = true
         // Single source of truth: shared emoji/dist/emoji.json. TaigiEmojiData
         // asserts on load failure rather than falling back to a plist (no redundant fallback).
-        keyboardSettings.customEmojis = TaigiEmojiData.loadISEmojiCategories()
+        keyboardSettings.customEmojis = categories
 
         emojiView = EmojiView(keyboardSettings: keyboardSettings)
         super.init()
@@ -33,6 +34,11 @@ final class EmojiService: NSObject {
 
     var emojiKeyboardView: AnyView {
         AnyView(EmojiViewRepresentable(emojiView: emojiView))
+    }
+
+    /// Adds an emoji that the search wrote, `found` or one of its skin tones, to the recent ones.
+    func addRecent(_ emoji: String, of found: FoundEmoji) {
+        emojiView.addRecent(ISEmojiView.Emoji(emojis: [found.emoji] + found.skinTones), selectedEmoji: emoji)
     }
 }
 

@@ -9,9 +9,9 @@ import Foundation
 /// run off it, and the one at the end does not wait for them.
 final class SwipeReader {
     typealias Question = RustEngineBridge.SwipeQuestion
-    typealias Readings = [RustEngineBridge.TouchReading]
+    typealias Words = [RustEngineBridge.SwipedWord]
     /// Reads off the main thread and answers on it. The work returned is dropped by cancelling it.
-    typealias ReadInBackground = (Question, _ then: @escaping (Readings) -> Void) -> DispatchWorkItem
+    typealias ReadInBackground = (Question, _ then: @escaping (Words) -> Void) -> DispatchWorkItem
 
     /// How long the words of a swipe that is over wait for the strip's own, in seconds.
     private static let longestHandover: TimeInterval = 0.25
@@ -21,7 +21,7 @@ final class SwipeReader {
 
     private let logger = DebugLogger(category: "SwipeReader")
     private let questionAbout: (SwipePath) -> Question
-    private let shownText: (String) -> String
+    private let shownText: (_ word: RustEngineBridge.TouchReading, _ isFirst: Bool) -> String
     private let uptime: () -> TimeInterval
     private let readInBackground: ReadInBackground
 
@@ -29,14 +29,15 @@ final class SwipeReader {
     /// The swipe under way, as far as it has come.
     private var path = SwipePath(keys: [])
     private var readUnderWay: DispatchWorkItem?
-    private var lastAnswer: (question: Question, readings: Readings)?
+    private var lastAnswer: (question: Question, words: Words)?
     /// While a swipe is under way the next look at whether to read, then the end of its words.
     private var timer: DispatchWorkItem?
 
-    /// `questionAbout` is what to ask about a path now, `shownText` a word of the answer as the strip shows it.
+    /// `questionAbout` is what to ask about a path now, `shownText` a word of the answer as the strip shows it, the first
+    /// one or one after it.
     init(
         questionAbout: @escaping (SwipePath) -> Question,
-        shownText: @escaping (String) -> String,
+        shownText: @escaping (_ word: RustEngineBridge.TouchReading, _ isFirst: Bool) -> String,
         uptime: @escaping () -> TimeInterval,
         readInBackground: @escaping ReadInBackground = TouchReadingData.read,
     ) {
@@ -46,7 +47,8 @@ final class SwipeReader {
         self.readInBackground = readInBackground
     }
 
-    /// The finger that went down at `touchDownTime` is swiping, and `path` is how far it has come.
+    /// The finger that went down at `touchDownTime` is swiping, and `path` is how far it has come. With both thumbs on
+    /// their way it is either's, and the strip has the last word of both.
     func follow(_ path: SwipePath, since touchDownTime: TimeInterval) {
         guard let point = path.samples.last?.point, let key = path.keys.first else { return }
         if !timing.isSwiping {
@@ -58,21 +60,31 @@ final class SwipeReader {
         readWhenDue()
     }
 
+    /// The other thumb has tapped a letter meanwhile.
+    func tapped() {
+        timing.tapped()
+        readWhenDue()
+    }
+
     /// The swipe is over, and `path` is all of it: what it means, likeliest first. Read at once, unless the last
     /// read for the strip was of the very same, or the finger has rested since where that found it: who looks at
     /// the strip before they lift means the word it highlights. Its words stay there until the strip has its own.
-    func finish(_ path: SwipePath) -> Readings {
-        let question = questionAbout(path)
-        if let point = path.samples.last?.point {
+    func finish(_ path: SwipePath) -> [RustEngineBridge.TouchReading] {
+        finish(questionAbout(path)).last?.readings ?? []
+    }
+
+    /// The same of what both thumbs have drawn: word by word.
+    func finish(_ question: Question) -> Words {
+        if let point = question.path.samples.last?.point {
             timing.move(to: point)
         }
         let isAtRest = timing.isResting(at: uptime())
         let answer = lastAnswer.flatMap { last in
-            last.question == question || isAtRest && last.question.isAlike(question) ? last.readings : nil
+            last.question == question || isAtRest && last.question.isAlike(question) ? last.words : nil
         }
         stop()
         wait(Self.longestHandover) { $0.preview.clear() }
-        return answer ?? RustEngineBridge.readSwipe(question)
+        return answer ?? RustEngineBridge.readWords(question)
     }
 
     /// The swipe is over and means nothing: the strip has its own words back.
@@ -110,20 +122,24 @@ final class SwipeReader {
             }
         case let .read(number):
             let question = questionAbout(path)
-            readUnderWay = readInBackground(question) { [weak self] readings in
-                self?.take(readings, number: number, to: question, askedAt: now)
+            readUnderWay = readInBackground(question) { [weak self] words in
+                self?.take(words, number: number, to: question, askedAt: now)
             }
         }
     }
 
-    private func take(_ readings: Readings, number: Int, to question: Question, askedAt: TimeInterval) {
+    private func take(_ words: Words, number: Int, to question: Question, askedAt: TimeInterval) {
         guard timing.takesAnswer(to: number) else { return }
+        let readings = words.last?.readings ?? []
         logger.debug(
             "[SWIPE] under way samples=\(question.path.samples.count) readings=\(readings.count) "
                 + "ms=\(Int((uptime() - askedAt) * 1000))",
         )
-        lastAnswer = (question, readings)
-        preview.show(readings.map { shownText($0.word) }, probability: readings.first?.probability ?? 0)
+        lastAnswer = (question, words)
+        preview.show(
+            readings.map { shownText($0, words.count == 1) },
+            probability: readings.first?.probability ?? 0,
+        )
         readWhenDue()
     }
 

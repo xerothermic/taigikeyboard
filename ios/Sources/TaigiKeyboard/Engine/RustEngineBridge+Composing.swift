@@ -84,7 +84,8 @@ public extension RustEngineBridge {
         public let tpsText: String
         /// The §42 split cell this row is (`CandidateMessage.cell_script`): under
         /// Hanji with Romanization the engine lists a candidate as a Hanji row
-        /// then a romanization row; `.paired` under every other display.
+        /// then a romanization row; `.paired` under every other display, and
+        /// `.english` for an English word under any (§70).
         public let cellScript: Taigi_Engine_CellScript
         /// The entry of `composingFetchAtPos`'s `alternativeRaws` this row reads
         /// (`CandidateMessage.buffer_index`), `nil` for a row of the pending raw
@@ -431,6 +432,24 @@ public extension RustEngineBridge {
         )
     }
 
+    /// Puts `raw` in place of the pending text, in one step. Nothing happens when none is pending.
+    internal static func composingReplacePending(
+        with raw: String,
+        settings: EngineSettings,
+        generation: UInt64,
+        nextWordContext: Taigi_Engine_NextWordContext? = nil,
+    ) -> ComposingTransition {
+        var payload = Taigi_Engine_ReplacePending()
+        payload.raw = raw
+        return composingDispatch(
+            method: .replacePending(payload),
+            op: "composingReplacePending",
+            generation: generation,
+            nextWordContext: nextWordContext,
+            config: continuousAppConfig(settings),
+        )
+    }
+
     internal static func composingAppendHyphen(
         settings: EngineSettings,
         generation: UInt64,
@@ -601,11 +620,15 @@ public extension RustEngineBridge {
     /// `alternativeRaws`: what the pending raw buffer may be instead, each of
     /// them whole and likeliest first, where its last word was swiped. Their
     /// words are listed along (`docs/architecture/behavioral-invariants.md` §68).
+    ///
+    /// `pendingWord`: by what the pending raw buffer is read as an English word
+    /// (§70); nil where it goes by its letters alone.
     internal static func composingFetchAtPos(
         settings: EngineSettings,
         generation: UInt64,
         nowMs: Int64,
         alternativeRaws: [String] = [],
+        pendingWord: PendingWord? = nil,
         // §34/S22 — invert of the Show Typed Text First setting. Default `false` = show
         // (proto3-absent sentinel → engine prepends the literal-roman
         // candidate, the pre-toggle always-on behaviour for callers/tests).
@@ -615,6 +638,9 @@ public extension RustEngineBridge {
         payload.nowMs = nowMs
         payload.literalRomanCandidateDisabled = literalRomanCandidateDisabled
         payload.alternativeRaws = alternativeRaws
+        if let pendingWord {
+            payload.pendingWord = proto(of: pendingWord)
+        }
         return composingFetchDispatch(
             payload,
             op: "composingFetchAtPos",
@@ -821,6 +847,7 @@ public extension RustEngineBridge {
             isAutoSpaceEnabled: settings.isAutoSpaceEnabled,
             isHanLoAutoSpaceEnabled: settings.isHanLoAutoSpaceEnabled,
             isHanLoInWordHyphenEnabled: settings.isHanLoInWordHyphenEnabled,
+            isEnglishInTaigiEnabled: settings.isEnglishInTaigiEnabled,
             dictionarySources: dictionaryTogglesProto(DictionaryToggles(from: settings)),
             isCustomDictionaryDisabled: !settings.isCustomDictEnabled,
         )

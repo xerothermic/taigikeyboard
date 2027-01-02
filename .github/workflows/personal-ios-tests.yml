@@ -56,6 +56,21 @@ jobs:
           echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
           echo "Using $best ($bestv)"
 
+      # The release run of build 153 had one red test, and its log does not say why.
+      - name: Why the last release run failed
+        continue-on-error: true
+        run: |
+          bundle="$(ls -td "$HOME"/Library/Developer/Xcode/DerivedData/TaigiKeyboard-*/Logs/Test/*.xcresult 2>/dev/null | head -1 || true)"
+          [ -n "$bundle" ] || { echo "no bundle"; exit 0; }
+          xcrun xcresulttool get test-results summary --path "$bundle" | python3 -c '
+          import json, sys
+          summary = json.load(sys.stdin)
+          print({key: summary.get(key) for key in ("result", "totalTestCount", "passedTests", "failedTests")})
+          for failure in summary.get("testFailures", []):
+              print(failure.get("testIdentifierString") or failure.get("testName"))
+              print(failure.get("failureText"))
+          '
+
       - name: Install protoc
         uses: ./.github/actions/setup-protoc
 

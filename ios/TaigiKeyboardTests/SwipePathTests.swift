@@ -57,6 +57,40 @@ final class SwipePathTests: XCTestCase {
         XCTAssertEqual(path.samples.map(\.time), path.samples.map(\.time).sorted())
     }
 
+    // MARK: - Letters without a key
+
+    private static func missingLetters(_ rows: [String]) -> [String: String] {
+        let keys = DrawnSwipe.keys(rows)
+        let letters = keys.filter { SwipeTypingKeys.letter(forCharacter: $0.letter) != nil }
+        let missing = SwipeTypingKeys.letters(missingFrom: letters, marks: keys)
+        return Dictionary(uniqueKeysWithValues: missing.map { key in
+            (key.letter, keys.first { $0.frame == key.frame }!.letter)
+        })
+    }
+
+    func testMissingLetters_areOnTheMarksInTheirPlaces() {
+        XCTAssertEqual(
+            Self.missingLetters(["1234567890", "!?ertyuiop", "asdfghjkl-", ",.cvbnm"]),
+            ["q": "!", "w": "?", "z": ",", "x": "."],
+            "PhahTaigi",
+        )
+        XCTAssertEqual(
+            Self.missingLetters(["1234567890", "*?ertyuiop", "asdfghjkl-", ",.()bnm"]),
+            ["q": "*", "w": "?", "z": ",", "x": ".", "c": "(", "v": ")"],
+            "the first layout of the Ministry of Education",
+        )
+        XCTAssertEqual(Self.missingLetters(["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", ",-"]), [:], "QWERTY")
+        XCTAssertEqual(Self.missingLetters(["!ertyuiop", "asdfghjkl-", "wzxcvbnm"]), [:], "it has a `w` elsewhere")
+    }
+
+    func testMissingLetters_areReadWithTheSwipe() {
+        let mark = Self.key("w", x: 40)
+        let path = SwipePath(keys: [Self.key("e", x: 80)], missingLetters: [mark])
+
+        XCTAssertEqual(path.keyOfEachLetter, [Self.key("e", x: 80), mark])
+        XCTAssertNil(path.key(at: CGPoint(x: 50, y: 25)), "the key types no letter")
+    }
+
     // MARK: - One key for each letter
 
     /// The split keyboard draws `g` in both halves.

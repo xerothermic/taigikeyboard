@@ -135,6 +135,33 @@ final class TypedTouchesTests: XCTestCase {
         XCTAssertEqual(touches.word("the").points, [nil, nil, nil])
     }
 
+    // MARK: - Letters being composed
+
+    /// The letters of a composition are followed as a whole: what was added to them, deleted from their end or
+    /// taken from their front by a pick.
+    func testComposed_followsTheLettersOfAComposition() {
+        var points: [CGPoint] = []
+        for (before, after) in [("", "g"), ("g", "gu"), ("gu", "gua"), ("gua", "guat")] {
+            points.append(down(after.last!, right: 3))
+            touches.typing(String(after.last!)) { touches.composed(after, after: before) }
+        }
+        XCTAssertEqual(touches.word("guat").points, points)
+
+        touches.composed("gu", after: "guat")
+        XCTAssertEqual(touches.word("gu").points, Array(points.prefix(2)))
+        touches.composed("u", after: "gu")
+        XCTAssertEqual(touches.word("u").points, [points[1]], "a pick took the front")
+    }
+
+    func testComposed_withOtherLettersOrNone_knowsNoTouch() {
+        type("gu")
+        touches.composed("kui", after: "gu")
+        XCTAssertEqual(touches.word("gu").points, [nil, nil])
+        type("gu")
+        touches.composed("", after: "gu")
+        XCTAssertEqual(touches.word("gu").points, [nil, nil])
+    }
+
     /// The keyboard was turned: the old points lie on other keys.
     func testWord_onKeysThatMoved_hasOnlyTheNewPoints() {
         type("th")

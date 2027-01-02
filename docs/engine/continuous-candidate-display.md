@@ -21,7 +21,7 @@ The Continuous-input engine is the single candidate source on every platform. On
 | `hanji` | 9 | `optional string`: absent = roman-only candidate (no Hanji exists), distinct from a present empty string |
 | `canonical_tl` | 10 | Canonical TL identity (Core Principle #6), sent back as `CommitContinuous.association_tl` |
 | `tps_text` | 11 | Under the TPS layout: the one-script cell text — the Hanji, or a Hanji-less candidate's `roman` rendered as Bopomofo. Empty otherwise. Display only |
-| `cell_script` | 12 | The §42 split cell this row is (`HANJI` / `ROMAN`), or `PAIRED`; under a split one candidate appears as up to two rows sharing every identity field |
+| `cell_script` | 12 | The §42 split cell this row is (`HANJI` / `ROMAN`), or `PAIRED`; under a split one candidate appears as up to two rows sharing every identity field. `ENGLISH`: an English word among the Taigi ones (behavioral-invariants §70), with `roman` and `display_text` alone, shown and committed as it is |
 | `buffer_index` | 13 | The string the row reads: 0 the pending tail, *i* the *i*-th entry of `ContinuousResponse.alternative_raws`, or where that is empty of `FetchAtPos.alternative_raws` (behavioral-invariants §68, §71), which is sent back as `CommitContinuous.pending_raw` |
 
 Tags 1, 5, 6, 7 are reserved. `roman` and `hanji` are display sidechannels; the engine resolves the committed text from them ([continuous-commit-and-display.md §10.3](continuous-commit-and-display.md#103-commit-contract)). Duplicates collapse on `(reading, hanji, consumed_span)` (§10.10 there).
@@ -33,6 +33,7 @@ Tags 1, 5, 6, 7 are reserved. `roman` and `hanji` are display sidechannels; the 
 | Hanji word | `tâi-uân` | `臺灣` | dual-line: `tâi-uân` / `臺灣` |
 | Roman-only word | `tāi` | absent | single-line: `tāi` |
 | Mixed-script word | `hip-siòng` | `hip相` | dual-line: `hip-siòng` / `hip相` |
+| English word among Taigi | `send` | absent | single-line under every display: `send` |
 
 The platform bridges decode `hanji` with its presence accessor (`hasHanji`); treating absent as `""` would turn a roman-only candidate into a defective dual-line cell. Hanji-first output and the TPS layout show the Hanji as the primary line; a roman-only candidate stays single-line (on TPS, its roman renders as Bopomofo).
 

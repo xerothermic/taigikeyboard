@@ -492,6 +492,8 @@ public  final class CandidateMessage extends
    * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
    * Under a split, a candidate appears as up to two rows sharing every
    * identity field; the cell index is the row index.
+   * An English row has its word in `display_text` and `roman`, and neither
+   * `hanji` nor `canonical_tl`.
    * </pre>
    *
    * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -506,6 +508,8 @@ public  final class CandidateMessage extends
    * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
    * Under a split, a candidate appears as up to two rows sharing every
    * identity field; the cell index is the row index.
+   * An English row has its word in `display_text` and `roman`, and neither
+   * `hanji` nor `canonical_tl`.
    * </pre>
    *
    * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -521,6 +525,8 @@ public  final class CandidateMessage extends
    * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
    * Under a split, a candidate appears as up to two rows sharing every
    * identity field; the cell index is the row index.
+   * An English row has its word in `display_text` and `roman`, and neither
+   * `hanji` nor `canonical_tl`.
    * </pre>
    *
    * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -534,6 +540,8 @@ public  final class CandidateMessage extends
    * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
    * Under a split, a candidate appears as up to two rows sharing every
    * identity field; the cell index is the row index.
+   * An English row has its word in `display_text` and `roman`, and neither
+   * `hanji` nor `canonical_tl`.
    * </pre>
    *
    * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -549,6 +557,8 @@ public  final class CandidateMessage extends
    * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
    * Under a split, a candidate appears as up to two rows sharing every
    * identity field; the cell index is the row index.
+   * An English row has its word in `display_text` and `roman`, and neither
+   * `hanji` nor `canonical_tl`.
    * </pre>
    *
    * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -1187,6 +1197,8 @@ public  final class CandidateMessage extends
      * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
      * Under a split, a candidate appears as up to two rows sharing every
      * identity field; the cell index is the row index.
+     * An English row has its word in `display_text` and `roman`, and neither
+     * `hanji` nor `canonical_tl`.
      * </pre>
      *
      * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -1201,6 +1213,8 @@ public  final class CandidateMessage extends
      * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
      * Under a split, a candidate appears as up to two rows sharing every
      * identity field; the cell index is the row index.
+     * An English row has its word in `display_text` and `roman`, and neither
+     * `hanji` nor `canonical_tl`.
      * </pre>
      *
      * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -1218,6 +1232,8 @@ public  final class CandidateMessage extends
      * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
      * Under a split, a candidate appears as up to two rows sharing every
      * identity field; the cell index is the row index.
+     * An English row has its word in `display_text` and `roman`, and neither
+     * `hanji` nor `canonical_tl`.
      * </pre>
      *
      * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -1232,6 +1248,8 @@ public  final class CandidateMessage extends
      * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
      * Under a split, a candidate appears as up to two rows sharing every
      * identity field; the cell index is the row index.
+     * An English row has its word in `display_text` and `roman`, and neither
+     * `hanji` nor `canonical_tl`.
      * </pre>
      *
      * <code>.taigi.engine.CellScript cell_script = 12;</code>
@@ -1248,6 +1266,8 @@ public  final class CandidateMessage extends
      * The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
      * Under a split, a candidate appears as up to two rows sharing every
      * identity field; the cell index is the row index.
+     * An English row has its word in `display_text` and `roman`, and neither
+     * `hanji` nor `canonical_tl`.
      * </pre>
      *
      * <code>.taigi.engine.CellScript cell_script = 12;</code>

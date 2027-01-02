@@ -21,7 +21,8 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * before them (iOS one Character, Android two UTF-16 units). The platform
  * asks only when the previous event was a space press that wrote a space (a
  * plain one, or the one after the composition it committed) and nothing is
- * selected; English mode sends `full_width` false.
+ * selected; English mode sends `full_width` false and `is_english` true, which
+ * leaves more time between the presses.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.DoubleSpacePeriod}
@@ -134,6 +135,32 @@ public  final class DoubleSpacePeriod extends
     fullWidth_ = false;
   }
 
+  public static final int IS_ENGLISH_FIELD_NUMBER = 4;
+  private boolean isEnglish_;
+  /**
+   * <code>bool is_english = 4;</code>
+   * @return The isEnglish.
+   */
+  @java.lang.Override
+  public boolean getIsEnglish() {
+    return isEnglish_;
+  }
+  /**
+   * <code>bool is_english = 4;</code>
+   * @param value The isEnglish to set.
+   */
+  private void setIsEnglish(boolean value) {
+
+    isEnglish_ = value;
+  }
+  /**
+   * <code>bool is_english = 4;</code>
+   */
+  private void clearIsEnglish() {
+
+    isEnglish_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.DoubleSpacePeriod parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -233,7 +260,8 @@ public  final class DoubleSpacePeriod extends
    * before them (iOS one Character, Android two UTF-16 units). The platform
    * asks only when the previous event was a space press that wrote a space (a
    * plain one, or the one after the composition it committed) and nothing is
-   * selected; English mode sends `full_width` false.
+   * selected; English mode sends `full_width` false and `is_english` true, which
+   * leaves more time between the presses.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.DoubleSpacePeriod}
@@ -354,6 +382,34 @@ public  final class DoubleSpacePeriod extends
       return this;
     }
 
+    /**
+     * <code>bool is_english = 4;</code>
+     * @return The isEnglish.
+     */
+    @java.lang.Override
+    public boolean getIsEnglish() {
+      return instance.getIsEnglish();
+    }
+    /**
+     * <code>bool is_english = 4;</code>
+     * @param value The isEnglish to set.
+     * @return This builder for chaining.
+     */
+    public Builder setIsEnglish(boolean value) {
+      copyOnWrite();
+      instance.setIsEnglish(value);
+      return this;
+    }
+    /**
+     * <code>bool is_english = 4;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearIsEnglish() {
+      copyOnWrite();
+      instance.clearIsEnglish();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.DoubleSpacePeriod)
   }
   @java.lang.Override
@@ -373,10 +429,11 @@ public  final class DoubleSpacePeriod extends
             "textBeforeCaret_",
             "millisSincePlainSpace_",
             "fullWidth_",
+            "isEnglish_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0002" +
-              "\u0003\u0007";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0002" +
+              "\u0003\u0007\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

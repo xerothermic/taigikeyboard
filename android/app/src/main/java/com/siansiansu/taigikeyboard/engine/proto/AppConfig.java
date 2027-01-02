@@ -1179,6 +1179,53 @@ public  final class AppConfig extends
     learningPaused_ = false;
   }
 
+  public static final int ENGLISH_IN_TAIGI_FIELD_NUMBER = 28;
+  private boolean englishInTaigi_;
+  /**
+   * <pre>
+   * English words among the Taigi ones (`docs/engine/touch.md` § English among
+   * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+   * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+   * loads them. Unset, as from a sender that does not know it: Taigi alone.
+   * </pre>
+   *
+   * <code>bool english_in_taigi = 28;</code>
+   * @return The englishInTaigi.
+   */
+  @java.lang.Override
+  public boolean getEnglishInTaigi() {
+    return englishInTaigi_;
+  }
+  /**
+   * <pre>
+   * English words among the Taigi ones (`docs/engine/touch.md` § English among
+   * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+   * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+   * loads them. Unset, as from a sender that does not know it: Taigi alone.
+   * </pre>
+   *
+   * <code>bool english_in_taigi = 28;</code>
+   * @param value The englishInTaigi to set.
+   */
+  private void setEnglishInTaigi(boolean value) {
+
+    englishInTaigi_ = value;
+  }
+  /**
+   * <pre>
+   * English words among the Taigi ones (`docs/engine/touch.md` § English among
+   * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+   * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+   * loads them. Unset, as from a sender that does not know it: Taigi alone.
+   * </pre>
+   *
+   * <code>bool english_in_taigi = 28;</code>
+   */
+  private void clearEnglishInTaigi() {
+
+    englishInTaigi_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2503,6 +2550,55 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * English words among the Taigi ones (`docs/engine/touch.md` § English among
+     * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+     * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+     * loads them. Unset, as from a sender that does not know it: Taigi alone.
+     * </pre>
+     *
+     * <code>bool english_in_taigi = 28;</code>
+     * @return The englishInTaigi.
+     */
+    @java.lang.Override
+    public boolean getEnglishInTaigi() {
+      return instance.getEnglishInTaigi();
+    }
+    /**
+     * <pre>
+     * English words among the Taigi ones (`docs/engine/touch.md` § English among
+     * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+     * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+     * loads them. Unset, as from a sender that does not know it: Taigi alone.
+     * </pre>
+     *
+     * <code>bool english_in_taigi = 28;</code>
+     * @param value The englishInTaigi to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEnglishInTaigi(boolean value) {
+      copyOnWrite();
+      instance.setEnglishInTaigi(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * English words among the Taigi ones (`docs/engine/touch.md` § English among
+     * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+     * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+     * loads them. Unset, as from a sender that does not know it: Taigi alone.
+     * </pre>
+     *
+     * <code>bool english_in_taigi = 28;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearEnglishInTaigi() {
+      copyOnWrite();
+      instance.clearEnglishInTaigi();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -2543,12 +2639,14 @@ public  final class AppConfig extends
             "hanLoInWordHyphenEnabled_",
             "nasalMarkerCaseMode_",
             "learningPaused_",
+            "englishInTaigi_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0001\u0002\u001b\u0017\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0018\u0000\u0001\u0002\u001c\u0018\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
               "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
-              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f\u001b\u0007";
+              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f\u001b\u0007\u001c" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

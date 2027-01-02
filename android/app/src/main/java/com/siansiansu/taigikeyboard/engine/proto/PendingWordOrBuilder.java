@@ -13,9 +13,11 @@ public interface PendingWordOrBuilder extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -25,9 +27,11 @@ public interface PendingWordOrBuilder extends
   /**
    * <pre>
    * Key by key. `typed` is the pending letters without the spaces at their two
-   * ends; `keys`, `x` and `y` are the touches, NaN for a letter that no key
-   * press is known of, which then stays as it is. The other fields are for
-   * English alone and not read.
+   * ends; `previous_word` the English word that stands right before the
+   * composition or empty (one picked within it the engine knows itself); `keys`,
+   * `x` and `y` are the touches, NaN for a letter that no key press is known of,
+   * which then stays as it is. The other fields are for English alone and not
+   * read.
    * </pre>
    *
    * <code>.taigi.engine.ReadTaps typed = 1;</code>
@@ -37,7 +41,27 @@ public interface PendingWordOrBuilder extends
 
   /**
    * <pre>
-   * Whether letters may be read as other ones.
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   * @return Whether the swiped field is set.
+   */
+  boolean hasSwiped();
+  /**
+   * <pre>
+   * By a swipe: everything it may mean, as `SwipeReadings` had it.
+   * </pre>
+   *
+   * <code>.taigi.engine.SwipeReadings swiped = 2;</code>
+   * @return The swiped.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.SwipeReadings getSwiped();
+
+  /**
+   * <pre>
+   * Whether letters may be read as other ones: as another Taigi spelling, or as an
+   * English word that they are nearly and that cannot be Taigi (`helko`).
    * </pre>
    *
    * <code>bool corrects = 3;</code>

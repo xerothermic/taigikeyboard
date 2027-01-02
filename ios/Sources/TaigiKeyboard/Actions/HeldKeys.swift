@@ -74,6 +74,16 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         waitingKeys.contains(key)
     }
 
+    /// Whether the touch that KeyboardKit reports on `key` is known to have begun there, until its `end`.
+    func isTouched(_ key: Key) -> Bool {
+        releasedKey == key || keys.contains { $0.key == key }
+    }
+
+    /// Whether a finger other than that of `key` was down when the keyboard left its page by itself, and is still.
+    func isTurnedUnderAnother(than key: Key) -> Bool {
+        keys.contains { $0.page == nil && $0.key != key }
+    }
+
     /// Whether the text of any key is still to come.
     var isAnyWaiting: Bool {
         keys.contains { $0.state == .waiting }

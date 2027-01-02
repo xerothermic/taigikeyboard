@@ -1,8 +1,8 @@
 # iOS English typing — design
 
 > **Type**: Reference
-> **Keywords**: `English`, `auto-correction`, `word completion`, `EnglishAutocompleteService`, `EnglishStrip`, `EnglishWordEdit`, `TypedTouches`, `Space`, `learned words`, `FinishedWord`
-> **Status**: Active. The strip always; what the keyboard writes unasked is off by default (Settings: Auto-Correction (English), Space Picks First Candidate).
+> **Keywords**: `English`, `auto-correction`, `word completion`, `EnglishAutocompleteService`, `EnglishStrip`, `EnglishWordEdit`, `TypedTouches`, `Space`, `learned words`, `FinishedWord`, `EnglishInTaigi`
+> **Status**: Active. The strip always; what the keyboard writes unasked is off by default (Settings: Auto-Correction (English), Space Picks First Candidate), and so are English words while typing Taigi (English Words in Taigi).
 > **Related**: ../engine/touch.md (how typed letters are read), ios-swipe-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow)
 
 ---
@@ -13,12 +13,13 @@
 - Which word it is the engine says, from where the fingers came down, the word before and how common each word is (`taps.rs`). iOS notes the touches, shows the readings, and writes.
 - The strip shows beforehand what Space will write, highlighted, and the letters as typed in quotes beside it. Nothing is written that was not shown, and one tap or one Backspace undoes it.
 - A word nobody knows the keyboard learns from the user, and then treats like a listed one.
+- In the Taigi input modes an English word can be typed or swiped among the Taigi ones, if the user turns that on (§ English words in Taigi).
 
 ## Touches
 
 `TypedTouches` (`ios/Sources/TaigiKeyboard/Input/`) brings a finger and its letter together: the finger comes down on a key (`KeyTouchRecognizer`, ios-swipe-typing.md § Capture), and the key types when it lifts or when the next finger comes down. `HostTextWriter` tells it every character the keyboard writes and deletes, so it can go back from the caret letter by letter. For a capital that a finger slid to from Shift the touch is where it lifted. For text it did not see written it knows no touch, and the engine then counts the letter as hit anywhere in its key.
 
-The touches are kept in memory for the last 64 characters and never stored. Nothing is noted in Taigi or TPS unless swipe typing is on.
+The touches are kept in memory for the last 64 characters and never stored. Nothing is noted in TPS unless swipe typing is on, nor in Taigi unless that or English Words in Taigi is.
 
 ## The strip
 
@@ -80,6 +81,27 @@ A word that none of them has the keyboard learns from the user. From then on it 
 - The words are in a user-data store of the engine, which the keyboard opens only with Full Access: without it nothing is learned.
 - The app lists them (Dictionary, Learning Records, English Words). One deleted there is a stranger again to the keyboard the next time it appears.
 
+## English words in Taigi
+
+English Words in Taigi (Settings, off by default, without effect in TPS): in TL and POJ the letters being composed, or a swipe, may be an English word. Which word, and its place among the candidates, the engine decides (../engine/touch.md § English among Taigi); what holds of the outcome is behavioral-invariants.md §70. iOS says where the fingers came down and which English word stands before, and writes the pick.
+
+- **Asking.** `EnglishInTaigi` follows the letters of the composition through `TypedTouches`, and knows the English word the last commit wrote, for as long as it stands right before the caret with nothing but spaces behind it. Both go with the fetch (`RustEngineBridge.PendingWord`), and with them whether a word may be mended (Auto-Correction (English), and a field that takes corrections). Behind a swipe go its readings.
+- **The cell** is one word under every Candidate Display (`CandidateCellScript.english`), in the candidate bar as in the full grid.
+
+| The user does | The keyboard writes |
+| --- | --- |
+| Space, where an English word comes first | the word and that space, with Space Picks First Candidate on or off |
+| A mark there | the word and the mark right behind it |
+| `'` behind letters that are an English word, or begin one (`don't`) | nothing yet: the apostrophe goes on with the word |
+| A tap on the cell | the word, and behind it a space where the text or the line ends; the next Space takes that one up, a closing mark takes its place |
+| Return | the letters as typed |
+| Backspace after any of these | takes one character away, as after every pick in Taigi |
+| A swipe that means an English word | the word is being composed: Backspace takes it out again, and what is typed or swiped next begins another one and picks it first |
+
+- **In a field for an address**, and in front of `@`, nothing is picked and the letters stay.
+- **What the keyboard learns**: nothing. An English word typed here is no Taigi word and teaches no next word, and the learning of English words (§ Learning) is for the English input mode.
+- **Keys**: a layout without Q, W, X and Z, as PhahTaigi's, types no word with one of them (`wifi`, `show`, `new`): one in nine of the English words mixed into Taigi. Swiped they are all the same: a mark in the place of a QWERTY letter, in front of the next letter of its row (`?` in front of `e` is `w`), counts for that letter (`SwipeTypingKeys.letters(missingFrom:marks:)`). A tap there types the mark. The QWERTY layout has them all.
+
 ## Known limits
 
 - The word before the caret is read from the host's text. A host that reports it late (three characters at most are noticed) gets no correction for that word.
@@ -89,3 +111,4 @@ A word that none of them has the keyboard learns from the user. From then on it 
 - A word that only the system's spelling checker knows is left alone, but not learned: nothing offers it and no swipe finds it.
 - A word that Space leaves as typed although the reader thinks another one likelier than not (`yaas` beside `yass`) is not learned, and the strip has no cell to tap to teach it.
 - The last word of a message counts only when a key ends it. A Send button of the app tells the keyboard nothing.
+- English words in Taigi: no next words follow a pick, and when the word right before the caret is deleted, the one in front of it is not known for an English one. In single quotes a word that is both (`'in'`) goes on with the closing one. In POJ the letters being composed show its spelling until they are picked (`go͘gle`).

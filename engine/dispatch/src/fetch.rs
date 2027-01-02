@@ -11,10 +11,12 @@ use composing::requests::{
     fetch_at_pos_intent, query_listing, walker_edge_keys, walker_edge_words, Listing,
 };
 use composing::{ConversionFrequency, Engine, EngineHandle, UserRows};
+use lexicon::CustomEntry;
 use protos::engine::{AppConfig, ComposingResponse, FetchAtPos};
 use ranking::{ContextRanks, FrequencyMap, CONTEXT_RANK_USER};
 
 use crate::context::{bundled_ranks, context_word, CONTEXT_ROWS};
+use crate::english_rows::{self, Surroundings};
 use crate::spellings::{list_spellings, spellings_of_tail};
 
 /// The user data a fetch ranks with — the open stores
@@ -44,12 +46,28 @@ pub(crate) fn fetch_at_pos(
     let Some(engine) = handle.engine_at(generation) else {
         return Engine::idle_snapshot(config);
     };
-    let listing = match spellings_of_tail(&engine, sent, config) {
+    let listed = match spellings_of_tail(&engine, sent, config) {
         None => list(source, &engine, sent, false, config),
         Some(spellings) => list_spellings(source, &engine, sent, spellings, config),
     };
-    handle.remember_listing(generation, listing.abbreviations, config);
-    listing.response
+    let around = Surroundings::of(&engine, &listed, config);
+    let Listing {
+        mut response,
+        abbreviations,
+        ..
+    } = listed.listing;
+    handle.remember_listing(generation, abbreviations, config);
+    english_rows::add(&mut response, sent, &around, config);
+    response
+}
+
+/// The list of a composition, and what it was made with.
+pub(crate) struct Listed {
+    pub listing: Listing,
+    /// The rows of the user's dictionary for the letters waiting to be written.
+    pub custom: Vec<CustomEntry>,
+    /// Whether another spelling of them leads (§71).
+    pub is_respelled: bool,
 }
 
 /// The list of `engine`'s composition, ranked with what the user picked before.
@@ -59,13 +77,20 @@ pub(crate) fn list(
     sent: &FetchAtPos,
     first_row_stays: bool,
     config: &AppConfig,
-) -> Listing {
+) -> Listed {
     let (neutral, rows, context) = neutral_list(source, engine, sent, first_row_stays, config);
-    if rows.frequency.is_empty() {
-        return neutral;
+    let custom = rows.custom.clone();
+    let listing = if rows.frequency.is_empty() {
+        neutral
+    } else {
+        let intent = fetch_at_pos_intent(sent, first_row_stays, rows, context);
+        query_listing(&intent, engine, config)
+    };
+    Listed {
+        listing,
+        custom,
+        is_respelled: false,
     }
-    let intent = fetch_at_pos_intent(sent, first_row_stays, rows, context);
-    query_listing(&intent, engine, config)
 }
 
 /// The list before it is ranked with the learned counts, and what ranks it:

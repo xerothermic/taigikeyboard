@@ -61,7 +61,7 @@ final class TurnedKeyActionHandlerTests: KeyGestureTestCase {
             angle: degrees * .pi / 180,
             middle: middle ?? CGPoint(x: frame.midX, y: frame.midY),
             touchArea: touchArea,
-            frame: frame,
+            key: frame,
         )
     }
 
@@ -237,6 +237,26 @@ final class TurnedKeyActionHandlerTests: KeyGestureTestCase {
                 XCTAssertEqual(callout.secondaryActions, [])
             }
         }
+    }
+
+    /// A key of an arc that ends where a thumb does.
+    func testNarrowKey_hasCellsOfAWidthAFingerCanTellApart() {
+        let key = CGRect(x: 100, y: 175, width: 24, height: 40)
+        let place = TurnedKeyActionHandler.Place(
+            angle: 0,
+            middle: CGPoint(x: key.midX, y: key.midY),
+            touchArea: key.size,
+            key: key,
+        )
+        XCTAssertEqual(place.frame, CGRect(x: 96, y: 175, width: 32, height: 40))
+        XCTAssertEqual(self.place(turnedBy: 0).frame, CGRect(x: 80, y: 175, width: 40, height: 50), "wide enough")
+
+        let handler = turned(place, handing: handler)
+        handler.handle(.press, on: .character("a"))
+        XCTAssertEqual(callout.buttonFrame, key, "the pop-up grows out of the key itself")
+        handler.handle(.longPress, on: .character("a"))
+        XCTAssertEqual(callout.buttonFrame, place.frame)
+        handler.handle(.end, on: .character("a"))
     }
 
     func testSlideDown_closesTheAccents() {

@@ -241,6 +241,10 @@ enum CellScript {
   CELL_SCRIPT_PAIRED = 0;  // both scripts in one cell; a tap commits the lead
   CELL_SCRIPT_HANJI  = 1;  // the Hanji alone; a tap commits the Hanji
   CELL_SCRIPT_ROMAN  = 2;  // the romanization alone; a tap commits it
+  // An English word among Taigi candidates (`AppConfig.english_in_taigi`), in
+  // no script of theirs; a tap commits it as it is written
+  // (`COMMIT_SCRIPT_ENGLISH`). Never an `EnginePrediction`.
+  CELL_SCRIPT_ENGLISH = 3;
 }
 
 // UI-ready prediction value — mirrors iOS EnginePrediction.swift +

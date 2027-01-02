@@ -73,16 +73,17 @@ class RustEngineBridgeTest {
     }
 
     // trace: engine `double_space_period` — 'a' Ll before the space, window
-    // `0..300` ms; "? " ends in punctuation.
+    // `0..300` ms, `0..1000` in English; "? " ends in punctuation.
     @Test fun op_doubleSpacePeriod_periodOnlyInsideTheWindow() {
-        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a ", 0, fullWidth = false))
-        assertEquals("。", RustEngineBridge.doubleSpacePeriod("a ", 299, fullWidth = true))
-        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a  ", 0, fullWidth = false))
-        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("d     ", 0, fullWidth = false))
-        assertNull(RustEngineBridge.doubleSpacePeriod(".     ", 0, fullWidth = false))
-        assertNull(RustEngineBridge.doubleSpacePeriod("     ", 0, fullWidth = false))
-        assertNull(RustEngineBridge.doubleSpacePeriod("? ", 0, fullWidth = false))
-        assertNull(RustEngineBridge.doubleSpacePeriod("a ", 300, fullWidth = false))
+        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a ", 0, fullWidth = false, isEnglish = false))
+        assertEquals("。", RustEngineBridge.doubleSpacePeriod("a ", 299, fullWidth = true, isEnglish = false))
+        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a  ", 0, fullWidth = false, isEnglish = false))
+        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("d     ", 0, fullWidth = false, isEnglish = false))
+        assertNull(RustEngineBridge.doubleSpacePeriod(".     ", 0, fullWidth = false, isEnglish = false))
+        assertNull(RustEngineBridge.doubleSpacePeriod("     ", 0, fullWidth = false, isEnglish = false))
+        assertNull(RustEngineBridge.doubleSpacePeriod("? ", 0, fullWidth = false, isEnglish = false))
+        assertNull(RustEngineBridge.doubleSpacePeriod("a ", 300, fullWidth = false, isEnglish = false))
+        assertEquals(". ", RustEngineBridge.doubleSpacePeriod("a ", 300, fullWidth = false, isEnglish = true))
     }
 
     // The engine's digit-tone fold (`phonetics::external_lookup`, full table

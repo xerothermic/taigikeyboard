@@ -33,4 +33,10 @@ public interface DoubleSpacePeriodOrBuilder extends
    * @return The fullWidth.
    */
   boolean getFullWidth();
+
+  /**
+   * <code>bool is_english = 4;</code>
+   * @return The isEnglish.
+   */
+  boolean getIsEnglish();
 }

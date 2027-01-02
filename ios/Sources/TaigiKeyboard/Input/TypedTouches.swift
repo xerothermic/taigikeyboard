@@ -1,5 +1,6 @@
-// English: where the finger came down for each letter the keyboard wrote last, by which the engine
-// reads the word before the caret (`RustEngineBridge.readTaps`). Pure value logic — Foundation only.
+// English words: where the finger came down for each letter the keyboard wrote last, by which the engine
+// reads the word before the caret (`RustEngineBridge.readTaps`), or the one being composed among Taigi
+// (`EnglishInTaigi`). Pure value logic — Foundation only.
 
 import Foundation
 
@@ -103,6 +104,21 @@ final class TypedTouches {
     /// The keyboard deleted the character before the caret.
     func deletedBackward() {
         _ = written.popLast()
+    }
+
+    /// The letters of a composition, which end the text, were `before` and are `after` now: some were typed or
+    /// deleted at their end, or a pick took those at their front. Where something else became of them, no
+    /// touch is known any more.
+    func composed(_ after: String, after before: String) {
+        if after.isEmpty {
+            forgetText()
+        } else if after.hasPrefix(before) {
+            wrote(String(after.dropFirst(before.count)))
+        } else if before.hasPrefix(after) {
+            written.removeLast(min(before.count - after.count, written.count))
+        } else if !before.hasSuffix(after) {
+            forgetText()
+        }
     }
 
     /// The text is another one: what was written is not in it.

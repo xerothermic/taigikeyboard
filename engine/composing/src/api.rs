@@ -85,6 +85,9 @@ pub enum CommitScript {
     Hanji,
     /// A §42 split romanization cell.
     Roman,
+    /// An English word among Taigi candidates, as it is written. It teaches
+    /// nothing.
+    English,
 }
 
 /// One pick the engine counts on the R5 path — the triple each platform's
@@ -668,6 +671,35 @@ impl Engine {
         crate::transition::snapshot(&self.state, config)
     }
 
+    /// TL / POJ: the word picked right before the pending tail, if it is an
+    /// English one (`CommitScript::English`), else empty; `None` where nothing
+    /// is picked before it.
+    pub fn english_before_pending(&self) -> Option<&str> {
+        let Phase::Continuous { nailed, .. } = &self.state.phase else {
+            return None;
+        };
+        nailed.last().map(|segment| {
+            // Under TL / POJ every other segment is picked.
+            if segment.is_picked {
+                ""
+            } else {
+                segment.display_text.as_str()
+            }
+        })
+    }
+
+    /// The same before a word written at the end in place of `written`, as
+    /// [`Self::preceding_in_place_of`]; `None` too where other letters are
+    /// pending before that.
+    pub fn english_in_place_of(&self, written: &str) -> Option<&str> {
+        let Phase::Continuous { raw, .. } = &self.state.phase else {
+            return None;
+        };
+        let before = raw.trim_matches(' ').strip_suffix(written)?;
+        let is_first = before.trim_matches(' ').is_empty();
+        is_first.then(|| self.english_before_pending()).flatten()
+    }
+
     /// What a `FetchAtPos` ranks against (`PendingSnapshot`): the text it
     /// lists (`crate::WordListStart::listed` — part of the pending tail, or
     /// the last nailed segment's raw text followed by the tail) and the word
@@ -727,8 +759,17 @@ impl Engine {
     /// A hyphen at the end joins the word to what stands before it: no word
     /// of its own comes before then.
     pub fn preceding(&self) -> Preceding {
+        self.preceding_in_place_of("")
+    }
+
+    /// What a word would follow that is written in place of `written`, the last letters of the
+    /// composition.
+    pub fn preceding_in_place_of(&self, written: &str) -> Preceding {
         let Phase::Continuous { raw, nailed, .. } = &self.state.phase else {
             return Preceding::Settled(ListContext::Committed);
+        };
+        let Some(raw) = raw.trim_end_matches(' ').strip_suffix(written) else {
+            return Preceding::Settled(ListContext::Cut);
         };
         let pending = raw.trim_end_matches(' ');
         if let Some(last) = pending.rsplit([' ', '-']).next() {

@@ -32,6 +32,8 @@ struct TaigiKeyboardView: View {
     /// The words of the swipe under way, which the strip shows; nil where nobody swipes (the theme preview).
     var swipePreview: SwipePreview?
     var keySlideTarget: KeySlideTarget?
+    /// Whom the search for an emoji is with; nil where nobody types (the theme preview).
+    var emojiSearchHandler: ActionHandler?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
     /// settings panel offers the Split Keyboard toggle only then.
     var isSplitEligible: Bool
@@ -89,6 +91,7 @@ struct TaigiKeyboardView: View {
         keyTouchSurface: KeyTouchSurface? = nil,
         swipePreview: SwipePreview? = nil,
         keySlideTarget: KeySlideTarget? = nil,
+        emojiSearchHandler: ActionHandler? = nil,
         isSplitEligible: Bool = false,
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
@@ -118,6 +121,7 @@ struct TaigiKeyboardView: View {
         self.keyTouchSurface = keyTouchSurface
         self.swipePreview = swipePreview
         self.keySlideTarget = keySlideTarget
+        self.emojiSearchHandler = emojiSearchHandler
         self.isSplitEligible = isSplitEligible
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
@@ -292,9 +296,11 @@ struct TaigiKeyboardView: View {
         showsGoodTaigi ?? isGoodTaigiOn
     }
 
-    /// The GoodTaigi grid takes the place of the key rows, which keep their height but draw no keys.
+    /// The GoodTaigi grid takes the place of the key rows, which keep their height but draw no keys. An emoji is searched
+    /// for with the letters of the rows: the grid writes into the text.
     private var isGoodTaigiGridUp: Bool {
-        goodTaigi && !isSplit && GoodTaigiKeys.showsGrid(for: keyboardContext.keyboardType, mode: currentInputMode)
+        goodTaigi && !isSplit && emojiSearchHandler?.emojiSearch.isOpen != true
+            && GoodTaigiKeys.showsGrid(for: keyboardContext.keyboardType, mode: currentInputMode)
     }
 
     /// The grid or the emoji keyboard shows in place of the key rows. KeyboardKit keeps the rows under the emoji
@@ -483,7 +489,11 @@ struct TaigiKeyboardView: View {
         // Likewise the letters and what is around them, for those who read where the fingers come down.
         let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         let isTouchPage = keyTouchSurface != nil
-            && KeyTouchSurface.isNeeded(inputMode: p.settings.inputMode, isSwipeTypingEnabled: isSwipeTypingEnabled)
+            && KeyTouchSurface.isNeeded(
+                inputMode: p.settings.inputMode,
+                isSwipeTypingEnabled: isSwipeTypingEnabled,
+                isEnglishInTaigiEnabled: settings.isEnglishInTaigiEnabled,
+            )
             && SwipeTypingKeys.isAllowed(
                 inputMode: p.settings.inputMode,
                 isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,
@@ -609,6 +619,11 @@ struct TaigiKeyboardView: View {
                     .environmentObject(expandState)
                     .environment(swipePreview)
                     .candidateViewStyle(candidateStyle)
+                    .modifier(EmojiSearchCover(
+                        search: emojiSearchHandler?.emojiSearch,
+                        onPick: { emojiSearchHandler?.writeFoundEmoji($0, of: $1) },
+                        onClose: { emojiSearchHandler?.leaveEmojiSearch() },
+                    ))
                 }
             },
         )
@@ -669,6 +684,7 @@ struct TaigiKeyboardView: View {
         // toolbar slot stays full width, so `OneHandedDockLayout` docks the candidate bar inside it.
         // API: View.keyboardDockEdge(_:).
         .keyboardDockEdge(showsErgonomicKeys ? nil : settings.oneHandedMode.dockEdge)
+        .modifier(EmojiSearchKeyPlace(isShown: keyboardContext.keyboardType == .emojis) { openEmojiSearch() })
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,
@@ -690,6 +706,12 @@ struct TaigiKeyboardView: View {
     /// A panel or the expanded candidates are over the keys, or two fingers shape them.
     private var areKeysOutOfReach: Bool {
         panels.isAnyOpen || expandState.isExpanded || ergonomicShapeSession.phase == .held
+    }
+
+    private func openEmojiSearch() {
+        panels.closeAll()
+        expandState.collapse()
+        emojiSearchHandler?.openEmojiSearch()
     }
 
     /// What a key shows, in KeyboardKit's rows or bent.

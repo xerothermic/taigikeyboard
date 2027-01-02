@@ -115,6 +115,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertFalse(settings.isSpaceFlickEnabled, "the space-bar flick is off until the user turns it on")
         XCTAssertFalse(settings.isSwipeTypingEnabled, "experimental swipe typing ships off")
         XCTAssertFalse(settings.isSpacePickEnabled, "Space writes the letters as typed until the user says otherwise")
+        XCTAssertFalse(settings.isEnglishInTaigiEnabled, "letters typed in Taigi are Taigi until the user says otherwise")
         XCTAssertEqual(settings.lastTaigiInputMode, .tl)
         XCTAssertFalse(settings.isSplitKeyboardEnabled, "the keys stay whole until the user turns the split on")
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled, "English auto-correction is off until the user turns it on")
@@ -283,6 +284,7 @@ final class SettingsKeyTests: XCTestCase {
         settings.isSpaceFlickEnabled = true
         settings.isSwipeTypingEnabled = true
         settings.isSpacePickEnabled = true
+        settings.isEnglishInTaigiEnabled = true
         settings.isSplitKeyboardEnabled = true
         settings.isEnglishAutocorrectEnabled = true
         settings.isEnglishNextWordEnabled = true
@@ -298,6 +300,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertFalse(settings.isSpaceFlickEnabled)
         XCTAssertFalse(settings.isSwipeTypingEnabled)
         XCTAssertFalse(settings.isSpacePickEnabled)
+        XCTAssertFalse(settings.isEnglishInTaigiEnabled)
         XCTAssertFalse(settings.isSplitKeyboardEnabled)
         XCTAssertFalse(settings.isEnglishAutocorrectEnabled)
         XCTAssertFalse(settings.isEnglishNextWordEnabled)

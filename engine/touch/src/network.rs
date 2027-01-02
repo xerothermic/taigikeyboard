@@ -34,18 +34,45 @@ pub struct Emissions {
     keys: Vec<f32>,
     /// By frame: no (new) key is meant.
     blanks: Vec<f32>,
+    /// The frame each touch of the finger begins at.
+    touches: Vec<usize>,
 }
 
 impl Emissions {
-    /// The emissions of `frames` frames: `keys` by unit, then by frame.
-    #[cfg(test)]
+    /// The emissions of `frames` frames of one touch: `keys` by unit, then by frame.
     pub(crate) fn new(frames: usize, keys: Vec<f32>, blanks: Vec<f32>) -> Self {
         assert_eq!((keys.len(), blanks.len()), (UNIT_COUNT * frames, frames));
         Self {
             frames,
             keys,
             blanks,
+            touches: vec![0],
         }
+    }
+
+    /// These frames, and behind them those of the same finger's next touch.
+    pub(crate) fn then(&self, next: &Self) -> Self {
+        let keys = (0..UNIT_COUNT as u8).flat_map(|unit| [self.key(unit), next.key(unit)].concat());
+        Self {
+            frames: self.frames + next.frames,
+            keys: keys.collect(),
+            blanks: [self.blanks(), next.blanks()].concat(),
+            touches: self
+                .touches
+                .iter()
+                .copied()
+                .chain(next.touches.iter().map(|start| self.frames + start))
+                .collect(),
+        }
+    }
+
+    /// The frames of each touch.
+    pub(crate) fn touches(&self) -> impl Iterator<Item = Range<usize>> + '_ {
+        let ends = self.touches[1..].iter().copied().chain([self.frames]);
+        self.touches
+            .iter()
+            .zip(ends)
+            .map(|(&start, end)| start..end)
     }
 
     /// Number of frames.
@@ -61,6 +88,61 @@ impl Emissions {
     /// By frame, the probability that no new key is meant.
     pub fn blanks(&self) -> &[f32] {
         &self.blanks
+    }
+}
+
+/// A path as the network read it: how much of every wave across the keyboard each frame has, and
+/// how likely it means a key at all. A key's score is the sum of the waves at its centre, so what
+/// was read once tells of any keys.
+pub struct Waves {
+    /// Waves across and down.
+    count: usize,
+    /// By wave, then by frame.
+    coefficients: Vec<f32>,
+    /// By frame.
+    gates: Vec<f32>,
+}
+
+impl Waves {
+    /// How likely every frame means each of `keys`, whose centres are shares of the box around the
+    /// letter keys (`Keyboard::share`).
+    pub fn emissions(&self, keys: &[(u8, Point)]) -> Emissions {
+        let frames = self.gates.len();
+        let mut basis = Vec::with_capacity(keys.len() * self.count * self.count);
+        for (_, centre) in keys {
+            for across in 0..self.count {
+                let across = (PI * across as f32 * centre.x).cos();
+                basis.extend(
+                    (0..self.count).map(|down| across * (PI * down as f32 * centre.y).cos()),
+                );
+            }
+        }
+        let basis = Matrix {
+            rows: keys.len(),
+            columns: self.count * self.count,
+            values: basis,
+        };
+        let mut scores = vec![0.0; basis.rows * frames];
+        multiply_add(&basis, &self.coefficients, &mut scores, frames);
+
+        let mut meant_keys = vec![0.0; UNIT_COUNT * frames];
+        let mut blanks = Vec::with_capacity(frames);
+        for (frame, &gate) in self.gates.iter().enumerate() {
+            let meant = sigmoid(gate);
+            let of_key = |key: usize| scores[key * frames + frame];
+            let highest = (0..keys.len())
+                .map(of_key)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let total: f32 = (0..keys.len())
+                .map(|key| (of_key(key) - highest).exp())
+                .sum();
+            for (key, &(unit, _)) in keys.iter().enumerate() {
+                meant_keys[usize::from(unit) * frames + frame] =
+                    (of_key(key) - highest).exp() / total * meant;
+            }
+            blanks.push(sigmoid(-gate));
+        }
+        Emissions::new(frames, meant_keys, blanks)
     }
 }
 
@@ -293,9 +375,9 @@ impl Network {
         })
     }
 
-    /// Reads a path: [`Self::points`] positions spaced evenly in time, and the key centres, both
-    /// as shares of the box around the letter keys (`Keyboard::share`).
-    pub fn read(&self, path: &[Point], keys: &[(u8, Point)]) -> Emissions {
+    /// Reads a path: [`Self::points`] positions spaced evenly in time, as shares of the box around
+    /// the letter keys (`Keyboard::share`).
+    pub fn read(&self, path: &[Point]) -> Waves {
         assert_eq!(path.len(), self.points, "a path of {} points", self.points);
         let steps = self.points;
         let mut signal = self.stem.apply(&self.stacked(&self.inputs(path)), steps);
@@ -323,45 +405,11 @@ impl Network {
         let coefficients = self.coefficients.apply(&head, frames);
         let gates = self.gate.apply(&head, frames);
 
-        // Each key's score is the sum of the waves at its centre.
-        let mut basis = Vec::with_capacity(keys.len() * self.waves * self.waves);
-        for (_, centre) in keys {
-            for across in 0..self.waves {
-                let across = (PI * across as f32 * centre.x).cos();
-                basis.extend(
-                    (0..self.waves).map(|down| across * (PI * down as f32 * centre.y).cos()),
-                );
-            }
+        Waves {
+            count: self.waves,
+            coefficients,
+            gates,
         }
-        let basis = Matrix {
-            rows: keys.len(),
-            columns: self.waves * self.waves,
-            values: basis,
-        };
-        let mut scores = vec![0.0; basis.rows * frames];
-        multiply_add(&basis, &coefficients, &mut scores, frames);
-
-        let mut emissions = Emissions {
-            frames,
-            keys: vec![0.0; UNIT_COUNT * frames],
-            blanks: Vec::with_capacity(frames),
-        };
-        for (frame, &gate) in gates.iter().enumerate() {
-            let meant = sigmoid(gate);
-            let of_key = |key: usize| scores[key * frames + frame];
-            let highest = (0..keys.len())
-                .map(of_key)
-                .fold(f32::NEG_INFINITY, f32::max);
-            let total: f32 = (0..keys.len())
-                .map(|key| (of_key(key) - highest).exp())
-                .sum();
-            for (key, &(unit, _)) in keys.iter().enumerate() {
-                emissions.keys[usize::from(unit) * frames + frame] =
-                    (of_key(key) - highest).exp() / total * meant;
-            }
-            emissions.blanks.push(sigmoid(-gate));
-        }
-        emissions
     }
 
     /// The path as the network's input channels: each point with its motion, smoothed over the
@@ -622,7 +670,7 @@ pub(crate) mod tests {
                     }
                 })
                 .collect();
-            let emissions = network.read(&path, &keys);
+            let emissions = network.read(&path).emissions(&keys);
             for frame in 0..emissions.frames() {
                 let expected: Vec<f32> = lines
                     .next()
@@ -731,7 +779,10 @@ pub(crate) mod tests {
                 odd[at] = value;
                 if let Ok(network) = Network::from_bytes(&odd) {
                     let path = vec![Point { x: 0.3, y: 0.3 }; network.points()];
-                    assert_eq!(network.read(&path, &keys).frames(), network.points() / 2);
+                    assert_eq!(
+                        network.read(&path).emissions(&keys).frames(),
+                        network.points() / 2
+                    );
                 }
             }
         }

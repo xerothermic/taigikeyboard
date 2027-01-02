@@ -18,6 +18,8 @@ extension KeyboardViewController: EmojiServiceDelegate {
 
     func emojiKeyboardShouldSwitchToAlphabetic() {
         state.keyboardContext.keyboardType = .alphabetic
+        // A search may have left the letters small (`ActionHandler.closeEmojiSearch`).
+        setPreferredKeyboardCase()
     }
 
     func emojiKeyboardShouldDismiss() {

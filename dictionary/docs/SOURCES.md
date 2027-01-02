@@ -109,7 +109,7 @@ current-at-release values when cutting a dictionary refresh.
 - **Format**: CSV (ChhoeTaigi canonical export)
 - **Captured**: `data/raw/ChhoeTaigi_iTaigiHoataiTuichiautian.csv` — capture date TBD
 - **Licence**: **CC0** (per the ChhoeTaigi database README; verified 2026-09-05)
-- **Notes**: Original source iTaigi (<https://itaigi.tw>); ~15k rows.
+- **Notes**: Original source iTaigi (<https://itaigi.tw>); ~15k rows. The iOS emoji search takes its Taigi words from this list and from `taihoa` (`ios/tools/build_emoji_search.py`).
 
 ### sitbut — 台灣植物名彙
 - **Publisher**: ChhoeTaigi

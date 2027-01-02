@@ -85,6 +85,13 @@ impl EngineHandle {
         )
     }
 
+    /// The English words if they are loaded: for a caller that must not wait for them.
+    pub fn english_at_hand(&self) -> Option<Arc<English>> {
+        let files = self.files().ok()?;
+        self.english
+            .at_hand(&(files.english_words, files.english_bigrams))
+    }
+
     /// The user's own English words.
     pub fn own_words(&self) -> Arc<Vocabulary> {
         Arc::clone(&self.own_words.lock().expect("own words mutex poisoned"))
@@ -212,6 +219,7 @@ mod tests {
     #[test]
     fn who_must_not_wait_gets_what_is_there() {
         let handle = EngineHandle::default();
+        assert!(handle.english_at_hand().is_none());
         assert!(handle.taigi_at_hand(scope(1)).is_none());
         let while_loading = || {
             assert!(handle.taigi_at_hand(scope(1)).is_none());

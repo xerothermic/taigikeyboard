@@ -21,6 +21,11 @@
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },
       "values": { "hanji": "符號面板", "tailo": "Hû-hō bīn-pán", "poj": "Hû-hō bīn-pán", "en": "Symbol panel", "ja": "記号パネル" }
     },
+    "searchEmoji": {
+      "comment": "iOS emoji keyboard: the key above the emoji that opens the search, the placeholder of the query and its a11y label. Worded after dictionary.searchPlaceholder; the word emoji stays as it is, as Email does in settings.noEmailApp. hanji/TL/POJ DRAFT — pending USER proofread.",
+      "scope": { "platforms": ["ios"], "surfaces": ["extension"] },
+      "values": { "hanji": "揣 Emoji", "tailo": "Tshuē Emoji", "poj": "Chhōe Emoji", "en": "Search Emoji", "ja": "絵文字を検索" }
+    },
     "switchLayout": {
       "comment": "Smartbar toolbar layout-switch button a11y label (opens the keyboard-layout selector). Android via InputView.applyAccessibilityStrings; iOS via DisplayLanguageStore in ToolShortcutsToolbar.",
       "scope": { "platforms": ["android", "ios"], "surfaces": ["extension"] },

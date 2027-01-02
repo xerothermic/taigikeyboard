@@ -550,7 +550,12 @@ internal class TextInputKeyHandler(
                     doubleSpaceContext { length -> ic.getTextBeforeCursor(length, 0) }?.let { text ->
                         val context = normalizeDoubleSpaceLookbehind(text.toString(), taigikeyboard.wasPlainSpaceOwnNbsp)
                         trailingSpaces = doubleSpaceTrailingSpaces(context)
-                        RustEngineBridge.doubleSpacePeriod(doubleSpaceTail(context), millis, isFullWidthPunctuation)
+                        RustEngineBridge.doubleSpacePeriod(
+                            doubleSpaceTail(context),
+                            millis,
+                            fullWidth = isFullWidthPunctuation,
+                            isEnglish = prefs.inputMode == "english",
+                        )
                     }
                 }?.takeIf { ic.getSelectedText(0).isNullOrEmpty() }
         if (tracker.engineBareHanjiArmed) {

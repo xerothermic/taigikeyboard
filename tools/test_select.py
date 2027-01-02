@@ -229,8 +229,22 @@ PYTHON_SUITES = {
     "e2e": Command("python3 -m unittest analyze_test", "e2e/analyzer"),
     "e2e-soak": Command("python3 -m unittest soak_test", "e2e/soak"),
     "emoji": Command("python3 -m pytest -q", "emoji"),
+    "ios-word-lists": Command(
+        "python3 -m unittest tools/ios_swipe_lexicons_test.py tools/ios_emoji_search_test.py"
+    ),
     "ci-tool-versions": Command("python3 tools/ci_tool_versions.py"),
 }
+
+# What the generators of `make ios-lexicons` read, and themselves.
+IOS_WORD_LIST_SOURCES = (
+    "ios/tools/",
+    "emoji/",
+    "dictionary/sources/symspell/",
+    "dictionary/sources/community/taihoa/",
+    "dictionary/sources/community/itaigi/",
+)
+# The list of what a word means first has its readings checked against it.
+IOS_WORD_LIST_LEXICON = "assets/dictionaries/dictionary.bin"
 
 
 def add_engine_path(path: str, graph: EngineGraph, effects: Effects) -> None:
@@ -341,6 +355,14 @@ def effects_of(paths: Iterable[str], graph: EngineGraph) -> Effects:
             effects.python.add("ci-tool-versions")
         if path.endswith(".md"):
             continue
+        if path.startswith(IOS_WORD_LIST_SOURCES):
+            effects.python.add("ios-word-lists")
+            effects.platforms.add("ios")
+            effects.notes.append(
+                f"{path}: source of the iOS word lists — `make ios-lexicons` before the iOS tests"
+            )
+        elif path == IOS_WORD_LIST_LEXICON:
+            effects.python.add("ios-word-lists")
         top = path.split("/", 1)[0]
         if path.endswith(".swift") and top in ("ios", "macos"):
             effects.swift_dirs.add(top)

@@ -55,6 +55,24 @@ impl WordPath {
         path.finish().filter(|_| has_o_dot)
     }
 
+    /// The path of a word whose keys were tapped one by one; None as for [`Self::of_letters`].
+    pub(crate) fn of_taps(units: &[u8]) -> Option<Self> {
+        let mut path = PathBuilder::default();
+        for &unit in units {
+            path.push(unit)?;
+        }
+        path.finish()
+    }
+
+    /// The path that stops on `units`, at most [`MAX_KEYS`] of them.
+    pub(crate) fn of_units(units: &[u8]) -> Self {
+        let mut path = Self::default();
+        for (index, &unit) in units.iter().enumerate() {
+            path = path.with(index, unit);
+        }
+        path
+    }
+
     /// Number of keys.
     pub fn len(&self) -> usize {
         MAX_KEYS
@@ -358,14 +376,19 @@ impl Vocabulary {
     /// The words that `letters` (a-z) spell (`its` and `it's`), as they are written, with their
     /// costs, likeliest first.
     pub(crate) fn spelled(&self, letters: &str) -> impl Iterator<Item = (String, f32)> + '_ {
-        let found = WordPath::of_letters(letters).and_then(|path| {
-            let mut place = self.root();
-            for unit in path.units() {
-                place = self.steps(place).find(|step| step.unit == unit)?.to;
-            }
-            Some((path, place))
-        });
-        found.into_iter().flat_map(move |(path, place)| {
+        let path = WordPath::of_letters(letters);
+        path.into_iter().flat_map(|path| self.words_of(path))
+    }
+
+    /// The same for the keys they stop on.
+    pub(crate) fn words_of(&self, path: WordPath) -> impl Iterator<Item = (String, f32)> + '_ {
+        let mut place = Some(self.root());
+        for unit in path.units() {
+            place = place
+                .and_then(|place| self.steps(place).find(|step| step.unit == unit))
+                .map(|step| step.to);
+        }
+        place.into_iter().flat_map(move |place| {
             self.words_at(place)
                 .filter(move |&(word, _)| self.path(word, &path) == path)
                 .map(move |(word, cost)| (self.text(word, &path), cost))

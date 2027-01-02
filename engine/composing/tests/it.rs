@@ -32,6 +32,7 @@ mod continuous_typed_boundary;
 mod continuous_typed_separator;
 mod continuous_word_space;
 mod dictionary_model_cost;
+mod english_pick;
 mod golden_fetch_at_pos;
 mod han_lo_mixed;
 mod han_lo_poj_hanji;

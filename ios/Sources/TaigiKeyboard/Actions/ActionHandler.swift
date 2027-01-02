@@ -22,7 +22,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     let logger = DebugLogger(category: "ActionHandler")
 
     let settings = SharedSettings.shared
-    public let composingManager = ComposingManager()
+    public private(set) lazy var composingManager: ComposingManager = .init(englishInTaigi: EnglishInTaigi(
+        typedTouches: typedTouches,
+        textBeforeCaret: { [weak self] in self?.hostText.textBeforeCaret ?? "" },
+        isCorrecting: { [weak self] in
+            guard let self else { return false }
+            return settings.isEnglishAutocorrectEnabled && isEnglishAutocorrectionAllowed
+        },
+    ))
     let nextWordController = NextWordController()
 
     /// The keyboard's own writes to the host document (issue #352).
@@ -36,7 +43,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         typedTouches: typedTouches,
     )
 
-    /// English: where the fingers came down for the letters written last.
+    /// English, also among Taigi: where the fingers came down for the letters written last.
     let typedTouches = TypedTouches()
 
     /// Tracks engine `idle_arm` space state (`RomanSpace` / `BracketSpace`)
@@ -141,6 +148,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// How long after the last finger left KeyboardKit may still report its lift, in seconds.
     private static let lateLiftWindow: TimeInterval = 0.3
 
+    /// The taps of which KeyboardKit has reported no press yet (`TouchPresenceRecognizer`).
+    private var unheardTaps = UnheardTaps<KeyboardAction, ObjectIdentifier>()
+
     /// A gesture of Shift is being handled: a change of the keyboard case now is the person's doing
     /// (`KeyboardViewController.takeBackUnaskedCapitals`).
     private(set) var isHandlingShift = false
@@ -192,7 +202,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Swipe typing: reads the swipes, the one under way for the candidate strip (`ActionHandler+SwipeTyping`).
     lazy var swipeReader = SwipeReader(
         questionAbout: { [unowned self] in swipeQuestion(about: $0) },
-        shownText: { [unowned self] in shownSwipeWord($0) },
+        shownText: { [unowned self] in shownSwipeWord($0, isFirst: $1) },
         uptime: { [unowned self] in uptime() },
     )
 
@@ -222,10 +232,20 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// same place. Who swipes there again means another word (`RustEngineBridge.readSwipe`).
     /// Event-scoped like the above.
     private(set) var takenBackSwipes: [String] = []
-    private var takenBackSwipesAtEventStart: [String] = []
+
+    /// The search for an emoji. While it is open the keys write into it (`ActionHandler+EmojiSearch`).
+    var emojiSearch = EmojiSearch()
+    /// Adds an emoji that was written, which is `found` or one of its skin tones, to the recent ones of the emoji keyboard.
+    var noteRecentEmoji: ((_ emoji: String, _ found: FoundEmoji) -> Void)?
 
     /// Swipe typing: ends the swipe under way, writing its word or not; nil while there is none.
     private var endOpenSwipe: ((_ writes: Bool) -> Void)?
+
+    /// Swipe typing: the touches that may write one word together, which `KeyTouchController` follows.
+    var swipeTouches = SwipeTouches()
+    /// Something was written for them in this turn of the main thread. A host may get a delete of the same turn ahead of
+    /// it (`HostTextWriter`), so nothing of it is taken out before the next one.
+    private(set) var hasWrittenInThisTurn = false
 
     /// Swipe typing: swallows a character release that no key claims (`HeldKeys`) while a touch is
     /// a swipe, which KeyboardKit still tracks as a press of its start key (`KeyTouchController`).
@@ -239,9 +259,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// marked text until `body` returns and then writes it together with the
     /// literals that followed it (`HostTextWriter`, issue #352). A call
     /// nested in a running event joins it, so the arm is read once per event.
-    func performInputEvent(_ body: () -> Void) {
+    ///
+    /// While an emoji is searched for the keys write into the search, and no event takes place but the few that
+    /// `isMeantInSearch`: whatever else may come here then must not touch the text.
+    func performInputEvent(isMeantInSearch: Bool = false, _ body: () -> Void) {
         guard !hostText.isInEvent else {
             body()
+            return
+        }
+        guard isMeantInSearch || !emojiSearch.isOpen else {
+            logger.debug("[EMOJI] dropped an event while searching")
             return
         }
         wasEngineSpaceArmedAtEventStart = engineSpaceArmed
@@ -261,7 +288,6 @@ public class ActionHandler: StandardKeyboardActionHandler {
         englishBackspaceEdit = nil
         swipeTakeBackAtEventStart = swipeTakeBack
         swipeTakeBack = nil
-        takenBackSwipesAtEventStart = takenBackSwipes
         takenBackSwipes = []
         hostText.beginEvent()
         defer {
@@ -304,7 +330,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// composing like a mark typed then: with Space Picks First Candidate on, the
     /// first candidate goes in front of it (`commitFirstCandidate(before:)`).
     func insertExternalText(_ text: String) {
-        performInputEvent {
+        performInputEvent(isMeantInSearch: true) {
             if !composingManager.isComposing, insertPunctuationOverEnglishSpace(text) {
                 return
             }
@@ -475,7 +501,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// double space, so a rapid second Space stays eligible for
     /// double-space-to-period. `wasOwnNbsp`: the host holds the swallowed space as `\u{00A0}`.
     func notePlainSpace(wasOwnNbsp: Bool = false) {
-        plainSpaceUptime = ProcessInfo.processInfo.systemUptime
+        plainSpaceUptime = uptime()
         plainSpaceWasOwnNbsp = wasOwnNbsp
     }
 
@@ -484,7 +510,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // CROSS-PLATFORM INVARIANT — mirrors Android TaigiKeyboard.millisSincePlainSpace.
     var millisSincePlainSpace: Int64? {
         guard let uptime = plainSpaceUptimeAtEventStart else { return nil }
-        return Int64((ProcessInfo.processInfo.systemUptime - uptime) * 1000)
+        return Int64((self.uptime() - uptime) * 1000)
     }
 
     // MARK: - Action Dispatch
@@ -522,11 +548,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // KeyboardKit gesture entry. Every key is followed from touch-down to lift (`HeldKeys`), Backspace on its own.
     // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
-        let action = action.pressedKey
+        let action = gesture == .press ? action.pressedKey : keyOfFinger(on: action.pressedKey)
         noteShift(action)
         defer {
             isHandlingShift = false
             if gesture == .end {
+                // A flick that is not over yet takes the space back (`endSpaceFlick`).
+                if action == keyTypedOnPress, !spaceFlickGate.isArmed {
+                    keyTypedOnPress = nil
+                }
+                unheardTaps.ended(action)
                 pickedKey = nil
                 endLiftedKeySlide()
             }
@@ -534,7 +565,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch gesture {
         case .press:
             fingerWentDown()
-            if swallowsPressWhileShaping(of: action) {
+            if swallowsLatePress(of: action) || swallowsPressWhileShaping(of: action) {
                 return
             }
         case .longPress, .repeatPress:
@@ -543,6 +574,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         case .release:
             // A touch that the system cancelled does nothing, should KeyboardKit take it for a lift.
             if let untouched, untouched.isCancelled, !isLiftOverdue(since: untouched.since) {
+                return
+            }
+            if !heldKeys.isTouched(action), unheardTaps.heardLift(of: action, at: uptime()) {
                 return
             }
         default:
@@ -588,6 +622,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 beginCallout(of: action)
             }
             heldKeys.hear(action, at: uptime())
+            // KeyboardKit would have the finger move the caret in the document, while the space belongs to the search.
+            if action == .space, emojiSearch.isOpen {
+                return
+            }
             super.handle(gesture, on: action)
         case .end:
             // The pick from another key's callout took the place of this key's own release.
@@ -602,12 +640,26 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
+    /// KeyboardKit has a finger for on the place where it came down. The one that brought the letters back is on a letter
+    /// there now, and stays with its own key: the space bar goes on to move the cursor, and nothing more is typed.
+    private func keyOfFinger(on action: KeyboardAction) -> KeyboardAction {
+        guard let keyTypedOnPress, action != .backspace, !heldKeys.isTouched(action),
+              calloutKey(offering: action) == nil,
+              // The first lift is that of the finger with the mark, unless the cursor moves: any lift ends that.
+              keyboardContext.isSpacebarDragGestureActive || !heldKeys.isTurnedUnderAnother(than: keyTypedOnPress)
+        else { return action }
+        return keyTypedOnPress
+    }
+
     /// A finger went down on a key other than Backspace. The letter or space another finger still holds is
     /// typed now: behind the click of a key that types on its release, ahead of anything a key does on press.
     private func handlePress(of action: KeyboardAction) {
-        keyTypedOnPress = nil
+        // The space bar goes on moving the cursor, and its lift is still to end that.
+        if !keyboardContext.isSpacebarDragGestureActive {
+            keyTypedOnPress = nil
+        }
         backspaceHold.interrupt()
-        if !heldKeys.isSwipeKeyMissing {
+        if !heldKeys.isSwipeKeyMissing, !isPressedForTheWord(action) {
             endOpenSwipe?(true)
         }
         let isSlideOver = keySlide?.press(action) == true
@@ -618,7 +670,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         typePostponedKey()
         if !shapingPair.postpones(overtakenKeys, for: action) {
-            overtakenKeys.forEach { performRelease(of: $0) }
+            overtakenKeys.forEach { typeKey($0) }
         }
         if isSlideOver {
             endKeySlide()
@@ -635,12 +687,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
         beginKeySlide(on: action)
         if case let .keyboardType(page) = action {
             pageReturn.turn(from: keyboardContext.keyboardType, to: page)
+            if page == .emojis {
+                closeEmojiSearch()
+            }
         }
         super.handle(.press, on: action)
         // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
         // finger, so a release on `ABC` may belong to `123`.
         if action == .goodTaigiEnglish {
-            performInputEvent {
+            performInputEvent(isMeantInSearch: true) {
                 showLetters(of: .english)
                 retainAutoSpaceArm()
             }
@@ -670,7 +725,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 }
                 return
             }
-            performRelease(of: key)
+            typeKey(key)
         case .nothing:
             logger.debug("[INPUT] release of a key typed or swiped already action=\(String(describing: action))")
         case .unclaimed:
@@ -698,6 +753,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         guard let untouched else { return }
         backspaceHold.interrupt()
         if isLiftOverdue(since: untouched.since) {
+            // The keyboard has hung: no timer has come yet.
+            typeMissedTaps()
             forgetHeldKeys()
         }
         self.untouched = nil
@@ -715,7 +772,64 @@ public class ActionHandler: StandardKeyboardActionHandler {
             // KeyboardKit may not have seen the lift: the key is gone.
             closeCallouts()
         }
+        if isCancelled {
+            keyTypedOnPress = nil
+        }
         turnPageBack()
+    }
+
+    // MARK: - Taps Without a Press
+
+    /// `finger` came down on `key`, as the keys are drawn now.
+    func finger(_ finger: ObjectIdentifier, cameDownOn key: KeyboardAction) {
+        // The keys are drawn under the emoji keyboard as well.
+        guard keyboardContext.keyboardType != .emojis else { return }
+        unheardTaps.cameDown(finger, on: key.pressedKey, isText: key.isTextKey, at: uptime())
+    }
+
+    /// `finger` left the keyboard. Should KeyboardKit go on saying nothing of one that lifted, it has tapped its key all
+    /// the same.
+    func fingerLeft(_ finger: ObjectIdentifier, isCancelled: Bool) {
+        guard !isCancelled else {
+            unheardTaps.forget(finger)
+            return
+        }
+        guard unheardTaps.lifted(finger, at: uptime()) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.unheardTapCheck) { [weak self] in
+            self?.typeMissedTaps()
+        }
+    }
+
+    /// A little behind `UnheardTaps.patience`, in seconds.
+    private static let unheardTapCheck: TimeInterval = 0.06
+
+    /// The keyboard goes: no finger on it has tapped.
+    func forgetUnheardTaps() {
+        unheardTaps = UnheardTaps()
+    }
+
+    func typeMissedTaps() {
+        unheardTaps.missed(at: uptime()).forEach(typeMissedTap(of:))
+    }
+
+    /// Types the taps before this press that KeyboardKit said nothing of. True for a press that is late itself: its key
+    /// is typed already, and types nothing more until it lifts.
+    private func swallowsLatePress(of key: KeyboardAction) -> Bool {
+        let press = unheardTaps.heard(key, at: uptime())
+        press.missed.forEach(typeMissedTap(of:))
+        guard press.isTyped else { return false }
+        pressKey(key, isText: true).forEach { typeKey($0) }
+        heldKeys.settle(key)
+        return true
+    }
+
+    private func typeMissedTap(of key: KeyboardAction) {
+        logger.debug("[INPUT] a tap without a press")
+        if !swallowsPressWhileShaping(of: key) {
+            handlePress(of: key)
+            handleRelease(of: key)
+        }
+        heldKeys.end(key)
     }
 
     /// Not while a finger is on the keyboard: its key would go from under it, and KeyboardKit might report no lift.
@@ -743,8 +857,22 @@ public class ActionHandler: StandardKeyboardActionHandler {
         // Typed when the key after it went down, so no longer held.
         typePostponedKey()
         cancelKeySlide()
+        unheardTaps.forgetFingers()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
+        closeCallouts()
+    }
+
+    /// What the fingers on the keys have still to write is not written, though they lift or swipe later.
+    func settleHeldKeys() {
+        backspaceHold.interrupt()
+        spaceFlickGate.cancel()
+        endOpenSwipe?(false)
+        typePostponedKey()
+        cancelKeySlide()
+        unheardTaps.settle(at: uptime())
+        heldKeys.waitingKeys.forEach { heldKeys.settle($0) }
+        swipeTouches.forget()
         closeCallouts()
     }
 
@@ -767,7 +895,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return heldKeys.press(
             action,
             isText: isText,
-            hasTwin: settings.isSplitKeyboardShown || hasTwinKeys,
+            hasTwin: isInHalves,
             on: keyPage,
             at: uptime(),
             leaving: unsettledKeys,
@@ -858,6 +986,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         var overtakenKeys = pressKey(.backspace, isText: false)
         let takesBack: Bool
         if let endOpenSwipe {
+            overtakenKeys.removeAll(where: isReadWithSwipe)
             endOpenSwipe(false)
             takesBack = true
         } else {
@@ -865,7 +994,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         typePostponedKey()
         for key in overtakenKeys {
-            performRelease(of: key)
+            typeKey(key)
         }
         return takesBack
     }
@@ -879,9 +1008,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         from startLocation: CGPoint,
         to currentLocation: CGPoint,
     ) {
-        pickCalloutCell(after: action.pressedKey, from: startLocation, to: currentLocation)
+        let action = keyOfFinger(on: action.pressedKey)
+        pickCalloutCell(after: action, from: startLocation, to: currentLocation)
         guard action == .backspace else {
-            heldKeys.hear(action.pressedKey, at: uptime())
+            heldKeys.hear(action, at: uptime())
             super.handleDrag(on: action, from: startLocation, to: currentLocation)
             return
         }
@@ -897,17 +1027,25 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// What a key does on its release (Backspace: on touch-down): the Taigi handler first,
     /// KeyboardKit for anything it leaves.
     func performRelease(of action: KeyboardAction) {
-        var handled = false
-        // A key that writes moves the text on from the last swipe; an English swipe sets its
-        // alternatives after its own release.
-        if !Self.keepsAutoSpaceArm(action) {
-            swipeAlternatives.current = nil
-        }
         if action.isTextKey {
             // A letter that Shift slid to had no gesture of its own.
             lastShiftTap = nil
             keySlide?.noteText()
             pageReturn.type(action, on: keyboardContext.keyboardType, in: settings.inputMode)
+        }
+        if emojiSearch.isOpen {
+            let isDone = searchEmoji(with: action)
+            turnPageBack()
+            if !isDone {
+                super.handle(.release, on: action)
+            }
+            return
+        }
+        var handled = false
+        // A key that writes moves the text on from the last swipe; an English swipe sets its
+        // alternatives after its own release.
+        if !Self.keepsAutoSpaceArm(action) {
+            swipeAlternatives.current = nil
         }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
@@ -952,6 +1090,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
     func endSpaceFlick(isFlick: Bool) {
         if spaceFlickGate.end(isFlick: isFlick) {
             performRelease(of: .space)
+        } else if isFlick, keyTypedOnPress == .space {
+            // Typed as it went down, before it was a flick.
+            performInputEvent {
+                guard controllerContext.textDocumentProxy.documentContextBeforeInput?.last == " " else { return }
+                hostText.deleteBackward()
+            }
+        }
+        if !heldKeys.isTouched(.space) {
+            keyTypedOnPress = nil
         }
     }
 
@@ -969,7 +1116,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// TPS syllable boundary — before the mode switch, which would drop it (`syncSettings()`).
     func commitCompositionForSpaceFlick() {
         guard composingManager.isComposing else { return }
-        performInputEvent {
+        performInputEvent(isMeantInSearch: true) {
             commitCompositionWithoutTrailingSpace()
             // As after a Space commit: the switch leaves Taigi, so no next-word row follows.
             nextWordController.clearDisplay()
@@ -992,11 +1139,25 @@ public class ActionHandler: StandardKeyboardActionHandler {
     ///
     /// The start key's preview goes: it says what the key would type, and it lies over the keys the
     /// finger is on its way to. KeyboardKit shows a preview on touch-down only, so none comes back.
-    func beginSwipeTyping(end: @escaping (_ writes: Bool) -> Void) {
+    ///
+    /// `finger` is the one that swipes. `isNewest` is false for one that was down before the other thumb came
+    /// (`SwipeTouches`): its key has had its say by then.
+    func beginSwipeTyping(
+        with finger: ObjectIdentifier? = nil,
+        isNewest: Bool = true,
+        end: @escaping (_ writes: Bool) -> Void,
+    ) {
         typePostponedKey()
+        unheardTaps.allMissed(at: uptime()).forEach(typeMissedTap(of:))
         endOpenSwipe = end
         swipeReleaseGate.begin()
-        heldKeys.beginSwipe()
+        swipeTouches.forgetUntypedTaps()
+        if let finger {
+            unheardTaps.forget(finger)
+        }
+        if isNewest {
+            heldKeys.beginSwipe()
+        }
         TaigiCallouts.isSwipeTypingActive = true
         closeCallouts()
     }
@@ -1010,14 +1171,34 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch end {
         case .abandoned:
             swipeReader.drop()
+            swipeTouches.forget()
         case let .tap(character):
             swipeReader.drop()
             performRelease(of: .character(character))
         case let .path(path):
             writeSwipe(path)
             keySlide?.noteText()
+        case .touches:
+            writeTouches()
+            keySlide?.noteText()
         }
         endLiftedKeySlide()
+    }
+
+    /// The finger that came down last has its say now: the swipe that it put an end to goes in first.
+    func endOvertakenSwipe() {
+        if !swipeTouches.isDrawing {
+            endOpenSwipe?(true)
+        }
+        swipeTouches.settle()
+    }
+
+    func noteWrittenInThisTurn() {
+        guard !hasWrittenInThisTurn else { return }
+        hasWrittenInThisTurn = true
+        DispatchQueue.main.async { [weak self] in
+            self?.hasWrittenInThisTurn = false
+        }
     }
 
     /// A new touch went down: a release that arrives from here on is its own.
@@ -1027,15 +1208,24 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Remembers what the swipe that is ending wrote for `word`, for the Backspace that may come
     /// next. Called inside the swipe's own event.
+    /// `takenBackBefore`: the words taken back at this place before it was swiped.
     /// `keepsArmBefore`: the swipe wrote straight after the text that was there, so taking it
     /// back leaves that text's own space, if it had one, armed as it was.
-    func noteSwipedText(_ text: SwipedText?, of word: String, keepsArmBefore: Bool) {
+    /// `replacesSwipe`: the word took the place of another one of the same touches, if the last event wrote one.
+    func noteSwipedText(
+        _ text: SwipedText?,
+        of word: String,
+        takenBackBefore: [String],
+        keepsArmBefore: Bool,
+        replacesSwipe: Bool,
+    ) {
+        let replaced = replacesSwipe ? swipeTakeBackAtEventStart : nil
         swipeTakeBack = text.map { text in
             SwipeTakeBack(
-                text: text,
+                text: replaced.map { text.replacing($0.text) } ?? text,
                 word: word,
-                wasArmedBefore: keepsArmBefore && wasEnglishAutoSpaceArmedAtEventStart,
-                takenBackBefore: takenBackSwipesAtEventStart,
+                wasArmedBefore: replaced?.wasArmedBefore ?? (keepsArmBefore && wasEnglishAutoSpaceArmedAtEventStart),
+                takenBackBefore: takenBackBefore,
             )
         }
     }
@@ -1472,7 +1662,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         guard settings.inputMode == .english else { return }
         var startsCapitalized = false
         defer { englishService?.setNextWordStartsCapitalized(startsCapitalized) }
-        guard keyboardContext.settings.isAutocapitalizationEnabled,
+        guard isAutocapitalizing,
               keyboardContext.keyboardCase != .capsLocked
         else { return }
         let proxy = controllerContext.textDocumentProxy
@@ -1589,7 +1779,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         on action: KeyboardAction,
     ) {
         let beforeCase = keyboardContext.keyboardCase
-        let isAutoCap = keyboardContext.settings.isAutocapitalizationEnabled
+        let isAutoCap = isAutocapitalizing
 
         logger.debug("[CASE][tryChange] gesture=\(String(describing: gesture)) action=\(String(describing: action)) before=\(String(describing: beforeCase)) isAutoCap=\(isAutoCap)")
 
@@ -1647,7 +1837,7 @@ extension ActionHandler: AutocompleteContextUpdater {
         predictions.map { prediction in
             let roman = romanization(of: prediction)
             switch prediction.cellScript {
-            case .hanji, .roman:
+            case .hanji, .roman, .english:
                 return singleScriptCell(
                     showingHanji: prediction.cellScript == .hanji,
                     hanji: prediction.hanji,

@@ -217,6 +217,37 @@ public extension RustEngineBridge {
 /// Build `DictionaryToggles` from an `EngineSettings` snapshot. Centralises
 /// the boolean assembly so search call sites can't accidentally diverge.
 extension RustEngineBridge.DictionaryToggles {
+    /// Every dictionary, for what is looked up and not typed.
+    static let all = Self(
+        kautian: true,
+        taigitv: true,
+        itaigi: true,
+        sitbut: true,
+        taihoa: true,
+        taijit: true,
+        kungge: true,
+        stti: true,
+        khpoo: true,
+        variant: true,
+        khiin: true,
+        lkk: true,
+        dev: true,
+        kautianSubcoll: KautianSubcoll(
+            lukang: true,
+            sansia: true,
+            taipak: true,
+            gilan: true,
+            tainan: true,
+            kaohsiung: true,
+            kinmen: true,
+            makung: true,
+            sintik: true,
+            taichung: true,
+            nameAppendix: true,
+            altReading: true,
+        ),
+    )
+
     init(from settings: EngineSettings) {
         self.init(
             kautian: settings.isMoeDictEnabled,

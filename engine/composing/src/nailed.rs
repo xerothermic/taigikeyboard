@@ -48,7 +48,8 @@ pub struct NailedSegment {
     /// Whether the user picked this segment from the list. A Hanji conversion's
     /// pick nails the words before it as shown (`roadmap` H4), not picked: such
     /// a segment records no usage, keeps the composition from teaching a §50
-    /// phrase, and is never one end of a next-word pair (B4, H7).
+    /// phrase, and is never one end of a next-word pair (B4, H7). Nor is an
+    /// English word, which counts as not picked (§70).
     pub is_picked: bool,
     /// Whether this segment was picked while `AppConfig.learning_paused` was
     /// true (§66). Keeps a composition that finishes after resuming from
@@ -752,6 +753,7 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            english_in_taigi: false,
         }
     }
 

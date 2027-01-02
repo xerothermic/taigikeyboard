@@ -1,0 +1,293 @@
+# What an everyday word means first in the search for an emoji (docs/ui/emoji.md § Words): these emoji stand before all
+# others that the word finds, in this order, and Return writes the first one.
+#
+# Tab-separated: words, and their emoji with a space between them. Words that mean the same share a row, with a | between
+# them. An English one is in small letters without accents and may be several words. A Taigi or Mandarin one is in Hanji
+# and has its reading in TL behind it: the pair as the lexicon has it (assets/dictionaries/dictionary.bin), since letters
+# are what is typed. The build stops at a pair or an emoji that does not exist.
+#
+# Only for a word that finds the wrong emoji, or none, without a row here.
+
+# English
+heart	❤️ 💕 💖
+love|i love you	❤️ 😍 🥰 😘
+miss you	🥺 😢 ❤️
+smile	😊 😄 🙂
+happy	😊 😄 🥳
+laugh|haha|lol	😂 🤣 😆
+cry	😭 😢
+sad	😢 😞 😔
+angry|mad|hate	😡 😠 🤬
+worried	😟 😰
+hungry	🤤 😋
+thirsty	🥤
+cute	🥰 😍
+beautiful|pretty|amazing	😍 🤩
+handsome	😎
+whatever	🙄 🤷
+quiet	🤫
+scared	😱 😨
+omg	😱 😲
+stupid	🤪 🤦
+surprise	😲 🎉
+kiss	😘 💋
+hi|hello|hey|welcome	👋 🤗
+bye|goodbye|see you	👋
+thanks|thank you|thx	🙏
+please	🙏 🥺
+sorry	🙇 🙏 🥺
+ok|okay|fine	👌 🆗 👍
+yes|yep	👍 ✅ 🙆
+no|nope	🙅 ❌ 👎
+good|great|nice	👍 👌 👏
+best	👍 🏆 💯
+bad	👎
+correct|right|true	✅ ⭕ 💯
+wrong|false	❌ 🙅
+birthday|happy birthday|hbd	🎂 🥳 🎉 🎁
+new year|happy new year	🎉 🎆 🧧
+christmas|merry christmas|xmas	🎄 🎅 🎁
+holiday|vacation|trip|travel	✈️ 🏖️ 🧳
+yay|weekend	🎉 🥳
+hot	🥵 🔥
+sun|sunny	☀️ 🌞
+moon|night	🌙 🌕
+good night	🌙 😴 💤
+morning|good morning	🌅 ☀️
+summer	☀️ 🏖️
+winter	❄️ ⛄
+spring	🌸 🌷
+autumn|fall	🍂 🍁
+wind|windy	💨 🌬️
+storm	⛈️ 🌀
+lightning	⚡ 🌩️
+world|earth	🌍 🌏 🌎
+space	🚀 🌌
+flower	🌸 🌹 💐
+plant	🌱 🪴 🌿
+dog	🐶 🐕
+cat	🐱 🐈
+bird	🐦 🐤
+tea	🍵 🫖
+rice	🍚 🍙
+fruit	🍎 🍓 🍇
+food|eat|dinner|lunch|restaurant	🍽️ 🍱 🍜 😋
+breakfast	🍳 🥞 🥐
+drink	🥤 🍹 🍻
+cake	🎂 🍰
+beer	🍺 🍻
+hot pot	🍲
+mooncake	🥮
+car	🚗 🚙
+truck	🚚 🛻
+plane|flight	✈️ 🛫
+airport	🛫 🛬
+street	🛣️
+city	🏙️ 🌆
+house|home	🏠 🏡
+phone|call	📱 📞 ☎️
+email	📧 ✉️
+message|chat	💬
+read	📖 📚
+photo|picture	📷 🖼️
+tv	📺
+music	🎵 🎶 🎧
+song	🎵 🎤
+art	🎨 🖼️
+light|lamp	💡
+knife	🔪
+mask	😷
+vaccine	💉
+money	💰 💵 💸 🤑
+rich	🤑 💰
+work|job	💼 🧑‍💻
+study|exam|homework	📝 📚
+sport|sports	⚽ 🏀
+football	🏈 ⚽
+ball	⚽ 🏀 ⚾
+win	🏆 🥇
+sleep	😴 💤 🛌
+covid	🦠 😷
+doctor	🧑‍⚕️ 🩺
+fever	🤒 🥵
+headache	🤕 😣
+cough	🤧 😷
+death|dead|die	💀 🪦 ⚰️
+head|face	😀 👤
+man|men	👨 👬
+boyfriend|girlfriend|husband|wife	💑 💏 ❤️
+friend|friends	🧑‍🤝‍🧑 👫 👭
+hand	✋ 👋 🤚
+hat	🎩 🧢 👒
+bag	👜 🎒
+glasses	👓 🕶️
+shoe|shoes	👟 👞 👠
+black	🖤 ⚫
+white	🤍 ⚪
+blue	💙 🔵
+green	💚 🟢
+up	⬆️ 👆
+down	⬇️ 👇
+left	⬅️ 👈
+new	🆕 ✨
+stop	🛑 ✋
+wait	⏳ ✋
+time	⏰ ⌛
+today|week|month|year	📅 🗓️
+done	✅ 👌
+late	⏰ 🏃
+fast|hurry	💨 🏃
+fuck	🖕 🤬
+shit	💩
+good luck	🍀 🤞
+fighting|let s go|lets go	💪 🔥
+idea	💡
+no problem	👌 👍
+lawyer	⚖️ 🧑‍⚖️
+help	🆘
+danger	⚠️
+peace	✌️ ☮️ 🕊️
+pray	🙏 🛐
+god	🙏 🛐
+jesus|cross	✝️
+buddha	🪷 ☸️
+gay|pride|lgbt	🏳️‍🌈
+uk|britain|great britain|british	🇬🇧
+us|usa|america|american	🇺🇸
+korea|korean	🇰🇷
+japanese	🇯🇵
+taiwanese	🇹🇼
+palestine	🇵🇸
+ai	🤖
+
+# Taigi and Mandarin
+車 tshia	🚗 🚙
+新年 sin-nî|過年 kuè-nî	🎉 🧧 🎆 🧨
+恭喜發財 kiong-hí-huat-tsâi	🧧 🤑 🎉
+生日 senn-ji̍t|生日快樂 senn-ji̍t-khuài-lo̍k	🎂 🥳 🎉
+聖誕節 sìng-tàn-tseh	🎄 🎅
+中秋節 tiong-tshiu-tseh	🥮 🌕
+情人節 tsîng-jîn-tseh	💝 🌹
+多謝 to-siā|感謝 kám-siā|勞力 lóo-la̍t	🙏
+歹勢 pháinn-sè|失禮 sit-lé	🙇 🙏 😅
+好 hó	👍 👌
+好勢 hó-sè	👌 👍
+無要緊 bô iàu-kín	👌 😊
+毋好 m̄ hó	👎 🙅
+毋著 m̄-tio̍h	❌ 🙅
+著 tio̍h	✅ ⭕
+無 bô	🙅 ❌
+你好 lí-hó|食飽未 tsia̍h-pá--buē	👋
+再會 tsài-huē	👋
+平安 pîng-an	🙏 😌
+拜拜 pài-pài	🙏 👋
+食 tsia̍h|食飯 tsia̍h-pn̄g|食飽 tsia̍h-pá	🍚 🍽️ 😋
+早頓 tsá-tǹg	🍳 🥞
+中晝頓 tiong-tàu-tǹg	🍱 🍽️
+暗頓 àm-tǹg|餐廳 tshan-thiann	🍽️ 🍲
+枵 iau	🤤 😋
+茶 tê	🍵 🫖
+啉 lim	🥤 🍵
+啉酒 lim tsiú	🍻 🥂
+麥仔酒 be̍h-á-tsiú	🍺 🍻
+加油 ka-iû	💪 🔥
+菜 tshài	🥬 🥦
+湯 thng	🍲 🍜
+餅 piánn	🍪 🥠
+豆花 tāu-hue	🍮
+夜市 iā-tshī	🏮 🍢
+心 sim|心肝 sim-kuann	❤️ 💕
+愛 ài|我愛你 guá-ài--lí	❤️ 😍 🥰 😘
+佮意 kah-ì	🥰 ❤️
+可愛 khó-ài	🥰 😍
+媠 suí	😍 🤩
+笑 tshiò	😂 😄 🤣
+好笑 hó-tshiò	😂 🤣
+哭 khàu|愛哭 ài-khàu|流目屎 lâu ba̍k-sái	😭 😢
+傷心 siong-sim|悲傷 pi-siong	😢 😭 💔
+鬱卒 ut-tsut	😞 😔
+心悶 sim-būn|思念 su-liām	🥺 😢
+歡喜 huann-hí	😊 😄 🥳
+受氣 siū-khì|生氣 sing-khì	😡 😠 🤬
+煩惱 huân-ló	😟 😣
+驚 kiann|驚惶 kiann-hiông	😨 😱
+痟 siáu|戇 gōng	🤪 🤡
+忝 thiám	😩 😫
+臭 tshàu	🤢 💩
+疼 thiànn|頭疼 thâu-thiànn	🤕 😣
+死 sí	💀 🪦
+睏 khùn|愛睏 ài-khùn	😴 💤 🛌
+月娘 gue̍h-niû	🌙 🌕
+日頭 ji̍t-thâu|太陽 thài-iâng	☀️ 🌞
+好天 hó-thinn|熱天 juā-thinn	☀️ 🏖️
+寒天 kuânn-thinn	❄️ ⛄
+春天 tshun-thinn	🌸
+秋天 tshiu-thinn	🍁 🍂
+早起 tsá-khí	🌅 ☀️
+暗時 àm-sî|暗暝 àm-mê	🌙 🌃
+火 hué	🔥
+水 tsuí	💧 💦
+雨 hōo	🌧️ ☔
+海 hái	🌊 🏖️
+星 tshenn	⭐ 🌟
+寒 kuânn|冷 líng	🥶 ❄️
+花 hue	🌸 🌹 💐
+風 hong	💨 🌬️
+雪 seh	❄️ ⛄
+燒 sio	🔥 ♨️
+草 tsháu	🌿
+樹 tshiū	🌳 🌲
+溪 khe	🏞️
+厝 tshù	🏠 🏡
+路 lōo|街仔 ke-á	🛣️
+機場 ki-tiûnn	🛫 🛬
+飛行機 hue-lîng-ki|飛機 hui-ki	✈️ 🛫
+狗 káu	🐶 🐕
+貓 niau	🐱 🐈
+雞 ke	🐔 🐓
+牛 gû	🐮 🐄
+龍 lîng	🐲 🐉
+象 tshiūnn	🐘
+鴨 ah	🦆
+頭 thâu|面 bīn	😀 👤
+目 ba̍k	👁️ 👀
+喙 tshuì	👄
+鼻 phīnn	👃
+手 tshiú	✋ 👋
+頭毛 thâu-mn̂g	💇
+尻川 kha-tshng	🍑
+衫 sann	👕 👚
+裙 kûn	👗
+鞋 ê	👟 👞
+帽仔 bō-á	🧢 👒 🎩
+目鏡 ba̍k-kiànn	👓 🕶️
+桌仔 toh-á	🪑
+紙 tsuá	📄 🧻
+鐘 tsing	🔔 🕰️
+糞埽 pùn-sò|垃圾 lah-sap	🗑️ 🚮
+攬 lám	🤗 🫂
+唚 tsim	😘 💋
+屎 sái	💩
+時間 sî-kan	⏰ ⌛
+醫生 i-sing	🧑‍⚕️ 🩺
+佛祖 hu̍t-tsóo|媽祖 má-tsóo	🙏 🪷
+阿母 a-bú	👩 🤱
+嬰仔 enn-á	👶 🍼
+翁仔某 ang-á-bóo	👫 💑
+查某囡仔 tsa-bóo gín-á	👧
+朋友 pîng-iú	🧑‍🤝‍🧑 👫
+錢 tsînn	💰 💵 💸 🤑
+電話 tiān-uē	📞 ☎️ 📱
+工課 khang-khuè|上班 siōng-pan	💼 🧑‍💻
+考試 khó-tshì	📝
+歌 kua|唱歌 tshiùnn-kua	🎤 🎵
+電影 tiān-iánn	🎬 🍿
+相片 siòng-phìnn	📷 🖼️
+遊戲 iû-hì	🎮
+𨑨迌 tshit-thô	🎡 🏖️
+運動 ūn-tōng	🏃 🏋️
+贏 iânn	🏆 🥇
+選舉 suán-kí	🗳️
+台語 tâi-gí|中華民國 tiong-hua-bîn-kok	🇹🇼
+韓國 hân-kok	🇰🇷
+香港 hiong-káng	🇭🇰

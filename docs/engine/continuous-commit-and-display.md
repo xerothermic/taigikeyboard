@@ -59,6 +59,8 @@ The **engine** formats the committed text: the platform sends `CommitContinuous.
 
 `CommitContinuous.canonical_text` (= `hanji.unwrap_or(roman)`) is the key frequency and NextWord learn under, so learning is mode-independent. An empty `canonical_text`, or `COMMIT_SCRIPT_UNSPECIFIED`, makes the commit **ignored**: no state change, no usage, `CommitOutcome::IGNORED` ([`composing.proto`](../../engine/protos/proto/composing.proto) `CommitContinuous`; `transition.rs` `commit_continuous`).
 
+An English word among the candidates is picked with `COMMIT_SCRIPT_ENGLISH`: `roman` is written as it is under every display, as a romanized word as far as spaces go, and nothing is recorded or learned of it (behavioral-invariants §70).
+
 `CommitContinuous.pending_raw` comes with a row that reads another string than the pending tail (`buffer_index` > 0, behavioral-invariants §68): the string takes the tail's place and the pick is nailed from it, in one transition (§69 there; `transition.rs` `commit_pick`).
 
 **Clarification β.** Enter commits the whole composition, not the pending tail: nailed segments were never in the document.

@@ -224,6 +224,11 @@ message AppConfig {
   // read and rank with existing learned data. Negative/opt-in so an un-wired
   // sender keeps learning active.
   bool learning_paused = 27;
+  // English words among the Taigi ones (`docs/engine/touch.md` § English among
+  // Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+  // letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+  // loads them. Unset, as from a sender that does not know it: Taigi alone.
+  bool english_in_taigi = 28;
 }
 
 // Per-rule toggles for TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`).

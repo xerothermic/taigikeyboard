@@ -22,8 +22,19 @@ final class TurnedKeyActionHandler: KeyboardActionHandler {
         /// The middle of the touch area.
         let middle: CGPoint
         let touchArea: CGSize
-        /// What the callouts take the key for: an upright rectangle of its size on its middle.
-        let frame: CGRect
+        /// What the pop-up takes the key for: an upright rectangle of its size on its middle.
+        let key: CGRect
+
+        /// What the row of cells takes the key for, and from whose corner the finger's way is counted: the same, but not too
+        /// narrow.
+        var frame: CGRect {
+            key.insetBy(dx: min(0, (key.width - Self.leastWidth) / 2), dy: 0)
+        }
+
+        /// The cells of a callout are as wide as the cap of the key, `frame` without the gap around it. Those of the
+        /// narrow keys of an arc that ends where a thumb does (`ErgonomicLayout.arcReach`) would be hard to tell apart
+        /// under a finger.
+        static let leastWidth: CGFloat = 32
     }
 
     /// The finger on the key. The view keeps it: the handler is made anew whenever the key is drawn.
@@ -63,7 +74,7 @@ final class TurnedKeyActionHandler: KeyboardActionHandler {
             handler.handle(gesture, on: action)
             // A callout has one place, whosever it is: an open row of cells keeps it.
             if calloutContext?.secondaryActions.isEmpty == true {
-                calloutContext?.updateInputAction(action, in: geometry)
+                calloutContext?.updateInputAction(action, in: geometry(of: place.key))
             }
         case .longPress:
             openCells(of: action)
@@ -110,15 +121,15 @@ final class TurnedKeyActionHandler: KeyboardActionHandler {
 
     // MARK: - Callouts
 
-    private var geometry: GestureButtonGeometry {
-        GestureButtonGeometry(size: place.frame.size, frame: place.frame)
+    private func geometry(of frame: CGRect) -> GestureButtonGeometry {
+        GestureButtonGeometry(size: frame.size, frame: frame)
     }
 
     /// The row of cells that a long press of `action` opens, if it has one.
     private func openCells(of action: KeyboardAction) {
         let params = KeyboardCalloutActions.BuilderParams(action: action, context: keyboardContext)
         guard let calloutContext, let cells = TaigiCallouts.taigiCalloutActions(params), !cells.isEmpty else { return }
-        calloutContext.updateSecondaryActions(cells, for: action, in: geometry)
+        calloutContext.updateSecondaryActions(cells, for: action, in: geometry(of: place.frame))
         calloutContext.resetInputAction()
     }
 

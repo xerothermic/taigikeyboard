@@ -143,7 +143,15 @@ pub fn evenly_in_time(samples: &[Sample], count: usize) -> Vec<Point> {
 /// `count` points spaced evenly along the line through `samples`, both ends included.
 /// `samples` must not be empty.
 pub fn evenly_along(samples: &[Sample], count: usize) -> Vec<Point> {
-    let (first, last) = (samples[0].at, samples[samples.len() - 1].at);
+    stations(samples, count)
+        .into_iter()
+        .map(|station| station.at)
+        .collect()
+}
+
+/// The points of [`evenly_along`], each with the time the finger came there first.
+pub fn stations(samples: &[Sample], count: usize) -> Vec<Sample> {
+    let (first, last) = (samples[0], samples[samples.len() - 1]);
     let total = length(samples.iter().map(|sample| sample.at));
     if total <= 0.0 {
         return vec![first; count];
@@ -157,15 +165,19 @@ pub fn evenly_along(samples: &[Sample], count: usize) -> Vec<Point> {
         }
         let along = total * index as f32 / (count - 1) as f32;
         loop {
-            let (from, to) = (samples[segment - 1].at, samples[segment].at);
-            let step = from.distance(to);
+            let (from, to) = (samples[segment - 1], samples[segment]);
+            let step = from.at.distance(to.at);
             if before + step >= along || segment + 1 == samples.len() {
                 let share = if step > 0.0 {
                     (along - before) / step
                 } else {
                     0.0
                 };
-                points.push(from.towards(to, share.clamp(0.0, 1.0)));
+                let share = share.clamp(0.0, 1.0);
+                points.push(Sample {
+                    at: from.at.towards(to.at, share),
+                    time: from.time + (to.time - from.time) * share,
+                });
                 break;
             }
             before += step;

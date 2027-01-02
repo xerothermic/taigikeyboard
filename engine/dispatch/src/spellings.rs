@@ -5,12 +5,14 @@
 use composing::requests::Listing;
 use composing::{Engine, UserRows};
 use protos::engine::pending_word::Origin;
-use protos::engine::{AppConfig, CandidateMessage, CellScript, ContinuousResponse, FetchAtPos};
-use touch::taigi::{spellings, Spellings};
+use protos::engine::{AppConfig, CandidateMessage, ContinuousResponse, FetchAtPos};
+use touch::mixed::cost_of_letters;
+use touch::taigi::{spellings, Place, Spellings};
 use touch::{requests, EngineHandle};
 
-use crate::fetch::{list, neutral_list, UserRowSource};
-use crate::touch::Language;
+use crate::english_rows::shown_alone;
+use crate::fetch::{list, neutral_list, Listed, UserRowSource};
+use crate::touch::{EnglishWords, Language};
 
 /// How else the pending tail of `engine` may be spelled by what
 /// `sent.pending_word` knows of its key presses, each the whole tail. None
@@ -33,12 +35,33 @@ pub(crate) fn spellings_of_tail(
     if tail.is_empty() || tail.trim_matches(' ') != typed.typed {
         return None;
     }
-    let words = taigi.words_at_hand(EngineHandle::instance())?;
+    let handle = EngineHandle::instance();
+    let words = taigi.words_at_hand(handle)?;
     let (keyboard, mut points) = requests::points(typed).ok()?;
     points.splice(..0, std::iter::repeat_n(None, before));
     points.resize(tail.chars().count(), None);
     let is_abbreviation = engine.has_abbreviation(config);
-    let found = spellings(&tail, &points, is_abbreviation, &keyboard, &words);
+    let english = config
+        .english_in_taigi
+        .then(|| EnglishWords::at_hand(handle))
+        .flatten();
+    let before = engine.english_before_pending();
+    let before = before.unwrap_or(&typed.previous_word);
+    let as_english = |run: &str, place: Place| {
+        let Some(english) = &english else {
+            return f32::INFINITY;
+        };
+        let follows_english = place.is_first && !before.is_empty();
+        cost_of_letters(run, follows_english, place.is_last, &english.as_read())
+    };
+    let found = spellings(
+        &tail,
+        &points,
+        is_abbreviation,
+        as_english,
+        &keyboard,
+        &words,
+    );
     (found != Spellings::default()).then_some(found)
 }
 
@@ -52,7 +75,7 @@ pub(crate) fn list_spellings(
     sent: &FetchAtPos,
     spellings: Spellings,
     config: &AppConfig,
-) -> Listing {
+) -> Listed {
     let Spellings { instead, beside } = spellings;
     let mut raws = sent.alternative_raws.clone();
     let place_of_instead = raws.len();
@@ -79,23 +102,27 @@ pub(crate) fn list_spellings(
                 ..asked(others)
             };
             let stand_in = engine.with_pending(instead, config);
-            let listing = list(source, &stand_in, &asked, true, config);
-            return in_place_of(own, listing, sent, &indexes, shared, raws, config);
+            let listing = list(source, &stand_in, &asked, true, config).listing;
+            return Listed {
+                listing: in_place_of(own, listing, sent, &indexes, shared, raws, config),
+                custom: rows.custom,
+                is_respelled: true,
+            };
         }
     }
     // A swipe's own readings lead as they do without the touches (§68).
     let first_row_stays = place_of_instead == 0;
-    let mut listing = list(
+    let mut listed = list(
         source,
         engine,
         &asked(raws.clone()),
         first_row_stays,
         config,
     );
-    if let Some(list) = &mut listing.response.continuous {
+    if let Some(list) = &mut listed.listing.response.continuous {
         list.alternative_raws = raws;
     }
-    listing
+    listed
 }
 
 /// How many bytes `one` and `other` begin with alike.
@@ -166,15 +193,4 @@ fn in_place_of(
         alternative_raws,
     });
     Listing { response, ..own }
-}
-
-/// The romanization of a row whose cell shows nothing else.
-fn shown_alone<'a>(row: &'a CandidateMessage, config: &AppConfig) -> Option<&'a str> {
-    let has_hanji = row.hanji.as_ref().is_some_and(|hanji| !hanji.is_empty());
-    let is_alone = match row.cell_script() {
-        CellScript::Paired => !has_hanji || config.is_roman_only_display(),
-        CellScript::Roman => true,
-        CellScript::Hanji => false,
-    };
-    is_alone.then_some(&*row.roman)
 }

@@ -96,12 +96,14 @@ fun RustEngineBridge.isSpacedPunctuation(text: String): Boolean {
 /**
  * What a second space press writes in place of the spaces
  * [textBeforeCaret] ends in (`. ` or `。`), or null for a plain space — the
- * engine's rule and window. Null when the engine fails: a plain space.
+ * engine's rule and window, which is longer in English. Null when the engine
+ * fails: a plain space.
  */
 fun RustEngineBridge.doubleSpacePeriod(
     textBeforeCaret: String,
     millisSincePlainSpace: Long,
     fullWidth: Boolean,
+    isEnglish: Boolean,
 ): String? {
     val payload =
         DoubleSpacePeriod
@@ -109,6 +111,7 @@ fun RustEngineBridge.doubleSpacePeriod(
             .setTextBeforeCaret(textBeforeCaret)
             .setMillisSincePlainSpace(millisSincePlainSpace)
             .setFullWidth(fullWidth)
+            .setIsEnglish(isEnglish)
             .build()
     return stringDispatch({ it.doubleSpacePeriod = payload }, "", "doubleSpacePeriod").ifEmpty { null }
 }
