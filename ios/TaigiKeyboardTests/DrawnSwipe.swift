@@ -21,6 +21,28 @@ enum DrawnSwipe {
         }
     }()
 
+    /// The fan of the ergonomic layouts: the same letters with their halves leaning towards each other, over `qwerty`.
+    static let fan: BentKeys = {
+        func half(_ rows: [String], around pivot: CGPoint, turned angle: CGFloat) -> [[BentKeys.Key]] {
+            rows.enumerated().map { row, letters in
+                letters.enumerated().map { column, letter in
+                    let (x, y) = ((CGFloat(column) - 2) * keySize.width, (CGFloat(row) - 2) * keySize.height)
+                    let center = CGPoint(
+                        x: pivot.x + x * cos(angle) - y * sin(angle),
+                        y: pivot.y + x * sin(angle) + y * cos(angle),
+                    )
+                    let straight = qwerty.first { $0.letter == String(letter) }!.frame
+                    return BentKeys.Key(
+                        id: String(letter), center: center, size: keySize, angle: angle, straight: straight, isLetter: true,
+                    )
+                }
+            }
+        }
+        let left = half(["qwert", "asdfg", "zxcv"], around: CGPoint(x: 100, y: 150), turned: 0.15)
+        let right = half(["yuiop", "ghjkl", "vbnm"], around: CGPoint(x: 330, y: 150), turned: -0.15)
+        return BentKeys(rows: zip(left, right).map { $0 + $1 })
+    }()
+
     private static func keys(_ letters: String, from origin: CGPoint) -> [SwipePath.Key] {
         letters.enumerated().map { column, letter in
             let place = CGPoint(x: origin.x + CGFloat(column) * keySize.width, y: origin.y)

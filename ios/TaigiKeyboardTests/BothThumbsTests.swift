@@ -83,8 +83,7 @@ final class BothThumbsTests: KeyTouchTestCase {
         order: Order,
     ) -> [Step] {
         let key = letters[0].letter
-        let keys = isRight ? surface.keys.reversed() : surface.keys
-        let points = letters.map { DrawnSwipe.center(of: $0.letter, on: keys) }
+        let points = letters.map { place(of: $0.letter, isRight: isRight) }
         var finger: Finger!
         var steps = [Step(time: letters[0].time) { [unowned self] in
             finger = down(at: points[0], on: .character(String(key)), order: order)
@@ -126,7 +125,7 @@ final class BothThumbsTests: KeyTouchTestCase {
     /// onto the next key as they do. Two letters of one half are tapped one after the other.
     private func typeFast(_ text: String, order: Order) {
         var last: (finger: Finger, key: Character, half: KeyboardHalves.Half)?
-        let halves = KeyboardHalves(of: surface.keys, bend: nil)!
+        let halves = KeyboardHalves(of: surface.keys, bend: surface.bend)!
         func lift() {
             guard let (finger, key, _) = last else { return }
             time += 0.015
@@ -142,13 +141,28 @@ final class BothThumbsTests: KeyTouchTestCase {
                 lift()
             }
             time += 0.05
-            let keys = half == .right ? surface.keys.reversed() : surface.keys
-            let point = DrawnSwipe.center(of: letter, on: keys)
+            let point = place(of: letter, isRight: half == .right)
             let finger = down(at: point, on: .character(String(letter)), order: order)
             lift()
             last = (finger, letter, half)
         }
         lift()
+    }
+
+    /// The middle of the key of `letter`, of one on both halves that of the right one or the left one.
+    private func place(of letter: Character, isRight: Bool) -> CGPoint {
+        guard let bend = surface.bend else {
+            return DrawnSwipe.center(of: letter, on: isRight ? surface.keys.reversed() : surface.keys)
+        }
+        let places = bend.rows.joined().filter { $0.id == String(letter) }.map(\.center)
+        return (isRight ? places.last : places.first)!
+    }
+
+    private func bendIntoTheFan() {
+        SharedSettings.shared.isSplitKeyboardShown = false
+        handler.hasTwinKeys = true
+        surface.keys = DrawnSwipe.qwerty
+        surface.bend = DrawnSwipe.fan
     }
 
     /// What is in the document, or in the composition.
@@ -173,6 +187,21 @@ final class BothThumbsTests: KeyTouchTestCase {
                 ("sOMetHINg", "something"), ("wOrK", "work"), ("PeOPLe", "people"), ("tHINK", "think"),
                 ("aNd", "and"), ("wItH", "with"), ("frOM", "from"), ("Hat", "hat"), ("tHe", "the"),
                 ("fOr", "for"), ("Her", "her"), ("KeeP", "keep"), ("gOOd", "good"), ("wILL", "will"),
+            ] {
+                startEnglish()
+                time += 1
+                swipe(drawn, order: order)
+                settle()
+                XCTAssertEqual(text, "\(word) ", "\(order)")
+            }
+        }
+    }
+
+    func testBothThumbs_onTheFan_writeOneWord() {
+        bendIntoTheFan()
+        for order in Order.allCases {
+            for (drawn, word) in [
+                ("sOMetHINg", "something"), ("wOrK", "work"), ("frOM", "from"), ("Hat", "hat"), ("gIve", "give"),
             ] {
                 startEnglish()
                 time += 1
@@ -419,18 +448,24 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     func testFastTyping_isLetterByLetter() {
         let letters = "thequickbrownfoxjumpsoverthelazydog"
-        for inputMode in [InputMode.english, .tl] {
-            for order in Order.allCases {
-                if inputMode == .english {
-                    startEnglish()
-                } else {
-                    startTaigi()
+        for isFan in [false, true] {
+            if isFan {
+                bendIntoTheFan()
+            }
+            for inputMode in [InputMode.english, .tl] {
+                for order in Order.allCases {
+                    if inputMode == .english {
+                        startEnglish()
+                    } else {
+                        startTaigi()
+                    }
+                    time += 1
+                    typeFast(letters, order: order)
+                    settle()
+                    let typed = text.replacingOccurrences(of: " ", with: "")
+                    XCTAssertEqual(typed, letters, "\(inputMode) \(order), fan: \(isFan)")
+                    XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
                 }
-                time += 1
-                typeFast(letters, order: order)
-                settle()
-                XCTAssertEqual(text.replacingOccurrences(of: " ", with: ""), letters, "\(inputMode) \(order)")
-                XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
             }
         }
     }
