@@ -22,6 +22,7 @@ struct SettingsSelectionOverlay: View {
     @State private var hanLoMixedEnabled: Bool
     @State private var literalRomanCandidateEnabled: Bool
     @State private var isSpacePickEnabled: Bool
+    @State private var isEnglishInTaigiEnabled: Bool
     @State private var autoCapitalizationEnabled: Bool
     @State private var autoSpaceEnabled: Bool
     @State private var hanLoAutoSpaceEnabled: Bool
@@ -77,6 +78,7 @@ struct SettingsSelectionOverlay: View {
         _hanLoMixedEnabled = State(initialValue: s.isHanLoMixedEnabled)
         _literalRomanCandidateEnabled = State(initialValue: s.isLiteralRomanCandidateEnabled)
         _isSpacePickEnabled = State(initialValue: s.isSpacePickEnabled)
+        _isEnglishInTaigiEnabled = State(initialValue: s.isEnglishInTaigiEnabled)
         _autoCapitalizationEnabled = State(
             initialValue: UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey),
         )
@@ -125,6 +127,12 @@ struct SettingsSelectionOverlay: View {
                     settingsToggle(lang.string(.settingsSpacePick), isOn: $isSpacePickEnabled) {
                         SharedSettings.shared.isSpacePickEnabled = $0
                     }
+                    // The write reaches `syncSettings()`, which has the engine load the English words
+                    // and the letter keys report where they are (`refreshKeyTouchesIfNeeded()`).
+                    settingsToggle(lang.string(.settingsEnglishInTaigi), isOn: $isEnglishInTaigiEnabled) {
+                        SharedSettings.shared.isEnglishInTaigiEnabled = $0
+                    }
+                    .disabled(SharedSettings.shared.inputMode == .tps)
                     settingsToggle(lang.string(.settingsOutputBothScripts), isOn: $isOutputBothScripts) {
                         SharedSettings.shared.storedIsOutputBothScripts = $0
                     }
@@ -244,6 +252,7 @@ struct SettingsSelectionOverlay: View {
             hanLoMixedEnabled = s.isHanLoMixedEnabled
             literalRomanCandidateEnabled = s.isLiteralRomanCandidateEnabled
             isSpacePickEnabled = s.isSpacePickEnabled
+            isEnglishInTaigiEnabled = s.isEnglishInTaigiEnabled
             autoCapitalizationEnabled = UserDefaults.keyboardSettings.bool(forKey: Self.autoCapKey)
             autoSpaceEnabled = s.isAutoSpaceEnabled
             hanLoAutoSpaceEnabled = s.isHanLoAutoSpaceEnabled

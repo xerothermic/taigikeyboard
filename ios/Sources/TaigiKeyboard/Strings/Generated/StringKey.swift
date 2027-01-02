@@ -245,6 +245,8 @@ enum StringKey: String {
     case settingsLiteralRomanCandidateInfo = "i18n_settings_literalRomanCandidateInfo"
     case settingsSpacePick = "i18n_settings_spacePick"
     case settingsSpacePickInfo = "i18n_settings_spacePickInfo"
+    case settingsEnglishInTaigi = "i18n_settings_englishInTaigi"
+    case settingsEnglishInTaigiInfo = "i18n_settings_englishInTaigiInfo"
     case settingsAutoCapitalization = "i18n_settings_autoCapitalization"
     case settingsAutoSpace = "i18n_settings_autoSpace"
     case settingsAutoSpaceHelp = "i18n_settings_autoSpaceHelp"

@@ -4267,6 +4267,42 @@
         }
       }
     },
+    "i18n_settings_englishInTaigi": {
+      "comment": "Toggle label (default off): while composing in Tâi-lô or POJ, letters that are an English word are written as one, and the candidate strip offers English words too. iOS only. TL/POJ from the bundled dictionary (透濫 thàu-lām) and this file (台語 Tâi-gí, 英文 Ing-bûn); Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English Words in Taigi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台湾語入力中の英単語"
+          }
+        }
+      }
+    },
+    "i18n_settings_englishInTaigiInfo": {
+      "comment": "Help text for the English Words in Taigi toggle; it names englishAutocorrect and swipeTyping, whose settings count here too. TL/POJ reuse words of this file (揤空白, 標點符號, 送出, 親像 as in spacePickInfo, 候選詞列 and 點揤 as in literalRomanCandidateInfo, 拍毋著, 改予著, 頭前 as in englishAutocorrectInfo) plus the bundled dictionary (免 bián, 換 uānn, 無可能 bô khó-lîng, 種 tsióng, 排 pâi, 拄 tú, 當做 tòng-tsò, 會使 ē-sái). Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While you compose in Tâi-lô or Pe̍h-ōe-jī, English words need no change of keyboard. Letters that cannot be Taigi are read as English: Space or a punctuation mark writes the word (hello, send, Google), whether or not Space Picks First Candidate is on. Where both are possible Taigi comes first, and the English word is one tap away in the suggestion bar; right after an English word, the next one is more readily read as English too. So 台語 typing in English can be typed in one go. With Auto-Correction (English) on, a mistyped English word is corrected, and with Swipe Typing on you can swipe English words as well."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台羅・白話字で入力しているときも、キーボードを切り替えずに英単語を入力できます。台湾語ではありえない文字の並びは英語として読み取り、スペースや句読点を入力するとその単語を確定します（hello、send、Google）。「スペースで先頭の候補を確定」がオフでも同じです。どちらもありうるときは台湾語が先頭に並び、英単語は候補バーからタップで入力できます。直前が英単語なら、次の単語も英語として読み取られやすくなります。「英語の自動修正」がオンなら打ち間違えた英単語を修正し、「なぞり入力」がオンなら英単語もなぞって入力できます。"
+          }
+        }
+      }
+    },
     "i18n_settings_englishMode": {
       "comment": "Input-mode option: English keyboard. Also the iOS smartbar input-mode button a11y label (extension surface), and the Windows mode-flash label when a Shift tap switches to English input.",
       "extractionState": "manual",

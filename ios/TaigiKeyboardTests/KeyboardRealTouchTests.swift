@@ -30,6 +30,20 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         fingers.wait(0.1)
     }
 
+    /// Tâi-lô with Hanji first and English words read among it; Space picks the first candidate.
+    private func readTaigiAndEnglish() {
+        let settings = SharedSettings.shared
+        settings.keyboardLayoutType = .phahTaigi
+        settings.isSpacePickEnabled = true
+        settings.isEnglishInTaigiEnabled = true
+        settings.storedIsHanjiFirst = true
+        settings.candidateDisplayMode = .sideBySide
+        write(in: .tl)
+        XCTAssertTrue(TouchReadingData.loadNow(for: settings))
+        // The page of PhahTaigi has no Q, W, X and Z.
+        wait { surface.keys.count == 22 }
+    }
+
     private func spaceBar() throws -> CGPoint {
         let space = controller.spaceFlickSurface
         wait { space.spaceBarFrames.count == 1 }
@@ -138,6 +152,47 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         let top = try XCTUnwrap(surface.anchorView).convert(CGPoint.zero, to: window).y
         try fingers.tap(CGPoint(x: start + (end - start) * (CGFloat(index) + 0.5) / 3, y: top + 30))
         assertText("tomorrow ")
+    }
+
+    // INVARIANT_ENGLISH_IN_TAIGI (behavioral-invariants.md §70)
+    func testSpace_writesTheEnglishWordsAmongTaigi() throws {
+        readTaigiAndEnglish()
+        try type("taigi  typing in english ")
+        assertText("台語 typing in English ")
+    }
+
+    /// trace: 惡 takes in both letters of `ok`, so the English word stands behind it; no Taigi word takes in `hello`.
+    func testEnglishWordAmongTaigi_isWrittenByATapOnTheStrip() throws {
+        readTaigiAndEnglish()
+        let strip = controller.state.autocompleteContext
+        func placeOfTheEnglishWord() -> Int? {
+            strip.suggestions.firstIndex { CandidateCellScript.marker(for: $0) == CandidateCellScript.english }
+        }
+        try type("ok")
+        assertSoon(placeOfTheEnglishWord(), 1, "ok")
+        _ = try picture("english-word-behind-a-taigi-one")
+        controller.actionHandler?.composingManager.reset()
+        proxy.reset()
+        try type("hello")
+        assertSoon(placeOfTheEnglishWord(), 0, "hello")
+        _ = try picture("english-word-first")
+        // The first cell begins behind the button at the left.
+        let top = try XCTUnwrap(surface.anchorView).convert(CGPoint.zero, to: window).y
+        try fingers.tap(CGPoint(x: 66, y: top + 30))
+        assertText("hello ")
+    }
+
+    func testSwipe_amongTaigi_writesAnEnglishWord() throws {
+        readTaigiAndEnglish()
+        let way = try "hello".map(place)
+        try fingers.down(at: way[0])
+        for point in way.dropFirst() {
+            try fingers.slide(to: point, in: 0.16)
+        }
+        try fingers.up()
+        assertSoon(controller.actionHandler?.composingManager.rawInput, "hello")
+        try type(" ")
+        assertText("hello ")
     }
 
     /// In fast typing the next finger is down before the last one has lifted, and may lift first.
