@@ -128,13 +128,17 @@ pub(crate) fn listing_buffer(engine: &Engine, config: &AppConfig) -> Option<List
 
 /// The candidate list `requests::handle_fetch_at_pos` encodes, plus the buffer it
 /// was built from. `None` when the engine is not composing. `walked` keeps the
-/// edges of its walk for the lists of a fetch with alternatives (§68).
+/// edges of its walk for the lists of a fetch with alternatives (§68), and
+/// `first_row_stays` says that no row of theirs may lead: where the tail has none
+/// of its own the letters as typed are one.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn listed_candidates(
     engine: &Engine,
     now_ms: i64,
     user_rows: &UserRows,
     context: &ranking::ContextRanks,
     literal_roman_candidate_disabled: bool,
+    first_row_stays: bool,
     config: &AppConfig,
     walked: Option<&mut WalkedEdges>,
 ) -> Option<Listed> {
@@ -230,7 +234,7 @@ pub(crate) fn listed_candidates(
     // default `false` = show (legacy always-on), so un-wired builds are
     // unaffected.
     let mut literal_at = None;
-    if !literal_roman_candidate_disabled {
+    if !literal_roman_candidate_disabled || (first_row_stays && candidates.is_empty()) {
         if let Some(mut literal) = literal_roman_candidate(raw, config, mode) {
             // Drop a pre-existing IDENTICAL bare-roman (hanji-absent)
             // so the literal is not duplicated; dict rows with hanji stay (a

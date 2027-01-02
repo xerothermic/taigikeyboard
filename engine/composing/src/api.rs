@@ -476,8 +476,8 @@ pub enum Intent {
         /// own list alone.
         alternative_raws: Vec<String>,
         /// Whether the tail's own first row stays in front of theirs even where
-        /// it does not read the whole tail: they are guesses at slips, not other
-        /// readings of a swipe.
+        /// it does not read the whole tail, or the letters as typed where there
+        /// is none: they are guesses at slips, not other readings of a swipe.
         first_row_stays: bool,
         /// User frequency, custom dictionary, and learned-phrase rows for ranking.
         user_rows: UserRows,

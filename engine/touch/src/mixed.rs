@@ -87,17 +87,27 @@ pub fn changing(follows_english: bool) -> f32 {
     }
 }
 
-/// What `letters` cost at least as an English word in a Taigi input mode, listed or not, apart from
-/// their touches; where they may end inside a word (`may_go_on`), as the beginning of one too.
+/// What `letters` cost at least in a Taigi input mode where there is English in them, apart from
+/// their touches: as an English word, listed or not, or as Taigi words with one typed on to them;
+/// where they may end inside a word (`may_go_on`), as the beginning of such a word too.
 pub fn cost_of_letters(
     letters: &str,
     follows_english: bool,
     may_go_on: bool,
+    taigi: &TaigiWords,
     words: &Words,
 ) -> f32 {
     if letters == TAIGI_TOO {
         return words.find(letters).map_or(f32::INFINITY, |(_, cost)| cost);
     }
+    let behind_taigi = taigi
+        .cut(letters)
+        .with_english_behind(letters, may_go_on, words);
+    cost_of_word(letters, follows_english, may_go_on, words).min(behind_taigi)
+}
+
+/// What `letters` cost as one English word.
+fn cost_of_word(letters: &str, follows_english: bool, may_go_on: bool, words: &Words) -> f32 {
     let unlisted =
         UNLISTED + words.english.spelling.cost(letters, true) + changing(follows_english);
     let listed = words.find(letters).map(|(_, cost)| cost);
@@ -140,15 +150,14 @@ impl TaigiWords {
 }
 
 impl Cut {
-    /// All the letters as Taigi words with an English one typed on to them.
-    fn with_english_behind(&self, letters: &str, words: &Words) -> f32 {
+    /// All the letters as Taigi words with an English one typed on to them, or with the beginning of
+    /// one where they may end inside it (`may_go_on`).
+    fn with_english_behind(&self, letters: &str, may_go_on: bool, words: &Words) -> f32 {
         (1..letters.len())
             .filter(|&end| self.whole[end].is_finite())
             .map(|end| {
-                let rest = &letters[end..];
-                let unlisted = UNLISTED + words.english.spelling.cost(rest, true) + price::CHANGE;
-                let listed = words.find(rest).map(|(_, cost)| among_taigi(cost, false));
-                self.whole[end] + slip::NO_SPACE + listed.unwrap_or(unlisted).min(unlisted)
+                let word = cost_of_word(&letters[end..], false, may_go_on, words);
+                self.whole[end] + slip::NO_SPACE + word
             })
             .fold(f32::INFINITY, f32::min)
     }
@@ -229,7 +238,7 @@ pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer
     let otherwise = if may_be_taigi {
         as_taigi(0.0) + touched
     } else {
-        cut.with_english_behind(&letters, words) + touched
+        cut.with_english_behind(&letters, false, words) + touched
     };
 
     // At the lower price of the two: a word that is only worth a far place is found as well.

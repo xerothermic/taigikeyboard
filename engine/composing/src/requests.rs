@@ -234,6 +234,8 @@ pub struct Listing {
     /// Whether a row that takes the whole listed buffer is the user's own: a
     /// word of their dictionary or a phrase they have written.
     pub holds_users_word: bool,
+    /// Whether the first row is the letters as typed (§34).
+    pub has_literal: bool,
 }
 
 /// Phase 6 read-only continuous-input candidate query.
@@ -279,6 +281,7 @@ fn handle_fetch_at_pos(
         user_rows,
         context,
         literal_roman_candidate_disabled,
+        first_row_stays,
         config,
         walked.as_mut(),
     ) else {
@@ -286,6 +289,7 @@ fn handle_fetch_at_pos(
             response: snapshot,
             abbreviations: None,
             holds_users_word: false,
+            has_literal: false,
         };
     };
     // Before the wire encoding drops `coverage_kind`; the spans are already
@@ -307,6 +311,7 @@ fn handle_fetch_at_pos(
     });
     let roman_twins = listed.roman_twins;
     let holds_users_word = holds_users_word(&listed, user_rows);
+    let has_literal = listed.literal_at.is_some();
     let rows = with_alternatives(
         listed,
         alternative_raws,
@@ -368,6 +373,7 @@ fn handle_fetch_at_pos(
         response: with_continuous(snapshot, continuous),
         abbreviations,
         holds_users_word,
+        has_literal,
     }
 }
 

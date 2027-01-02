@@ -104,8 +104,8 @@ Costs are −ln p, and the slips of a hand cost what they do in § Reading key p
 
 - **Parts** — a digit, a hyphen or a space stays where it is, and the letters on its two sides are read by themselves: no word goes across. Letters with a tone mark or another sign among them stay as they are, for nobody types those by mistake. So does a letter with no known touch (NaN), such as one a swipe has written: nothing is left out in front of it and it changes places with no other. Capitals come back as they were typed.
 - **Reading** (`run.rs`) — where one word ends and the next begins is not known, so the search goes along the touches. After each of them it keeps the 200 best ways to read the touches so far that cost at most 10 nats more than the best one: where in the word tree the word begun stands, and the words before it, each at its own −ln p. A word may stop at the end of the letters for 3 nats.
-- **The letters as typed** — a reading of their own. As Taigi they cost what the cheapest words cost that they are made of, 1 nat more where the last word is unfinished, 11 as the first letters of the syllables of a word (§46), and 6 and 2.5 for each letter at most: a name or an English word is not Taigi, but it was typed all the same. With English words among the Taigi ones they cost no more than they do as one of those (§ English among Taigi).
-- **What comes of it** — where every touch lies within 0.77 spreads of its key's middle each key was meant, and nothing comes of it. Else another spelling stands in for the letters where it costs 5 nats less, so is 150 times as likely. Whole-word spellings within 4 nats of the likeliest are offered as well, up to 24 letters: two, or one and the letters as typed where another spelling stands in.
+- **The letters as typed** — a reading of their own. As Taigi they cost what the cheapest words cost that they are made of, 1 nat more where the last word is unfinished, 11 as the first letters of the syllables of a word (§46), and 6 and 2.5 for each letter at most: a name or an English word is not Taigi, but it was typed all the same. With English words among the Taigi ones they cost no more than they do as one of those, or as Taigi words with one typed on to them (§ English among Taigi).
+- **What comes of it** — where every touch lies within 0.77 spreads of its key's middle each key was meant, and nothing comes of it. Else another spelling stands in for the letters where it costs 5 nats less, so is 150 times as likely. Whole-word spellings within 4 nats of the likeliest are offered as well, up to 24 letters: two, or one and the letters as typed where another spelling stands in. They are offered and never lead: letters that have no candidate (`john`) are the first one themselves, as where the client shows them always.
 
 The words are those a swipe can mean (`TaigiWords`, § Words), and those of one key, which no swipe writes. At most 64 letters are read.
 
@@ -115,16 +115,16 @@ Simulated typing (words by how often they are used, pairs and runs of five words
 |---|---|---|---|
 | Keys hit in the middle: words | 80 / 92 / 96 | 80 / 92 / 96 | 80 / 92 / 96 |
 | … pairs, runs | 80 / 81 / 81, 72 / 72 / 72 | 80 / 81 / 81, 72 / 72 / 72 | 80 / 81 / 81, 72 / 72 / 72 |
-| Ordinary typing: words | 44 / 51 / 54 | 68 / 86 / 93 | 69 / 87 / 93 |
-| … pairs, runs | 27 / 28 / 28, 5 / 5 / 5 | 64 / 75 / 76, 48 / 55 / 56 | 65 / 75 / 76, 52 / 59 / 60 |
-| Sloppy typing (spread × 1.3): words | 30 / 35 / 38 | 62 / 83 / 90 | 63 / 83 / 91 |
-| … pairs, runs | 14 / 14 / 14, 1 / 1 / 1 | 57 / 70 / 73, 35 / 43 / 44 | 58 / 70 / 73, 40 / 48 / 48 |
-| Narrow keys (24 pt across, 40 pt down): words | 19 / 22 / 24 | 56 / 79 / 86 | 57 / 80 / 87 |
-| … pairs, runs | 6 / 6 / 6, 0 / 0 / 0 | 48 / 62 / 65, 25 / 30 / 31 | 49 / 63 / 67, 29 / 34 / 36 |
+| Ordinary typing: words | 44 / 51 / 54 | 68 / 86 / 93 | 68 / 86 / 93 |
+| … pairs, runs | 27 / 28 / 28, 5 / 5 / 5 | 64 / 75 / 76, 47 / 55 / 56 | 64 / 75 / 76, 52 / 59 / 60 |
+| Sloppy typing (spread × 1.3): words | 30 / 35 / 38 | 60 / 82 / 90 | 60 / 83 / 91 |
+| … pairs, runs | 14 / 14 / 14, 1 / 1 / 1 | 56 / 70 / 73, 35 / 43 / 44 | 57 / 70 / 73, 40 / 48 / 48 |
+| Narrow keys (24 pt across, 40 pt down): words | 19 / 22 / 24 | 52 / 78 / 86 | 52 / 79 / 87 |
+| … pairs, runs | 6 / 6 / 6, 0 / 0 / 0 | 44 / 62 / 65, 25 / 30 / 31 | 45 / 63 / 67, 29 / 34 / 36 |
 
 While a word is still being typed, its Hanji is the first candidate after 19 of 100 key presses of ordinary typing instead of 14, and among the first three after 31 instead of 21.
 
-With every key hit in its middle nothing changes, for words, pairs, runs and their beginnings as little as for 870 abbreviations and 344 English words of chats. With ordinary typing no first candidate that was right was lost under TL, and 1 of 1,000 pairs under POJ; for 77 of the 344 English words another spelling stands in, mostly for those of three or four letters.
+With every key hit in its middle nothing changes, for words, pairs, runs and their beginnings as little as for 870 abbreviations and 344 English words of chats. With ordinary typing no first candidate that was right was lost under TL, and 1 of 1,000 pairs under POJ; for 5 of the 344 English words another spelling stands in.
 
 Reading takes 0.15 ms for a word, 0.8 ms for 20 letters and 4 ms at worst, on one core of a server. The list takes longer, for another spelling has a list too:
 
@@ -252,12 +252,14 @@ What comes out with these prices:
 | | English words alone | Slips put right alone | Both |
 |---|---|---|---|
 | The 584 English words typed in a hurry: first | 81.2 % | | 81.2 % |
-| 344 English words of chats: a Taigi spelling stands in | 0 | 77 | 4 |
-| Taigi words: first / first three / first ten | 43.8 / 51.2 / 54.0 % | 68.3 / 86.1 / 93.0 % | 68.0 / 85.0 / 93.0 % |
-| Pairs of them | 27.4 / 27.6 / 27.6 % | 64.0 / 74.8 / 76.2 % | 64.0 / 72.0 / 76.2 % |
-| Runs of five | 5.0 / 5.0 / 5.0 % | 47.6 / 54.8 / 56.0 % | 47.6 / 50.6 / 56.0 % |
+| 344 English words of chats: a Taigi spelling stands in | 0 | 5 | 3 |
+| Taigi words: first / first three / first ten | 43.8 / 51.2 / 54.0 % | 67.5 / 86.0 / 93.0 % | 67.4 / 85.0 / 93.0 % |
+| Pairs of them | 27.4 / 27.6 / 27.6 % | 63.7 / 74.8 / 76.2 % | 63.7 / 72.0 / 76.2 % |
+| Runs of five | 5.0 / 5.0 / 5.0 % | 47.4 / 54.8 / 56.0 % | 47.4 / 50.6 / 56.0 % |
 
 What the first three lose is the cell of the letters as typed. A list takes 0.5 to 1.5 ms longer than with the slips alone.
+
+Letters typed right, scattered around the middle of their keys (standard deviation 0.2 of a key width) and with a space until nothing waits: of 700 English words typed on to a Taigi one 516 come out without the slips put right and 500 with them, on to two 488 and 447, on to three 433 and 402. Of 875 names that are in no list 0.6 % give their place to a Taigi word, and 1.2 % with a scatter of 0.3.
 
 The ones that stay behind are Taigi as well (`ai`, `hi`, `in`, `so`, `take`), and most of them are one tap away; of swiped words those of two and three letters (of four and more 86 % come first). A fetch takes as long as without English where the letters are Taigi, 1 to 2 ms more where they are not, and up to 10 ms for a long run of words with slips in it; a swipe takes 8 ms in place of 4.
 

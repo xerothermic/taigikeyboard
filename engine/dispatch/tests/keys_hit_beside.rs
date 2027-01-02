@@ -89,6 +89,27 @@ fn what_was_typed_keeps_its_place() {
     assert_eq!(other.expect("a row").canonical_tl, "tâu-ki");
 }
 
+// trace: 講 is `kóng`. `john` has no candidate, and is not 150 times as likely
+// to have been meant as that with its `h` hit a third of a key to the left.
+#[test]
+fn letters_without_a_candidate_lead_where_others_are_only_offered() {
+    let Some(_turn) = ready() else { return };
+    write("john");
+    let plain = asked(None).continuous.expect("a list").candidates;
+    let shown_first = plain.first().map(|row| &*row.display_text);
+    assert_eq!((plain.len(), shown_first), (1, Some("john")));
+
+    let list = listed("john", &[(2, -0.3)]);
+    let row = |index: usize| {
+        let row = &list.candidates[index];
+        (row.buffer_index, row.hanji.as_deref(), &*row.display_text)
+    };
+    assert_eq!(row(0), (0, None, "john"));
+    assert_eq!(row(1), (1, Some("講"), "講"));
+    let picked = pick(&list.candidates[0], None);
+    assert_eq!(picked.commit.expect("a commit").document_text, "john");
+}
+
 // trace: 台語 is `taigi`; `gua tsiah` is 我食, `kau3`, `tai5-gi2` and the
 // abbreviation `tk` (§46) are Taigi as well. `taik` goes on to `tâi-kok`.
 #[test]

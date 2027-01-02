@@ -132,7 +132,18 @@ fn taigi_alone(mode: &str, letters: &str, word: Option<PendingWord>) -> Vec<Cand
         input_mode: mode.to_owned(),
         ..tl_config(true)
     };
+    if word.is_some() {
+        keyboard.load(&with_english(mode));
+    }
     keyboard.list(&config, letters, word, false)
+}
+
+fn with_english(mode: &str) -> AppConfig {
+    AppConfig {
+        input_mode: mode.to_owned(),
+        english_in_taigi: true,
+        ..tl_config(true)
+    }
 }
 
 /// The list with English words.
@@ -147,11 +158,7 @@ fn mixed_behind(
     shows_typed_first: bool,
 ) -> Vec<CandidateMessage> {
     let mut keyboard = KEYBOARD.lock().unwrap_or_else(PoisonError::into_inner);
-    let config = AppConfig {
-        input_mode: mode.to_owned(),
-        english_in_taigi: true,
-        ..tl_config(true)
-    };
+    let config = with_english(mode);
     keyboard.load(&config);
     keyboard.list(&config, letters, word, shows_typed_first)
 }
@@ -386,7 +393,7 @@ fn taigi_hit_beside_its_keys_is_put_right_in_front_of_english() {
     }
 }
 
-/// `what` with its `h` hit off the middle is nearly `that`, 踏, if the letters are no word of
+/// `out` with its `o` hit on the side of the `p` is `put`, 不, if the letters are no word of
 /// anything. But they are one.
 #[test]
 fn an_english_word_is_no_slip_in_taigi() {
@@ -394,15 +401,58 @@ fn an_english_word_is_no_slip_in_taigi() {
         return;
     }
     for mode in MODES {
-        let word = pressed("what", &[(1, 0.4)]);
-        // Loads the words first.
-        let rows = mixed(mode, "what", Some(word.clone()));
-        let alone = taigi_alone(mode, "what", Some(word));
-        assert_ne!(alone[0].buffer_index, 0, "{mode}: nothing to keep off");
-        assert_eq!(leading(&rows), Some("what"), "{mode}");
+        let word = pressed("out", &[(0, 0.4)]);
+        let alone = taigi_alone(mode, "out", Some(word.clone()));
+        assert_eq!(alone[0].hanji.as_deref(), Some("不"), "{mode}");
+        let rows = mixed(mode, "out", Some(word));
+        assert_eq!(leading(&rows), Some("out"), "{mode}");
         // `k` beside `l`.
         let hello = mixed(mode, "helko", Some(pressed("helko", &[(3, 0.45)])));
         assert_eq!(leading(&hello), Some("hello"), "{mode}");
+    }
+}
+
+/// Nor are Taigi words with an English one typed on to them: 快樂 York, one key of which was hit a
+/// third of a key off its middle, and 一 as long as `designer` is being typed behind it.
+#[test]
+fn an_english_word_typed_on_to_a_taigi_one_is_no_slip_either() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for (mode, letters, hanji) in [
+        ("tl", "khuailokyork", "快樂"),
+        ("tl", "tsitdesig", "一"),
+        ("poj", "khoailokyork", "快樂"),
+        ("poj", "chitdesig", "一"),
+    ] {
+        for at in 0..letters.len() {
+            for beside in [-0.3, 0.3] {
+                let word = pressed(letters, &[(at, beside)]);
+                let first = &mixed(mode, letters, Some(word))[0];
+                let read = (first.buffer_index, first.hanji.as_deref());
+                assert_eq!(read, (0, Some(hanji)), "{mode} {letters} {at} {beside}");
+            }
+        }
+    }
+}
+
+/// A name that is in no list stays in front of the Taigi words that are nearly it.
+#[test]
+fn a_name_is_no_slip_in_taigi() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    // 君真 `kun-tsin`, 評斷 `phîng-tuàn` and 法 `hoat` with slips in them.
+    for (mode, name, at) in [
+        ("tl", "knutson", 1),
+        ("tl", "zhongyuan", 0),
+        ("poj", "hyatt", 0),
+    ] {
+        let rows = mixed(mode, name, Some(pressed(name, &[(at, 0.3)])));
+        assert_eq!(leading(&rows), Some(name));
+        let typed = rows.iter().filter(|row| row.roman == name).count();
+        assert_eq!(typed, 1, "{name} is there twice");
+        assert!(rows.iter().any(|row| row.buffer_index > 0), "{name}");
     }
 }
 

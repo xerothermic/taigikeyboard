@@ -294,8 +294,10 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// `letters` with the capitals of the run.
+    /// `letters` with the capitals of the run, and with `o͘` where a key typed that.
     fn cased(&self, letters: &str) -> String {
+        let has_dot = self.text.contains('\u{0358}');
+        let letters = &letters.replace("oo", if has_dot { "o\u{0358}" } else { "oo" });
         let has_small = self
             .text
             .contains(|letter: char| letter.is_ascii_lowercase());
@@ -477,7 +479,7 @@ mod tests {
     }
 
     #[test]
-    fn the_o_dot_key_is_spelled_with_two_letters() {
+    fn the_o_dot_of_a_key_stays_one() {
         let mut builder = Builder::with_capacity(1);
         builder.add(Entry {
             path: WordPath::of_letters_with_o_dot_key("tshoo").expect("a word with the key"),
@@ -500,7 +502,7 @@ mod tests {
             &Keyboard::of_a_phone(),
             &words,
         );
-        assert_eq!(found.instead.as_deref(), Some("tshoo"));
+        assert_eq!(found.instead.as_deref(), Some("tsho\u{0358}"));
     }
 
     // trace: `s` for `a` is a neighbour: 4 + 3.46 for `kau` against 6 + 3 × 2.5 for letters that

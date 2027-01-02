@@ -55,7 +55,13 @@ pub(crate) fn spellings_of_tail(
             return f32::INFINITY;
         };
         let follows_english = place.is_first && !before.is_empty();
-        cost_of_letters(run, follows_english, place.is_last, &english.as_read())
+        cost_of_letters(
+            run,
+            follows_english,
+            place.is_last,
+            &words,
+            &english.as_read(),
+        )
     };
     let found = spellings(
         &tail,
@@ -71,7 +77,8 @@ pub(crate) fn spellings_of_tail(
 /// The list of a tail that has other `spellings`. The one to take instead of it
 /// is listed as if it had been typed and the tail as an alternative of it,
 /// unless the tail is a word of the user's own. Otherwise the spellings are
-/// alternatives of the tail, whose first row stays first.
+/// alternatives of the tail, whose first row stays first: the letters as typed
+/// where it has no other.
 pub(crate) fn list_spellings(
     source: Option<&dyn UserRowSource>,
     engine: &Engine,
@@ -107,7 +114,7 @@ pub(crate) fn list_spellings(
             let stand_in = engine.with_pending(instead, config);
             let listing = list(source, &stand_in, &asked, true, config).listing;
             return Listed {
-                listing: in_place_of(own, listing, sent, &indexes, shared, raws, config),
+                listing: in_place_of(own, listing, &indexes, shared, raws, config),
                 custom: rows.custom,
                 is_respelled: true,
             };
@@ -157,7 +164,6 @@ fn is_users_word(tail: &str, own: &Listing, rows: &UserRows) -> bool {
 fn in_place_of(
     own: Listing,
     listing: Listing,
-    sent: &FetchAtPos,
     indexes: &[u32],
     shared: usize,
     alternative_raws: Vec<String>,
@@ -168,7 +174,7 @@ fn in_place_of(
     let literal = rows(response.continuous.take())
         .into_iter()
         .next()
-        .filter(|_| !sent.literal_roman_candidate_disabled);
+        .filter(|_| own.has_literal);
     let is_abbreviation = |row: &CandidateMessage| {
         row.buffer_index == 0
             && listing.abbreviations.as_ref().is_some_and(|rows| {

@@ -171,6 +171,7 @@ pub fn mechanism(
         user_rows,
         context,
         literal_roman_candidate_disabled,
+        false,
         config,
         None,
     )?;

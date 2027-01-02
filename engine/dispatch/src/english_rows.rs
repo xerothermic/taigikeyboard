@@ -29,6 +29,8 @@ pub(crate) struct Surroundings {
     /// Another spelling of them leads the list: their keys were hit beside the
     /// ones meant (§71), and that is likelier than that they are English.
     is_respelled: bool,
+    /// The letters as typed are the first row of the list (§34).
+    has_literal: bool,
 }
 
 impl Surroundings {
@@ -41,6 +43,7 @@ impl Surroundings {
             is_custom: is_custom_word(engine, &listed.custom, config),
             previous: engine.english_before_pending().map(str::to_owned),
             is_respelled: listed.is_respelled,
+            has_literal: listed.listing.has_literal,
         }
     }
 }
@@ -74,15 +77,36 @@ pub(crate) fn add(
     };
     let tail = preedit.raw_input.as_str();
     let rows = &mut list.candidates;
-    let has_literal = !sent.literal_roman_candidate_disabled && !rows.is_empty();
     let end = tail.trim_end_matches(' ').len();
-    let mut taigi = rows.iter().skip(usize::from(has_literal));
+    let literal = match around.has_literal {
+        false => Literal::Absent,
+        true if sent.literal_roman_candidate_disabled => Literal::StandsIn,
+        true => Literal::Shown,
+    };
+    let mut taigi = rows.iter().skip(literal.count());
     let taigi = taigi.find(|row| row.buffer_index == 0 && row.consumed_span_end as usize >= end);
     // A space typed at either end of the letters is no part of a word (§67).
     let letters = tail.trim_matches(' ');
     let word = sent.pending_word.as_ref();
     for offer in offered(letters, word, taigi, around, config).unwrap_or_default() {
-        set_in(rows, offer, tail.len() as u32, has_literal, config);
+        set_in(rows, offer, tail.len() as u32, literal, config);
+    }
+}
+
+/// The letters as typed among the Taigi candidates, whose first row they are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Literal {
+    Absent,
+    /// The client shows them always (§34).
+    Shown,
+    /// They have no candidate, and those of other spellings are not to lead (§71).
+    StandsIn,
+}
+
+impl Literal {
+    /// How many rows they are.
+    fn count(self) -> usize {
+        usize::from(self != Self::Absent)
     }
 }
 
@@ -141,27 +165,23 @@ fn abbreviated(row: &CandidateMessage, letters: &str, config: &AppConfig) -> Opt
 }
 
 /// Sets one English word into `rows`, behind as many candidates as its place
-/// says, and behind the letters as typed where `has_literal` has them lead the
-/// list. No word is there twice: a row that reads the same makes way for an
-/// English word in front of it, and any other English word for that row.
+/// says, and behind the letters as typed where those lead the list. No word is
+/// there twice: a row that reads the same makes way for an English word in front
+/// of it, and any other English word for that row. But letters that only stand in
+/// for a candidate are that English word.
 fn set_in(
     rows: &mut Vec<CandidateMessage>,
     offer: Offer,
     consumed_span_end: u32,
-    has_literal: bool,
+    literal: Literal,
     config: &AppConfig,
 ) {
     let mut shown = rows.iter().map(|row| shown_alone(row, config));
     let twin = shown.position(|shown| shown == Some(offer.text.as_str()));
     let position = match offer.place {
         0 => 0,
-        place => nth_candidate(rows, place + usize::from(has_literal)),
+        place => nth_candidate(rows, place + literal.count()),
     };
-    match twin {
-        Some(twin) if twin < position => return,
-        Some(twin) => drop(rows.remove(twin)),
-        None => {}
-    }
     let row = CandidateMessage {
         consumed_span_end,
         display_text: offer.text.clone(),
@@ -169,6 +189,16 @@ fn set_in(
         cell_script: CellScript::English as i32,
         ..CandidateMessage::default()
     };
+    match twin {
+        Some(twin) if twin < position => {
+            if literal == Literal::StandsIn && rows[twin].buffer_index == 0 {
+                rows[twin] = row;
+            }
+            return;
+        }
+        Some(twin) => drop(rows.remove(twin)),
+        None => {}
+    }
     rows.insert(position, row);
 }
 
@@ -226,12 +256,12 @@ mod tests {
     fn cells(
         mut rows: Vec<CandidateMessage>,
         offers: &[(&str, usize)],
-        has_literal: bool,
+        literal: Literal,
         config: &AppConfig,
     ) -> String {
         for &(text, place) in offers {
             let text = text.to_owned();
-            set_in(&mut rows, Offer { text, place }, 3, has_literal, config);
+            set_in(&mut rows, Offer { text, place }, 3, literal, config);
         }
         let cells = rows.iter().map(|row| match row.cell_script() {
             CellScript::English => {
@@ -253,14 +283,17 @@ mod tests {
                 .to_vec()
         };
         let config = AppConfig::default();
-        let one = |place| cells(rows(), &[("ok", place)], false, &config);
+        let one = |place| cells(rows(), &[("ok", place)], Literal::Absent, &config);
         assert_eq!(one(0), "*ok 一 二 三");
         assert_eq!(one(1), "一 *ok 二 三");
         assert_eq!(one(3), "一 二 三 *ok");
         assert_eq!(one(9), "一 二 三 *ok");
-        let several = cells(rows(), &[("ok", 0), ("OK", 2)], false, &config);
+        let several = cells(rows(), &[("ok", 0), ("OK", 2)], Literal::Absent, &config);
         assert_eq!(several, "*ok 一 *OK 二 三");
-        assert_eq!(cells(Vec::new(), &[("ok", 0)], true, &config), "*ok");
+        assert_eq!(
+            cells(Vec::new(), &[("ok", 0)], Literal::Shown, &config),
+            "*ok"
+        );
     }
 
     /// 一 `it` shown as two cells is one candidate.
@@ -274,7 +307,7 @@ mod tests {
             row("以", "í", CellScript::Roman),
         ];
         let config = AppConfig::default();
-        let one = |place| cells(split.clone(), &[("ok", place)], false, &config);
+        let one = |place| cells(split.clone(), &[("ok", place)], Literal::Absent, &config);
         assert_eq!(one(1), "一 it *ok 乙 以 í");
         assert_eq!(one(2), "一 it 乙 *ok 以 í");
         assert_eq!(one(3), "一 it 乙 以 í *ok");
@@ -284,16 +317,34 @@ mod tests {
     fn the_letters_as_typed_stay_in_front_of_a_word_that_does_not_lead() {
         let rows = || vec![paired("", "line"), paired("恁的", "lín ê")];
         let config = AppConfig::default();
-        let one = |place| cells(rows(), &[("Line", place)], true, &config);
+        let one = |place| cells(rows(), &[("Line", place)], Literal::Shown, &config);
         assert_eq!(one(0), "*Line line 恁的");
         assert_eq!(one(1), "line 恁的 *Line");
+    }
+
+    /// `munson`, which nobody has in a list, and 本身, which it is nearly.
+    #[test]
+    fn letters_that_stand_in_for_a_candidate_are_the_english_word() {
+        let rows = || {
+            let mut slip = paired("本身", "pún-sin");
+            slip.buffer_index = 1;
+            vec![paired("", "munson"), slip]
+        };
+        let config = AppConfig::default();
+        let cells = |offers, literal| cells(rows(), offers, literal, &config);
+        assert_eq!(cells(&[("munson", 1)], Literal::StandsIn), "*munson 本身");
+        assert_eq!(
+            cells(&[("Munson", 0), ("munson", 2)], Literal::StandsIn),
+            "*Munson *munson 本身"
+        );
+        assert_eq!(cells(&[("munson", 1)], Literal::Shown), "munson 本身");
     }
 
     #[test]
     fn no_word_is_there_twice() {
         let rows = || vec![paired("", "line"), paired("恁的", "lín ê")];
         let config = AppConfig::default();
-        let one = |place| cells(rows(), &[("line", place)], true, &config);
+        let one = |place| cells(rows(), &[("line", place)], Literal::Shown, &config);
         assert_eq!(one(0), "*line 恁的");
         assert_eq!(one(1), "line 恁的");
         // Two cells that show the same romanization, where nothing but that is shown.
@@ -302,7 +353,7 @@ mod tests {
             ..AppConfig::default()
         };
         let rows = || vec![paired("惡", "ok"), paired("壓", "ap")];
-        let one = |config| cells(rows(), &[("ok", 1)], false, config);
+        let one = |config| cells(rows(), &[("ok", 1)], Literal::Absent, config);
         assert_eq!(one(&roman_only), "惡 壓");
         assert_eq!(one(&config), "惡 *ok 壓");
     }
