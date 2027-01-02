@@ -179,7 +179,8 @@ public nonisolated struct Taigi_Engine_IsSpacedPunctuation: Sendable {
 /// before them (iOS one Character, Android two UTF-16 units). The platform
 /// asks only when the previous event was a space press that wrote a space (a
 /// plain one, or the one after the composition it committed) and nothing is
-/// selected; English mode sends `full_width` false.
+/// selected; English mode sends `full_width` false and `is_english` true, which
+/// leaves more time between the presses.
 public nonisolated struct Taigi_Engine_DoubleSpacePeriod: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
