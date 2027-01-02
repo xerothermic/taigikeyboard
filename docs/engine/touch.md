@@ -36,7 +36,7 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 3. **Search** (`search.rs`, `vocabulary.rs`) — the words of the vocabulary with the highest probability under the network's output (connectionist temporal classification), less 0.8 times the word's −ln p. Words are kept in an in-memory `fst::Map` by their keys, doubled letters once, each branch with its cheapest word; depth first with that bound, so the 60 best words are exact, not a beam's guess.
 4. **Alignment** (`alignment.rs`) — for each of the 60, how close the path passes its keys in order, how straight it heads for the next one, and how far it begins and ends from the first and the last key.
 5. **Rank** (`swipe.rs`) — a weighted sum of the above, the word's −ln p, and what the word before adds to its ln p. The weights come from softmax regression, so the scores are on the scale of natural logarithms and the softmax over the 60 is a probability. A word just taken back is 3 nats worse.
-6. **Answer** (`swipe.rs`, `worth_showing`) — the likeliest reading, in English the second as well, the others of 2 % or more, and, however unlikely, the first one with an `h` more or less inside it (`tsi` and `tshi`, `then` and `ten`): the key lies on the way between many others, and the network can be far too sure of a finger that came past it. A second word nearly never meant would push a Hanji candidate aside in the Taigi strip.
+6. **Answer** (`swipe.rs`, `worth_showing`) — the likeliest reading, in English the second as well, the others of 1 % or more, and, however unlikely, the first one with an `h` more or less inside it (`tsi` and `tshi`, `then` and `ten`): the key lies on the way between many others, and the network can be far too sure of a finger that came past it. A second word nearly never meant would push a Hanji candidate aside in the Taigi strip.
 
 One read takes about 4 ms on one core of a server, whether a quarter of the word is drawn or all of it, and 8 ms for the longest path the engine takes (1,200 samples).
 
@@ -80,20 +80,20 @@ A reading's probability is that of all its words together. An open previous read
 
 ## The network
 
-`swipe_network.kvsw` is the swipe encoder of KeyVox (MIT, `THIRD_PARTY_LICENSES.md`), trained by its author on the swipes people recorded at swipe.futo.org (MIT). `network.rs` is this project's own forward pass; `touch/tests/fixtures/network_reference.txt` holds what a second implementation (numpy) makes of three drawn paths.
+`swipe_network.kvsw` is the swipe encoder of KeyVox (MIT, `THIRD_PARTY_LICENSES.md`), trained by its author on the swipes people recorded at swipe.futo.org (MIT) and tuned further for Taigi: each weight is 0.3 of the author's plus 0.7 of the one that more training arrived at, on English swipes (How We Swipe, MIT) and on TL and POJ words put together from pieces of them. The seven ranking weights and the bar of 1 % belong to this network. `network.rs` is this project's own forward pass; `touch/tests/fixtures/network_reference.txt` holds what a second implementation (numpy) makes of three drawn paths.
 
 File: `KVSW`, version `1` u32, the network's shape (u32 count, then points, width, expansion, kernel, head, waves, blocks and each block's dilation), the tensors' names and shapes, then their values as half-precision numbers in the same order; little-endian.
 
 ## Measured
 
-Share of recorded English swipes whose word comes first / among the first four, decoded word by word with the word before where the recording has one (held out: none of these people's swipes set the weights):
+Share of recorded English swipes whose word comes first / is among the first four readings, decoded word by word with the word before where the recording has one (held out: none of these people's swipes trained the network or set the ranking weights, but the author's share of the network was chosen with the FUTO swipes in view):
 
 | Swipes | This decoder | Template matching (`SwipeDecoder`, until 2027-01) |
 |---|---|---|
-| How We Swipe, sentences people typed, 3,642 | 93.6 / 96.8 % | 80.4 / 89.3 % |
-| How We Swipe, random sample of its words, 10,000 | 83.5 / 88.4 % | 70.8 / 80.1 % |
-| FUTO, 966 swipes | 91.1 / 94.7 % | 73.5 / 81.7 % |
+| How We Swipe, sentences people typed, 3,642 | 94.6 / 97.4 % | 80.4 / 89.3 % |
+| How We Swipe, random sample of its words, 10,000 | 84.6 / 89.0 % | 70.8 / 80.1 % |
+| FUTO, 966 swipes | 91.2 / 94.7 % | 73.5 / 81.7 % |
 
 Of the random sample's words 7.4 % are not in the list (company names, mostly), of FUTO's 5 %; those cannot be found.
 
-There are no recordings of Taigi swipes. On swipes put together from pieces of the English recordings the right reading comes first for 91.6 % (TL) and 92.2 % (POJ), and is among the first four for 99 %; template matching has 72 and 73 %. Real Taigi swipes will do worse than these.
+There are no recordings of Taigi swipes. On swipes put together from pieces of the English recordings, after a word still pending, the right reading comes first for 92.9 % (TL) and 93.0 % (POJ), and is among the first four for 99 %; template matching has 72 and 73 %. Real Taigi swipes will do worse than these.

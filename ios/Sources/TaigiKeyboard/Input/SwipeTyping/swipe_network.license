@@ -1,4 +1,4 @@
-swipe_network.kvsw is the swipe encoder of KeyVox (https://github.com/macmixing/keyvox), under this licence:
+swipe_network.kvsw is the swipe encoder of KeyVox (https://github.com/macmixing/keyvox), its weights tuned further for Taigi, under this licence:
 
 MIT License
 

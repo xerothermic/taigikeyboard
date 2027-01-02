@@ -81,7 +81,7 @@ All in `ios/Sources/TaigiKeyboard/Input/SwipeTyping/`, a synchronized group of t
 
 | File | From | Committed |
 | --- | --- | --- |
-| `swipe_network.kvsw` | KeyVox's swipe encoder (MIT, `THIRD_PARTY_LICENSES.md`) | yes, with its licence beside it |
+| `swipe_network.kvsw` | KeyVox's swipe encoder, tuned further for Taigi (MIT, `THIRD_PARTY_LICENSES.md`) | yes, with its licence beside it |
 | `english_words.txt`, `english_bigrams.bin` | SymSpell's English words and word pairs (MIT), by `ios/tools/build_swipe_lexicons.py` (below) | no: `make ios-lexicons` |
 | `english_next_words.txt` | The same: the likeliest next words, for the English strip (`EnglishNextWords`) | no: `make ios-lexicons` |
 

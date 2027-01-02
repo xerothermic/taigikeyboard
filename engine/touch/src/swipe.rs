@@ -14,24 +14,24 @@ pub const SHORTLIST: usize = 60;
 /// judgement.
 const SEARCH_COST_WEIGHT: f32 = 0.8;
 
-/// What speaks against a word, each by its weight. Fitted by softmax
-/// regression, so the scores are on the scale of natural logarithms and make
-/// probabilities: on 9,000 recorded English swipes (How We Swipe, MIT licence)
-/// and 8,000 swipes of Taigi words put together from pieces of such
-/// recordings (`docs/engine/touch.md`).
+/// What speaks against a word, each by its weight. Fitted to the bundled
+/// network by softmax regression, so the scores are on the scale of natural
+/// logarithms and make probabilities: on 6,555 recorded English swipes (How We
+/// Swipe, MIT licence) and 16,000 swipes of Taigi words put together from
+/// pieces of such recordings (`docs/engine/touch.md`).
 mod weight {
     /// The network's −ln p that the path spells the word's keys.
-    pub const SPELLED: f32 = 0.305;
+    pub const SPELLED: f32 = 0.337;
     /// The parts of the word's [`Fit`](crate::alignment::Fit).
-    pub const WAY: f32 = 0.356;
-    pub const START: f32 = 1.694;
-    pub const END: f32 = 1.048;
+    pub const WAY: f32 = 0.186;
+    pub const START: f32 = 0.331;
+    pub const END: f32 = 0.717;
     /// Its −ln p among all words.
-    pub const COST: f32 = 0.623;
+    pub const COST: f32 = 0.589;
     /// Each key: every further one gives the path another chance to miss.
-    pub const KEY: f32 = -1.099;
+    pub const KEY: f32 = -1.009;
     /// What the word before adds to its ln p.
-    pub const GAIN: f32 = -0.902;
+    pub const GAIN: f32 = -0.758;
 }
 
 /// A word the user has just taken back must be this much better than the
@@ -39,7 +39,7 @@ mod weight {
 const TAKEN_BACK: f32 = 3.0;
 
 /// How likely a reading must be to be shown beside the first two.
-const WORTH_SHOWING: f32 = 0.02;
+const WORTH_SHOWING: f32 = 0.01;
 
 /// A word a swipe may mean, with all that speaks for and against it.
 #[derive(Clone, Debug, PartialEq)]
@@ -334,12 +334,12 @@ mod tests {
 
     #[test]
     fn the_next_best_word_is_shown_however_unlikely_and_others_when_likely() {
-        let unsure = [("tau", 0.5), ("tai", 0.3), ("tsau", 0.15), ("tsai", 0.01)];
+        let unsure = [("tau", 0.5), ("tai", 0.3), ("tsau", 0.15), ("tsai", 0.005)];
         assert_eq!(shown(&unsure, 5), ["tau", "tai", "tsau"]);
         assert_eq!(shown(&unsure, 2), ["tau", "tai"]);
         assert_eq!(shown(&unsure, 1), ["tau"]);
         assert!(shown(&unsure, 0).is_empty());
-        let sure = [("taigi", 0.98), ("taiki", 0.01), ("taihi", 0.005)];
+        let sure = [("taigi", 0.98), ("taiki", 0.005), ("taihi", 0.002)];
         assert_eq!(shown(&sure, 5), ["taigi", "taiki"]);
         assert_eq!(shown(&sure[..1], 5), ["taigi"]);
         assert!(shown(&[], 5).is_empty());
@@ -347,11 +347,11 @@ mod tests {
 
     #[test]
     fn where_room_is_dear_a_word_read_with_certainty_stands_alone() {
-        let sure = [("taigi", 0.98), ("taiki", 0.01), ("taihi", 0.005)];
+        let sure = [("taigi", 0.98), ("taiki", 0.005), ("taihi", 0.002)];
         assert_eq!(shown_always(1, &sure, 5), ["taigi"]);
-        let unsure = [("tau", 0.5), ("tai", 0.3), ("tsau", 0.15), ("tsai", 0.01)];
+        let unsure = [("tau", 0.5), ("tai", 0.3), ("tsau", 0.15), ("tsai", 0.005)];
         assert_eq!(shown_always(1, &unsure, 5), ["tau", "tai", "tsau"]);
-        let past_h = [("tsi", 0.985), ("tsu", 0.01), ("tshi", 0.003)];
+        let past_h = [("tsi", 0.985), ("tsu", 0.005), ("tshi", 0.003)];
         assert_eq!(shown_always(1, &past_h, 5), ["tsi", "tshi"]);
     }
 
