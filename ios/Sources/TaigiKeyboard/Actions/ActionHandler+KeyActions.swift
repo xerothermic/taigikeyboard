@@ -53,6 +53,7 @@ extension ActionHandler {
         // ends the word as a space does.
         if settings.inputMode == .english {
             takeBackEnglishLetter(before: processedChar)
+            forgetEnglishWord(continuedBy: processedChar)
             substituteEnglishWord(before: processedChar)
             typedTouches.typing(processedChar) {
                 insertNonComposingCharacter(processedChar)

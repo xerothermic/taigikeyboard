@@ -31,13 +31,21 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     private var nextWordStartsCapitalized = false
 
     /// The last word read: Space asks again for the one the strip has just shown.
-    private var lastRead: (question: Question, answer: RustEngineBridge.TapReadings)?
+    private var lastRead: (question: Question, reading: Reading)?
 
     private struct Question: Equatable {
         let word: TypedTouches.Word
         let previousWord: String
         let isFinished: Bool
         let mayFinish: Bool
+    }
+
+    private struct Reading {
+        static let none = Reading(answer: .none, knownAs: nil)
+
+        let answer: RustEngineBridge.TapReadings
+        /// How the system or the user writes the word, where the engine does not know it.
+        let knownAs: String?
     }
 
     /// Whether the strip offers the words likely to follow a finished word (`EnglishNextWords`);
@@ -93,7 +101,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     ) -> EnglishWordEdit.Substitution? {
         guard !edits.isEmpty else { return nil }
         let fragment = EnglishWordEdit.fragment(before: textBeforeCaret)
-        let readings = tapReadings(of: fragment, in: textBeforeCaret, allowing: edits)
+        let readings = reading(of: fragment, in: textBeforeCaret, allowing: edits).answer
         return wordForSpace(after: fragment, readings: readings, allowing: edits)
             .map { EnglishWordEdit.Substitution(typed: fragment.word, written: $0) }
     }
@@ -120,14 +128,13 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
 
     /// What the engine makes of the word of `fragment`, which ends `text`; nothing until its words are
     /// loaded. The checker is asked only about a word the bundled list does not have.
-    private func tapReadings(
+    private func reading(
         of fragment: EnglishWordEdit.Fragment,
         in text: String,
         allowing edits: EnglishAutoEdits,
-    ) -> RustEngineBridge.TapReadings {
+    ) -> Reading {
         guard !fragment.word.isEmpty, TouchReadingData.isEnglishReady else { return .none }
-        let word = typing?.typedTouches.word(fragment.word, before: fragment.tail)
-            ?? TypedTouches.Word(text: fragment.word, points: fragment.word.unicodeScalars.map { _ in nil }, keys: [])
+        let word = typing?.typedTouches.word(fragment.word, before: fragment.tail) ?? .untouched(fragment.word)
         let textBefore = String(text.dropLast(fragment.word.count + fragment.tail.count))
         let question = Question(
             word: word,
@@ -136,14 +143,14 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             mayFinish: edits.contains(.completions),
         )
         if let lastRead, lastRead.question == question {
-            return lastRead.answer
+            return lastRead.reading
         }
-        var answer = read(question, knownAs: nil)
-        if !answer.isWord, let spelling = knownSpelling(of: fragment.word) {
-            answer = read(question, knownAs: spelling)
+        var reading = Reading(answer: read(question, knownAs: nil), knownAs: nil)
+        if !reading.answer.isWord, let spelling = knownSpelling(of: fragment.word) {
+            reading = Reading(answer: read(question, knownAs: spelling), knownAs: spelling)
         }
-        lastRead = (question, answer)
-        return answer
+        lastRead = (question, reading)
+        return reading
     }
 
     private func read(_ question: Question, knownAs: String?) -> RustEngineBridge.TapReadings {
@@ -156,6 +163,18 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
             limit: Self.readingLimit,
             settings: settings.current,
         )
+    }
+
+    /// How the system or the user writes the word that ends `textBeforeCaret`, or the shortcut of a text
+    /// replacement: the keyboard need not learn it. Nil for a word that the engine knows, and for one that
+    /// nobody does.
+    func knownSpelling(atEndOf textBeforeCaret: String) -> String? {
+        let fragment = EnglishWordEdit.fragment(before: textBeforeCaret)
+        if lexicon.replacement(for: fragment.word) != nil {
+            return fragment.word
+        }
+        let edits = typing?.allowedEnglishEdits(atEndOf: textBeforeCaret) ?? []
+        return reading(of: fragment, in: textBeforeCaret, allowing: edits).knownAs
     }
 
     /// How the user or the system writes `word`: as an entry of the user's lexicon has it, as it was typed,
@@ -202,7 +221,7 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
         }
 
         let edits = typing?.allowedEnglishEdits(atEndOf: text) ?? []
-        let readings = tapReadings(of: fragment, in: text, allowing: edits)
+        let readings = reading(of: fragment, in: text, allowing: edits).answer
         if fragment.isWordFinished, readings.isWord {
             return nextWordSuggestions(after: fragment)
         }

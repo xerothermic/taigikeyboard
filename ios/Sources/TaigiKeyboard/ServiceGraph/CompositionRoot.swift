@@ -4,7 +4,7 @@ import Foundation
 /// `SharedSettings.shared` is referenced directly by init defaults.
 ///
 /// The Rust shared-core engine owns the lexicon (the trie + binary readers)
-/// and the user's data (the four stores, `docs/architecture/user-data-engine-roadmap.md`
+/// and the user's data (the five stores, `docs/architecture/user-data-engine-roadmap.md`
 /// P7b); this type holds no engine state itself. The lexicon is installed
 /// once at process startup via `RustEngineBridge.lexiconInstall(...)` from
 /// `TaigiKeyboardApp.installLexiconEngineForMainApp()` and

@@ -134,6 +134,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Words in lower case that the user wanted as typed: left alone until the keyboard goes away.
     private var keptEnglishWords: Set<String> = []
 
+    /// English: what the current event did that the keyboard may learn from, or nil. Event-scoped like the
+    /// arm: whether it counts is for the next event to say (`ActionHandler+EnglishLearning`).
+    var learningMark: LearningMark?
+    var learningMarkAtEventStart: LearningMark?
+    /// Has the engine learn from a word; tests set their own.
+    var learnEnglishWord: (RustEngineBridge.FinishedWord) -> Void = TouchReadingData.learn
+
     /// English: what the current event's Backspace did to the text before the caret, or nil.
     /// Cleared when an event begins, read once by `syncEnglishKeyboardCase`.
     private var englishBackspaceEdit: EnglishBackspaceEdit?
@@ -211,6 +218,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceWasOwnNbsp = false
         englishSubstitutionAtEventStart = englishSubstitution
         englishSubstitution = nil
+        learningMarkAtEventStart = learningMark
+        learningMark = nil
         englishBackspaceEdit = nil
         swipeTakeBackAtEventStart = swipeTakeBack
         swipeTakeBack = nil
@@ -244,6 +253,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             composingManager.performAsSelfCommit { hostText.endEvent() }
         }
         body()
+        learn(from: learningMarkAtEventStart)
     }
 
     /// Emoji and symbol-panel picks: commit any live preedit together with
@@ -359,12 +369,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// Hands the arm this event consumed on to the next, for a key that writes
-    /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`.
+    /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`. The learning mark goes with it.
     /// CROSS-PLATFORM INVARIANT — mirrors Android `TaigiKeyboard.retainAutoSpaceArm`.
     func retainAutoSpaceArm() {
         engineSpaceArmed = wasEngineSpaceArmedAtEventStart
         englishAutoSpaceArmed = wasEnglishAutoSpaceArmedAtEventStart
         didUpdateEngineAutoSpaceInEvent = true
+        learningMark = learningMarkAtEventStart
+        learningMarkAtEventStart = nil
     }
 
     /// Requests a pre-commit space swallow on `hostText` when the engine verdict approved it.
@@ -412,6 +424,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceUptime = nil
         plainSpaceWasOwnNbsp = false
         englishSubstitution = nil
+        learnFinishedEnglishWords()
         typedTouches.forgetText()
         swipeTakeBack = nil
         takenBackSwipes = []
@@ -996,11 +1009,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 switch EnglishStrip.role(of: suggestion) {
                 case .replaced:
                     _ = takeBackEnglishSubstitution(keepsEnding: true)
+                    learnFinishedEnglishWords()
                 case .typed:
                     keptEnglishWords.insert(suggestion.text.lowercased())
-                    insertEnglishPick(suggestion)
+                    insertEnglishPick(suggestion, as: .chosen)
+                    learnFinishedEnglishWords()
                 case .chosen, nil:
-                    insertEnglishPick(suggestion)
+                    insertEnglishPick(suggestion, as: .written)
                 }
             }
             syncEnglishKeyboardCase()
@@ -1017,19 +1032,27 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// (`englishPickEdit`; issue #826). Where the text or the line ends there, the pick takes the
     /// keyboard's own space (`writeEnglishWord`), written whatever Auto-Space says, as the system
     /// keyboard does after a pick. Nothing is written for a stale strip: the caller refreshes it.
+    /// `finish`: the user chose the letters they had typed, or a word of the keyboard.
     // Android (`CandidateClickHandler.handleEnglishCandidateClick`) still replaces only up to the
     // caret and spaces under Auto-Space alone.
-    private func insertEnglishPick(_ suggestion: AutocompleteSuggestion) {
+    private func insertEnglishPick(_ suggestion: AutocompleteSuggestion, as finish: Taigi_Engine_WordFinish) {
         let proxy = controllerContext.textDocumentProxy
+        let textBeforeCaret = proxy.documentContextBeforeInput
         guard let edit = Self.englishPickEdit(
             suggestion.text,
             madeFor: suggestion.additionalInfo[EnglishWordEdit.wordInfoKey],
             after: suggestion.additionalInfo[EnglishWordEdit.previousWordInfoKey],
-            textBeforeCaret: proxy.documentContextBeforeInput,
+            textBeforeCaret: textBeforeCaret,
             textAfterCaret: proxy.documentContextAfterInput,
             hasSelection: !(proxy.selectedText ?? "").isEmpty,
         ) else { return }
         writeEnglishWord(edit.insertText, over: edit.deleteCount, appendsSpace: edit.appendsSpace)
+        let textBefore = String((textBeforeCaret ?? "").dropLast(edit.deleteCount))
+        noteFinishedEnglishWords([
+            finish == .chosen
+                ? ownEnglishWord(suggestion.text, .chosen, behind: textBefore)
+                : .written(suggestion.text),
+        ])
     }
 
     /// Writes an English word (a pick, a swipe) in place of the last `deleteCount` characters
@@ -1049,6 +1072,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
             hasSelection: !(proxy.selectedText ?? "").isEmpty,
         )
         let written = appendsSpace ? text + " " : text
+        if deleteCount > 0 {
+            // The word goes that the last event finished.
+            learningMarkAtEventStart = nil
+        }
         for _ in 0 ..< deleteCount {
             hostText.deleteBackward()
         }
@@ -1156,12 +1183,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
               !keptEnglishWords.contains(word.lowercased())
         else { return [] }
         let proxy = controllerContext.textDocumentProxy
-        let isAllowed = Self.allowsEnglishAutocorrection(
-            autocorrectionType: proxy.autocorrectionType,
-            keyboardType: proxy.keyboardType,
-        )
         let isInsideWord = proxy.documentContextAfterInput?.first.map(EnglishWordEdit.isWordCharacter) ?? false
-        guard isAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
+        guard isEnglishAutocorrectionAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
         return edits
     }
 
@@ -1185,8 +1208,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
               ending.first?.isWhitespace == true || keyboardContext.textInputType != .webSearch
         else { return }
         let isReturn = ending == "\n"
-        guard var substitution = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all)
-        else { return }
+        let pending = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all)
+        noteFinishedEnglishWords([endedEnglishWord(replacedBy: pending)])
+        guard var substitution = pending else { return }
         substitution.ending = ending
         write(EnglishWordEdit.edit(from: substitution.typed, to: substitution.written))
         englishSubstitution = isReturn ? nil : substitution
@@ -1214,8 +1238,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// then on. With `keepsEnding` what ended the word is written back behind them. False when the
     /// previous event replaced no word, or the text before the caret is no longer that word.
     func takeBackEnglishSubstitution(keepsEnding: Bool) -> Bool {
-        let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput
         guard let substitution = englishSubstitutionAtEventStart,
+              let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput,
               let edit = EnglishWordEdit.revert(
                   substitution,
                   textBeforeCaret: textBeforeCaret,
@@ -1223,12 +1247,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
               )
         else { return false }
         write(edit)
-        if let textBeforeCaret {
-            noteBackspaceEdit(
-                EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
-            )
-        }
+        noteBackspaceEdit(
+            EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
+        )
         keptEnglishWords.insert(substitution.typed.lowercased())
+        if keepsEnding {
+            let textBefore = textBeforeCaret.dropLast(substitution.written.count + substitution.ending.count)
+            noteFinishedEnglishWords([ownEnglishWord(substitution.typed, .chosen, behind: String(textBefore))])
+        } else {
+            learningMark = .broughtBack(substitution.typed)
+        }
         logger.debug("[AUTOCORRECT] taken back")
         return true
     }
@@ -1248,6 +1276,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !edit.insertText.isEmpty {
             hostText.insert(edit.insertText)
         }
+    }
+
+    /// `allowsEnglishAutocorrection` of the field there is.
+    var isEnglishAutocorrectionAllowed: Bool {
+        let proxy = controllerContext.textDocumentProxy
+        return Self.allowsEnglishAutocorrection(
+            autocorrectionType: proxy.autocorrectionType,
+            keyboardType: proxy.keyboardType,
+        )
     }
 
     /// Whether the field takes auto-correction: not one that turned it off (user names,
@@ -1307,8 +1344,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Backspace in the document (a character, a word, an auto-correction or a swiped word taken
     /// back): the text it left, for the rest of its touch (`BackspaceHold`), and in English for the
-    /// case to follow (`syncEnglishKeyboardCase`).
+    /// case to follow (`syncEnglishKeyboardCase`). What the last event finished has not been left standing.
     func noteBackspaceEdit(_ edit: EnglishBackspaceEdit) {
+        learningMarkAtEventStart = nil
         backspaceHold.noteEdit(before: edit.before, after: edit.after)
         guard settings.inputMode == .english else { return }
         englishBackspaceEdit = edit

@@ -200,4 +200,40 @@ final class TypedTouchesTests: XCTestCase {
         XCTAssertFalse(touches.hasTypedEnd(of: "I wil"))
         XCTAssertTrue(touches.hasTypedEnd(of: "I will"))
     }
+
+    // MARK: - Who typed the whole word
+
+    func testHasTyped_aWordOfWhichKeysTypedEveryLetter() {
+        type("xiulan")
+        XCTAssertTrue(touches.hasTyped("xiulan"))
+        XCTAssertTrue(touches.hasTyped("Xiulan"), "the host's own case")
+        write("e\u{301}")
+        XCTAssertTrue(touches.hasTyped("xiulane\u{301}"), "an accent, which no finger came down for")
+    }
+
+    func testHasTyped_notAWordThatWasWrittenOtherwise() {
+        touches.wrote("xiu")
+        type("lan")
+        XCTAssertFalse(touches.hasTyped("xiulan"), "a pick typed on")
+        XCTAssertTrue(touches.hasTyped("lan"))
+
+        touches.forgetText()
+        type("lan")
+        XCTAssertFalse(touches.hasTyped("lanlan"), "it began in the text from before")
+        XCTAssertFalse(touches.hasTyped("dog"), "the caret was moved")
+    }
+
+    // MARK: - The last character
+
+    func testLastCharacter_isTheOneBeforeTheCaret() {
+        XCTAssertNil(touches.lastCharacter)
+        type("lan")
+        XCTAssertEqual(touches.lastCharacter, "n")
+        touches.wrote(". ")
+        XCTAssertEqual(touches.lastCharacter, " ")
+        touches.deletedBackward()
+        XCTAssertEqual(touches.lastCharacter, ".")
+        touches.forgetText()
+        XCTAssertNil(touches.lastCharacter)
+    }
 }

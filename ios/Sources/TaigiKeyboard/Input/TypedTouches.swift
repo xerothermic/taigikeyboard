@@ -19,6 +19,11 @@ final class TypedTouches {
         let points: [CGPoint?]
         /// The letter keys `points` lie on, each letter once; empty where no point is known.
         let keys: [SwipePath.Key]
+
+        /// `text` with no touch known.
+        static func untouched(_ text: String) -> Word {
+            Word(text: text, points: text.unicodeScalars.map { _ in nil }, keys: [])
+        }
     }
 
     private struct Touch {
@@ -112,6 +117,17 @@ final class TypedTouches {
         guard written.last?.isTyped == true else { return false }
         let agreement = agreement(with: text, before: 0)
         return agreement > 0 && (1 ... Self.mostUnreported).allSatisfy { agreement >= self.agreement(with: text, before: $0) }
+    }
+
+    /// Whether keys typed every character of `word`, which stands before the caret.
+    func hasTyped(_ word: String) -> Bool {
+        let end = written.suffix(word.count)
+        return end.count == word.count && zip(end, word).allSatisfy { $0.isTyped && Self.isSame($0.character, $1) }
+    }
+
+    /// The last character the keyboard wrote before the caret; nil where that is not known.
+    var lastCharacter: Character? {
+        written.last?.character
     }
 
     /// How many characters at the end of `text` are the ones written before the last `count`.
