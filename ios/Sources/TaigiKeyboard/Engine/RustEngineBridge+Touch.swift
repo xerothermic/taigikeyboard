@@ -18,6 +18,24 @@ extension RustEngineBridge {
         let englishBigrams: String
     }
 
+    /// A swipe to be read, with what its words depend on: as long as nothing is written, two equal ones have
+    /// the same answer.
+    struct SwipeQuestion: Equatable, Sendable {
+        /// The path as it was drawn.
+        let path: SwipePath
+        /// English: the word before the caret when only spaces part it from what the swipe writes, else empty.
+        let previousWord: String
+        /// TL / POJ: the letters being composed. The engine has them, and takes the word before from there.
+        let composition: String
+        /// Words the user has just deleted after a swipe, which the next one is unlikely to mean.
+        let takenBack: [String]
+        /// How many readings to answer at most.
+        let limit: Int
+        let config: Taigi_Engine_AppConfig
+        /// That of the composition.
+        let generation: UInt64
+    }
+
     /// One word touches may mean.
     struct TouchReading: Equatable, Sendable {
         /// English: the word as it is written (`don't`, `Monday`). TL / POJ: the letters of its
@@ -55,35 +73,29 @@ extension RustEngineBridge {
         return touchDispatch(method: .prepare(payload), op: "prepareTouch", generation: 0, config: config) != nil
     }
 
-    /// The words `path` may mean, likeliest first and at most `limit`; none when it meets no word.
+    /// The words a swipe may mean, likeliest first; none when it meets no word. On any thread.
     ///
-    /// The word before counts. TL / POJ: the engine takes it from the composition of `generation`,
-    /// or from the last word committed by `nowMs`. English: `previousWord`, the word before the
-    /// caret when only spaces part it from what the swipe writes, else empty. `takenBack` are words
-    /// the user has just deleted after a swipe, which the next one is unlikely to mean.
+    /// The word before counts. TL / POJ: where nothing is being composed it is the last word committed, by the
+    /// time `nowMs`.
     static func readSwipe(
-        _ path: SwipePath,
-        previousWord: String,
-        takenBack: [String],
-        limit: Int,
-        nowMs: Int64,
-        settings: EngineSettings,
-        generation: UInt64,
+        _ question: SwipeQuestion,
+        nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
     ) -> [TouchReading] {
+        let path = question.path.straightened
         var payload = Taigi_Engine_ReadSwipe()
         payload.keys = path.keyOfEachLetter.map(letterKey)
         payload.x = path.samples.map { Float($0.point.x) }
         payload.y = path.samples.map { Float($0.point.y) }
         payload.time = path.samples.map { Float($0.time) }
-        payload.previousWord = previousWord
-        payload.takenBack = takenBack
-        payload.limit = UInt32(clamping: limit)
+        payload.previousWord = question.previousWord
+        payload.takenBack = question.takenBack
+        payload.limit = UInt32(clamping: question.limit)
         payload.nowMs = nowMs
         guard let response = touchDispatch(
             method: .readSwipe(payload),
             op: "readSwipe",
-            generation: generation,
-            config: continuousAppConfig(settings),
+            generation: question.generation,
+            config: question.config,
         ) else { return [] }
         guard case let .swipeReadings(result)? = response.result else {
             recordFailure(op: "readSwipe", message: "missing swipe readings")

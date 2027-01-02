@@ -8,15 +8,20 @@ import UIKit
 extension ActionHandler {
     /// Writes the word `path` likely means, given the word before it; nothing when it means none.
     func writeSwipe(_ path: SwipePath) {
-        writeSwipedWords(RustEngineBridge.readSwipe(
-            path,
+        writeSwipedWords(RustEngineBridge.readSwipe(swipeQuestion(about: path)))
+    }
+
+    /// What the engine is asked about a swipe that has come this far.
+    private func swipeQuestion(about path: SwipePath) -> RustEngineBridge.SwipeQuestion {
+        RustEngineBridge.SwipeQuestion(
+            path: path,
             previousWord: settings.inputMode == .english ? englishWordBeforeSwipe() : "",
+            composition: composingManager.rawInput,
             takenBack: takenBackSwipes,
             limit: 1 + SwipeAlternatives.maxCount,
-            nowMs: Int64(Date().timeIntervalSince1970 * 1000),
-            settings: settings,
+            config: RustEngineBridge.continuousAppConfig(settings),
             generation: composingManager.currentGeneration,
-        ))
+        )
     }
 
     /// The word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes

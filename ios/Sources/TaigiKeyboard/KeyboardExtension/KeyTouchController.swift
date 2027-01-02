@@ -162,7 +162,7 @@ final class KeyTouchController: KeyTouchObserver {
         switch tracker.end(at: time) {
         case .notSwiped: .abandoned
         case let .brushed(character): .tap(character: character)
-        case .swiped: .path(path.straightened)
+        case .swiped: .path(path)
         }
     }
 
