@@ -107,27 +107,36 @@ jobs:
           echo "Simulator: $device"
           rm -rf "$RUNNER_TEMP/tests.xcresult" "$RUNNER_TEMP/pictures"
           mkdir "$RUNNER_TEMP/pictures"
-          set +e
-          TEST_RUNNER_PICTURES_DIR="$RUNNER_TEMP/pictures" bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
+          # A test that hangs fails after two minutes, and the others go on. The Mac stays awake meanwhile.
+          TEST_RUNNER_PICTURES_DIR="$RUNNER_TEMP/pictures" caffeinate -i bash tools/ios-test.sh -destination "platform=iOS Simulator,name=$device" \
             -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 300 \
             -IDEBuildingContinueBuildingAfterErrors=YES > "$RUNNER_TEMP/xctest.log" 2>&1
-          status=$?
-          set -e
+
+      # Also of a run that was cut short.
+      - name: Results
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/xctest.log"
+          [ -f "$log" ] || exit 0
           echo "--- compiler errors"
-          grep -E '(error|fatal error):' "$RUNNER_TEMP/xctest.log" | sort -u | head -80 || true
+          grep -E '(error|fatal error):' "$log" | sort -u | head -80 || true
           echo "--- failed tests"
-          grep -E "^Test Case .*failed|^ios-test:|Restarting after|crashed" "$RUNNER_TEMP/xctest.log" | head -80 || true
+          grep -E "^Test Case .*failed|^ios-test:|Restarting after|crashed|exceeded execution time" "$log" | head -80 || true
           echo "--- tests that never ended"
-          grep -oE "^Test Case '[^']+' (started|passed|failed|skipped)" "$RUNNER_TEMP/xctest.log" \
+          grep -oE "^Test Case '[^']+' (started|passed|failed|skipped)" "$log" \
             | awk -F"'" '/started/ { if (open) print open; open = $2; next } { open = "" } END { if (open) print open }' \
             | head -40 || true
+          echo "--- slowest tests"
+          grep -oE "^Test Case '[^']+' (passed|failed) \([0-9.]+ seconds\)" "$log" \
+            | sed -E "s/^Test Case '([^']+)' (passed|failed) \(([0-9.]+) seconds\)/\3 \1/" | sort -rn | head -12 || true
           echo "--- totals"
-          grep -E '^(\s*Executed|\*\* TEST)' "$RUNNER_TEMP/xctest.log" | tail -4 || true
-          if [ "$status" -ne 0 ]; then
+          grep -E '^(\s*Executed|\*\* TEST)' "$log" | tail -4 || true
+          if ! grep -q '^\*\* TEST SUCCEEDED' "$log"; then
             echo "--- last 60 lines"
-            tail -60 "$RUNNER_TEMP/xctest.log"
+            tail -60 "$log"
           fi
-          exit "$status"
 
       # What the tests drew (`ErgonomicKeyboardOnScreenTests`), for the container this branch is written in,
       # which has no iOS.
