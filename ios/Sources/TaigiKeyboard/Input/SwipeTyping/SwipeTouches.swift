@@ -279,11 +279,18 @@ struct SwipeTouches: Equatable {
     }
 
     /// A tap before the swipe that begins whose key has typed nothing by now never will: it slid off. Not one of
-    /// `waiting`, the letters whose keys are still held as far as KeyboardKit has told.
+    /// `waiting`, the letters whose keys are still held as far as KeyboardKit has told: these are read with the swipe from
+    /// now on, whenever it tells of their release.
     mutating func forgetUntypedTaps(but waiting: [String]) {
-        let written = touches.prefix(standingCount)
-        touches = written + touches.dropFirst(standingCount)
-            .filter { $0.state != .resting || $0.isDown || waiting.contains($0.character) }
+        for index in touches.indices.dropFirst(standingCount).reversed()
+            where touches[index].state == .resting && !touches[index].isDown
+        {
+            if waiting.contains(touches[index].character) {
+                touches[index].state = .over
+            } else {
+                touches.remove(at: index)
+            }
+        }
     }
 
     /// `finger` began to swipe after its key had typed its letter, for another finger was quick to follow. Returns that

@@ -867,6 +867,83 @@ final class BothThumbsTests: KeyTouchTestCase {
         XCTAssertEqual(text, "my the ")
     }
 
+    /// Nor has it reported the press of that thumb. Whatever it says of the two then, and if it says nothing any more, the
+    /// word has the letter of the tap, and the strip has it at once.
+    func testTapStillToBeReleasedBeforeASwipeWithoutItsPress_isPartOfTheWord() {
+        enum Report {
+            case release, press, space
+        }
+        for reports in [[], [.release], [.press], [.release, .press], [.press, .release], [.release, .press, .space],
+                        [.space]] as [[Report]]
+        {
+            startEnglish(with: "my ")
+            time += 1
+            let first = down(on: "h")
+            time += 0.08
+            first.time = time
+            recognizer.touchesEnded([first], with: UIEvent())
+            endTurn()
+            time += 0.03
+            let second = down(at: center(of: "a"), on: nil)
+            draw(second, over: "at")
+            time += 0.2
+            wait { handler.swipeReader.preview.cells.first == "hat" }
+            for report in reports {
+                time += 0.02
+                switch report {
+                case .release:
+                    lift(.character("h"))
+                case .press:
+                    press(.character("a"))
+                case .space:
+                    let third = down(at: CGPoint(x: 200, y: 200), on: .space)
+                    up(third, from: .space)
+                }
+                endTurn()
+            }
+            time += 0.1
+            second.time = time
+            if reports.contains(.press) {
+                upFarAway(second, from: .character("a"))
+            } else {
+                up(second, from: nil)
+            }
+            settle()
+            XCTAssertEqual(text, "my hat ", "\(reports)")
+            if !reports.contains(.release) {
+                lift(.character("h"))
+                settle()
+                XCTAssertEqual(text, "my hat ", "\(reports), released after the word")
+            }
+        }
+    }
+
+    /// KeyboardKit says nothing of the thumb that came second, whose press would have had the key of the first one type its
+    /// letter. That one types nothing once its finger swipes too, however late its lift is reported.
+    func testKeyOfAWord_typesNothingBehindIt() {
+        startEnglish(with: "my ")
+        time += 1
+        let first = down(on: "t")
+        time += 0.1
+        let second = down(at: center(of: "i"), on: nil)
+        move(second, to: center(of: "m"), at: time + 0.1)
+        move(first, to: center(of: "e"), at: time + 0.1)
+        time += 0.02
+        second.time = time
+        up(second, from: nil)
+        time += 0.06
+        first.time = time
+        recognizer.touchesEnded([first], with: UIEvent())
+        endTurn()
+        XCTAssertEqual(text, "my time ")
+        time += 0.1
+        let space = down(at: CGPoint(x: 200, y: 200), on: .space)
+        handler.handle(.end, on: .character("t"))
+        up(space, from: .space)
+        settle()
+        XCTAssertEqual(text, "my time ")
+    }
+
     /// The press of the finger that swipes is not known: KeyboardKit has not reported it, or the lift of the key's twin
     /// has had it typed. The next key is not taken for it, and types its letter.
     func testLetterOfTheOtherThumb_isNotTakenForTheKeyOfTheSwipe() {
