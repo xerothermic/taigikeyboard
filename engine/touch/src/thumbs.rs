@@ -11,11 +11,9 @@ use crate::alignment::{Aligner, Fit};
 use crate::geometry::{Point, Sample};
 use crate::keyboard::{Keyboard, UNIT_COUNT};
 use crate::network::{Emissions, Network};
-use crate::reading::{ranked, Reading};
 use crate::search::{search_together, Shares, MOST_FINGERS};
-use crate::swipe::{
-    best, contenders, costs, weight, Candidate, Swipe, SEARCH_COST_WEIGHT, SHORTLIST,
-};
+use crate::swipe::{best, weight, Candidate, Swipe, SEARCH_COST_WEIGHT, SHORTLIST};
+use crate::taps::Costs;
 use crate::vocabulary::{Vocabulary, WordPath};
 
 /// How much more the cost of a word counts than for one finger's swipe ([`weight::COST`]): two
@@ -98,22 +96,22 @@ pub struct Drawn {
 pub enum Before<'a> {
     /// What stands in the text ahead of everything drawn.
     Everything,
-    /// What the touches wrote that stand in the text.
-    Standing,
-    /// Another word of the touches.
-    Word(&'a str),
+    /// What the touches wrote that stand in the text, most likely of the `language` of that number.
+    Standing(usize),
+    /// Another word of the touches and its language. Empty when they mean none.
+    Word(&'a str, usize),
 }
 
-/// A word of the touches, or letters that they tapped: those have no readings.
+/// A word of the touches, or letters that they tapped.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
     /// How many touches drew it.
     pub touches: usize,
-    /// What it may be, likeliest first.
-    pub readings: Vec<Reading>,
+    /// What it may be and what speaks against that, for each of the languages. None for letters.
+    pub costs: Vec<Costs>,
 }
 
-/// The words there are to draw.
+/// The words of one language that there are to draw.
 #[derive(Clone, Copy)]
 pub struct Words<'a> {
     /// Those of several keys.
@@ -135,21 +133,20 @@ impl Words<'_> {
 }
 
 /// The words the touches most likely mean, in their order. What stands in the text stays in one
-/// piece. `gains` is asked what the word before adds to each of some candidates
-/// ([`crate::swipe::rank`]); `taken_back` counts for the first word.
+/// piece. `weigh` is asked what speaks against each of some candidates of a language, by its number
+/// among `languages`, behind what comes before ([`crate::swipe::weigh`]).
 pub fn read_words<E>(
     network: &Network,
     drawn: &Drawn,
-    words: Words<'_>,
-    taken_back: &[String],
-    gains: impl Fn(Before<'_>, &[Candidate]) -> Result<Vec<f32>, E>,
+    languages: &[Words<'_>],
+    weigh: impl Fn(usize, Before<'_>, Vec<Candidate>) -> Result<Costs, E>,
 ) -> Result<Vec<Word>, E> {
     struct Way {
         cost: f32,
         from: usize,
-        readings: Vec<Reading>,
+        costs: Vec<Costs>,
     }
-    let thumbs = Thumbs::new(network, drawn, words);
+    let thumbs = Thumbs::new(network, drawn, languages);
     let count = drawn.touches.len();
     let is_cut = |at: usize| at == 0 || at >= drawn.standing;
     // ways[i]: the best way to have the first `i` touches make words, and the last one of them.
@@ -157,27 +154,31 @@ pub fn read_words<E>(
     ways[0] = Some(Way {
         cost: 0.0,
         from: 0,
-        readings: Vec::new(),
+        costs: Vec::new(),
     });
     for to in (1..=count).filter(|&to| is_cut(to)) {
         for from in (0..to).filter(|&from| is_cut(from)) {
             let Some(way) = &ways[from] else { continue };
-            let before = match way.readings.first() {
+            let before = match likeliest(&way.costs) {
                 _ if from == 0 => Before::Everything,
-                _ if from == drawn.standing => Before::Standing,
-                Some(word) => Before::Word(&word.text),
-                None => Before::Word(""),
+                likeliest if from == drawn.standing => {
+                    let (language, _) = likeliest.unzip();
+                    Before::Standing(language.unwrap_or(0))
+                }
+                Some((language, (_, text))) => Before::Word(text, language),
+                None => Before::Word("", 0),
             };
-            let refused = if from == 0 { taken_back } else { &[] };
-            let (cost, readings) = match thumbs.kind(from..to) {
+            let (cost, costs) = match thumbs.kind(from..to) {
                 None => continue,
                 Some(Kind::Letters) => (thumbs.letters(from..to), Vec::new()),
                 Some(Kind::Word) => {
                     let found = thumbs.candidates(from..to, SHORTLIST);
-                    let gains = gains(before, contenders(&found))?;
-                    let costs = costs(found, &gains, refused);
-                    let lowest = costs.iter().map(|(cost, _)| *cost).reduce(f32::min);
-                    (lowest.unwrap_or(NOTHING), ranked(costs))
+                    let found = found.into_iter().enumerate();
+                    let costs = found
+                        .map(|(language, found)| weigh(language, before, found))
+                        .collect::<Result<Vec<_>, E>>()?;
+                    let lowest = likeliest(&costs).map(|(_, (cost, _))| *cost);
+                    (lowest.unwrap_or(NOTHING), costs)
                 }
             };
             let cut = if from == 0 {
@@ -187,11 +188,7 @@ pub fn read_words<E>(
             };
             let cost = way.cost + cut + cost + PAUSE * drawn.pauses(from..to);
             if ways[to].as_ref().is_none_or(|other| cost < other.cost) {
-                ways[to] = Some(Way {
-                    cost,
-                    from,
-                    readings,
-                });
+                ways[to] = Some(Way { cost, from, costs });
             }
         }
     }
@@ -200,12 +197,20 @@ pub fn read_words<E>(
     while let Some(way) = ways[to].take().filter(|_| to > 0) {
         words.push(Word {
             touches: to - way.from,
-            readings: way.readings,
+            costs: way.costs,
         });
         to = way.from;
     }
     words.reverse();
     Ok(words)
+}
+
+/// The word that the least speaks against, and the number of its language.
+fn likeliest(costs: &[Costs]) -> Option<(usize, &(f32, String))> {
+    let languages = costs.iter().enumerate();
+    languages
+        .flat_map(|(language, costs)| costs.iter().map(move |word| (language, word)))
+        .min_by(|(_, a), (_, b)| a.0.total_cmp(&b.0))
 }
 
 impl Drawn {
@@ -246,18 +251,18 @@ enum Kind {
 /// The touches with what the network read in each.
 pub struct Thumbs<'a> {
     drawn: &'a Drawn,
-    words: Words<'a>,
+    languages: &'a [Words<'a>],
     /// By touch; none for a tap.
     swipes: Vec<Option<Swipe>>,
 }
 
 impl<'a> Thumbs<'a> {
     /// Has `network` read what was `drawn`.
-    pub fn new(network: &Network, drawn: &'a Drawn, words: Words<'a>) -> Self {
+    pub fn new(network: &Network, drawn: &'a Drawn, languages: &'a [Words<'a>]) -> Self {
         let touches = drawn.touches.iter();
         Self {
             drawn,
-            words,
+            languages,
             swipes: touches
                 .map(|touch| Swipe::read(network, &drawn.keyboard, &touch.samples))
                 .collect(),
@@ -287,23 +292,27 @@ impl<'a> Thumbs<'a> {
         let is_last = touches.end == self.drawn.touches.len() && touches.end > self.drawn.standing;
         cost + if is_last {
             FIRST_LETTER
-        } else if self.words.have(&letters) {
+        } else if self.languages.iter().any(|words| words.have(&letters)) {
             0.0
         } else {
             NO_WORD
         }
     }
 
-    /// The words that `touches` may draw, best first as far as they alone tell, at most `limit`:
-    /// one swipe as any swipe is read, several touches as those of both thumbs.
-    pub fn candidates(&self, touches: Range<usize>, limit: usize) -> Vec<Candidate> {
+    /// The words of each language that `touches` may draw, best first as far as they alone tell, at
+    /// most `limit`: one swipe as any swipe is read, several touches as those of both thumbs.
+    pub fn candidates(&self, touches: Range<usize>, limit: usize) -> Vec<Vec<Candidate>> {
         let drawn = &self.drawn.touches[touches.clone()];
         let swipes = &self.swipes[touches];
         let halves = &self.drawn.halves;
         if let [Some(swipe)] = swipes {
             // A letter that both halves have is the one of its own half to a thumb.
             let keyboard = self.drawn.keyboard.with_those_of(&halves[drawn[0].half]);
-            return swipe.candidates(&keyboard, self.words.vocabularies, limit);
+            let mut swipe = swipe.on(&keyboard);
+            let languages = self.languages.iter();
+            return languages
+                .map(|words| swipe.candidates(words.vocabularies, limit))
+                .collect();
         }
         let strokes: Vec<Stroke> = drawn
             .iter()
@@ -316,12 +325,18 @@ impl<'a> Thumbs<'a> {
             .collect();
         let mut candidates = self.candidates_of_both(&strokes, limit);
         if let Some(strokes) = with_letters_tapped_twice(strokes, halves) {
-            candidates.extend(self.candidates_of_both(&strokes, limit));
+            for (found, more) in candidates
+                .iter_mut()
+                .zip(self.candidates_of_both(&strokes, limit))
+            {
+                found.extend(more);
+            }
         }
-        best(candidates, limit)
+        let candidates = candidates.into_iter();
+        candidates.map(|found| best(found, limit)).collect()
     }
 
-    fn candidates_of_both(&self, strokes: &[Stroke], limit: usize) -> Vec<Candidate> {
+    fn candidates_of_both(&self, strokes: &[Stroke], limit: usize) -> Vec<Vec<Candidate>> {
         let halves = &self.drawn.halves;
         let of_half = |half: usize| {
             let both = strokes.iter();
@@ -336,7 +351,7 @@ impl<'a> Thumbs<'a> {
                 .reduce(|before, next| before.then(&next))
         });
         let [Some(left), Some(right)] = read else {
-            return Vec::new();
+            return vec![Vec::new(); self.languages.len()];
         };
         let read = [left, right];
         let mut fitter = Fitter {
@@ -346,27 +361,30 @@ impl<'a> Thumbs<'a> {
                     .collect(),
             }),
         };
-        let mut candidates = Vec::with_capacity(limit);
-        for vocabulary in self.words.vocabularies {
-            for found in search_together(vocabulary, &read, SEARCH_COST_WEIGHT, limit) {
-                let path = vocabulary.path(found.word, &found.path);
-                let Some((together, times)) = fitter.fit(&path, &found.shares) else {
-                    continue;
-                };
-                let held = (0..found.path.len()).filter(|&key| found.shares.is_held(key));
-                candidates.push(Candidate {
-                    text: vocabulary.text(found.word, &found.path),
-                    path: found.path,
-                    spelled: found.spelled,
-                    fit: together.fit,
-                    cost: found.cost,
-                    together: COST_MORE * found.cost - weight::KEY * held.count() as f32
-                        + together.taps
-                        + order(&found.path, &found.shares, &times),
-                });
+        let mut candidates_of = |words: &Words| {
+            let mut candidates = Vec::with_capacity(limit);
+            for vocabulary in words.vocabularies {
+                for found in search_together(vocabulary, &read, SEARCH_COST_WEIGHT, limit) {
+                    let path = vocabulary.path(found.word, &found.path);
+                    let Some((together, times)) = fitter.fit(&path, &found.shares) else {
+                        continue;
+                    };
+                    let held = (0..found.path.len()).filter(|&key| found.shares.is_held(key));
+                    candidates.push(Candidate {
+                        text: vocabulary.text(found.word, &found.path),
+                        path: found.path,
+                        spelled: found.spelled,
+                        fit: together.fit,
+                        cost: found.cost,
+                        together: COST_MORE * found.cost - weight::KEY * held.count() as f32
+                            + together.taps
+                            + order(&found.path, &found.shares, &times),
+                    });
+                }
             }
-        }
-        candidates
+            candidates
+        };
+        self.languages.iter().map(&mut candidates_of).collect()
     }
 }
 
@@ -639,7 +657,7 @@ mod tests {
     use crate::keyboard::Key;
     use crate::network::tests::shipped;
     use crate::swipe::tests::drawn as swiped;
-    use crate::swipe::{candidates, rank};
+    use crate::swipe::{contenders, weigh, Drawn as Swiped};
     use crate::vocabulary::tests::vocabulary;
 
     const LEFT: usize = 0;
@@ -687,16 +705,13 @@ mod tests {
             vocabularies: &[&words],
             of_one_key: &[0, 8],
         };
-        let no_gains = |_: Before<'_>, _: &[Candidate]| Ok::<_, ()>(Vec::new());
-        read_words(&shipped(), drawn, words, &[], no_gains)
+        let alone = |_, _: Before<'_>, found| Ok::<_, ()>(weigh(found, &[], &[]));
+        read_words(&shipped(), drawn, &[words], alone)
             .unwrap()
             .into_iter()
             .map(|word| {
-                let best = word.readings.into_iter().next();
-                (
-                    word.touches,
-                    best.map_or_else(String::new, |best| best.text),
-                )
+                let best = likeliest(&word.costs).map(|(_, (_, text))| text.clone());
+                (word.touches, best.unwrap_or_default())
             })
             .collect()
     }
@@ -781,8 +796,8 @@ mod tests {
         };
         let drawn = drawn(&[(RIGHT, 0.0, "op"), (LEFT, 0.1, "sa")], 0);
         let network = shipped();
-        let found = Thumbs::new(&network, &drawn, words).candidates(0..2, 10);
-        assert!(found.iter().any(|word| word.text == "papa"));
+        let found = Thumbs::new(&network, &drawn, &[words]).candidates(0..2, 10);
+        assert!(found[0].iter().any(|word| word.text == "papa"));
     }
 
     #[test]
@@ -886,24 +901,25 @@ mod tests {
         };
         let network = shipped();
         let samples = &drawn.touches[0].samples;
-        let alone = candidates(&network, &drawn.keyboard, samples, &all, SHORTLIST);
+        let alone = Swiped::read(&network, &drawn.keyboard, samples)
+            .unwrap()
+            .candidates(&all, SHORTLIST);
         assert_eq!(
-            Thumbs::new(&network, &drawn, words).candidates(0..1, SHORTLIST),
-            alone
+            Thumbs::new(&network, &drawn, &[words]).candidates(0..1, SHORTLIST),
+            std::slice::from_ref(&alone)
         );
-        let gains = |before: Before<'_>, found: &[Candidate]| {
-            assert_eq!(before, Before::Everything);
-            Ok::<_, ()>(vec![2.0; found.len()])
-        };
         let taken_back = ["something".to_owned()];
-        let read = read_words(&network, &drawn, words, &taken_back, gains).unwrap();
-        let count = contenders(&alone).len();
-        let expected = rank(alone, &vec![2.0; count], &taken_back);
+        let gains = vec![2.0; contenders(&alone).len()];
+        let asked = |language, before: Before<'_>, found| {
+            assert_eq!((language, before), (0, Before::Everything));
+            Ok::<_, ()>(weigh(found, &gains, &taken_back))
+        };
+        let read = read_words(&network, &drawn, &[words], asked).unwrap();
         assert_eq!(
             read,
             [Word {
                 touches: 1,
-                readings: expected
+                costs: vec![weigh(alone, &gains, &taken_back)]
             }]
         );
     }
@@ -949,26 +965,30 @@ mod tests {
 
     #[test]
     fn every_word_is_asked_for_by_what_stands_before_it() {
-        let words = vocabulary(&[("as", 5.0), ("on", 5.0)]);
-        let words = Words {
-            vocabularies: &[&words],
+        let (ours, theirs) = (vocabulary(&[("on", 5.0)]), vocabulary(&[("as", 5.0)]));
+        let languages = [[&ours], [&theirs]];
+        let languages = languages.each_ref().map(|words| Words {
+            vocabularies: words,
             of_one_key: &[],
-        };
+        });
         let asked = std::cell::RefCell::new(Vec::new());
-        let gains = |before: Before<'_>, found: &[Candidate]| {
-            asked.borrow_mut().push(match before {
-                Before::Word(word) => word.to_owned(),
-                other => format!("{other:?}"),
-            });
-            Ok::<_, ()>(vec![0.0; found.len()])
+        let weigh = |language, before: Before<'_>, found| {
+            asked.borrow_mut().push((language, format!("{before:?}")));
+            Ok::<_, ()>(weigh(found, &[], &[]))
         };
         let touches = [(LEFT, 0.0, "as"), (RIGHT, 0.5, "on")];
-        for (standing, expected) in [
-            (0, ["Everything", "Everything", "as"]),
-            (1, ["Everything", "Everything", "Standing"]),
-        ] {
-            read_words(&shipped(), &drawn(&touches, standing), words, &[], gains).unwrap();
-            assert_eq!(asked.take(), expected);
+        for (standing, last) in [(0, Before::Word("as", 1)), (1, Before::Standing(1))] {
+            let read = read_words(&shipped(), &drawn(&touches, standing), &languages, weigh);
+            let words = read.unwrap();
+            let words = words.iter().map(|word| likeliest(&word.costs).unwrap());
+            let words: Vec<_> = words
+                .map(|(language, (_, text))| (language, &text[..]))
+                .collect();
+            assert_eq!(words, [(1, "as"), (0, "on")]);
+            let first = Before::Everything;
+            let expected = [first, first, last]
+                .map(|before| [0, 1].map(|language| (language, format!("{before:?}"))));
+            assert_eq!(asked.take(), expected.concat());
         }
     }
 

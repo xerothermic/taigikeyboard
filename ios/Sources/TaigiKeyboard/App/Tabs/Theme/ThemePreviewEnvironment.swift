@@ -62,6 +62,11 @@ final class ThemePreviewEnvironment: KeyboardEnvironment {
         false
     }
 
+    /// Nor reads where its letters are touched.
+    var isEnglishInTaigiEnabled: Bool {
+        false
+    }
+
     /// The preview never splits, whatever the setting.
     var isSplitKeyboardEnabled: Bool {
         false

@@ -1,7 +1,7 @@
 // Touches on the letter keys: starts and stops the watcher with what needs it, swipe typing
-// (experimental) and English, whose typed words are read by where the fingers came down, and has the
-// engine load what both are read with. Where nothing needs it, this recogniser is not installed and
-// no word data is loaded.
+// (experimental) and English, whose typed words are read by where the fingers came down, also those
+// among Taigi, and has the engine load what they are read with. Where nothing needs it, this
+// recogniser is not installed and no word data is loaded.
 
 import KeyboardKit
 import SwiftUI
@@ -16,6 +16,7 @@ extension KeyboardViewController {
         let isNeeded = KeyTouchSurface.isNeeded(
             inputMode: keyboardSettings.inputMode,
             isSwipeTypingEnabled: isSwipeTypingEnabled,
+            isEnglishInTaigiEnabled: keyboardSettings.isEnglishInTaigiEnabled,
         )
         guard isNeeded else {
             tearDownKeyTouches()

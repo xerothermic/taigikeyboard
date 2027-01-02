@@ -24,9 +24,9 @@
 | `ReplacePending` | Swap the pending tail for another string in one step, as if deleted and typed: another reading of the word just swiped (behavioral-invariants §69) |
 | `CommitRaw` | Enter: commit the whole composition |
 | `CommitPreeditThenInsertExternal` | Commit the preedit as shown and append external text without candidate acceptance or auto spacing; idle inserts the text |
-| `ConfirmCompositionThenInsert` | Desktop, and iOS with Space Picks First Candidate: accept an optional candidate, finalize the whole composition and append a mapped literal with auto spacing in one write; rejected picks, idle state and empty literals change nothing |
+| `ConfirmCompositionThenInsert` | Desktop, and iOS where a mark picks the first candidate: accept an optional candidate, finalize the whole composition and append a mapped literal with auto spacing in one write; rejected picks, idle state and empty literals change nothing |
 | `Reset` | Abort: drop the composition, nothing written |
-| `FetchAtPos` | Read-only candidate fetch: the pending tail's list, with the best rows of its other readings when the request names some (behavioral-invariants §68) |
+| `FetchAtPos` | Read-only candidate fetch: the pending tail's list, with the best rows of its other readings when the request names some (behavioral-invariants §68). The English words the tail may be are set among them in `dispatch` (§70) |
 | `CommitContinuous` | Pick a candidate: nail a prefix or finalize the composition |
 | `CommitReading` | Pick a candidate of another reading of the tail, which first takes the tail's place (behavioral-invariants §69) |
 | `CommitPrediction` | Mobile: a NextWord prediction tap — the document text it writes and its usage; the composition is untouched |

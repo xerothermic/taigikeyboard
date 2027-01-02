@@ -550,6 +550,7 @@ fn commit_script(script: WireCommitScript) -> Option<CommitScript> {
         WireCommitScript::Other => Some(CommitScript::Other),
         WireCommitScript::Hanji => Some(CommitScript::Hanji),
         WireCommitScript::Roman => Some(CommitScript::Roman),
+        WireCommitScript::English => Some(CommitScript::English),
     }
 }
 

@@ -15,6 +15,7 @@ use protos::engine::{AppConfig, ComposingResponse, FetchAtPos};
 use ranking::{ContextRanks, FrequencyMap, CONTEXT_RANK_USER};
 
 use crate::context::{bundled_ranks, context_word, CONTEXT_ROWS};
+use crate::english_rows;
 
 /// The user data a fetch ranks with — the open stores
 /// (`user_data::with_stores`). A trait because the `user-data` feature gates
@@ -44,7 +45,8 @@ pub(crate) fn fetch_at_pos(
         return Engine::idle_snapshot(config);
     };
     let (mut rows, context) = ranking_inputs(source, &engine, sent, config);
-    let (response, listing) = match source {
+    let english = english_rows::Surroundings::of(&engine, &rows.custom, config);
+    let (mut response, listing) = match source {
         None => query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config),
         Some(source) => {
             let neutral = query_listing(
@@ -62,6 +64,7 @@ pub(crate) fn fetch_at_pos(
         }
     };
     handle.remember_listing(generation, listing, config);
+    english_rows::add(&mut response, sent, &english, config);
     response
 }
 

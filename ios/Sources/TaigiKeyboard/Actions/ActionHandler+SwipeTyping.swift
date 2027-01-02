@@ -18,7 +18,7 @@ extension ActionHandler {
         let standing = standingTextOfOneWord
         return RustEngineBridge.SwipeQuestion(
             path: path,
-            previousWord: settings.inputMode == .english && !isSearching ? englishWordBeforeSwipe(over: standing) : "",
+            previousWord: isSearching ? "" : englishWordBeforeSwipe(over: standing),
             composition: isSearching ? "" : composingManager.rawInput,
             takenBack: isSearching ? [] : swipeTouches.place?.takenBack ?? takenBackSwipes,
             limit: 1 + SwipeAlternatives.maxCount,
@@ -30,15 +30,18 @@ extension ActionHandler {
 
     /// A word a swipe under way may mean, as it will be written. `isFirst`: of the words of the swipe; the ones after it
     /// begin no sentence.
-    func shownSwipeWord(_ word: String, isFirst: Bool) -> String {
+    func shownSwipeWord(_ reading: RustEngineBridge.TouchReading, isFirst: Bool) -> String {
         let letterCase = (swipeTouches.place ?? placeOfNextWord).letterCase
-        let text = SwipeTypingText.cased(word, as: isFirst || letterCase == .capsLocked ? letterCase : .lowercased)
-        return settings.inputMode == .poj ? settings.pojMarkerOptions.rendered(text) : text
+        let text = SwipeTypingText.cased(reading.word, as: isFirst || letterCase == .capsLocked ? letterCase : .lowercased)
+        return settings.inputMode == .poj && !reading.isEnglish ? settings.pojMarkerOptions.rendered(text) : text
     }
 
-    /// The word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes
+    /// The English word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes
     /// the space behind it. One that takes the place of `standing` comes after the word before that.
     private func englishWordBeforeSwipe(over standing: StandingText?) -> String {
+        guard settings.inputMode == .english else {
+            return composingManager.englishWordBeforeSwipe(over: standing?.text ?? "")
+        }
         if let standing, !standing.text.isEmpty {
             return SwipeTypingText.previousWord(textBeforeCaret: standing.textBefore)
         }
@@ -70,7 +73,7 @@ extension ActionHandler {
         if settings.inputMode == .english {
             writeSwipedEnglishWord(best.word, words: readings.map(\.word), at: place, over: standingText)
         } else {
-            writeSwipedTaigiWord(best.word, otherWords: readings.dropFirst().map(\.word), at: place, over: standingText)
+            composeSwipedWord(readings, at: place, over: standingText)
         }
         logger.debug("[SWIPE] wrote wordLength=\(best.word.count) readingCount=\(readings.count)")
     }
@@ -79,30 +82,30 @@ extension ActionHandler {
     /// the word in front of it. The candidates that come with it hold the words of the other readings as
     /// well (`ComposingManager.appendSwipedWord`). A Backspace pressed next takes it out again
     /// (`takeBackSwipedText`).
-    private func writeSwipedTaigiWord(
-        _ best: String,
-        otherWords: [String],
+    private func composeSwipedWord(
+        _ readings: [RustEngineBridge.TouchReading],
         at place: SwipeTouches.Place,
         over standingText: String,
     ) {
-        let word = SwipeTypingText.cased(best, as: place.letterCase)
-        let otherWords = otherWords.map { SwipeTypingText.cased($0, as: place.letterCase) }
+        guard let best = readings.first else { return }
+        let readings = readings.map { reading in
+            RustEngineBridge.TouchReading(
+                word: SwipeTypingText.cased(reading.word, as: place.letterCase),
+                probability: reading.probability,
+                isEnglish: reading.isEnglish,
+            )
+        }
         TraceContext.with(TraceId.next()) {
             performInputEvent {
                 if !composingManager.isComposing, nextWordController.isShowing {
                     nextWordController.clearDisplay()
                 }
-                let rawInputBefore = String(composingManager.rawInput.dropLast(standingText.count))
-                if standingText.isEmpty {
-                    composingManager.appendSwipedWord(word, otherWords: otherWords)
-                } else {
-                    composingManager.replaceEnd(standingText, withSwipedWord: word, otherWords: otherWords)
-                }
+                let front = put(readings, isEnglish: best.isEnglish, over: standingText)
                 noteSwipedText(
                     composingManager.isComposing
-                        ? SwipedText.typed(before: rawInputBefore, after: composingManager.rawInput)
+                        ? SwipedText.typed(before: front, after: composingManager.rawInput)
                         : nil,
-                    of: best,
+                    of: best.word,
                     takenBackBefore: place.takenBack,
                     keepsArmBefore: false,
                     replacesSwipe: !standingText.isEmpty,
@@ -110,6 +113,27 @@ extension ActionHandler {
             }
         }
         spendSingleShift()
+    }
+
+    /// Writes what a swipe may mean in place of `standingText`. Returns the letters still waiting in front of it.
+    private func put(
+        _ readings: [RustEngineBridge.TouchReading],
+        isEnglish: Bool,
+        over standingText: String,
+    ) -> String {
+        let front = String(composingManager.rawInput.dropLast(standingText.count))
+        // A word whose touches wrote something began there, and what is in front of it was picked then. Only a Taigi
+        // word may still wait in front of a Taigi one.
+        if !standingText.isEmpty, !isEnglish || front.isEmpty {
+            composingManager.replaceEnd(standingText, withSwipedWord: readings)
+            return front
+        }
+        if !standingText.isEmpty {
+            composingManager.dropEnd(standingText)
+        }
+        return beginWord(isEnglish: isEnglish) {
+            composingManager.appendSwipedWord(readings)
+        }
     }
 
     /// English: the word goes straight to the document under the keyboard's case, with a space

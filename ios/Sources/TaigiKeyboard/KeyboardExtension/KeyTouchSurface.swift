@@ -10,9 +10,14 @@ import UIKit
 /// memory).
 final class KeyTouchSurface {
     /// Whether anything asks where the fingers come down on the letters: swipe typing, and English, whose
-    /// typed words are read by it (`TypedTouches`). Otherwise `keys` and `otherKeys` are empty.
-    static func isNeeded(inputMode: InputMode, isSwipeTypingEnabled: Bool) -> Bool {
-        isSwipeTypingEnabled || inputMode == .english
+    /// typed words are read by it (`TypedTouches`), also those among Taigi. Otherwise `keys` and `otherKeys`
+    /// are empty.
+    static func isNeeded(
+        inputMode: InputMode,
+        isSwipeTypingEnabled: Bool,
+        isEnglishInTaigiEnabled: Bool,
+    ) -> Bool {
+        isSwipeTypingEnabled || inputMode == .english || isEnglishInTaigiEnabled && inputMode != .tps
     }
 
     /// Coordinate space the key frames are in: the bounds of `anchorView`.

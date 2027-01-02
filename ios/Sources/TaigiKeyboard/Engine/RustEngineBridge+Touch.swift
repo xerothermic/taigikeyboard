@@ -24,6 +24,7 @@ extension RustEngineBridge {
         /// The path as it was drawn.
         let path: SwipePath
         /// English: the word before the caret when only spaces part it from what the swipe writes, else empty.
+        /// TL / POJ: an English word there, composed or in the document.
         let previousWord: String
         /// TL / POJ: the letters being composed. The engine has them, and takes the word before from there.
         let composition: String
@@ -78,6 +79,23 @@ extension RustEngineBridge {
         let word: String
         /// How likely it is what was meant, from 0 to 1.
         let probability: Double
+        /// TL / POJ: an English word, written as it is in English (English Words in Taigi).
+        var isEnglish = false
+    }
+
+    /// TL / POJ: how the letters being composed came to be there, by which the engine reads them as an English
+    /// word.
+    struct PendingWord: Equatable, Sendable {
+        enum Origin: Equatable, Sendable {
+            /// Key by key. `previousWord` is the English word right before the composition, else empty.
+            case typed(TypedTouches.Word, previousWord: String)
+            /// By a swipe: all it may mean, likeliest first.
+            case swiped([TouchReading])
+        }
+
+        let origin: Origin
+        /// Whether letters that are nearly a word, and cannot be Taigi, may be written as that word.
+        let isCorrected: Bool
     }
 
     /// A word that touches wrote, or letters that they tapped: those have no readings.
@@ -263,6 +281,24 @@ extension RustEngineBridge {
         )
     }
 
+    static func proto(of word: PendingWord) -> Taigi_Engine_PendingWord {
+        var proto = Taigi_Engine_PendingWord()
+        switch word.origin {
+        case let .typed(typed, previousWord):
+            proto.typed = taps(of: typed, previousWord: previousWord, knownAs: nil)
+        case let .swiped(readings):
+            proto.swiped.readings = readings.map { reading in
+                var proto = Taigi_Engine_TouchReading()
+                proto.text = reading.word
+                proto.probability = Float(reading.probability)
+                proto.isEnglish = reading.isEnglish
+                return proto
+            }
+        }
+        proto.corrects = word.isCorrected
+        return proto
+    }
+
     private static func taps(
         of word: TypedTouches.Word,
         previousWord: String,
@@ -308,7 +344,7 @@ extension RustEngineBridge {
     }
 
     private static func touchReading(_ proto: Taigi_Engine_TouchReading) -> TouchReading {
-        TouchReading(word: proto.text, probability: Double(proto.probability))
+        TouchReading(word: proto.text, probability: Double(proto.probability), isEnglish: proto.isEnglish)
     }
 
     /// Encode → FFI roundtrip → decode for the touch slice.

@@ -25,7 +25,7 @@ final class SwipeReaderTests: XCTestCase {
                 generation: 1,
             )
         },
-        shownText: { word, isFirst in isFirst ? word.capitalized : word },
+        shownText: { reading, isFirst in isFirst ? reading.word.capitalized : reading.word },
         uptime: { [unowned self] in time },
         readInBackground: { [unowned self] question, then in
             let work = DispatchWorkItem {}

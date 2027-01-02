@@ -321,4 +321,17 @@ public interface AppConfigOrBuilder extends
    * @return The learningPaused.
    */
   boolean getLearningPaused();
+
+  /**
+   * <pre>
+   * English words among the Taigi ones (`docs/engine/touch.md` § English among
+   * Taigi): under TL / POJ `FetchAtPos` lists the English word the pending
+   * letters may be, `ReadSwipe` reads English words too, and `PrepareTouch`
+   * loads them. Unset, as from a sender that does not know it: Taigi alone.
+   * </pre>
+   *
+   * <code>bool english_in_taigi = 28;</code>
+   * @return The englishInTaigi.
+   */
+  boolean getEnglishInTaigi();
 }

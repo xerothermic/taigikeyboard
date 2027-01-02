@@ -489,7 +489,11 @@ struct TaigiKeyboardView: View {
         // Likewise the letters and what is around them, for those who read where the fingers come down.
         let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         let isTouchPage = keyTouchSurface != nil
-            && KeyTouchSurface.isNeeded(inputMode: p.settings.inputMode, isSwipeTypingEnabled: isSwipeTypingEnabled)
+            && KeyTouchSurface.isNeeded(
+                inputMode: p.settings.inputMode,
+                isSwipeTypingEnabled: isSwipeTypingEnabled,
+                isEnglishInTaigiEnabled: settings.isEnglishInTaigiEnabled,
+            )
             && SwipeTypingKeys.isAllowed(
                 inputMode: p.settings.inputMode,
                 isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,

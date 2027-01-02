@@ -261,6 +261,7 @@ pub fn fetch_at_pos(
         // setting onto the same field.
         literal_roman_candidate_disabled: !settings.is_literal_roman_candidate_enabled,
         alternative_raws: Vec::new(),
+        pending_word: None,
     };
     let response = composing_response(
         composing_request::Method::FetchAtPos(fetch),

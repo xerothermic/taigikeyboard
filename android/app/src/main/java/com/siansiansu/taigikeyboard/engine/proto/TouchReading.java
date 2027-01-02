@@ -127,6 +127,47 @@ public  final class TouchReading extends
     probability_ = 0F;
   }
 
+  public static final int IS_ENGLISH_FIELD_NUMBER = 3;
+  private boolean isEnglish_;
+  /**
+   * <pre>
+   * TL / POJ: whether `text` is an English word, as it is written
+   * (`AppConfig.english_in_taigi`).
+   * </pre>
+   *
+   * <code>bool is_english = 3;</code>
+   * @return The isEnglish.
+   */
+  @java.lang.Override
+  public boolean getIsEnglish() {
+    return isEnglish_;
+  }
+  /**
+   * <pre>
+   * TL / POJ: whether `text` is an English word, as it is written
+   * (`AppConfig.english_in_taigi`).
+   * </pre>
+   *
+   * <code>bool is_english = 3;</code>
+   * @param value The isEnglish to set.
+   */
+  private void setIsEnglish(boolean value) {
+
+    isEnglish_ = value;
+  }
+  /**
+   * <pre>
+   * TL / POJ: whether `text` is an English word, as it is written
+   * (`AppConfig.english_in_taigi`).
+   * </pre>
+   *
+   * <code>bool is_english = 3;</code>
+   */
+  private void clearIsEnglish() {
+
+    isEnglish_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.TouchReading parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -338,6 +379,49 @@ public  final class TouchReading extends
       return this;
     }
 
+    /**
+     * <pre>
+     * TL / POJ: whether `text` is an English word, as it is written
+     * (`AppConfig.english_in_taigi`).
+     * </pre>
+     *
+     * <code>bool is_english = 3;</code>
+     * @return The isEnglish.
+     */
+    @java.lang.Override
+    public boolean getIsEnglish() {
+      return instance.getIsEnglish();
+    }
+    /**
+     * <pre>
+     * TL / POJ: whether `text` is an English word, as it is written
+     * (`AppConfig.english_in_taigi`).
+     * </pre>
+     *
+     * <code>bool is_english = 3;</code>
+     * @param value The isEnglish to set.
+     * @return This builder for chaining.
+     */
+    public Builder setIsEnglish(boolean value) {
+      copyOnWrite();
+      instance.setIsEnglish(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * TL / POJ: whether `text` is an English word, as it is written
+     * (`AppConfig.english_in_taigi`).
+     * </pre>
+     *
+     * <code>bool is_english = 3;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearIsEnglish() {
+      copyOnWrite();
+      instance.clearIsEnglish();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.TouchReading)
   }
   @java.lang.Override
@@ -356,10 +440,11 @@ public  final class TouchReading extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "text_",
             "probability_",
+            "isEnglish_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0001" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0001" +
+              "\u0003\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

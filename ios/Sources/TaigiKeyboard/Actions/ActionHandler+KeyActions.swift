@@ -83,7 +83,7 @@ extension ActionHandler {
                 } else if processedChar == "-" {
                     composingManager.appendHyphen()
                 } else {
-                    composingManager.appendCharacter(processedChar)
+                    appendLetter(processedChar)
                 }
             } else {
                 // Not composing: clear any NextWord suggestions before entering composing
@@ -93,7 +93,9 @@ extension ActionHandler {
                 if isTPS {
                     composingManager.tpsKey(processedChar)
                 } else {
-                    composingManager.startComposing(with: processedChar)
+                    typedTouches.typing(processedChar) {
+                        composingManager.startComposing(with: processedChar)
+                    }
                 }
             }
         } else if composingManager.isComposing, processedChar.first?.isNumber == true {
@@ -103,6 +105,8 @@ extension ActionHandler {
             } else {
                 composingManager.appendCharacter(processedChar)
             }
+        } else if processedChar == "'", isApostropheOfEnglishWord {
+            composingManager.appendApostrophe()
         } else {
             // Non-composing char (punctuation, symbols, etc.) → commit then output (D14).
             // With Space Picks First Candidate on, the commit is the first candidate's.
@@ -147,6 +151,17 @@ extension ActionHandler {
         return true
     }
 
+    /// A letter typed while composing in romanization: right behind a swiped word it begins one of its own.
+    private func appendLetter(_ letter: String) {
+        typedTouches.typing(letter) {
+            if composingManager.beginsWord(letter) {
+                beginWord(isEnglish: false) { composingManager.appendCharacter(letter) }
+            } else {
+                composingManager.appendCharacter(letter)
+            }
+        }
+    }
+
     /// True when `text` starts with an ASCII digit (`0`–`9`), excluding
     /// full-width and other Unicode numerals (`５`, `²`, `①`, `٣`).
     // CROSS-PLATFORM INVARIANT — mirrors Android `TextInputKeyHandler.kt` `isAsciiDigit`.
@@ -182,11 +197,11 @@ extension ActionHandler {
     // CROSS-PLATFORM INVARIANT — mirrors Android
     // TextInputKeyHandler.commitNonComposingCharacter. Drift causes silent divergence.
     private func insertNonComposingCharacter(_ char: String) {
+        if insertPunctuationOverEnglishSpace(char) {
+            return
+        }
         let proxy = controllerContext.textDocumentProxy
         if settings.inputMode == .english {
-            if insertPunctuationOverEnglishSpace(char) {
-                return
-            }
             // D13: symmetric Han-Lo look-behind for Latin letters, ASCII digits, or Hanji (`我|` + `h` → `我 h`, `我|` + `1` → `我 1`, `100|` + `箍` → `100 箍`).
             if settings.isAutoSpaceEnabled,
                settings.isHanLoAutoSpaceEnabled,
@@ -420,29 +435,27 @@ extension ActionHandler {
     private func insertSpaceOrDoubleSpacePeriod(isFullWidthPunctuation: Bool) -> String? {
         let proxy = controllerContext.textDocumentProxy
         var isOwnNbspBeforeCaret = plainSpaceWasOwnNbspAtEventStart
-        if settings.inputMode == .english {
+        if wasEnglishAutoSpaceArmedAtEventStart {
             // The space an English pick wrote is there whatever Auto-Space says, so taking it
             // up asks no setting.
-            if wasEnglishAutoSpaceArmedAtEventStart {
-                let hasSelection = !(proxy.selectedText ?? "").isEmpty
-                let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
-                let caretMatchesArm = hostText.matchesArmedCaretAnchor()
-                let normalizedBefore: String? = (caretMatchesArm && textBeforeCaret?.last == "\u{00A0}")
-                    ? textBeforeCaret.map { String($0.dropLast()) + " " }
-                    : textBeforeCaret
-                if caretMatchesArm,
-                   Self.shouldSwallowIdleSpace(
-                       isAutoSpaceSwapArmed: true,
-                       hasSelection: hasSelection,
-                       textBeforeCaret: normalizedBefore,
-                   )
-                {
-                    hostText.clearArmedCaretAnchor()
-                    notePlainSpace(wasOwnNbsp: textBeforeCaret?.last == "\u{00A0}")
-                    return nil
-                }
+            let hasSelection = !(proxy.selectedText ?? "").isEmpty
+            let textBeforeCaret = hasSelection ? nil : proxy.documentContextBeforeInput
+            let caretMatchesArm = hostText.matchesArmedCaretAnchor()
+            let normalizedBefore: String? = (caretMatchesArm && textBeforeCaret?.last == "\u{00A0}")
+                ? textBeforeCaret.map { String($0.dropLast()) + " " }
+                : textBeforeCaret
+            if caretMatchesArm,
+               Self.shouldSwallowIdleSpace(
+                   isAutoSpaceSwapArmed: true,
+                   hasSelection: hasSelection,
+                   textBeforeCaret: normalizedBefore,
+               )
+            {
+                hostText.clearArmedCaretAnchor()
+                notePlainSpace(wasOwnNbsp: textBeforeCaret?.last == "\u{00A0}")
+                return nil
             }
-        } else if wasEngineSpaceArmedAtEventStart {
+        } else if settings.inputMode != .english, wasEngineSpaceArmedAtEventStart {
             let caretMatchesArm = hostText.matchesArmedCaretAnchor()
             isOwnNbspBeforeCaret = caretMatchesArm && proxy.documentContextBeforeInput?.last == "\u{00A0}"
             if millisSincePlainSpace == nil {

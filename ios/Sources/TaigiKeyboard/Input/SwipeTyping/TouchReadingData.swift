@@ -23,7 +23,7 @@ enum TouchReadingData {
         whenEnglishIsReady: @escaping () -> Void = {},
     ) {
         guard settings.inputMode != .tps, let files = files(in: bundle, readsSwipes: readsSwipes) else { return }
-        let isEnglish = settings.inputMode == .english
+        let isEnglish = readsEnglish(settings)
         let config = RustEngineBridge.continuousAppConfig(settings)
         queue.async {
             guard RustEngineBridge.prepareTouch(files: files, config: config), isEnglish else { return }
@@ -69,10 +69,15 @@ enum TouchReadingData {
         guard let files = files(in: bundle, readsSwipes: true) else { return false }
         let config = RustEngineBridge.continuousAppConfig(settings)
         guard queue.sync(execute: { RustEngineBridge.prepareTouch(files: files, config: config) }) else { return false }
-        if settings.inputMode == .english {
+        if readsEnglish(settings) {
             isEnglishReady = true
         }
         return true
+    }
+
+    /// Whether the engine gets the English words ready for `settings`.
+    private static func readsEnglish(_ settings: EngineSettings) -> Bool {
+        settings.inputMode == .english || settings.isEnglishAmongTaigi
     }
 
     /// Nil when one of them is missing from `bundle`: `make ios-lexicons` was not run before the build.

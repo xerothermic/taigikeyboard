@@ -10,6 +10,7 @@ use once_cell::sync::OnceCell;
 
 use crate::english::English;
 use crate::error::TouchError;
+use crate::mixed::TaigiWords;
 use crate::network::Network;
 use crate::vocabulary::Vocabulary;
 
@@ -24,7 +25,7 @@ pub struct Files {
     pub english_bigrams: PathBuf,
 }
 
-/// The dictionary a Taigi vocabulary was made from.
+/// The dictionary the Taigi words were made from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TaigiScope {
     /// Whether its readings are POJ rather than TL.
@@ -41,7 +42,7 @@ pub struct EngineHandle {
     files: Mutex<Option<Files>>,
     network: Slot<PathBuf, Network>,
     english: Slot<(PathBuf, PathBuf), English>,
-    taigi: Slot<TaigiScope, Vocabulary>,
+    taigi: Slot<TaigiScope, TaigiWords>,
     own_words: Mutex<Arc<Vocabulary>>,
     learned_words: Slot<u64, Vocabulary>,
 }
@@ -84,6 +85,13 @@ impl EngineHandle {
         )
     }
 
+    /// The English words if they are loaded: for a caller that must not wait for them.
+    pub fn english_at_hand(&self) -> Option<Arc<English>> {
+        let files = self.files().ok()?;
+        self.english
+            .at_hand(&(files.english_words, files.english_bigrams))
+    }
+
     /// The user's own English words.
     pub fn own_words(&self) -> Arc<Vocabulary> {
         Arc::clone(&self.own_words.lock().expect("own words mutex poisoned"))
@@ -104,13 +112,18 @@ impl EngineHandle {
         self.learned_words.get(version, |_| Ok(make()))
     }
 
-    /// The Taigi readings of `scope`, made by `make` where the last ones were of another.
+    /// The Taigi words of `scope`, made by `make` where the last ones were of another.
     pub fn taigi(
         &self,
         scope: TaigiScope,
-        make: impl FnOnce() -> Result<Vocabulary, TouchError>,
-    ) -> Result<Arc<Vocabulary>, TouchError> {
+        make: impl FnOnce() -> Result<TaigiWords, TouchError>,
+    ) -> Result<Arc<TaigiWords>, TouchError> {
         self.taigi.get(scope, |_| make())
+    }
+
+    /// The Taigi words of `scope` if they are loaded: for a caller that must not wait for them.
+    pub fn taigi_at_hand(&self, scope: TaigiScope) -> Option<Arc<TaigiWords>> {
+        self.taigi.at_hand(&scope)
     }
 }
 
@@ -140,6 +153,13 @@ impl<K: PartialEq, T> Slot<K, T> {
         let part = Arc::new(load(&key)?);
         *slot = Some((key, Arc::clone(&part)));
         Ok(part)
+    }
+
+    /// The part if it is the one of `key`. None while another thread loads one.
+    fn at_hand(&self, key: &K) -> Option<Arc<T>> {
+        let slot = self.0.try_lock().ok()?;
+        let (loaded, part) = slot.as_ref()?;
+        (loaded == key).then(|| Arc::clone(part))
     }
 }
 
@@ -175,7 +195,7 @@ mod tests {
         let words = |sources| {
             let make = || {
                 made.set(made.get() + 1);
-                Ok(Vocabulary::default())
+                Ok(TaigiWords::default())
             };
             handle.taigi(scope(sources), make).unwrap();
             made.get()
@@ -193,6 +213,21 @@ mod tests {
             Err(TouchError::Dictionary("closed".to_owned()))
         });
         assert!(failed.is_err());
-        assert!(handle.taigi(scope(1), || Ok(Vocabulary::default())).is_ok());
+        assert!(handle.taigi(scope(1), || Ok(TaigiWords::default())).is_ok());
+    }
+
+    #[test]
+    fn who_must_not_wait_gets_what_is_there() {
+        let handle = EngineHandle::default();
+        assert!(handle.english_at_hand().is_none());
+        assert!(handle.taigi_at_hand(scope(1)).is_none());
+        let while_loading = || {
+            assert!(handle.taigi_at_hand(scope(1)).is_none());
+            Ok(TaigiWords::default())
+        };
+        let loaded = handle.taigi(scope(1), while_loading).unwrap();
+        let at_hand = handle.taigi_at_hand(scope(1)).unwrap();
+        assert!(Arc::ptr_eq(&loaded, &at_hand));
+        assert!(handle.taigi_at_hand(scope(2)).is_none());
     }
 }

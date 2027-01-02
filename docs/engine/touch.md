@@ -1,7 +1,7 @@
 # Typing by touch: swipes and key presses
 
 > **Type**: Feature
-> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `touch crate`, `ReadSwipe`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `CTC`, `noisy channel`, `swipe_network.kvsw`
+> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `English words in Taigi`, `touch crate`, `ReadSwipe`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `PendingWord`, `CTC`, `noisy channel`, `swipe_network.kvsw`
 > **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md and ../architecture/ios-english-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
 > **Status**: Active. iOS is the only caller; the request is platform-neutral.
 
@@ -13,23 +13,24 @@
 - A small neural network says for each stretch of the path which key was meant; an exact search finds the words that spell it; the words' keys, frequency and the word before rank them. The network knows key positions, not letters or words, so one network serves English, TL, POJ and every layout.
 - English letter keys pressed one by one are read from where each finger came down (`taps.rs`): which word was meant, what Space should write in its place, and how an unfinished one goes on. No network here: a noisy channel over the same words and word pairs.
 - An English word that no list has is learned from who types it (`learning.rs`), and read from then on like a listed one.
+- Letters typed among Taigi, and swipes there, may be English words too, if the user wants that (`mixed.rs`): the two languages are weighed against each other.
 - Everything runs on the device. No path and no touch is stored or sent; of what is typed, only the words learned are kept.
 
 ## Request
 
-`TouchRequest` ([`touch.proto`](../../engine/protos/proto/touch.proto), payload tag 16); the language is `AppConfig.input_mode`. TPS has no swipes, and only English reads key presses (`FAIL_INVARIANT`).
+`TouchRequest` ([`touch.proto`](../../engine/protos/proto/touch.proto), payload tag 16); the language is `AppConfig.input_mode`. TPS has no swipes, and only English answers `ReadTaps` (`FAIL_INVARIANT`): the key presses of a Taigi composition go with the fetch of its candidates (§ English among Taigi).
 
 | Op | What it does |
 |---|---|
-| `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet; in English the learned words are read from their file again, for what another process has changed. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
-| `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
+| `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet; in English the learned words are read from their file again, for what another process has changed. With `AppConfig.english_in_taigi` TL and POJ need the English words as well, and get them after their own. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
+| `ReadSwipe` | Keys as laid out, samples with time, and the word before the cursor where that is an English one → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English; among Taigi ones `is_english`) or the letters of a toneless reading (`taiuan`, TL / POJ) |
 | `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place (the rest of the word too with `may_finish`), and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
 | `LearnWord` | An English word the user has finished and left standing, and how it came there: typed, chosen by the user as it was typed, typed and brought back after a correction, or written by the keyboard. § Words the user teaches the keyboard |
 
 Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load. A read takes a reference to each part and holds none of these locks while it works, so two reads on two threads do not wait for each other: iOS has a swipe that is still being drawn read in the background, and the finished one on the main thread. Both are the same request, for a path need not be finished to be read.
 
-Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the network), 8 MB once English and one Taigi romanization have both been used, and 7 MB more while the words of a mode are made. An iOS keyboard is stopped at about 64 MB, so readings are handed over one at a time and never stand in a list (`vocabulary::Builder`, `lexicon::for_each_reading`).
+Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the network), 8 MB once English and one Taigi romanization have both been used or are used together, and 7 MB more while the words of a mode are made. An iOS keyboard is stopped at about 64 MB, so readings are handed over one at a time and never stand in a list (`vocabulary::Builder`, `lexicon::for_each_reading`).
 
 ## Reading a path
 
@@ -108,6 +109,80 @@ What 300 learned words do (names, firms, abbreviations and made-up words; the mo
 The few ordinary words lost are slips that spell a learned word exactly (`wr`, `os` for `we`, `is`), which then stands.
 
 Passive learning, simulated: in 36,420 words typed without any correction, 14,627 of them wrong, 9 wrong ones are learned; by mere repetition 1,817 would be. Of 592 unlisted words of e-mails, half are learned after two uses and three quarters after ten, or after two where they have a capital inside a sentence. Common misspellings, typed the same way each time: 6 % after two uses, 13 % after twenty.
+
+## English among Taigi
+
+With `AppConfig.english_in_taigi` (TL / POJ, off unless the user wants it) the letters waiting in a Taigi composition may be an English word, and so may a swipe: nobody changes the language of the keyboard for one word. What holds of the outcome is [§70](../architecture/behavioral-invariants.md); here is how the two languages are weighed (`mixed.rs`).
+
+**Letters** come with the fetch of the candidates: their touches, and the English word right before them, if one stands there (`FetchAtPos.pending_word`). A swiped word brings the readings of its swipe instead. Three readings are weighed, as −ln p:
+
+- **Taigi** — the cheapest way to cut the letters into words of the dictionary, at the costs that swipes use (§ Words).
+- **English** — what the touches cost as a listed word, spelled or nearly, or as a word in no list (§ Reading key presses), and what it costs to change the language.
+- **Taigi with a slip in it**, where the letters are no Taigi — the same cut, with the slips of a hand in every word, or with an English word typed on to it.
+
+| Price | −ln p |
+|---|---|
+| A word is English, where none stands right before it: one in ninety | 4.5 |
+| A word is English right behind another | 2 |
+| The least an English word costs in the first case: what finds its way into Taigi is `app` or `meeting`, not `the` | 5.5 |
+| A Taigi word is not finished | 6 |
+| Taigi has a capital behind its first letter | 8 |
+| A Taigi word is typed by the first letters of its syllables (`tg`, 台語): one in twenty, on top of the word's own cost | 3 |
+| The Taigi candidate is spelled in neither way (`app`, 壓迫) | 15 |
+| There is a slip in the Taigi: a space writes no more of it than the words in front | 8 |
+
+Letters that are no Taigi are English unless they cost less as Taigi with a slip. Of letters that may be Taigi only a listed word, spelled as typed, is taken for English, where it costs less. Otherwise an English word has one place among the Taigi candidates, in front of those that are less likely than itself: the second from 9 %, the third from 3.4 %, the fourth from 0.3 %, and the sixth for a listed word that the letters spell, down to one in ten thousand.
+
+`ok` is said in Taigi as well and costs no change of language. By the numbers 惡 and 屋 come first (one word in 17,000), but the word list knows how common a word is in English, not how often it is said in Taiwan.
+
+**A swipe** is read as the words of both languages, and the English ones cost the change on top. At most two of them that are 1 % likely or more are answered, in their places among the Taigi readings, which stay as they are.
+
+The prices are where Taigi loses nothing that counts. What changing the language costs, in TL (POJ is within a point of it; the Taigi by how often it is used, the English words from a list of 584 that are mixed into Taigi):
+
+| −ln p | Taigi words that lose the first place | Pairs of Taigi words in one run | English word first | Among the first five |
+|---|---|---|---|---|
+| 0 | 1.3 % | 0.12 % | 98.3 % | 100 % |
+| 2 | 0.14 % | 0.04 % | 97.1 % | 99.5 % |
+| 3 | 0.09 % | 0.04 % | 96.2 % | 99.0 % |
+| 4 | 0.016 % | 0.02 % | 94.9 % | 98.6 % |
+| **4.5** | 0.007 % | 0.015 % | 94.0 % | 98.5 % |
+| 6 | 0.007 % | 0.01 % | 92.1 % | 97.3 % |
+| 8 | 0.006 % | 0 | 89.6 % | 94.5 % |
+
+Of the words 0.006 % are 惡 and 屋, at every price.
+
+Right behind an English word, a price of 2 gives 1.1 % of Taigi words away, nearly all of it `in` and `to`, and has 97.7 % of the English ones first, so that `typing in English` comes out in one go; at 3 it is 0.09 % and 96.2 %. What a word by its first letters costs, with the 7,300 such letters of the words in the dictionary's corpus, by how often those are used:
+
+| −ln p | Lose the first place, TL / POJ | English word first |
+|---|---|---|
+| 1 | 0.5 / 0.3 % | 93.7 % |
+| **3** | 1.0 / 0.8 % | 94.0 % |
+| 5 | 2.1 / 1.9 % | 94.7 % |
+| Never Taigi | 12 / 12 % | 94.9 % |
+
+What a slip in the Taigi costs, with 875 names and firms in no list, typed right, and 10,574 words and pairs of words of Taigi with a slip in them:
+
+| −ln p | Word in no list first | The letters as typed in front of a Taigi candidate |
+|---|---|---|
+| 0 | 68 % | 0.1 % |
+| 4 | 76 % | 0.1 % |
+| **8** | 82 % | 0.3 % |
+| 12 | 83 % | 1.0 % |
+| Never Taigi | 84 % | 25 % |
+
+What comes out with these prices:
+
+| | TL | POJ |
+|---|---|---|
+| The 584 English words: first / among the first five | 94.0 / 98.5 % | 94.0 / 98.1 % |
+| The same typed in a hurry, nearly half of them with a slip: first | 81.2 % | 80.9 % |
+| English words behind another one: first | 97.9 % | 97.9 % |
+| Taigi words that lose the first place, of 100 used | 0.007 (`ok`, `at`) | 0.007 (`ok`) |
+| Runs of five Taigi words that do, of 1,200 | none | none |
+| Swiped Taigi words, right one first: without English / with it | 88.3 / 88.3 % | 88.5 / 88.5 % |
+| Swipes of the 584 words (1,801): first / among three | 69 / 89 % | 69 / 89 % |
+
+The ones that stay behind are Taigi as well (`ai`, `hi`, `in`, `so`, `take`), and most of them are one tap away; of swiped words those of two and three letters (of four and more 86 % come first). A fetch takes as long as without English where the letters are Taigi, 1 to 2 ms more where they are not, and up to 10 ms for a long run of words with slips in it; a swipe takes 8 ms in place of 4.
 
 ## The network
 

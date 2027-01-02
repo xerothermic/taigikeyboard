@@ -41,4 +41,15 @@ public interface TouchReadingOrBuilder extends
    * @return The probability.
    */
   float getProbability();
+
+  /**
+   * <pre>
+   * TL / POJ: whether `text` is an English word, as it is written
+   * (`AppConfig.english_in_taigi`).
+   * </pre>
+   *
+   * <code>bool is_english = 3;</code>
+   * @return The isEnglish.
+   */
+  boolean getIsEnglish();
 }

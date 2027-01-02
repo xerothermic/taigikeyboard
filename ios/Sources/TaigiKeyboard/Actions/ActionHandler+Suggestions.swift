@@ -23,7 +23,10 @@ extension ActionHandler {
                 )
                 return
             }
-            commitContinuousPick(pick)
+            let outcome = commitContinuousPick(pick)
+            if pick.script == .english, case .finalized(_, _, _, appendsTrailingSpace: false, _) = outcome {
+                writeOwnSpaceBehindEnglishWord()
+            }
             return
         }
 
@@ -95,19 +98,34 @@ extension ActionHandler {
         return outcome
     }
 
+    /// Where the text or the line ends, a tapped English word takes the keyboard's own space, written whatever
+    /// Auto-Space says, as in the English input mode (`insertEnglishPick`): an attaching mark takes its place
+    /// and a Space press takes it up.
+    private func writeOwnSpaceBehindEnglishWord() {
+        guard let charAfter = hostText.heldCommitCursorContext()?.charAfter,
+              charAfter.first.map(\.isNewline) ?? true
+        else { return }
+        hostText.insert(" ")
+        composingManager.recordExternalCommit(" ")
+        englishAutoSpaceArmed = true
+        hostText.armCaretAnchorOnEndEvent()
+    }
+
     // MARK: - Space Picks First Candidate
 
     /// The first candidate of the composition as it stands, as a tap on its cell would pick it; nil
-    /// while Space Picks First Candidate is off, in a field for an address, or when there is none. Asked
-    /// of the engine: the strip shows the candidates of a key a moment after it, and Space may be faster.
+    /// while Space Picks First Candidate is off, in a field for an address, or when there is none. An
+    /// English word among Taigi (§70) is what was typed, as Space would leave it, and needs no such setting.
+    /// Asked of the engine: the strip shows the candidates of a key a moment after it, and Space may be faster.
     private func firstCandidatePick() -> RustEngineBridge.ContinuousPick? {
-        guard settings.isSpacePickEnabled, composingManager.isComposing, !keyboardContext.isAddressField else {
-            return nil
-        }
+        guard settings.isSpacePickEnabled || settings.isEnglishAmongTaigi,
+              composingManager.isComposing, !keyboardContext.isAddressField
+        else { return nil }
         let candidates = composingManager.fetchContinuousCandidates().prefix(1)
-        return TaigiAutocompleteService.buildContinuousSuggestions(from: Array(candidates))
+        let pick = TaigiAutocompleteService.buildContinuousSuggestions(from: Array(candidates))
             .first
             .flatMap(Self.continuousPick(for:))
+        return settings.isSpacePickEnabled || pick?.script == .english ? pick : nil
     }
 
     /// Space while composing writes the first candidate, and the next words follow in the strip, as
@@ -136,10 +154,10 @@ extension ActionHandler {
     /// `text`, entered while composing, writes the first candidate in front of itself: what Space picks
     /// for a word, a mark picks at the end of a sentence. One step of the engine and one host write, as
     /// on the desktops, where a mark confirms the highlighted candidate (§23). False when nothing was
-    /// written: the setting is off, no candidate takes in all the letters, or they may be part of an
-    /// address, before `@` or in the field of a web search. A mark ends the composition, so letters that a
-    /// candidate leaves over could not be looked at again, as after a Space: `hello,` would be half a
-    /// word of Hanji.
+    /// written: nothing is picked (`firstCandidatePick`), no candidate takes in all the letters, or they may
+    /// be part of an address, before `@` or in the field of a web search. A mark ends the composition, so
+    /// letters that a candidate leaves over could not be looked at again, as after a Space: `hello,` would be
+    /// half a word of Hanji.
     func commitFirstCandidate(before text: String) -> Bool {
         guard text != "@", keyboardContext.textInputType != .webSearch, let pick = firstCandidatePick(),
               Int(pick.consumedBytes) >= (pick.pendingRaw ?? composingManager.rawInput).utf8.count
@@ -152,6 +170,45 @@ extension ActionHandler {
         requestSwallowPrecedingSpaceIfNeeded(for: outcome)
         applyEngineArm(nextArm, fromMarkedCommit: true)
         return true
+    }
+
+    // MARK: - English Words in Taigi
+
+    /// A word begins right behind the one being composed: swiped, or by a letter typed behind a swiped one.
+    /// `add` puts it there. Taigi words may wait together, and the candidates take them one by one; an English
+    /// one is no part of that. So it is picked before another word follows it, and before an English one Space's
+    /// pick is made of what waits. The composition goes on with the words picked in front of it: to write them
+    /// and begin another one is no single host write (`HostTextWriter`).
+    ///
+    /// Returns the letters still waiting in front of the new word.
+    @discardableResult
+    func beginWord(isEnglish: Bool, _ add: () -> Void) -> String {
+        while settings.isEnglishAmongTaigi, !SwipedTail.separator(behind: composingManager.rawInput).isEmpty,
+              let pick = firstCandidatePick(), pick.pendingRaw == nil, isEnglish || pick.script == .english
+        {
+            if pick.consumedBytes >= composingManager.rawInput.utf8.count {
+                // With nothing behind it the pick would end the composition.
+                add()
+                commitContinuousPick(pick)
+                return ""
+            }
+            guard commitContinuousPick(pick) == .nailed else { break }
+        }
+        let front = composingManager.rawInput
+        add()
+        return front
+    }
+
+    /// Whether an apostrophe typed now goes on with an English word being composed (`it's`) and does not end a
+    /// Taigi one: the letters, or a word they begin (`isn't`), are among the candidates. `i` alone is not
+    /// (§70), and begins `i'm`.
+    var isApostropheOfEnglishWord: Bool {
+        guard settings.isEnglishAmongTaigi, composingManager.isComposing else { return false }
+        let letters = composingManager.rawInput.lowercased()
+        return letters == "i" || composingManager.fetchContinuousCandidates().contains { candidate in
+            let word = candidate.roman.lowercased()
+            return candidate.cellScript == .english && (word == letters || word.hasPrefix(letters + "'"))
+        }
     }
 
     /// The space of a Space press that committed the word before it. It joins the held commit, so the
@@ -195,7 +252,8 @@ extension ActionHandler {
     }
 
     /// Which script a Continuous tap commits: a §42 split cell the one its
-    /// marker names, every other cell what the output settings lead with. A
+    /// marker names, an English word itself, every other cell what the output
+    /// settings lead with. A
     /// defective marker is declined by `CandidateCellScript.marker`, so the
     /// cell commits the lead, as the render guard shows it.
     // CROSS-PLATFORM INVARIANT — mirrors android CandidateClickHandler.kt `commitScript`.
@@ -203,6 +261,7 @@ extension ActionHandler {
         switch CandidateCellScript.marker(for: suggestion) {
         case CandidateCellScript.hanji: .hanji
         case CandidateCellScript.roman: .roman
+        case CandidateCellScript.english: .english
         default: .lead
         }
     }

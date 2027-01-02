@@ -21,7 +21,7 @@ final class SwipeReader {
 
     private let logger = DebugLogger(category: "SwipeReader")
     private let questionAbout: (SwipePath) -> Question
-    private let shownText: (_ word: String, _ isFirst: Bool) -> String
+    private let shownText: (_ word: RustEngineBridge.TouchReading, _ isFirst: Bool) -> String
     private let uptime: () -> TimeInterval
     private let readInBackground: ReadInBackground
 
@@ -37,7 +37,7 @@ final class SwipeReader {
     /// one or one after it.
     init(
         questionAbout: @escaping (SwipePath) -> Question,
-        shownText: @escaping (_ word: String, _ isFirst: Bool) -> String,
+        shownText: @escaping (_ word: RustEngineBridge.TouchReading, _ isFirst: Bool) -> String,
         uptime: @escaping () -> TimeInterval,
         readInBackground: @escaping ReadInBackground = TouchReadingData.read,
     ) {
@@ -137,7 +137,7 @@ final class SwipeReader {
         )
         lastAnswer = (question, words)
         preview.show(
-            readings.map { shownText($0.word, words.count == 1) },
+            readings.map { shownText($0, words.count == 1) },
             probability: readings.first?.probability ?? 0,
         )
         readWhenDue()

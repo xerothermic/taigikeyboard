@@ -3,7 +3,8 @@
 import Foundation
 import KeyboardKit
 
-/// §42 Hanji with Romanization split-cell wire vocabulary — shared by the builder
+/// Wire vocabulary of the cells of one script, the §42 Hanji with Romanization split
+/// cells and the English words among Taigi — shared by the builder
 /// (`buildContinuousSuggestions`), the render/commit guard
 /// (`CandidateCellHelper.suggestionToHandle`), and the commit script
 /// (`ActionHandler.commitScript(for:)`, Continuous and prediction taps alike).
@@ -16,12 +17,15 @@ enum CandidateCellScript {
     static let hanji = "hanji"
     /// Marker value: the cell shows and commits the bare roman.
     static let roman = "roman"
+    /// Marker value: the cell is an English word among Taigi candidates
+    /// (behavioral-invariants §70), and shows and commits just that.
+    static let english = "english"
     /// `additionalInfo` key on a hanji cell carrying the roman it appends
     /// under Annotate in Brackets (`Hanji (romanization)`).
     static let bracketRomanKey = "roman"
 
-    /// The §42 marker this suggestion commits by, or `nil` when it is not a
-    /// split cell. A marker is honoured only when it is one this build knows
+    /// The marker this suggestion commits by, or `nil` when it is not a cell of
+    /// one script. A marker is honoured only when it is one this build knows
     /// AND the cell carries a payload to commit — a wire defect (unknown
     /// value, empty `text`) resolves to `nil` so BOTH the render guard
     /// (`CandidateCellHelper.suggestionToHandle`) and the commit
@@ -31,7 +35,7 @@ enum CandidateCellScript {
     /// un-split dual-script suggestion.
     static func marker(for suggestion: AutocompleteSuggestion) -> String? {
         guard let marker = suggestion.additionalInfo[infoKey],
-              marker == hanji || marker == roman,
+              [hanji, roman, english].contains(marker),
               !suggestion.text.isEmpty
         else {
             return nil
@@ -176,10 +180,21 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
                     roman: c.roman,
                     sidechannels: continuousSidechannels(for: c),
                 )
+            case .english:
+                englishSuggestion(for: c)
             case .paired, .UNRECOGNIZED:
                 dualScriptSuggestion(for: c)
             }
         }
+    }
+
+    /// An English word, the same under every display.
+    private static func englishSuggestion(
+        for c: RustEngineBridge.ContinuousCandidate,
+    ) -> AutocompleteSuggestion {
+        var info = continuousSidechannels(for: c)
+        info[CandidateCellScript.infoKey] = CandidateCellScript.english
+        return AutocompleteSuggestion(text: c.roman, title: c.roman, subtitle: nil, additionalInfo: info)
     }
 
     /// The un-split dual-script suggestion every non-Hanji-with-Romanization mode emits (today's shape).

@@ -84,6 +84,7 @@ public  final class FetchAtPos extends
   private FetchAtPos() {
     alternativeRaws_ = emptyProtobufList();
   }
+  private int bitField0_;
   public static final int NOW_MS_FIELD_NUMBER = 3;
   private long nowMs_;
   /**
@@ -227,6 +228,83 @@ public  final class FetchAtPos extends
     checkByteStringIsUtf8(value);
     ensureAlternativeRawsIsMutable();
     alternativeRaws_.add(value.toStringUtf8());
+  }
+
+  public static final int PENDING_WORD_FIELD_NUMBER = 11;
+  private com.siansiansu.taigikeyboard.engine.proto.PendingWord pendingWord_;
+  /**
+   * <pre>
+   * What is known of the word being typed, for the English candidates
+   * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+   * or not about the pending letters: they are read by themselves.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   */
+  @java.lang.Override
+  public boolean hasPendingWord() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * What is known of the word being typed, for the English candidates
+   * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+   * or not about the pending letters: they are read by themselves.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.PendingWord getPendingWord() {
+    return pendingWord_ == null ? com.siansiansu.taigikeyboard.engine.proto.PendingWord.getDefaultInstance() : pendingWord_;
+  }
+  /**
+   * <pre>
+   * What is known of the word being typed, for the English candidates
+   * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+   * or not about the pending letters: they are read by themselves.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   */
+  private void setPendingWord(com.siansiansu.taigikeyboard.engine.proto.PendingWord value) {
+    java.util.Objects.requireNonNull(value);
+    pendingWord_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * What is known of the word being typed, for the English candidates
+   * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+   * or not about the pending letters: they are read by themselves.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergePendingWord(com.siansiansu.taigikeyboard.engine.proto.PendingWord value) {
+    java.util.Objects.requireNonNull(value);
+    if (pendingWord_ != null &&
+        pendingWord_ != com.siansiansu.taigikeyboard.engine.proto.PendingWord.getDefaultInstance()) {
+      pendingWord_ =
+        com.siansiansu.taigikeyboard.engine.proto.PendingWord.newBuilder(pendingWord_).mergeFrom(value).buildPartial();
+    } else {
+      pendingWord_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * What is known of the word being typed, for the English candidates
+   * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+   * or not about the pending letters: they are read by themselves.
+   * </pre>
+   *
+   * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+   */
+  private void clearPendingWord() {
+    pendingWord_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.FetchAtPos parseFrom(
@@ -541,6 +619,89 @@ public  final class FetchAtPos extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What is known of the word being typed, for the English candidates
+     * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+     * or not about the pending letters: they are read by themselves.
+     * </pre>
+     *
+     * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+     */
+    @java.lang.Override
+    public boolean hasPendingWord() {
+      return instance.hasPendingWord();
+    }
+    /**
+     * <pre>
+     * What is known of the word being typed, for the English candidates
+     * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+     * or not about the pending letters: they are read by themselves.
+     * </pre>
+     *
+     * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.PendingWord getPendingWord() {
+      return instance.getPendingWord();
+    }
+    /**
+     * <pre>
+     * What is known of the word being typed, for the English candidates
+     * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+     * or not about the pending letters: they are read by themselves.
+     * </pre>
+     *
+     * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+     */
+    public Builder setPendingWord(com.siansiansu.taigikeyboard.engine.proto.PendingWord value) {
+      copyOnWrite();
+      instance.setPendingWord(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * What is known of the word being typed, for the English candidates
+     * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+     * or not about the pending letters: they are read by themselves.
+     * </pre>
+     *
+     * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+     */
+    public Builder setPendingWord(
+        com.siansiansu.taigikeyboard.engine.proto.PendingWord.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPendingWord(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What is known of the word being typed, for the English candidates
+     * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+     * or not about the pending letters: they are read by themselves.
+     * </pre>
+     *
+     * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+     */
+    public Builder mergePendingWord(com.siansiansu.taigikeyboard.engine.proto.PendingWord value) {
+      copyOnWrite();
+      instance.mergePendingWord(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What is known of the word being typed, for the English candidates
+     * (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+     * or not about the pending letters: they are read by themselves.
+     * </pre>
+     *
+     * <code>.taigi.engine.PendingWord pending_word = 11;</code>
+     */
+    public Builder clearPendingWord() {  copyOnWrite();
+      instance.clearPendingWord();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.FetchAtPos)
   }
   @java.lang.Override
@@ -557,13 +718,15 @@ public  final class FetchAtPos extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "nowMs_",
             "literalRomanCandidateDisabled_",
             "alternativeRaws_",
+            "pendingWord_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0003\n\u0003\u0000\u0001\u0000\u0003\u0002\u0006\u0007" +
-              "\n\u021a";
+              "\u0000\u0004\u0000\u0001\u0003\u000b\u0004\u0000\u0001\u0000\u0003\u0002\u0006\u0007" +
+              "\n\u021a\u000b\u1009\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

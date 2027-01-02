@@ -32,6 +32,20 @@ class EnglishTypingTestCase: KeyGestureTestCase {
         try await super.tearDown()
     }
 
+    /// The document after `text` is typed into an empty field.
+    func document(after text: String) -> String {
+        startEnglish()
+        typeOnKeys(text)
+        return proxy.fullDocument
+    }
+
+    func strip() async throws -> [AutocompleteSuggestion] {
+        let text = proxy.documentContextBeforeInput ?? ""
+        return try await service.autocomplete(text: text, in: Locale(identifier: "en")).suggestions
+    }
+}
+
+extension KeyGestureTestCase {
     /// Types `text` with the finger in the middle of each letter key, or `offset` points right of it, and
     /// with Shift before each capital.
     func typeOnKeys(_ text: String, right offset: CGFloat = 0) {
@@ -54,17 +68,5 @@ class EnglishTypingTestCase: KeyGestureTestCase {
         case "\n": .primary(.return)
         default: .character(String(character))
         }
-    }
-
-    /// The document after `text` is typed into an empty field.
-    func document(after text: String) -> String {
-        startEnglish()
-        typeOnKeys(text)
-        return proxy.fullDocument
-    }
-
-    func strip() async throws -> [AutocompleteSuggestion] {
-        let text = proxy.documentContextBeforeInput ?? ""
-        return try await service.autocomplete(text: text, in: Locale(identifier: "en")).suggestions
     }
 }

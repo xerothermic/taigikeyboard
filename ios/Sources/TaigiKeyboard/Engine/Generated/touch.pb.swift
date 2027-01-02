@@ -196,11 +196,12 @@ public nonisolated struct Taigi_Engine_TouchResponse: Sendable {
 }
 
 /// Loads what the request's input mode needs and is not loaded yet: the
-/// network, and the mode's words. Sent before the first swipe or key press and
-/// again when the input mode or the dictionary switches change, always off the
-/// main thread: the words take tenths of a second. Under English the words the
-/// keyboard has learned are read from their file again too: another process may
-/// have changed it.
+/// network, and the mode's words, the English ones after the Taigi ones where
+/// both are wanted. Sent before the first swipe or key press and again when the
+/// input mode or the dictionary switches change, always off the main thread: the
+/// words take tenths of a second. With English words the ones the keyboard has
+/// learned are read from their file again too: another process may have changed
+/// it.
 public nonisolated struct Taigi_Engine_PrepareTouch: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -247,7 +248,9 @@ public nonisolated struct Taigi_Engine_ReadSwipe: Sendable {
   public var time: [Float] = []
 
   /// English: the word before the cursor, when spaces alone part it from what
-  /// the swipe writes; else empty. Under TL / POJ the engine knows it itself.
+  /// the swipe writes; else empty. Under TL / POJ an English word there, in the
+  /// document or still to be picked; the engine knows a Taigi one itself, and one
+  /// picked within the composition.
   public var previousWord: String = String()
 
   /// Readings the user has just taken back: not offered first again.
@@ -396,6 +399,10 @@ public nonisolated struct Taigi_Engine_TouchReading: Sendable {
 
   /// How likely it is what was meant, from 0 to 1.
   public var probability: Float = 0
+
+  /// TL / POJ: whether `text` is an English word, as it is written
+  /// (`AppConfig.english_in_taigi`).
+  public var isEnglish: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1131,7 +1138,7 @@ nonisolated extension Taigi_Engine_SwipedWord: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension Taigi_Engine_TouchReading: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TouchReading"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}probability\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}probability\0\u{3}is_english\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1141,6 +1148,7 @@ nonisolated extension Taigi_Engine_TouchReading: SwiftProtobuf.Message, SwiftPro
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
       case 2: try { try decoder.decodeSingularFloatField(value: &self.probability) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.isEnglish) }()
       default: break
       }
     }
@@ -1153,12 +1161,16 @@ nonisolated extension Taigi_Engine_TouchReading: SwiftProtobuf.Message, SwiftPro
     if self.probability.bitPattern != 0 {
       try visitor.visitSingularFloatField(value: self.probability, fieldNumber: 2)
     }
+    if self.isEnglish != false {
+      try visitor.visitSingularBoolField(value: self.isEnglish, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_TouchReading, rhs: Taigi_Engine_TouchReading) -> Bool {
     if lhs.text != rhs.text {return false}
     if lhs.probability != rhs.probability {return false}
+    if lhs.isEnglish != rhs.isEnglish {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

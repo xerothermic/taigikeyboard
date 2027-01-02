@@ -105,6 +105,8 @@ final class SharedSettings {
     private static let isSwipeTypingEnabledKey: SettingsKey<Bool> = .bool("swipeTypingEnabled", default: false)
     /// Off until the user turns it on. iOS only so far.
     private static let isSpacePickEnabledKey: SettingsKey<Bool> = .bool("spacePickEnabled", default: false)
+    /// Off until the user turns it on. iOS only so far.
+    private static let isEnglishInTaigiEnabledKey: SettingsKey<Bool> = .bool("englishInTaigiEnabled", default: false)
     /// The Taigi mode English was last entered from: where a space-bar flick returns to (`SpaceFlick`).
     private static let lastTaigiInputModeKey: SettingsKey<InputMode> = .rawRep("lastTaigiInputMode", default: .tl)
     // CROSS-PLATFORM INVARIANT — mirrors Android PreferenceKeys.SPLIT_KEYBOARD_ENABLED (#1272): same
@@ -895,6 +897,15 @@ final class SharedSettings {
         set { userDefaults.set(newValue, for: Self.isSpacePickEnabledKey) }
     }
 
+    // MARK: - English words in Taigi
+
+    /// While composing in Taigi the candidates hold English words too (`EngineSettings`), which the engine
+    /// tells from Taigi by where the fingers came down as well (`EnglishInTaigi`). Off by default.
+    var isEnglishInTaigiEnabled: Bool {
+        get { userDefaults.value(for: Self.isEnglishInTaigiEnabledKey) }
+        set { userDefaults.set(newValue, for: Self.isEnglishInTaigiEnabledKey) }
+    }
+
     // MARK: - Split keyboard
 
     /// Split Keyboard toggle (off by default): the key rows break into two halves around a gap
@@ -1391,6 +1402,7 @@ final class SharedSettings {
         isSpaceFlickEnabled = false
         isSwipeTypingEnabled = false
         isSpacePickEnabled = false
+        isEnglishInTaigiEnabled = false
         isSplitKeyboardEnabled = false
         isEnglishAutocorrectEnabled = false
         isEnglishNextWordEnabled = false

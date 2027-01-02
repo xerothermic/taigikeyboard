@@ -12,6 +12,7 @@ struct StubEngineSettings: EngineSettings {
     var isKhinsiannInHanjiEnabled = false
     var isHanLoMixedEnabled = false
     var isAutoSpaceEnabled = false
+    var isEnglishInTaigiEnabled = false
     var isHanLoAutoSpaceEnabled = false
     var isHanLoInWordHyphenEnabled = false
     var pojMarkerOptions = PojMarkerOptions(

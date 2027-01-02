@@ -20,6 +20,7 @@ pub mod geometry;
 mod handle;
 pub mod keyboard;
 pub mod learning;
+pub mod mixed;
 pub mod network;
 pub mod reading;
 pub mod requests;

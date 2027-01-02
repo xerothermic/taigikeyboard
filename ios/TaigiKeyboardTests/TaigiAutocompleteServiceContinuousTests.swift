@@ -383,6 +383,37 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         XCTAssertEqual(result[0].additionalInfo[CandidateCellScript.infoKey], CandidateCellScript.roman)
     }
 
+    // INVARIANT_ENGLISH_IN_TAIGI (behavioral-invariants.md §70)
+    /// An English word is one cell of its own under every display, and shows and commits just that.
+    func testEnglishRow_isOneCellUnderEveryDisplay() throws {
+        let row = makeCandidate(
+            consumedSpanEnd: 6, syllableCount: 0, displayText: "Google", roman: "Google", canonicalTl: "", cellScript: .english,
+        )
+        let result = TaigiAutocompleteService.buildContinuousSuggestions(from: [row])
+        XCTAssertEqual(result.count, 1)
+        let cell = try XCTUnwrap(result.first)
+        XCTAssertEqual(cell.text, "Google")
+        XCTAssertNil(cell.subtitle)
+        XCTAssertEqual(CandidateCellScript.marker(for: cell), CandidateCellScript.english)
+
+        for mode in CandidateDisplayMode.allCases {
+            for isHanjiFirst in [true, false] {
+                let title = CandidateCellHelper.displayTitle(
+                    for: cell, isHanjiFirst: isHanjiFirst, isTPSLayout: false, candidateDisplayMode: mode,
+                )
+                XCTAssertEqual(title, "Google", "\(mode)")
+                XCTAssertNil(CandidateCellHelper.renderedSubtitle(
+                    for: cell, isHanjiFirst: isHanjiFirst, isTPSLayout: false, candidateDisplayMode: mode,
+                ))
+                let handled = CandidateCellHelper.suggestionToHandle(
+                    for: cell, isHanjiFirst: isHanjiFirst, isTPSLayout: false,
+                )
+                XCTAssertEqual(ActionHandler.continuousPick(for: handled)?.script, .english)
+                XCTAssertEqual(ActionHandler.continuousPick(for: handled)?.roman, "Google")
+            }
+        }
+    }
+
     // MARK: - Misc
 
     func testEmptyCandidateList_EmitsEmptyList() {
