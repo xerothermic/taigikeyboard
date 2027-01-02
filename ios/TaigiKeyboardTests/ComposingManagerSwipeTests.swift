@@ -225,6 +225,41 @@ final class ComposingManagerSwipeTests: XCTestCase {
         XCTAssertEqual(spy.document, "兜")
     }
 
+    /// The other thumb has gone on with the word.
+    func testWordInPlaceOfAnother_bringsItsOtherReadings() {
+        swipe("ta", or: "tsa")
+        manager.replaceEnd("ta", withSwipedWord: "tai", otherWords: ["tau"])
+        XCTAssertEqual(manager.rawInput, "tai")
+        guard case .finalized = manager.commitContinuous(pickOfTau(in: "tau")) else {
+            return XCTFail("`tau` is what both thumbs may mean as well")
+        }
+        XCTAssertEqual(spy.document, "兜")
+    }
+
+    func testWordInPlaceOfAnother_leavesTheWordInFrontOfItItsOtherReadings() {
+        swipe("tai", or: "tau")
+        swipe("se", or: "tse")
+        manager.replaceEnd("se", withSwipedWord: "seh", otherWords: ["tseh"])
+        XCTAssertEqual(manager.rawInput, "tai seh")
+        for _ in 0 ..< 3 {
+            manager.deleteBackward()
+        }
+        XCTAssertEqual(manager.rawInput, "tai")
+        guard case .finalized = manager.commitContinuous(pickOfTau(in: "tau")) else {
+            return XCTFail("the first word ends the text again")
+        }
+        XCTAssertEqual(spy.document, "兜")
+    }
+
+    /// What is left of the longer word is not the shorter one.
+    func testWordThatGaveWay_takesItsOtherReadingsAlong() {
+        swipe("ta", or: "tau")
+        manager.replaceEnd("ta", withSwipedWord: "tai", otherWords: [])
+        manager.deleteBackward()
+        XCTAssertEqual(manager.rawInput, "ta")
+        XCTAssertEqual(manager.commitContinuous(pickOfTau(in: "tau")), .ignored)
+    }
+
     /// What a pick at the front leaves composing is the swiped word still.
     func testPickInFrontOfASwipedWord_leavesItItsOtherReadings() {
         swipe("gua")
