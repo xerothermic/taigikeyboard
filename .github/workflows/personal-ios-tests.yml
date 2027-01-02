@@ -33,11 +33,7 @@ jobs:
           - machine: the owner's Mac
             runner: [self-hosted, macOS, ARM64]
             target: aarch64-apple-ios-sim
-          # GitHub's are free for a public repository. Xcode 27 is on the first, of which there is often
-          # none to be had; on the second, which is slower, Xcode 26.
-          - machine: GitHub's Mac
-            runner: xcode-27
-            target: aarch64-apple-ios-sim
+          # Free for a public repository, and slow. GitHub's other Macs run ios.yml.
           - machine: GitHub's Intel Mac
             runner: macos-26-intel
             target: x86_64-apple-ios
@@ -88,32 +84,27 @@ jobs:
         working-directory: engine
         run: rustup toolchain install --no-self-update
 
-      # The container this branch is written in has no protoc-gen-swift. Where the committed Swift
-      # bindings are behind the .proto files, regenerate them with the repository's own script and
-      # print the difference for the branch to commit.
+      # The container this branch is written in has no protoc-gen-swift. Regenerate the Swift bindings
+      # with the repository's own script, go on with those, and print the difference for the branch to
+      # commit. A Mac that has never built the app has no generator.
       - name: Swift bindings of the engine's messages
         run: |
           set -euo pipefail
           generated=ios/Sources/TaigiKeyboard/Engine/Generated
-          stale=0
-          for proto in engine/protos/proto/*.proto; do
-            [ -f "$generated/$(basename "$proto" .proto).pb.swift" ] || stale=1
-            for message in $(sed -n 's/^message \([A-Za-z]*\).*/\1/p' "$proto"); do
-              grep -q "struct Taigi_Engine_$message:" "$generated"/*.pb.swift || stale=1
-            done
-          done
-          if [ "$stale" = 0 ]; then echo "up to date"; exit 0; fi
           tool="$(find "$HOME/.local/share/mise/installs" -name protoc-gen-swift -type f 2>/dev/null | head -1 || true)"
           if [ -z "$tool" ]; then
             package="$(find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 4 -type d -path '*/SourcePackages/checkouts/swift-protobuf' 2>/dev/null | head -1 || true)"
-            [ -n "$package" ] || { echo "::error::no swift-protobuf checkout"; exit 1; }
-            scratch="$RUNNER_TEMP/protoc-gen-swift"
+            if [ -z "$package" ]; then echo "no generator here: not checked"; exit 0; fi
+            # Ignored by git, and there for the next push.
+            scratch="$PWD/engine/target/protoc-gen-swift"
             swift build -c release --product protoc-gen-swift --package-path "$package" --scratch-path "$scratch" 2>&1 | tail -3
             tool="$(swift build -c release --show-bin-path --package-path "$package" --scratch-path "$scratch")/protoc-gen-swift"
           fi
           echo "generator: $("$tool" --version)"
           PATH="$(dirname "$tool"):$PATH" bash engine/scripts/gen-platform-protos.sh > /dev/null
           git add -N "$generated"
+          if git diff --quiet -- "$generated"; then echo "as committed"; exit 0; fi
+          git diff --stat -- "$generated"
           echo "--- bindings begin"
           git diff -- "$generated" | gzip -9 | base64
           echo "--- bindings end"
@@ -130,11 +121,12 @@ jobs:
           set -euo pipefail
           # Of the newest iOS the newest of the large phones.
           read -r udid device < <(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+          import json, re, sys
           phones = [
-              ([int(part) for part in runtime.removeprefix(prefix).split("-")], "Pro Max" in phone["name"], phone["name"], phone["udid"])
-              for runtime, devices in json.load(sys.stdin)["devices"].items() if runtime.startswith(prefix)
+              ([int(part) for part in version[1].split("-")], "Pro Max" in phone["name"], phone["name"], phone["udid"])
+              for runtime, devices in json.load(sys.stdin)["devices"].items()
+              # There may be one for a single model too, named after it.
+              if (version := re.search(r"[.]iOS-([0-9]+(?:-[0-9]+)*)$", runtime))
               for phone in devices if phone["name"].startswith("iPhone ")
           ]
           version, _, name, udid = max(phones)
