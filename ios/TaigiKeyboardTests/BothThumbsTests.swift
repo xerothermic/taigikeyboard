@@ -123,14 +123,14 @@ final class BothThumbsTests: KeyTouchTestCase {
     }
 
     /// The thumbs tap the letters of `text` in turns, so fast that each comes down before the other has lifted, and slide
-    /// a little as they do. Two letters of one half are tapped one after the other.
+    /// onto the next key as they do. Two letters of one half are tapped one after the other.
     private func typeFast(_ text: String, order: Order) {
         var last: (finger: Finger, key: Character, half: KeyboardHalves.Half)?
         let halves = KeyboardHalves(of: surface.keys, bend: nil)!
         func lift() {
             guard let (finger, key, _) = last else { return }
             time += 0.015
-            move(finger, to: CGPoint(x: finger.point.x + 15, y: finger.point.y - 4), at: time)
+            move(finger, to: CGPoint(x: finger.point.x + 45, y: finger.point.y - 4), at: time)
             time += 0.005
             finger.time = time
             up(finger, from: key)
@@ -172,7 +172,7 @@ final class BothThumbsTests: KeyTouchTestCase {
             for (drawn, word) in [
                 ("sOMetHINg", "something"), ("wOrK", "work"), ("PeOPLe", "people"), ("tHINK", "think"),
                 ("aNd", "and"), ("wItH", "with"), ("frOM", "from"), ("Hat", "hat"), ("tHe", "the"),
-                ("KeeP", "keep"), ("gOOd", "good"), ("wILL", "will"),
+                ("fOr", "for"), ("Her", "her"), ("KeeP", "keep"), ("gOOd", "good"), ("wILL", "will"),
             ] {
                 startEnglish()
                 time += 1
@@ -185,7 +185,7 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     func testBothThumbs_writeOneWordInTaigi() {
         for (inputMode, drawn, word) in [
-            (InputMode.tl, "taI", "tai"), (.tl, "gUa", "gua"), (.tl, "LaNg", "lang"), (.poj, "gOa", "goa"),
+            (InputMode.tl, "taI", "tai"), (.tl, "gUa", "gua"), (.tl, "LaNg", "lang"), (.tl, "IaU", "iau"), (.poj, "gOa", "goa"),
         ] {
             startTaigi(inputMode)
             time += 1

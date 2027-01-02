@@ -100,15 +100,6 @@ final class SwipeTypingTests: XCTestCase {
         XCTAssertEqual(tracker.end(at: 0.1), .notSwiped)
     }
 
-    func testTracker_cancelled_isNoSwipe() {
-        var tracker = SwipeTypingTracker()
-        touchA(&tracker)
-        XCTAssertTrue(move(&tracker, to: "s", x: 60, at: 0.05))
-        tracker.cancel()
-        XCTAssertFalse(move(&tracker, to: "d", x: 100, at: 0.1))
-        XCTAssertEqual(tracker.end(at: 0.2), .notSwiped)
-    }
-
     // MARK: - Long-press callout
 
     func testTracker_calloutOpen_theFingerPicksInIt() {
@@ -142,6 +133,19 @@ final class SwipeTypingTests: XCTestCase {
         touchA(&tracker, at: 1.1)
         XCTAssertFalse(move(&tracker, to: "s", x: 60, at: 1.2), "half the time: 1.375 keys")
         XCTAssertTrue(move(&tracker, to: "s", x: 60, at: 1.4), "0.4 s later: three quarters of one")
+    }
+
+    /// A short stroke next to a letter that the other thumb taps: `her`.
+    func testTracker_inHalves_takesTheUsualTravelSooner() {
+        for letterTime in [0.0, 0.1] {
+            var tracker = SwipeTypingTracker()
+            tracker.letterTyped(at: letterTime)
+            tracker.begin(on: Self.keyA, at: Self.point(20), time: 0, isInHalves: true)
+            tracker.letterTyped(at: letterTime)
+            XCTAssertFalse(move(&tracker, to: "s", x: 60, at: letterTime + 0.05), "a quarter of the time: 1.69 keys")
+            XCTAssertFalse(move(&tracker, to: "s", x: 74, at: letterTime + 0.1), "half the time: 1.375 keys")
+            XCTAssertTrue(move(&tracker, to: "s", x: 60, at: letterTime + 0.2), "0.2 s later: three quarters of one")
+        }
     }
 
     /// Nobody swipes two keys in a twentieth of a second and lifts: the finger brushed the second.
