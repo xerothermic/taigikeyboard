@@ -470,6 +470,7 @@ extension ActionHandler {
                                           textBeforeCaret: tail,
                                           millisSincePlainSpace: millis,
                                           fullWidth: isFullWidthPunctuation,
+                                          isEnglish: settings.inputMode == .english,
                                       ),
                                       (proxy.selectedText ?? "").isEmpty
         {

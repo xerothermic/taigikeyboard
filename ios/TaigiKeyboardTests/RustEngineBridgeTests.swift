@@ -59,18 +59,19 @@ final class RustEngineBridgeTests: XCTestCase {
 
     func test_op_doubleSpacePeriod_periodOnlyInsideTheWindow() {
         // trace: engine `double_space_period` — "a" Ll before the space,
-        // window `0..300` ms; "? " ends in punctuation.
-        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 0, fullWidth: false), ". ")
-        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 299, fullWidth: true), "。")
+        // window `0..300` ms, `0..1000` in English; "? " ends in punctuation.
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 0, fullWidth: false, isEnglish: false), ". ")
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 299, fullWidth: true, isEnglish: false), "。")
         // Spaces already stood after the word before the first press: any
         // run of them earns the period, never one after punctuation.
-        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a  ", millisSincePlainSpace: 0, fullWidth: false), ". ")
-        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "台  ", millisSincePlainSpace: 0, fullWidth: true), "。")
-        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "d     ", millisSincePlainSpace: 0, fullWidth: false), ". ")
-        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: ".     ", millisSincePlainSpace: 0, fullWidth: false))
-        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "     ", millisSincePlainSpace: 0, fullWidth: false))
-        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "? ", millisSincePlainSpace: 0, fullWidth: false))
-        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 300, fullWidth: false))
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a  ", millisSincePlainSpace: 0, fullWidth: false, isEnglish: false), ". ")
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "台  ", millisSincePlainSpace: 0, fullWidth: true, isEnglish: false), "。")
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "d     ", millisSincePlainSpace: 0, fullWidth: false, isEnglish: false), ". ")
+        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: ".     ", millisSincePlainSpace: 0, fullWidth: false, isEnglish: false))
+        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "     ", millisSincePlainSpace: 0, fullWidth: false, isEnglish: false))
+        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "? ", millisSincePlainSpace: 0, fullWidth: false, isEnglish: false))
+        XCTAssertNil(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 300, fullWidth: false, isEnglish: false))
+        XCTAssertEqual(RustEngineBridge.doubleSpacePeriod(textBeforeCaret: "a ", millisSincePlainSpace: 300, fullWidth: false, isEnglish: true), ". ")
     }
 
     // MARK: - T1: panic at FFI

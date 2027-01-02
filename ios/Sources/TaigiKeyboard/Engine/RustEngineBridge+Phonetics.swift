@@ -73,12 +73,18 @@ public extension RustEngineBridge {
 
     /// What a second space press writes in place of the spaces
     /// `textBeforeCaret` ends in (`. ` or `。`), or nil for a plain space — the
-    /// engine's rule and window. Nil when the engine fails: a plain space.
-    static func doubleSpacePeriod(textBeforeCaret: String, millisSincePlainSpace: Int64, fullWidth: Bool) -> String? {
+    /// engine's rule and window, which is longer in English. Nil when the engine fails: a plain space.
+    static func doubleSpacePeriod(
+        textBeforeCaret: String,
+        millisSincePlainSpace: Int64,
+        fullWidth: Bool,
+        isEnglish: Bool,
+    ) -> String? {
         var payload = Taigi_Engine_DoubleSpacePeriod()
         payload.textBeforeCaret = textBeforeCaret
         payload.millisSincePlainSpace = millisSincePlainSpace
         payload.fullWidth = fullWidth
+        payload.isEnglish = isEnglish
         let period = stringDispatch(method: .doubleSpacePeriod(payload), input: "", op: "doubleSpacePeriod")
         return period.isEmpty ? nil : period
     }

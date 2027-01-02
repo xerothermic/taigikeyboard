@@ -490,7 +490,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// double space, so a rapid second Space stays eligible for
     /// double-space-to-period. `wasOwnNbsp`: the host holds the swallowed space as `\u{00A0}`.
     func notePlainSpace(wasOwnNbsp: Bool = false) {
-        plainSpaceUptime = ProcessInfo.processInfo.systemUptime
+        plainSpaceUptime = uptime()
         plainSpaceWasOwnNbsp = wasOwnNbsp
     }
 
@@ -499,7 +499,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // CROSS-PLATFORM INVARIANT — mirrors Android TaigiKeyboard.millisSincePlainSpace.
     var millisSincePlainSpace: Int64? {
         guard let uptime = plainSpaceUptimeAtEventStart else { return nil }
-        return Int64((ProcessInfo.processInfo.systemUptime - uptime) * 1000)
+        return Int64((self.uptime() - uptime) * 1000)
     }
 
     // MARK: - Action Dispatch

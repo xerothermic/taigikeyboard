@@ -102,11 +102,13 @@ message IsSpacedPunctuation { string text = 1; }
 // before them (iOS one Character, Android two UTF-16 units). The platform
 // asks only when the previous event was a space press that wrote a space (a
 // plain one, or the one after the composition it committed) and nothing is
-// selected; English mode sends `full_width` false.
+// selected; English mode sends `full_width` false and `is_english` true, which
+// leaves more time between the presses.
 message DoubleSpacePeriod {
   string text_before_caret = 1;
   int64 millis_since_plain_space = 2;
   bool full_width = 3;
+  bool is_english = 4;
 }
 
 // `ExternalLookupDigitForm` — the digit-tone spelling of a TL reading that

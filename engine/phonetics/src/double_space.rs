@@ -5,12 +5,18 @@
 
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
-/// A second space this soon after a plain space is a double space.
+/// A second space this soon after a plain space is a double space. Romanized
+/// Taigi and Hanji may want two spaces, so there only quick presses count.
 const DOUBLE_SPACE_WINDOW_MS: i64 = 300;
+
+/// The same in English, where nobody means two spaces: as long as
+/// KeyboardKit's `endSentenceThreshold`.
+const ENGLISH_DOUBLE_SPACE_WINDOW_MS: i64 = 1_000;
 
 /// What a double space writes in place of the spaces before the caret, or
 /// `None` when it writes a plain space: the press must come under
-/// [`DOUBLE_SPACE_WINDOW_MS`] after the plain one, and `text_before_caret`
+/// [`DOUBLE_SPACE_WINDOW_MS`] after the plain one (`is_english`:
+/// [`ENGLISH_DOUBLE_SPACE_WINDOW_MS`]), and `text_before_caret`
 /// must end in one or more ASCII spaces after a letter, number or combining
 /// mark (a code point, so a supplementary-plane Hanji and POJ's U+0358 both
 /// count; punctuation, emoji and a newline do not). However many spaces: its
@@ -27,8 +33,14 @@ pub(crate) fn double_space_period(
     text_before_caret: &str,
     millis_since_plain_space: i64,
     full_width: bool,
+    is_english: bool,
 ) -> Option<&'static str> {
-    if !(0..DOUBLE_SPACE_WINDOW_MS).contains(&millis_since_plain_space) {
+    let window = if is_english {
+        ENGLISH_DOUBLE_SPACE_WINDOW_MS
+    } else {
+        DOUBLE_SPACE_WINDOW_MS
+    };
+    if !(0..window).contains(&millis_since_plain_space) {
         return None;
     }
     let word = text_before_caret.trim_end_matches(' ');

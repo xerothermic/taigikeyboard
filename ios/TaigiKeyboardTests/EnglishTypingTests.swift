@@ -310,4 +310,21 @@ final class EnglishTypingTests: EnglishTypingTestCase {
         service.setUserLexicon(.init(entries: [.init(userInput: "Wozkal", documentText: "Wozkal")]))
         XCTAssertEqual(document(after: "wozkal "), "Wozkal ")
     }
+
+    // MARK: - Two spaces
+
+    /// Nobody means two spaces in English, so the second one may take its time.
+    func testSecondSpace_withinASecond_isAFullStop() {
+        typeOnKeys("yes ")
+        time += 0.8
+        typeOnKeys(" ")
+        XCTAssertEqual(proxy.fullDocument.lowercased(), "yes. ")
+    }
+
+    func testSecondSpace_muchLater_isASpace() {
+        typeOnKeys("yes ")
+        time += 1.2
+        typeOnKeys(" ")
+        XCTAssertEqual(proxy.fullDocument.lowercased(), "yes  ")
+    }
 }

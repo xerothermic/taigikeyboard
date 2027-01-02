@@ -450,7 +450,25 @@ fn double_space(text: &str, millis: i64, full_width: bool) -> String {
         text_before_caret: text.to_string(),
         millis_since_plain_space: millis,
         full_width,
+        is_english: false,
     })))
+}
+
+/// Nobody means two spaces in English, so there the second press has a second.
+#[test]
+fn double_space_in_english_may_take_its_time() {
+    let second_press = |text: &str, millis, is_english| {
+        string_result(&run(Method::DoubleSpacePeriod(DoubleSpacePeriod {
+            text_before_caret: text.to_string(),
+            millis_since_plain_space: millis,
+            full_width: false,
+            is_english,
+        })))
+    };
+    assert_eq!(second_press("word ", 999, true), ". ");
+    assert_eq!(second_press("word ", 1_000, true), "");
+    assert_eq!(second_press("word, ", 500, true), "", "behind a mark");
+    assert_eq!(second_press("word ", 500, false), "", "not in Taigi");
 }
 
 #[test]
