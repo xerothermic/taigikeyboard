@@ -202,6 +202,24 @@ class PlatformSelectionTests(SelectorTestCase):
         )
         self.assertEqual(set(selection.commands), {"ios", "docs-checks"})
 
+    def test_sources_of_the_ios_word_lists_select_their_tests_and_ios(self) -> None:
+        suite = test_select.PYTHON_SUITES["ios-word-lists"]
+        for path in (
+            "ios/tools/build_emoji_search.py",
+            "emoji/src/search_first.tsv",
+            "emoji/data/cldr-zh_Hant.xml",
+            "dictionary/sources/community/itaigi/data/raw/words.csv",
+            "dictionary/sources/symspell/data/raw/words.txt",
+        ):
+            with self.subTest(path=path):
+                selection = self.select(path)
+                self.assertIn(suite, selection.commands["python"])
+                self.assertIn("ios", selection.commands)
+                self.assertEqual(selection.unmapped, [])
+        self.assertIn(
+            suite, self.select("assets/dictionaries/dictionary.bin").commands["python"]
+        )
+
     def test_android_change(self) -> None:
         selection = self.select("android/app/src/main/java/A.kt")
 
@@ -276,7 +294,7 @@ class PlatformSelectionTests(SelectorTestCase):
         selection = self.select("assets/dictionaries/dictionary.bin")
 
         self.assertEqual(selection.engine_crates, ["composing", "lexicon", "dispatch"])
-        self.assertEqual(set(selection.commands), {"engine", "desktop", "web"})
+        self.assertEqual(set(selection.commands), {"engine", "desktop", "web", "python"})
 
     def test_web_paths_select_the_web_gate(self) -> None:
         for path in ("web/Makefile", "web/tests/smoke.test.mjs"):
