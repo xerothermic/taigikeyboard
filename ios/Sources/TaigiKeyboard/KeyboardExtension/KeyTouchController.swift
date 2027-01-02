@@ -1,15 +1,16 @@
 // Touches on the letter keys: notes where each one goes down, for the word typed by them to be
-// read by (`TypedTouches`), and captures a swipe across the keys without breaking taps, long-press
-// callouts, the space drag, the split keyboard or one-handed mode, and hands it on to be read.
+// read by (`TypedTouches`), and captures swipes across the keys without breaking taps, long-press
+// callouts, the space drag, the split keyboard or one-handed mode, and hands them on to be read.
 //
-// A swipe: `KeyTouchRecognizer` (touches) → `SwipeTypingTracker` (tap or swipe?) → on a swipe,
-// `ActionHandler.beginSwipeTyping(end:)` keeps the start key from being typed and callouts away,
+// A swipe: `KeyTouchRecognizer` (touches) → `SwipeTouches` (which fingers write a word together, by a tap or a
+// swipe?) → on a swipe, `ActionHandler.beginSwipeTyping(end:)` keeps the start key from being typed and callouts away,
 // `SwipeTypingTrailView` draws the path, and once the finger lifts or another one goes down
-// `ActionHandler.endSwipeTyping(_:)` has the engine read the path and writes the word.
+// `ActionHandler.endSwipeTyping(_:)` has the engine read the path and writes the word. On a keyboard in two halves the
+// other thumb may go on with the word meanwhile (`ActionHandler+BothThumbs`).
 
 import UIKit
 
-/// Owns the recogniser and the trail for one `KeyboardViewController`, which owns this object;
+/// Owns the recogniser and the trails for one `KeyboardViewController`, which owns this object;
 /// everything it needs from the controller comes through weak-capturing closures.
 final class KeyTouchController: KeyTouchObserver {
     struct Dependencies {
@@ -26,18 +27,15 @@ final class KeyTouchController: KeyTouchObserver {
     private let surface: KeyTouchSurface
     private let dependencies: Dependencies
     private let recognizer = KeyTouchRecognizer(target: nil, action: nil)
+    /// The trail of the finger that swipes, and on a keyboard in two halves the one on the right half.
     private let trailView = SwipeTypingTrailView(frame: .zero)
+    private let rightTrailView = SwipeTypingTrailView(frame: .zero)
     private weak var hostView: UIView?
 
-    private var tracker = SwipeTypingTracker()
-    /// The newest touch's path in the surface's coordinates, over the keys as they were when it
-    /// went down.
-    private var path = SwipePath(keys: [])
-    private var touchDownTime: TimeInterval = 0
     /// `ActionHandler.beginSwipeTyping(end:)` was called and its end is still owed.
     private var isSwipeOpen = false
-    /// The open swipe's end when another finger went down, until the key under that one is known.
-    private var overtakenEnd: SwipeTypingEnd?
+    /// The finger that went down last.
+    private var newestFinger: SwipeTouches.Finger?
 
     init(surface: KeyTouchSurface, dependencies: Dependencies) {
         self.surface = surface
@@ -51,143 +49,166 @@ final class KeyTouchController: KeyTouchObserver {
         view.addGestureRecognizer(recognizer)
     }
 
-    /// Stops watching and removes the trail; an open swipe ends without typing.
+    /// Stops watching and removes the trails; an open swipe ends without typing.
     func uninstall() {
         recognizer.view?.removeGestureRecognizer(recognizer)
         trailView.removeFromSuperview()
+        rightTrailView.removeFromSuperview()
         forgetTouch()
         // Also when the action handler is already gone: the flag outlives every controller.
         TaigiCallouts.isSwipeTypingActive = false
     }
 
-    /// The finger that is down means something else: it writes nothing and draws nothing.
+    /// The fingers that are down mean something else: they write nothing and draw nothing.
     func forgetTouch() {
-        tracker.cancel()
-        overtakenEnd = nil
+        dependencies.actionHandler()?.swipeTouches.forget()
         closeSwipe(.abandoned)
     }
 
     // MARK: - KeyTouchObserver
 
     func keyTouchBegan(_ touch: UITouch) {
-        writeOvertakenSwipe()
-        let endBefore = endTouch(at: touch.timestamp)
-        if isSwipeOpen {
-            // The finger before is swiping: its word goes in ahead of what this one types, unless
+        guard let handler = dependencies.actionHandler() else { return }
+        handler.endOvertakenSwipe()
+        newestFinger = ObjectIdentifier(touch)
+        // A release still owed to an earlier swipe can no longer be told from this touch's own.
+        handler.clearPendingSwipeTypingRelease()
+        land(touch, for: handler)
+        if isSwipeOpen, !handler.swipeTouches.isDrawing {
+            // This finger put an end to the swipe: its word goes in ahead of what this one types, unless
             // this one pressed Backspace. Its key says so (`endOpenSwipe(writes:)`) in the same
             // turn of the main thread; a finger on no key has none to say it.
-            overtakenEnd = endBefore
-            DispatchQueue.main.async { [weak self] in
-                self?.writeOvertakenSwipe()
+            DispatchQueue.main.async { [weak handler] in
+                handler?.endOvertakenSwipe()
             }
         }
-        // A release still owed to an earlier swipe can no longer be told from this touch's own.
-        dependencies.actionHandler()?.clearPendingSwipeTypingRelease()
-        guard let anchor = surface.anchorView, anchor.window != nil else { return }
-        let point = touch.location(in: anchor)
-        guard let touched = surface.touchedPlace(at: point), !surface.isPanelOpen else { return }
-        dependencies.actionHandler()?.typedTouches.fingerCameDown(on: touched.key, at: touched.point, of: surface.keys)
-        guard dependencies.isSwipeAllowed() else { return }
-        tracker.begin(on: touched.key, width: touched.drawnWidth, at: point, time: touch.timestamp)
-        touchDownTime = touch.timestamp
-        path = SwipePath(keys: surface.keys, bend: surface.bend)
-        path.add(point, at: 0)
     }
 
-    func keyTouchMoved(_ touches: [UITouch]) {
-        writeOvertakenSwipe()
-        guard tracker.phase != .idle, let anchor = surface.anchorView else { return }
-        for touch in touches {
-            track(touch, in: anchor)
+    func keyTouchMoved(_ touch: UITouch, samples: [UITouch]) {
+        guard let handler = dependencies.actionHandler(), let anchor = surface.anchorView else { return }
+        let finger = ObjectIdentifier(touch)
+        if finger == newestFinger {
+            handler.endOvertakenSwipe()
         }
-        if isSwipeOpen {
-            dependencies.actionHandler()?.swipeReader.follow(path, since: touchDownTime)
+        for sample in samples {
+            track(finger, at: sample, in: anchor, for: handler)
+        }
+        if isSwipeOpen, let touch = handler.swipeTouches.touch(of: finger), touch.isSwipe {
+            handler.swipeReader.follow(touch.path, since: touch.landed)
         }
     }
 
-    func keyTouchFinished(_ touch: UITouch, cancelled: Bool) {
-        writeOvertakenSwipe()
-        if cancelled {
-            tracker.cancel()
-        } else if tracker.phase != .idle, let anchor = surface.anchorView {
-            track(touch, in: anchor)
+    func keyTouchesFinished(_ touches: [UITouch], cancelled: Bool) {
+        guard let handler = dependencies.actionHandler() else { return }
+        let fingers = touches.map(ObjectIdentifier.init)
+        if let newestFinger, fingers.contains(newestFinger) {
+            handler.endOvertakenSwipe()
         }
-        closeSwipe(endTouch(at: touch.timestamp))
+        let followed = fingers.compactMap { handler.swipeTouches.touch(of: $0) }
+        guard !cancelled else {
+            if !followed.isEmpty {
+                forgetTouch()
+            }
+            return
+        }
+        if let anchor = surface.anchorView {
+            for (finger, touch) in zip(fingers, touches) {
+                track(finger, at: touch, in: anchor, for: handler)
+            }
+        }
+        handler.swipeTouches.lift(zip(fingers, touches).map { (finger: $0, time: $1.timestamp) })
+        guard isSwipeOpen, !followed.isEmpty else { return }
+        if handler.swipeTouches.isDrawing {
+            followed.forEach { trail(on: $0.half).fadeOut() }
+            handler.writeTouchesBeforeSwipe()
+        } else {
+            closeSwipe(handler.swipeTouches.ending)
+        }
     }
 
     // MARK: - Private
 
-    /// Adds where the touch is now to the path, and to the trail once the touch is a swipe.
-    private func track(_ touch: UITouch, in anchor: UIView) {
+    /// `touch` has come down: on a key that types a character, or on none.
+    private func land(_ touch: UITouch, for handler: ActionHandler) {
+        guard let anchor = surface.anchorView, anchor.window != nil, !surface.isPanelOpen,
+              let touched = surface.touchedPlace(at: touch.location(in: anchor))
+        else {
+            handler.swipeTouches.leave(at: touch.timestamp)
+            return
+        }
+        handler.typedTouches.fingerCameDown(on: touched.key, at: touched.point, of: surface.keys)
+        guard dependencies.isSwipeAllowed() else {
+            handler.swipeTouches.leave(at: touch.timestamp)
+            return
+        }
+        handler.swipeTouches.land(
+            ObjectIdentifier(touch),
+            on: touched.key,
+            width: touched.drawnWidth,
+            at: touch.location(in: anchor),
+            time: touch.timestamp,
+            path: SwipePath(keys: surface.keys, bend: surface.bend),
+            halves: handler.isInHalves ? KeyboardHalves(of: surface.keys, bend: surface.bend) : nil,
+        )
+    }
+
+    /// Adds where the finger is now to its path, and to its trail once its touch is a swipe.
+    private func track(_ finger: SwipeTouches.Finger, at touch: UITouch, in anchor: UIView, for handler: ActionHandler) {
         let point = touch.location(in: anchor)
-        path.add(point, at: touch.timestamp - touchDownTime)
-        let isSwipeNow = tracker.move(
-            to: path.key(at: point)?.letter,
-            at: point,
+        let isSwipeNow = handler.swipeTouches.move(
+            finger,
+            to: point,
             time: touch.timestamp,
             isCalloutOpen: dependencies.isCalloutOpen(),
         )
         if isSwipeNow {
-            openSwipe(in: anchor)
-        } else if tracker.phase == .swiping {
-            trailView.add(anchor.convert(point, to: trailView))
+            openSwipe(of: finger, in: anchor, for: handler)
+        } else if let touch = handler.swipeTouches.touch(of: finger), touch.isSwipe {
+            let trail = trail(on: touch.half)
+            trail.add(anchor.convert(point, to: trail))
         }
     }
 
-    /// The touch just became a swipe: tell the action handler, and draw the path so far.
-    private func openSwipe(in anchor: UIView) {
-        guard let handler = dependencies.actionHandler() else {
-            tracker.cancel()
-            return
-        }
-        handler.beginSwipeTyping { [weak self] writes in
+    /// The finger's touch just became a swipe: tell the action handler, and draw the path so far.
+    private func openSwipe(of finger: SwipeTouches.Finger, in anchor: UIView, for handler: ActionHandler) {
+        handler.takeBackLetters(of: finger)
+        handler.beginSwipeTyping(isNewest: finger == newestFinger) { [weak self] writes in
             self?.endOpenSwipe(writes: writes)
         }
         isSwipeOpen = true
 
-        guard let hostView else { return }
+        guard let hostView, let touch = handler.swipeTouches.touch(of: finger) else { return }
+        let trail = trail(on: touch.half)
         // KeyboardKit rebuilds the root view's subviews when it sets the keyboard view up again,
         // so the trail is put back, on top, at the start of every swipe.
-        if trailView.superview !== hostView {
-            trailView.frame = hostView.bounds
-            hostView.addSubview(trailView)
+        if trail.superview !== hostView {
+            trail.frame = hostView.bounds
+            hostView.addSubview(trail)
         }
-        hostView.bringSubviewToFront(trailView)
-        trailView.begin(color: dependencies.trailColor())
-        for sample in path.samples {
-            trailView.add(anchor.convert(sample.point, to: trailView))
-        }
-    }
-
-    /// The touch tracked so far is over: its finger lifted, or another one went down. Returns what
-    /// that makes of the swipe it may have been.
-    private func endTouch(at time: TimeInterval) -> SwipeTypingEnd {
-        switch tracker.end(at: time) {
-        case .notSwiped: .abandoned
-        case let .brushed(character): .tap(character: character)
-        case .swiped: .path(path)
+        hostView.bringSubviewToFront(trail)
+        trail.begin(color: dependencies.trailColor())
+        for sample in touch.path.samples {
+            trail.add(anchor.convert(sample.point, to: trail))
         }
     }
 
-    /// Another finger pressed a key. Whether the recogniser or KeyboardKit sees it first is not
-    /// documented, so the swipe may still be the tracked touch. `UITouch.timestamp` and the system
-    /// uptime are one clock.
+    private func trail(on half: KeyboardHalves.Half?) -> SwipeTypingTrailView {
+        half == .right ? rightTrailView : trailView
+    }
+
+    /// Another finger pressed a key that puts an end to the swipe. Whether the recogniser or KeyboardKit sees it first
+    /// is not documented, so the swipe may still be under way. `UITouch.timestamp` and the system uptime are one clock.
     private func endOpenSwipe(writes: Bool) {
-        let end = overtakenEnd ?? endTouch(at: ProcessInfo.processInfo.systemUptime)
-        overtakenEnd = nil
-        closeSwipe(writes ? end : .abandoned)
-    }
-
-    /// The finger that went down during a swipe was on no key: the swipe's word goes in by itself.
-    private func writeOvertakenSwipe() {
-        guard overtakenEnd != nil else { return }
-        endOpenSwipe(writes: true)
+        guard let handler = dependencies.actionHandler() else { return }
+        handler.swipeTouches.end(at: ProcessInfo.processInfo.systemUptime)
+        closeSwipe(writes ? handler.swipeTouches.ending : .abandoned)
     }
 
     private func closeSwipe(_ end: SwipeTypingEnd) {
         guard isSwipeOpen else { return }
         isSwipeOpen = false
         trailView.fadeOut()
+        rightTrailView.fadeOut()
         dependencies.actionHandler()?.endSwipeTyping(end)
     }
 }

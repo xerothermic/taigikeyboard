@@ -39,11 +39,11 @@ enum TouchReadingData {
     /// `then` the answer on the main thread. Cancelled before its turn has come, it is not read.
     static func read(
         _ question: RustEngineBridge.SwipeQuestion,
-        then: @escaping ([RustEngineBridge.TouchReading]) -> Void,
+        then: @escaping ([RustEngineBridge.SwipedWord]) -> Void,
     ) -> DispatchWorkItem {
         let work = DispatchWorkItem {
-            let readings = RustEngineBridge.readSwipe(question)
-            DispatchQueue.main.async { then(readings) }
+            let words = RustEngineBridge.readWords(question)
+            DispatchQueue.main.async { then(words) }
         }
         queue.async(execute: work)
         return work

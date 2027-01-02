@@ -47,6 +47,6 @@ extension ActionHandler {
     /// The first key of the pair is a letter like any other after all: its text goes in ahead of what comes next.
     func typePostponedKey() {
         guard let key = shapingPair.takePostponedKey() else { return }
-        performRelease(of: key)
+        typeKey(key)
     }
 }

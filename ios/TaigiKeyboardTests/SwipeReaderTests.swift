@@ -7,7 +7,7 @@ final class SwipeReaderTests: XCTestCase {
     private struct Read {
         let question: RustEngineBridge.SwipeQuestion
         let work: DispatchWorkItem
-        let answer: ([RustEngineBridge.TouchReading]) -> Void
+        let answer: ([RustEngineBridge.SwipedWord]) -> Void
     }
 
     private var reads: [Read] = []
@@ -25,7 +25,7 @@ final class SwipeReaderTests: XCTestCase {
                 generation: 1,
             )
         },
-        shownText: { $0.capitalized },
+        shownText: { word, isFirst in isFirst ? word.capitalized : word },
         uptime: { [unowned self] in time },
         readInBackground: { [unowned self] question, then in
             let work = DispatchWorkItem {}
@@ -41,7 +41,7 @@ final class SwipeReaderTests: XCTestCase {
 
     /// The last read means `words`, likeliest first.
     private func answer(_ words: String...) {
-        reads.last?.answer(readings(words))
+        reads.last?.answer([RustEngineBridge.SwipedWord(touches: 1, readings: readings(words))])
     }
 
     private func readings(_ words: [String]) -> [RustEngineBridge.TouchReading] {
@@ -206,15 +206,15 @@ final class SwipeReaderTests: XCTestCase {
         XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
         follow("hello")
         guard let question = reads.last?.question else { return XCTFail("not read") }
-        var answered: [RustEngineBridge.TouchReading]?
-        _ = TouchReadingData.read(question) { readings in
+        var answered: [RustEngineBridge.SwipedWord]?
+        _ = TouchReadingData.read(question) { words in
             XCTAssertTrue(Thread.isMainThread)
-            answered = readings
+            answered = words
         }
         XCTAssertNil(answered)
         wait { answered != nil }
-        XCTAssertEqual(answered?.first?.word, "hello")
-        XCTAssertEqual(answered, RustEngineBridge.readSwipe(question))
+        XCTAssertEqual(answered?.first?.readings.first?.word, "hello")
+        XCTAssertEqual(answered, RustEngineBridge.readWords(question))
     }
 
     /// Those before it take their time, off the main thread.

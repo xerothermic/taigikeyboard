@@ -11,6 +11,8 @@ enum SwipeTypingEnd: Equatable {
     case tap(character: String)
     /// The word this path means is written.
     case path(SwipePath)
+    /// What the touches mean is written that go with the swipe (`SwipeTouches`): one word of both thumbs, or several.
+    case touches
 }
 
 /// A finger's path across the letter keys: where the keys were, and where the finger was when.

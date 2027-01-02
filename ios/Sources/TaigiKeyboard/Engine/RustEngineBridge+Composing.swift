@@ -431,6 +431,24 @@ public extension RustEngineBridge {
         )
     }
 
+    /// Puts `raw` in place of the pending text, in one step. Nothing happens when none is pending.
+    internal static func composingReplacePending(
+        with raw: String,
+        settings: EngineSettings,
+        generation: UInt64,
+        nextWordContext: Taigi_Engine_NextWordContext? = nil,
+    ) -> ComposingTransition {
+        var payload = Taigi_Engine_ReplacePending()
+        payload.raw = raw
+        return composingDispatch(
+            method: .replacePending(payload),
+            op: "composingReplacePending",
+            generation: generation,
+            nextWordContext: nextWordContext,
+            config: continuousAppConfig(settings),
+        )
+    }
+
     internal static func composingAppendHyphen(
         settings: EngineSettings,
         generation: UInt64,

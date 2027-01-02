@@ -392,11 +392,12 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         var path: SwipePath?
         handler.swipeReader = SwipeReader(
             questionAbout: { [unowned self] in handler.swipeQuestion(about: $0) },
-            shownText: { $0 },
+            shownText: { word, _ in word },
             uptime: { [unowned self] in time },
             readInBackground: { question, then in
                 path = question.path
-                let work = DispatchWorkItem { then([RustEngineBridge.TouchReading(word: "zebra", probability: 1)]) }
+                let zebra = RustEngineBridge.TouchReading(word: "zebra", probability: 1)
+                let work = DispatchWorkItem { then([RustEngineBridge.SwipedWord(touches: 1, readings: [zebra])]) }
                 DispatchQueue.main.async(execute: work)
                 return work
             },
@@ -482,17 +483,17 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
             events.append("began \(names[ObjectIdentifier(touch)] ?? "?")")
         }
 
-        func keyTouchMoved(_ touches: [UITouch]) {
-            events.append("moved \(names[ObjectIdentifier(touches[0])] ?? "?")")
+        func keyTouchMoved(_ touch: UITouch, samples _: [UITouch]) {
+            events.append("moved \(names[ObjectIdentifier(touch)] ?? "?")")
         }
 
-        func keyTouchFinished(_ touch: UITouch, cancelled: Bool) {
-            events.append("\(cancelled ? "cancelled" : "ended") \(names[ObjectIdentifier(touch)] ?? "?")")
+        func keyTouchesFinished(_ touches: [UITouch], cancelled: Bool) {
+            let names = touches.map { names[ObjectIdentifier($0)] ?? "?" }.joined(separator: " + ")
+            events.append("\(cancelled ? "cancelled" : "ended") \(names)")
         }
     }
 
-    /// The newest finger is the one that may swipe; an older one is heard of no more.
-    func testRecognizer_followsTheNewestFinger() {
+    func testRecognizer_reportsEveryFinger_inTheOrderTheyWentDown() {
         let recognizer = KeyTouchRecognizer(target: nil, action: nil)
         let observer = Observer()
         recognizer.observer = observer
@@ -505,16 +506,14 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
 
         recognizer.touchesBegan([first], with: event)
         recognizer.touchesMoved([first], with: event)
-        // Both in one event: in the order they went down.
+        // Two of them in one event.
         recognizer.touchesBegan([third, second], with: event)
-        recognizer.touchesMoved([first, second], with: event)
-        recognizer.touchesMoved([third], with: event)
-        recognizer.touchesEnded([first, second], with: event)
+        recognizer.touchesMoved([third, first], with: event)
+        recognizer.touchesEnded([second, first], with: event)
         recognizer.touchesCancelled([third], with: event)
-        recognizer.touchesEnded([first], with: event)
 
         XCTAssertEqual(observer.events, [
-            "began 1", "moved 1", "began 2", "began 3", "moved 3", "cancelled 3",
+            "began 1", "moved 1", "began 2", "began 3", "moved 1", "moved 3", "ended 1 + 2", "cancelled 3",
         ])
     }
 }
