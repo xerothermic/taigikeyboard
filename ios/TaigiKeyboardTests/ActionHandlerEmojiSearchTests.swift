@@ -1,3 +1,4 @@
+import CoreGraphics
 import KeyboardKit
 @testable import TaigiKeyboard
 import XCTest

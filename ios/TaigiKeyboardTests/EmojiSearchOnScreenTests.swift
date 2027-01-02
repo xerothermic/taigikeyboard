@@ -1,3 +1,4 @@
+import CoreGraphics
 import ISEmojiView
 import KeyboardKit
 @testable import TaigiKeyboard
