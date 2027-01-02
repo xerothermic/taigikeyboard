@@ -11,6 +11,8 @@ import XCTest
 @MainActor
 class KeyboardOnScreenTestCase: XCTestCase {
     private static let theme = BuiltInThemes.families[0].themes[1].id
+    /// Where KeyboardKit keeps its switch for a capital at the start of a sentence.
+    private static let autocapitalization = "com.keyboardkit.settings.keyboard.isAutocapitalizationEnabled"
 
     private(set) var window: UIWindow!
     private(set) var controller: KeyboardViewController!
@@ -28,6 +30,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
         let isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         let oneHandedMode = settings.oneHandedMode
         let selectedThemeId = settings.selectedThemeId
+        let isAutocapitalizationEnabled = UserDefaults.keyboardSettings.object(forKey: Self.autocapitalization)
         restoreSettings = {
             settings.inputMode = inputMode
             settings.isSwipeTypingEnabled = isSwipeTypingEnabled
@@ -35,6 +38,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
             settings.isEnglishAutocorrectEnabled = isEnglishAutocorrectEnabled
             settings.oneHandedMode = oneHandedMode
             settings.selectedThemeId = selectedThemeId
+            UserDefaults.keyboardSettings.set(isAutocapitalizationEnabled, forKey: Self.autocapitalization)
         }
         settings.inputMode = .english
         settings.isSwipeTypingEnabled = true
@@ -42,6 +46,8 @@ class KeyboardOnScreenTestCase: XCTestCase {
         settings.isEnglishAutocorrectEnabled = false
         settings.oneHandedMode = .off
         settings.selectedThemeId = Self.theme
+        // Before there is a keyboard: it picks its case while it appears, and not at once.
+        UserDefaults.keyboardSettings.set(false, forKey: Self.autocapitalization)
         // A window without a scene never lays the keys out.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
@@ -60,14 +66,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
         proxy = StatefulTextDocumentProxy()
         controller.state.controllerContext.originalTextDocumentProxy = proxy
         controller.state.controllerContext.textInputProxy = proxy
-        let keyboardSettings = controller.state.keyboardContext.settings
-        let isAutocapitalizationEnabled = keyboardSettings.isAutocapitalizationEnabled
-        keyboardSettings.isAutocapitalizationEnabled = false
-        let restoreSharedSettings = restoreSettings
-        restoreSettings = {
-            restoreSharedSettings()
-            keyboardSettings.isAutocapitalizationEnabled = isAutocapitalizationEnabled
-        }
+        XCTAssertFalse(controller.state.keyboardContext.settings.isAutocapitalizationEnabled)
         controller.state.keyboardContext.keyboardCase = .lowercased
         fingers = try RealFingers(in: window)
     }
@@ -84,6 +83,19 @@ class KeyboardOnScreenTestCase: XCTestCase {
 
     var surface: KeyTouchSurface {
         controller.keyTouchSurface
+    }
+
+    /// Goes on with `inputMode`, as the key for it does.
+    func write(in inputMode: InputMode) {
+        SharedSettings.shared.inputMode = inputMode
+        controller.syncSettings()
+        fingers.wait(0.3)
+        controller.state.keyboardContext.keyboardCase = .lowercased
+    }
+
+    /// Whether the callout of a long press is open.
+    var isCalloutOpen: Bool {
+        !controller.state.calloutContext.secondaryActions.isEmpty
     }
 
     /// Gives the keyboard up to five seconds until `isReached`.

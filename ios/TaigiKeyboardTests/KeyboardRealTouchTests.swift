@@ -8,8 +8,25 @@ import XCTest
 @MainActor
 final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     private func place(_ letter: Character) throws -> CGPoint {
-        let frame = try XCTUnwrap(normalKeys[String(letter)], "no key for \(letter)")
+        let frame = try XCTUnwrap(surface.keys.first { $0.letter == String(letter) }, "no key for \(letter)").frame
         return try XCTUnwrap(surface.anchorView).convert(CGPoint(x: frame.midX, y: frame.midY), to: window)
+    }
+
+    private func type(_ text: String) throws {
+        for character in text {
+            try fingers.tap(character == " " ? spaceBar() : place(character))
+        }
+    }
+
+    /// Beside `M`, at the end of its row.
+    private func backspace() throws -> CGPoint {
+        try CGPoint(x: window.bounds.width - 40, y: place("m").y)
+    }
+
+    private func readEnglish() {
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
+        controller.syncSettings()
+        fingers.wait(0.1)
     }
 
     private func spaceBar() throws -> CGPoint {
@@ -20,14 +37,30 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     }
 
     func testTaps_typeTheirLettersAndSpace() throws {
-        for letter in "hello" {
-            try fingers.tap(place(letter))
-        }
-        try fingers.tap(spaceBar())
-        for letter in "you" {
-            try fingers.tap(place(letter))
-        }
+        try type("hello you")
         XCTAssertEqual(proxy.fullDocument, "hello you")
+    }
+
+    /// The first letters of a word, where the fingers landed, and the word before are enough for Space.
+    func testFirstLetters_andSpace_writeTheWholeWord() throws {
+        SharedSettings.shared.isEnglishAutocorrectEnabled = true
+        readEnglish()
+        try type("see you tomor")
+        _ = try picture("first-letters")
+        try type(" ")
+        XCTAssertEqual(proxy.fullDocument, "see you tomorrow ")
+    }
+
+    func testWordOfTheStrip_isWrittenByATap() throws {
+        readEnglish()
+        try type("tomor")
+        let words = controller.state.autocompleteContext.suggestions.map(\.text)
+        let index = try XCTUnwrap(words.firstIndex(of: "tomorrow"), "\(words)")
+        // Three cells of equal width behind the button at the left.
+        let (start, end) = (CGFloat(36), window.bounds.width)
+        let top = try XCTUnwrap(surface.anchorView).convert(CGPoint.zero, to: window).y
+        try fingers.tap(CGPoint(x: start + (end - start) * (CGFloat(index) + 0.5) / 3, y: top + 30))
+        XCTAssertEqual(proxy.fullDocument, "tomorrow ")
     }
 
     /// In fast typing the next finger is down before the last one has lifted, and may lift first.
@@ -45,7 +78,7 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     }
 
     func testSwipe_writesItsWord() throws {
-        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
+        readEnglish()
         for word in ["hello", "world"] {
             let way = try word.map(place)
             try fingers.down(at: way[0])
@@ -57,16 +90,41 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         XCTAssertEqual(proxy.fullDocument, "hello world ")
     }
 
-    func testLongPress_offersAccents() throws {
+    func testLongPress_writesAnAccent() throws {
+        write(in: .tl)
         try fingers.down(at: place("e"), then: 0.8)
-        XCTAssertFalse(controller.state.calloutContext.secondaryActions.isEmpty)
+        XCTAssertTrue(isCalloutOpen)
         try fingers.up()
+        XCTAssertFalse(isCalloutOpen)
+        XCTAssertEqual(controller.actionHandler?.composingManager.isComposing, true)
+    }
+
+    /// The first repeat comes after half a second, then ten a second.
+    func testBackspaceHeld_deletesOnAndOn() throws {
+        try type("hello you")
+        try fingers.down(at: backspace(), then: 1.2)
+        try fingers.up()
+        let count = proxy.fullDocument.count
+        XCTAssertTrue((0 ... 4).contains(count), proxy.fullDocument)
+        fingers.wait(0.4)
+        XCTAssertEqual(proxy.fullDocument.count, count, "nothing goes once the finger is up")
+    }
+
+    /// A word for every 22 points, back again with the finger.
+    func testSlideFromBackspace_takesWords() throws {
+        try type("hello you there")
+        let start = try backspace()
+        try fingers.down(at: start)
+        try fingers.slide(to: CGPoint(x: start.x - 60, y: start.y), in: 0.25)
+        XCTAssertEqual(proxy.fullDocument, "hello ")
+        try fingers.slide(to: CGPoint(x: start.x - 35, y: start.y), in: 0.15)
+        XCTAssertEqual(proxy.fullDocument, "hello you ")
+        try fingers.up()
+        XCTAssertEqual(proxy.fullDocument, "hello you ")
     }
 
     func testFingerHeldOnSpace_movesTheCaret() throws {
-        for letter in "hello" {
-            try fingers.tap(place(letter))
-        }
+        try type("hello")
         let space = try spaceBar()
         try fingers.down(at: space, then: 0.8)
         try fingers.slide(to: CGPoint(x: space.x - 60, y: space.y), in: 0.4)
