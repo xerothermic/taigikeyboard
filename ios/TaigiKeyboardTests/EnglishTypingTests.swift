@@ -199,6 +199,14 @@ final class EnglishTypingTests: EnglishTypingTestCase {
         XCTAssertEqual(proxy.fullDocument, "see you tomorrow")
     }
 
+    /// A host may get what one turn deletes ahead of what it inserts: letters typed in this turn stay as they are.
+    func testSwipe_inTheTurnThatTypedTheWord_leavesItAlone() {
+        typeOnKeys("see you tomor")
+        handler.noteWrittenInThisTurn()
+        handler.writeSwipedWords([RustEngineBridge.TouchReading(word: "morning", probability: 1)])
+        XCTAssertEqual(proxy.fullDocument, "see you tomor morning ")
+    }
+
     // MARK: - Taking it back
 
     /// A word finished too soon goes back to its letters, to type on from, and is then left alone.

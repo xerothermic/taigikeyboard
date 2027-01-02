@@ -25,23 +25,21 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     // MARK: - Thumbs
 
-    private enum Lifts {
-        /// Each thumb at its time.
-        case apart
-        /// The main thread is late, and hears in one turn of all that happens from the first one on.
-        case inOneTurn
-        /// The thumbs stay where they are at the end.
-        case none
+    /// From when on the main thread was busy with something else, and hears in one turn of all that happens.
+    private enum Late {
+        case never
+        case fromTheFirstLift
+        case fromTheStart
     }
 
-    /// Draws `word` as `ThumbedWord` has it.
-    private func swipe(_ word: String, order: Order = .touchFirst, lifts: Lifts = .apart) {
+    /// Draws `word` as `ThumbedWord` has it. The thumbs stay where they are at the end where `lifts` is false.
+    private func swipe(_ word: String, order: Order = .touchFirst, late: Late = .never, lifts: Bool = true) {
         let steps = ThumbedWord(word, place: place(of:isRight:)).steps
         let start = time
         var thumbs: [Bool: (finger: Finger, start: CGPoint)] = [:]
-        for step in steps where step.event != .up || lifts != .none {
+        for step in steps where step.event != .up || lifts {
             time = start + step.time
-            if step.event == .up, lifts == .inOneTurn {
+            if late == .fromTheStart || late == .fromTheFirstLift && step.event == .up {
                 hasTurns = false
                 proxy.mergesTurn = true
             }
@@ -55,7 +53,7 @@ final class BothThumbsTests: KeyTouchTestCase {
                 lift(finger, from: step.key, isNear: step.point == start, order: order)
             }
         }
-        if lifts == .inOneTurn {
+        if late != .never {
             proxy.endTurn()
             hasTurns = true
         }
@@ -214,17 +212,49 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
-    /// The main thread was busy with something else: the letter of the first tap, or the word of the first thumb, is
-    /// written in the same turn in which the other thumb lifts.
-    func testLiftsInOneTurn_writeOneWord() {
+    /// What the turn has written of the word already gives way to it in the next one.
+    func testMainThreadThatIsLate_writesOneWord() {
         for order in Order.allCases {
-            for (drawn, word) in [("wOrK", "work"), ("Hat", "hat"), ("frOM", "from"), ("sOMetHINg", "something")] {
-                startEnglish(with: "my ")
-                time += 1
-                swipe(drawn, order: order, lifts: .inOneTurn)
-                settle()
-                XCTAssertEqual(text, "my \(word) ", "\(order)")
+            for late in [Late.fromTheFirstLift, .fromTheStart] {
+                for (drawn, word) in [
+                    ("wOrK", "work"), ("sOMetHINg", "something"), ("PeOPLe", "people"), ("wHat", "what"), ("sHe", "she"),
+                    ("Hat", "hat"), ("frOM", "from"), ("NOw", "now"), ("HOMe", "home"), ("wILL", "will"),
+                ] {
+                    startEnglish(with: "my ")
+                    time += 1
+                    swipe(drawn, order: order, late: late)
+                    settle()
+                    XCTAssertEqual(text, "my \(word) ", "\(order) \(late)")
+                }
+                for (drawn, word) in [("KaM", "kam"), ("IaU", "iau"), ("gUa", "gua")] {
+                    startTaigi()
+                    time += 1
+                    swipe(drawn, order: order, late: late)
+                    settle()
+                    XCTAssertEqual(text, word, "\(order) \(late)")
+                }
             }
+        }
+    }
+
+    /// A host may get what one turn deletes ahead of what it inserts: a letter of this turn cannot give way in it.
+    func testLetterOfThisTurn_standsForNoWordInIt() {
+        for order in Order.allCases {
+            startEnglish(with: "my ")
+            time += 1
+            let tapped = down(on: "h", order: order)
+            time += 0.05
+            up(tapped, from: "h")
+            let drawn = down(on: "a", order: order)
+            draw(drawn, over: "at")
+            XCTAssertEqual(handler.standingTextOfOneWord?.text, "h")
+            handler.noteWrittenInThisTurn()
+            XCTAssertNil(handler.standingTextOfOneWord)
+            settle()
+            XCTAssertEqual(handler.standingTextOfOneWord?.text, "h")
+            upFarAway(drawn, from: .character("a"))
+            settle()
+            XCTAssertEqual(text, "my hat ")
         }
     }
 
@@ -263,6 +293,30 @@ final class BothThumbsTests: KeyTouchTestCase {
             upFarAway(first, from: .character("a"))
             XCTAssertEqual(text, "after ", "\(order)")
             draw(second, over: "him")
+            upFarAway(second, from: .character("h"))
+            settle()
+            XCTAssertEqual(text, "after him ", "\(order)")
+        }
+    }
+
+    /// Nor does the first word wait where the turn that brings its lift has the other thumb begin.
+    func testSecondWordBegunInTheTurnOfTheFirstLift_letsTheFirstOneBeWritten() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let first = down(on: "a", order: order)
+            draw(first, over: "after")
+            time += 0.05
+            hasTurns = false
+            upFarAway(first, from: .character("a"))
+            time += 0.05
+            let second = down(on: "h", order: order)
+            draw(second, over: "hi")
+            hasTurns = true
+            endTurn()
+            XCTAssertEqual(text, "after ", "\(order)")
+            move(second, to: center(of: "m"), at: time + 0.15)
+            second.time = time
             upFarAway(second, from: .character("h"))
             settle()
             XCTAssertEqual(text, "after him ", "\(order)")
@@ -540,7 +594,7 @@ final class BothThumbsTests: KeyTouchTestCase {
         for order in Order.allCases {
             startEnglish()
             time += 1
-            swipe("wOrK", order: order, lifts: .none)
+            swipe("wOrK", order: order, lifts: false)
             wait { handler.swipeReader.preview.cells.first == "work" }
             XCTAssertEqual(text, "")
             swipes.forgetTouch()

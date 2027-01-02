@@ -1036,9 +1036,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// The finger that came down last has its say now: the swipe that it put an end to goes in first.
     func endOvertakenSwipe() {
-        if !swipeTouches.isDrawing {
-            endOpenSwipe?(true)
-        }
+        guard swipeTouches.isOvertaken else { return }
+        endOpenSwipe?(true)
         swipeTouches.settle()
     }
 

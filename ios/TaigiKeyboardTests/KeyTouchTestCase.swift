@@ -107,9 +107,16 @@ class KeyTouchTestCase: KeyGestureTestCase {
         return finger
     }
 
+    /// The main thread does what this turn has left for the next one, and what that leaves for the one after it, before
+    /// another touch comes.
     func endTurn() {
-        if hasTurns {
-            RunLoop.main.run(until: Date())
+        guard hasTurns else { return }
+        for _ in 0 ..< 2 {
+            var isDone = false
+            DispatchQueue.main.async { isDone = true }
+            while !isDone {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.001))
+            }
         }
     }
 
