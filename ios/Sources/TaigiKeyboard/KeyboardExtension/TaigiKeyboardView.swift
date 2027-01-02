@@ -474,9 +474,9 @@ struct TaigiKeyboardView: View {
                 isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,
                 isPanelOpen: false,
             )
-        // Keys that are on their way are drawn over these, which go on taking the touches (`ErgonomicDrawingView`): at
-        // no opacity at all they would take none.
-        let keyOpacity = ergonomicShapeSession.phase == .still ? 1 : 0.001
+        // Keys that are on their way are drawn over these, which go on taking the touches (`ErgonomicDrawingView`). They
+        // are as good as invisible: a view with an alpha below 0.01 takes none (`UIView.hitTest(_:with:)`).
+        let keyOpacity = ergonomicShapeSession.phase == .still ? 1 : 0.011
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
             layout: showsErgonomicKeys ? Self.layoutOfOneCell(insteadOf: layout) : layout,

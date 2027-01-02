@@ -531,8 +531,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch gesture {
         case .press:
             fingerWentDown()
-            if shapingPair.isHeld {
-                pressWhileShaping(action)
+            if swallowsPressWhileShaping(of: action) {
                 return
             }
         case .longPress, .repeatPress:

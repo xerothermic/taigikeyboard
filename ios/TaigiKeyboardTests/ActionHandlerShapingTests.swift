@@ -190,6 +190,7 @@ final class ActionHandlerShapingTests: KeyGestureTestCase {
         press(d)
         press(j)
         handler.beginShaping()
+        handler.shapingPair.shape()
         type("ab d")
         tap(.shift(.lowercased))
         press(.backspace)
@@ -204,6 +205,18 @@ final class ActionHandlerShapingTests: KeyGestureTestCase {
         XCTAssertEqual(controller.state.keyboardContext.keyboardType, .alphabetic)
         type("dj")
         XCTAssertEqual(proxy.fullDocument, "xdj")
+    }
+
+    /// They are, as long as the two fingers have moved none. The trigger hears of the third finger after KeyboardKit.
+    func testShaping_nothingMoved_aThirdKeyIsTypedToo() {
+        press(d)
+        press(j)
+        handler.beginShaping()
+        press(k)
+        XCTAssertEqual(proxy.fullDocument, "dj")
+        handler.endShaping(hasShaped: false)
+        [d, j, k].forEach(lift)
+        XCTAssertEqual(proxy.fullDocument, "djk")
     }
 
     func testShaping_takenAwayByTheSystem_typesNothing() {

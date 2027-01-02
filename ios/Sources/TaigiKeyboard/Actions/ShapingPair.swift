@@ -12,6 +12,7 @@ struct ShapingPair: Equatable {
         /// What the two fingers went down on, oldest first.
         let keys: [KeyboardAction]
         let startTime: TimeInterval
+        var hasShaped = false
     }
 
     /// Two fingers that only type slowly have one of them lifted this soon after they took hold of the keyboard, in
@@ -28,6 +29,11 @@ struct ShapingPair: Equatable {
     /// Whether two fingers shape the keyboard.
     var isHeld: Bool {
         hold != nil
+    }
+
+    /// Whether they have moved its keys, so that nobody sees these where they are touched.
+    var hasShaped: Bool {
+        hold?.hasShaped == true
     }
 
     /// The second key of the pair went down as `pressed`, and `overtaken` are the keys typed for it. Whether
@@ -48,6 +54,11 @@ struct ShapingPair: Equatable {
     mutating func takeHold(with keys: [KeyboardAction], at time: TimeInterval) {
         postponedKey = nil
         hold = Hold(keys: keys, startTime: time)
+    }
+
+    /// The fingers that shape the keyboard have moved its keys.
+    mutating func shape() {
+        hold?.hasShaped = true
     }
 
     /// The fingers let go of the keyboard. Returns the keys that are typed after all, oldest first: those of fingers

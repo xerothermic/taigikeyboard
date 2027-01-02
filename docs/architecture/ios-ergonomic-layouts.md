@@ -39,7 +39,7 @@ The arc is one-handed mode with bent rows: it has the same side panel, and `oneH
 | D alone to the left, J alone to the right | into the arc of that hand; a lift past half the way keeps it |
 | still | nothing changes |
 
-A move of up to 12 pt counts as none. Two fingers that have moved keys type nothing, and neither does a third one, which sees the keys where they are not. Two that only type have their letters written in the order they went down (`Actions/ShapingPair.swift`): at once where they overlap as in fast typing, and where somebody types slowly, with the first lift within 0.25 s of taking hold, or with a third finger.
+A move of up to 12 pt counts as none. Two fingers that have moved keys type nothing, and neither does a third one, which sees the keys where they are not. Two that only type have their letters written in the order they went down (`Actions/ShapingPair.swift`): at once where they overlap as in fast typing, and where somebody types slowly, with the first lift within 0.25 s of taking hold, or with a third finger. That finger types its own letter too, whether KeyboardKit or the trigger hears of it first: as long as no key has moved, each of the two ends the hold.
 
 A shape picked in the keyboard ends a split, one by the Split Keyboard setting too. While a shape is on, the keyboard button offers no split; the Split Keyboard switch in the keyboard's settings ends the shape.
 
