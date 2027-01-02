@@ -105,8 +105,12 @@ fn read_swipe(
             let found = drawn.candidates(&[&words.words], SHORTLIST);
             let gains = taigi.gains(&found, previous_word(config, generation, swipe.now_ms))?;
             if config.english_in_taigi {
+                let picked = composing::EngineHandle::instance()
+                    .engine_at(generation)
+                    .and_then(|composition| composition.english_before_next().map(str::to_owned));
+                let previous = picked.as_deref().unwrap_or(&swipe.previous_word);
                 let english = EnglishWords::now(handle)?;
-                let english = english.swiped_among_taigi(&mut drawn, swipe);
+                let english = english.swiped_among_taigi(&mut drawn, previous, &swipe.taken_back);
                 let taigi = weigh(found, &gains, &swipe.taken_back);
                 requests::mixed_readings(swiped(taigi, english, limit))
             } else {
@@ -224,14 +228,20 @@ impl EnglishWords {
         (found, gains)
     }
 
-    /// The same at what they cost in a Taigi input mode.
-    fn swiped_among_taigi(&self, drawn: &mut Drawn, swipe: &ReadSwipe) -> Costs {
-        let follows_english = !swipe.previous_word.is_empty();
-        let (mut found, gains) = self.swiped(drawn, &swipe.previous_word);
+    /// The same at what they cost in a Taigi input mode, where `previous` is an English word or
+    /// nothing.
+    fn swiped_among_taigi(
+        &self,
+        drawn: &mut Drawn,
+        previous: &str,
+        taken_back: &[String],
+    ) -> Costs {
+        let follows_english = !previous.is_empty();
+        let (mut found, gains) = self.swiped(drawn, previous);
         for word in &mut found {
             word.cost = at_most_as_common(word.cost, follows_english);
         }
-        let mut costs = weigh(found, &gains, &swipe.taken_back);
+        let mut costs = weigh(found, &gains, taken_back);
         for (cost, _) in &mut costs {
             *cost += changing(follows_english);
         }

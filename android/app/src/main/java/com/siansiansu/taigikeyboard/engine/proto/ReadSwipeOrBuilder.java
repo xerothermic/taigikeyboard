@@ -105,8 +105,9 @@ public interface ReadSwipeOrBuilder extends
   /**
    * <pre>
    * English: the word before the cursor, when spaces alone part it from what
-   * the swipe writes; else empty. Under TL / POJ an English word that stands
-   * there; the engine knows a Taigi one itself.
+   * the swipe writes; else empty. Under TL / POJ an English word there, in the
+   * document or still to be picked; the engine knows a Taigi one itself, and one
+   * picked within the composition.
    * </pre>
    *
    * <code>string previous_word = 5;</code>
@@ -116,8 +117,9 @@ public interface ReadSwipeOrBuilder extends
   /**
    * <pre>
    * English: the word before the cursor, when spaces alone part it from what
-   * the swipe writes; else empty. Under TL / POJ an English word that stands
-   * there; the engine knows a Taigi one itself.
+   * the swipe writes; else empty. Under TL / POJ an English word there, in the
+   * document or still to be picked; the engine knows a Taigi one itself, and one
+   * picked within the composition.
    * </pre>
    *
    * <code>string previous_word = 5;</code>

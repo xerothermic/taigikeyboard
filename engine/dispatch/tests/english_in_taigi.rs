@@ -10,8 +10,8 @@ use common::touch::swipe;
 use common::{composing, production_lexicon_ready, roundtrip, tl_config};
 use protos::engine::{
     composing_request, pending_word, request, response, touch_request, touch_response, AppConfig,
-    CandidateMessage, CellScript, CommitContinuous, CommitScript, ErrorCode, FetchAtPos,
-    PendingWord, PrepareTouch, ReadSwipe, ReadTaps, Start, SwipeReadings, TouchReading,
+    CandidateMessage, CellScript, CommitContinuous, CommitScript, DeleteBackward, ErrorCode,
+    FetchAtPos, PendingWord, PrepareTouch, ReadSwipe, ReadTaps, Start, SwipeReadings, TouchReading,
     TouchRequest,
 };
 
@@ -89,6 +89,29 @@ impl Keyboard {
         });
         let answer = composing(config.clone(), self.generation, fetch, None);
         answer.continuous.unwrap_or_default().candidates
+    }
+
+    /// Picks `word` for the letters that begin the composition.
+    fn pick(&self, config: &AppConfig, word: &CommitContinuous) {
+        let pick = composing_request::Method::CommitContinuous(word.clone());
+        composing(config.clone(), self.generation, pick, None);
+    }
+
+    /// What a swipe along `letters` may mean, where `previous` is sent as the word before it.
+    fn read(&self, config: &AppConfig, letters: &str, previous: &str) -> Vec<TouchReading> {
+        let method = Some(touch_request::Method::ReadSwipe(ReadSwipe {
+            previous_word: previous.to_owned(),
+            ..swipe(letters)
+        }));
+        let request = request::Payload::Touch(TouchRequest { method });
+        let answer = roundtrip(config.clone(), self.generation, request);
+        let Some(response::Payload::Touch(touch)) = answer.payload else {
+            panic!("{letters}: {answer:?}");
+        };
+        match touch.result {
+            Some(touch_response::Result::SwipeReadings(swipe)) => swipe.readings,
+            other => panic!("{letters}: {other:?}"),
+        }
     }
 }
 
@@ -292,20 +315,20 @@ fn an_english_word_is_followed_by_another() {
     }
 }
 
-/// The word picked in front of the letters is the one before them, whatever the document ends in.
-#[test]
-fn a_word_picked_within_the_composition_counts_as_the_one_before() {
-    if !production_lexicon_ready() {
-        return;
-    }
-    let typing = CommitContinuous {
-        canonical_text: "typing".to_owned(),
-        roman: "typing".to_owned(),
-        consumed_bytes: 7,
+/// The pick of an English word with the space behind it.
+fn english_pick(word: &str) -> CommitContinuous {
+    CommitContinuous {
+        canonical_text: word.to_owned(),
+        roman: word.to_owned(),
+        consumed_bytes: word.len() as u32 + 1,
         script: CommitScript::English as i32,
         ..CommitContinuous::default()
-    };
-    let taigi = CommitContinuous {
+    }
+}
+
+/// The pick of 台語 with the space behind it.
+fn taigi_pick() -> CommitContinuous {
+    CommitContinuous {
         canonical_text: "台語".to_owned(),
         roman: "tâi-gí".to_owned(),
         association_tl: "tâi-gí".to_owned(),
@@ -314,12 +337,20 @@ fn a_word_picked_within_the_composition_counts_as_the_one_before() {
         syllable_count: 2,
         script: CommitScript::Lead as i32,
         ..CommitContinuous::default()
-    };
+    }
+}
+
+/// The word picked in front of the letters is the one before them, whatever the document ends in.
+#[test]
+fn a_word_picked_within_the_composition_counts_as_the_one_before() {
+    if !production_lexicon_ready() {
+        return;
+    }
     for mode in MODES {
         // What the keyboard sends of the document is the other word each time.
         for (letters, pick, before, is_first) in [
-            ("typing in", &typing, "", true),
-            ("taigi in", &taigi, "typing", false),
+            ("typing in", english_pick("typing"), "", true),
+            ("taigi in", taigi_pick(), "typing", false),
         ] {
             let mut keyboard = KEYBOARD.lock().unwrap_or_else(PoisonError::into_inner);
             let config = AppConfig {
@@ -329,8 +360,7 @@ fn a_word_picked_within_the_composition_counts_as_the_one_before() {
             };
             keyboard.load(&config);
             keyboard.start(&config, letters);
-            let pick = composing_request::Method::CommitContinuous(pick.clone());
-            composing(config.clone(), keyboard.generation, pick, None);
+            keyboard.pick(&config, &pick);
             let rows = keyboard.fetch(&config, typed("in", before), false);
             let lead = is_first.then_some("in");
             assert_eq!(leading(&rows), lead, "{mode} {letters}");
@@ -398,7 +428,7 @@ fn a_swiped_word_brings_its_english_readings() {
     assert!(!is_english(&taigi[0]) && taigi[1].roman == "ten");
 }
 
-/// What a swipe along `letters` may mean, after the word `previous`.
+/// What a swipe along `letters` may mean where nothing is composed, after the word `previous`.
 fn read(mode: &str, english_in_taigi: bool, letters: &str, previous: &str) -> Vec<TouchReading> {
     let mut keyboard = KEYBOARD.lock().unwrap_or_else(PoisonError::into_inner);
     let config = |english_in_taigi| AppConfig {
@@ -407,19 +437,16 @@ fn read(mode: &str, english_in_taigi: bool, letters: &str, previous: &str) -> Ve
         ..tl_config(true)
     };
     keyboard.load(&config(true));
-    let method = Some(touch_request::Method::ReadSwipe(ReadSwipe {
-        previous_word: previous.to_owned(),
-        ..swipe(letters)
-    }));
-    let request = request::Payload::Touch(TouchRequest { method });
-    let answer = roundtrip(config(english_in_taigi), keyboard.generation + 1, request);
-    let Some(response::Payload::Touch(touch)) = answer.payload else {
-        panic!("{letters}: {answer:?}");
-    };
-    match touch.result {
-        Some(touch_response::Result::SwipeReadings(swipe)) => swipe.readings,
-        other => panic!("{letters}: {other:?}"),
-    }
+    keyboard.generation += 1;
+    keyboard.read(&config(english_in_taigi), letters, previous)
+}
+
+/// How likely `too` is among `readings`, which `way` in front of it makes likelier.
+fn share_of_too(readings: &[TouchReading]) -> f32 {
+    let too = readings
+        .iter()
+        .find(|word| word.is_english && word.text == "too");
+    too.map_or(0.0, |word| word.probability)
 }
 
 #[test]
@@ -434,14 +461,37 @@ fn a_swipe_is_read_as_the_words_of_both_languages() {
             assert_eq!(first.text.to_lowercase(), word);
         }
         // The word before counts as in English.
-        let share = |previous| {
-            let readings = read(mode, true, "to", previous);
-            let too = readings
-                .iter()
-                .find(|word| word.is_english && word.text == "too");
-            too.map_or(0.0, |word| word.probability)
-        };
+        let share = |previous| share_of_too(&read(mode, true, "to", previous));
         assert!(share("way") > 2.0 * share(""), "{mode}");
+    }
+}
+
+/// Where a swipe was taken back, the word picked before it is the one before the next.
+#[test]
+fn a_swipe_follows_the_word_picked_within_the_composition() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for mode in MODES {
+        let alone = share_of_too(&read(mode, true, "to", ""));
+        // What the keyboard sends of the document is the other word each time.
+        for (letters, pick, sent, is_after_way) in [
+            ("way t", english_pick("way"), "", true),
+            ("taigi t", taigi_pick(), "way", false),
+        ] {
+            let mut keyboard = KEYBOARD.lock().unwrap_or_else(PoisonError::into_inner);
+            let config = AppConfig {
+                input_mode: mode.to_owned(),
+                english_in_taigi: true,
+                ..tl_config(true)
+            };
+            keyboard.start(&config, letters);
+            keyboard.pick(&config, &pick);
+            let delete = composing_request::Method::DeleteBackward(DeleteBackward {});
+            composing(config.clone(), keyboard.generation, delete, None);
+            let share = share_of_too(&keyboard.read(&config, "to", sent));
+            assert_eq!(share > 2.0 * alone, is_after_way, "{mode} {letters}");
+        }
     }
 }
 

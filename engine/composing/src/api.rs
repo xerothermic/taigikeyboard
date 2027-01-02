@@ -679,6 +679,16 @@ impl Engine {
         })
     }
 
+    /// The same before a word that is yet to be written; `None` too while
+    /// letters are pending.
+    pub fn english_before_next(&self) -> Option<&str> {
+        let Phase::Continuous { raw, .. } = &self.state.phase else {
+            return None;
+        };
+        let is_next = raw.trim_matches(' ').is_empty();
+        is_next.then(|| self.english_before_pending())?
+    }
+
     /// What a `FetchAtPos` ranks against (`PendingSnapshot`): the text it
     /// lists (`crate::WordListStart::listed` — part of the pending tail, or
     /// the last nailed segment's raw text followed by the tail) and the word
