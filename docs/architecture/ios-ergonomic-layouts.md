@@ -71,6 +71,7 @@ KeyboardKit lays keys out in rows only. `TaigiKeyboardView` therefore gives it a
 - A **tap** is read at its place on the straight key.
 - A **swipe** is carried over sample by sample. On a key the place is that on the key; between keys it is blended from the keys around it, so the path does not jump. Crossing the fan's gap it goes straight on.
 - A letter drawn twice (`G` or `V` of the fan, depending on the layout) is one key on the straight keyboard: a tap on either copy counts there, and a swipe from one copy to the other passes over that key once.
+- A finger that **slides** from Shift or a page key is on the key as it is drawn ([`layout.md`](../ui/layout.md)).
 - The space bar's caret drag and flick know a turned bar as eight upright pieces (`ErgonomicLayout.slices`), a touch area being a rectangle in `SpaceFlickSurface`.
 
 ### Measured
@@ -87,7 +88,7 @@ Recorded swipes redrawn on the bent keys of a keyboard of 466 × 260 pt, and rea
 
 ## Tests
 
-`BentKeysTests`, `ErgonomicLayoutTests`, `ErgonomicFormTests`, `ErgonomicShapeHoldTests` (pure), `ErgonomicShapeTriggerTests`, `ErgonomicShapeSessionTests`, `ActionHandlerShapingTests`, `ErgonomicShapeSettingsTests`, `ErgonomicKeyboardTests`, and `ErgonomicKeyboardOnScreenTests`: the real keyboard in a window, where the picture shows that the keys are drawn where touches are read for them, and fingers sent the way the system sends them (`RealFingers`) tap, press, swipe and shape them.
+`BentKeysTests`, `ErgonomicLayoutTests`, `ErgonomicFormTests`, `ErgonomicShapeHoldTests` (pure), `ErgonomicShapeTriggerTests`, `ErgonomicShapeSessionTests`, `ActionHandlerShapingTests`, `ErgonomicShapeSettingsTests`, `ErgonomicKeyboardTests`, and `ErgonomicKeyboardOnScreenTests`: the real keyboard in a window, where the picture shows that the keys are drawn where touches are read for them, and fingers sent the way the system sends them (`RealFingers`) tap, press, slide, swipe and shape them.
 
 ## Known limits
 
