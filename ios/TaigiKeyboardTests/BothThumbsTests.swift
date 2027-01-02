@@ -30,13 +30,23 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     private struct Step {
         let time: TimeInterval
+        var isLift = false
         let run: () -> Void
+    }
+
+    private enum Lifts {
+        /// Each thumb at its time.
+        case apart
+        /// The main thread is late, and hears in one turn of all that happens from the first one on.
+        case inOneTurn
+        /// The thumbs stay where they are at the end.
+        case none
     }
 
     /// Writes `word`, a letter every `pace`: the small letters with the left thumb, the capitals with the right one. Each
     /// comes down on its first letter and lifts a little after its last one; with only one it taps it. A letter that comes
-    /// twice in a row for a thumb is one of a second touch. Without `lifts` the thumbs stay where they are at the end.
-    private func swipe(_ word: String, order: Order = .touchFirst, lifts: Bool = true) {
+    /// twice in a row for a thumb is one of a second touch.
+    private func swipe(_ word: String, order: Order = .touchFirst, lifts: Lifts = .apart) {
         var steps: [Step] = []
         for isRight in [false, true] {
             var touch: [(letter: Character, time: TimeInterval)] = []
@@ -52,10 +62,18 @@ final class BothThumbsTests: KeyTouchTestCase {
                 steps += stroke(touch, isRight: isRight, order: order)
             }
         }
-        let end = lifts ? .infinity : time + Double(word.count - 1) * Self.pace + 0.01
-        for step in steps.sorted(by: { $0.time < $1.time }) where step.time < end {
+        let end = time + Double(word.count - 1) * Self.pace + 0.01
+        for step in steps.sorted(by: { $0.time < $1.time }) where lifts != .none || step.time < end {
             time = step.time
+            if step.isLift, lifts == .inOneTurn {
+                hasTurns = false
+                proxy.mergesTurn = true
+            }
             step.run()
+        }
+        if lifts == .inOneTurn {
+            proxy.endTurn()
+            hasTurns = true
         }
     }
 
@@ -86,7 +104,7 @@ final class BothThumbsTests: KeyTouchTestCase {
                 })
             }
         }
-        steps.append(Step(time: letters[letters.count - 1].time + 0.06) { [unowned self] in
+        steps.append(Step(time: letters[letters.count - 1].time + 0.06, isLift: true) { [unowned self] in
             finger.time = time
             let isNear = points.last == points.first
             if order == .touchFirst {
@@ -99,7 +117,7 @@ final class BothThumbsTests: KeyTouchTestCase {
             if order == .keyFirst {
                 recognizer.touchesEnded([finger], with: UIEvent())
             }
-            RunLoop.main.run(until: Date())
+            endTurn()
         })
         return steps
     }
@@ -209,6 +227,20 @@ final class BothThumbsTests: KeyTouchTestCase {
             swipe("OM", order: order)
             settle()
             XCTAssertEqual(text, "He is from ", "\(order)")
+        }
+    }
+
+    /// The main thread was busy with something else: the letter of the first tap, or the word of the first thumb, is
+    /// written in the same turn in which the other thumb lifts.
+    func testLiftsInOneTurn_writeOneWord() {
+        for order in Order.allCases {
+            for (drawn, word) in [("wOrK", "work"), ("Hat", "hat"), ("frOM", "from"), ("sOMetHINg", "something")] {
+                startEnglish(with: "my ")
+                time += 1
+                swipe(drawn, order: order, lifts: .inOneTurn)
+                settle()
+                XCTAssertEqual(text, "my \(word) ", "\(order)")
+            }
         }
     }
 
@@ -329,7 +361,11 @@ final class BothThumbsTests: KeyTouchTestCase {
             (InputMode.english, (first: "wer", second: "ok"), "work "), (.tl, (first: "gfda", second: "u"), "gua"),
         ] {
             for order in Order.allCases {
-                if inputMode == .english { startEnglish(with: "my ") } else { startTaigi() }
+                if inputMode == .english {
+                    startEnglish(with: "my ")
+                } else {
+                    startTaigi()
+                }
                 let before = text
                 time += 1
                 let first = down(on: keys.first.first!, order: order)
@@ -385,7 +421,11 @@ final class BothThumbsTests: KeyTouchTestCase {
         let letters = "thequickbrownfoxjumpsoverthelazydog"
         for inputMode in [InputMode.english, .tl] {
             for order in Order.allCases {
-                if inputMode == .english { startEnglish() } else { startTaigi() }
+                if inputMode == .english {
+                    startEnglish()
+                } else {
+                    startTaigi()
+                }
                 time += 1
                 typeFast(letters, order: order)
                 settle()
@@ -444,7 +484,11 @@ final class BothThumbsTests: KeyTouchTestCase {
     func testBackspaceAfterTheWord_takesAllOfItBack() {
         for inputMode in [InputMode.english, .tl] {
             for drawn in ["frOM", "Hat", "sOMetHINg", "taI", "gUa"] {
-                if inputMode == .english { startEnglish(with: "He is ") } else { startTaigi(); type("kin-") }
+                if inputMode == .english {
+                    startEnglish(with: "He is ")
+                } else {
+                    startTaigi(); type("kin-")
+                }
                 let before = text
                 time += 1
                 swipe(drawn)
@@ -506,7 +550,7 @@ final class BothThumbsTests: KeyTouchTestCase {
         for order in Order.allCases {
             startEnglish()
             time += 1
-            swipe("wOrK", order: order, lifts: false)
+            swipe("wOrK", order: order, lifts: .none)
             wait { handler.swipeReader.preview.cells.first == "work" }
             XCTAssertEqual(text, "")
             swipes.forgetTouch()

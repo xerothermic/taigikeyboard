@@ -107,7 +107,7 @@ class KeyTouchTestCase: KeyGestureTestCase {
         return finger
     }
 
-    private func endTurn() {
+    func endTurn() {
         if hasTurns {
             RunLoop.main.run(until: Date())
         }

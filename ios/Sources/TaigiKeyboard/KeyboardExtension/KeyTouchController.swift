@@ -78,9 +78,7 @@ final class KeyTouchController: KeyTouchObserver {
             // This finger put an end to the swipe: its word goes in ahead of what this one types, unless
             // this one pressed Backspace. Its key says so (`endOpenSwipe(writes:)`) in the same
             // turn of the main thread; a finger on no key has none to say it.
-            DispatchQueue.main.async { [weak handler] in
-                handler?.endOvertakenSwipe()
-            }
+            endOvertakenSwipeInNextTurn(of: handler)
         }
     }
 
@@ -121,6 +119,9 @@ final class KeyTouchController: KeyTouchObserver {
         if handler.swipeTouches.isDrawing {
             followed.forEach { trail(on: $0.half).fadeOut() }
             handler.writeTouchesBeforeSwipe()
+        } else if handler.hasWrittenInThisTurn {
+            // The word may have to take the place of that.
+            endOvertakenSwipeInNextTurn(of: handler)
         } else {
             closeSwipe(handler.swipeTouches.ending)
         }
@@ -150,6 +151,12 @@ final class KeyTouchController: KeyTouchObserver {
             path: SwipePath(keys: surface.keys, bend: surface.bend),
             halves: handler.isInHalves ? KeyboardHalves(of: surface.keys, bend: surface.bend) : nil,
         )
+    }
+
+    private func endOvertakenSwipeInNextTurn(of handler: ActionHandler) {
+        DispatchQueue.main.async { [weak handler] in
+            handler?.endOvertakenSwipe()
+        }
     }
 
     /// Adds where the finger is now to its path, and to its trail once its touch is a swipe.
