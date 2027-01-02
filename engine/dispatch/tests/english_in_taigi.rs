@@ -304,6 +304,23 @@ fn taigi_keeps_its_candidates_and_has_an_english_word_near_them() {
     }
 }
 
+/// 半暝 by the first letters of its syllables is common enough to stay in front, 山葵 is not.
+#[test]
+fn a_common_word_stays_in_front_by_its_first_letters_too() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for mode in MODES {
+        let rows = mixed(mode, "pm", typed("pm", ""));
+        assert_eq!(rows[0].canonical_tl, "puànn-mî", "{mode}");
+        assert_eq!(leading(&rows[1..]), Some("pm"), "{mode}");
+        assert_eq!(without_english(rows), today(mode, "pm"), "{mode}");
+    }
+    assert_eq!(today("tl", "usb")[0].canonical_tl, "ua-sá-bih");
+    let rows = mixed("tl", "usb", typed("usb", ""));
+    assert_eq!(leading(&rows), Some("USB"));
+}
+
 /// One key beside the one meant: 看覓, 彼號聲, 台語, 我欲. And 台語 with an English word behind it.
 /// What was typed is the next candidate, in case it was meant.
 #[test]

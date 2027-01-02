@@ -28,7 +28,9 @@ mod price {
     pub const UNFINISHED: f32 = 6.0;
     /// Taigi with a capital behind the first letter.
     pub const CAPITALS: f32 = 8.0;
-    /// Taigi that the letters do not spell, such as a word by the first letters of its syllables.
+    /// A Taigi word by the first letters of its syllables (`tg`, 台語): one word in twenty.
+    pub const ABBREVIATED: f32 = 3.0;
+    /// Taigi that the letters spell no other way either (`app`, 壓迫).
     pub const UNSPELLED: f32 = 15.0;
     /// Taigi with a slip in it. A space writes no more of it than the words in front of the slip,
     /// so that it comes first only where the letters are hardly an English word.
@@ -123,6 +125,13 @@ impl TaigiWords {
         Cut { whole, unfinished }
     }
 
+    /// What the word of this `reading` costs by the first letters of its syllables; infinite where
+    /// there is none.
+    fn abbreviated(&self, reading: &str) -> f32 {
+        let costs = self.words.spelled(reading).map(|(_, cost)| cost);
+        costs.fold(f32::INFINITY, f32::min) + price::ABBREVIATED
+    }
+
     /// What `letters`, which are no Taigi, cost as Taigi with slips in it, as far as that matters
     /// beside what they cost `as_english`.
     fn nearly(&self, letters: &str, touches: &Touches, as_english: &Costs) -> f32 {
@@ -174,6 +183,9 @@ pub struct Pending<'a> {
     pub typed: &'a Typed<'a>,
     /// Whether there is a Taigi candidate for all of them.
     pub has_taigi: bool,
+    /// The letters of the first one's reading, where only those its syllables begin with were
+    /// typed (`taigi` for `tg`).
+    pub abbreviated: Option<&'a str>,
     /// Whether that one stays in front of every English word.
     pub keeps_taigi: bool,
     /// Whether a word may be written in place of letters that are nearly it. Without, a listed one
@@ -219,7 +231,9 @@ pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer
         return place.map(as_typed).into_iter().collect();
     }
     let cut = taigi.cut(&letters);
-    let as_taigi = |stopping: f32| match cut.all(stopping) {
+    let abbreviated = pending.abbreviated.filter(|_| has_taigi);
+    let abbreviated = abbreviated.map_or(f32::INFINITY, |reading| taigi.abbreviated(reading));
+    let as_taigi = |stopping: f32| match cut.all(stopping).min(abbreviated) {
         cost if cost.is_infinite() && has_taigi => price::UNSPELLED,
         cost => cost,
     };
@@ -358,7 +372,8 @@ fn capitals(text: &str) -> f32 {
 fn priced(costs: Costs, typed: &Typed, words: &Words) -> Costs {
     let price = |text: &str| {
         let letters: String = text.chars().filter(char::is_ascii_alphabetic).collect();
-        let listed = words.find(&letters.to_ascii_lowercase());
+        let letters = letters.to_ascii_lowercase();
+        let listed = words.find(&letters);
         // No word that is in no list is too common.
         let cost = listed.map_or(price::COMMONEST, |(_, cost)| cost);
         among_taigi(cost, !typed.previous.is_empty()) - cost
@@ -515,6 +530,7 @@ mod tests {
         own: &'a [&'a str],
         previous: &'a str,
         has_taigi: bool,
+        abbreviated: Option<&'a str>,
         keeps_taigi: bool,
         corrects: bool,
     }
@@ -525,6 +541,7 @@ mod tests {
         own: &[],
         previous: "",
         has_taigi: false,
+        abbreviated: None,
         keeps_taigi: false,
         corrects: true,
     };
@@ -550,6 +567,7 @@ mod tests {
                     known_as: "",
                 },
                 has_taigi: self.has_taigi,
+                abbreviated: self.abbreviated,
                 keeps_taigi: self.keeps_taigi,
                 corrects: self.corrects,
             };
@@ -803,6 +821,23 @@ mod tests {
         assert!(among_taigi(listed("god"), false) < price::UNSPELLED);
         assert_eq!(found.first("god").as_deref(), Some("god"));
         assert_eq!(found.first("xkcd"), None);
+    }
+
+    /// A word by the first letters of its syllables is weighed by how common it is itself.
+    #[test]
+    fn a_common_word_stays_in_front_by_its_first_letters_too() {
+        let even = among_taigi(listed("ten"), false) - price::ABBREVIATED;
+        let offers = |cost| {
+            let case = Case {
+                taigi: &[("taienng", cost)],
+                has_taigi: true,
+                abbreviated: Some("taienng"),
+                ..NO_TAIGI
+            };
+            case.offers("ten").into_iter().next()
+        };
+        assert_eq!(offers(even - 0.5), Some(owned(("ten", 1))));
+        assert_eq!(offers(even + 0.5), Some(owned(("ten", 0))));
     }
 
     #[test]

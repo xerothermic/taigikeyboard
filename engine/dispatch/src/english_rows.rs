@@ -4,7 +4,8 @@
 
 use composing::Engine;
 use lexicon::CustomEntry;
-use phonetics::api::{derive_custom_query_key, derive_custom_search_keys};
+use phonetics::api::{derive_custom_query_key, derive_custom_search_keys, parse_input_mode};
+use phonetics::{derive_abbrev, KeyFamily};
 use protos::engine::pending_word::Origin;
 use protos::engine::{
     AppConfig, CandidateMessage, CellScript, ComposingResponse, FetchAtPos, PendingWord, ReadTaps,
@@ -71,21 +72,22 @@ pub(crate) fn add(
     let has_literal = !sent.literal_roman_candidate_disabled && !rows.is_empty();
     let end = tail.trim_end_matches(' ').len();
     let mut taigi = rows.iter().skip(usize::from(has_literal));
-    let has_taigi = taigi.any(|row| row.buffer_index == 0 && row.consumed_span_end as usize >= end);
+    let taigi = taigi.find(|row| row.buffer_index == 0 && row.consumed_span_end as usize >= end);
     // A space typed at either end of the letters is no part of a word (§67).
     let letters = tail.trim_matches(' ');
     let word = sent.pending_word.as_ref();
-    for offer in offered(letters, word, has_taigi, around, config).unwrap_or_default() {
+    for offer in offered(letters, word, taigi, around, config).unwrap_or_default() {
         set_in(rows, offer, tail.len() as u32, has_literal, config);
     }
 }
 
-/// The English words for the pending `letters`. None where the words are not
-/// loaded, or the input mode has none.
+/// The English words for the pending `letters`, `taigi_row` being the first
+/// Taigi candidate that takes them all. None where the words are not loaded, or the
+/// input mode has none.
 fn offered(
     letters: &str,
     word: Option<&PendingWord>,
-    has_taigi: bool,
+    taigi_row: Option<&CandidateMessage>,
     around: &Surroundings,
     config: &AppConfig,
 ) -> Option<Vec<Offer>> {
@@ -108,6 +110,7 @@ fn offered(
         _ => &untouched,
     };
     let (keyboard, taps) = requests::taps_of_letters(typed).ok()?;
+    let abbreviated = taigi_row.and_then(|row| abbreviated(row, letters, config));
     let pending = Pending {
         typed: &Typed {
             text: letters,
@@ -115,11 +118,20 @@ fn offered(
             previous: around.previous.as_ref().unwrap_or(&typed.previous_word),
             known_as: "",
         },
-        has_taigi,
+        has_taigi: taigi_row.is_some(),
+        abbreviated: abbreviated.as_deref(),
         keeps_taigi: around.is_custom,
         corrects: word.is_some_and(|word| word.corrects),
     };
     Some(offers(&pending, &taigi, &english.as_read()))
+}
+
+/// The reading of `row` in the letters of the input mode, where `letters` are
+/// only those that its syllables begin with.
+fn abbreviated(row: &CandidateMessage, letters: &str, config: &AppConfig) -> Option<String> {
+    let family = KeyFamily::for_input_mode(parse_input_mode(&config.input_mode));
+    let is_short = derive_abbrev(&row.roman).eq_ignore_ascii_case(letters);
+    is_short.then(|| family.toneless_face(&row.canonical_tl))
 }
 
 /// Sets one English word into `rows`, behind as many candidates as its place
