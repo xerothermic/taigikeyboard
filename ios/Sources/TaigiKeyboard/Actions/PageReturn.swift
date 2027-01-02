@@ -24,9 +24,9 @@ struct PageReturn: Equatable {
     }
 
     /// A space behind a mark ends what the marks were opened for. Ahead of any it stands between a word and the mark
-    /// to come. In English an apostrophe ends it too: the word goes on behind it.
-    mutating func type(_ action: KeyboardAction, on page: Keyboard.KeyboardType, in mode: InputMode) {
-        if isOver(with: action, on: page, in: mode) {
+    /// to come. An apostrophe inside a word ends it too, for the word goes on behind it.
+    mutating func type(_ action: KeyboardAction, on page: Keyboard.KeyboardType, isInsideAWord: Bool) {
+        if isOver(with: action, on: page, isInsideAWord: isInsideAWord) {
             self.page = .alphabetic
         }
         if hasMark != nil, Self.hasMarks(page), case .character = action {
@@ -34,12 +34,12 @@ struct PageReturn: Equatable {
         }
     }
 
-    /// Whether `action` is what the letters come back with.
-    func isOver(with action: KeyboardAction, on page: Keyboard.KeyboardType, in mode: InputMode) -> Bool {
+    /// Whether `action` is what the letters come back with. `isInsideAWord` says that it is the apostrophe of a word.
+    func isOver(with action: KeyboardAction, on page: Keyboard.KeyboardType, isInsideAWord: Bool) -> Bool {
         guard let hasMark, Self.hasMarks(page) else { return false }
         return switch action {
         case .space: hasMark
-        case let .character(character): mode == .english && ActionHandler.apostrophes.contains(character)
+        case .character: isInsideAWord
         default: false
         }
     }

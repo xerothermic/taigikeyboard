@@ -252,6 +252,25 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
+    /// In Taigi only that of an English word does, and only if there are any: else it is a mark behind a Taigi word.
+    func testApostrophe_bringsTheLettersInTaigi_insideAnEnglishWord() {
+        let settings = SharedSettings.shared
+        for (isEnglishInTaigi, letter, page) in [
+            (true, "c", Keyboard.KeyboardType.alphabetic), (true, "g", .numeric), (false, "c", .numeric),
+        ] {
+            inBothOrders { order in
+                settings.inputMode = .tl
+                settings.isEnglishInTaigiEnabled = isEnglishInTaigi
+                touch(.character(letter))
+                touch(.keyboardType(.numeric))
+                touch(.character("'"))
+                XCTAssertEqual(context.keyboardType, page, "\(letter) \(isEnglishInTaigi) \(order)")
+                XCTAssertEqual(handler.composingManager.isComposing, page == .alphabetic, "\(letter) \(order)")
+                handler.composingManager.reset()
+            }
+        }
+    }
+
     /// A thumb rests on its letter while the other one slides from `123` to a mark, and is the last to lift.
     func testSlideFromPageKey_letterHeldUntilAfterIt_typesNothingMore() {
         inBothOrders { order in

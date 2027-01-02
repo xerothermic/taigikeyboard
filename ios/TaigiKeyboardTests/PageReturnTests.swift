@@ -6,12 +6,10 @@ import XCTest
 final class PageReturnTests: XCTestCase {
     private var pages = PageReturn()
     private var page = Keyboard.KeyboardType.alphabetic
-    private var mode = InputMode.english
 
     override func setUp() {
         pages = PageReturn()
         page = .alphabetic
-        mode = .english
     }
 
     private func turn(to next: Keyboard.KeyboardType) {
@@ -20,24 +18,21 @@ final class PageReturnTests: XCTestCase {
     }
 
     /// Types `marks` one after the other, and says where the keyboard then goes back to.
-    private func type(_ marks: String) -> Keyboard.KeyboardType? {
+    private func type(_ marks: String, isInsideAWord: Bool = false) -> Keyboard.KeyboardType? {
         for mark in marks {
-            pages.type(mark == " " ? .space : .character(String(mark)), on: page, in: mode)
+            pages.type(mark == " " ? .space : .character(String(mark)), on: page, isInsideAWord: isInsideAWord)
         }
         return pages.page
     }
 
     func testSpaceBehindAMark_bringsTheLetters() {
-        for mode in InputMode.allCases {
-            for marks in [Keyboard.KeyboardType.numeric, .symbolic] {
-                setUp()
-                self.mode = mode
-                turn(to: marks)
-                XCTAssertNil(type("#~"), "\(mode) \(marks)")
-                XCTAssertEqual(type(" "), .alphabetic, "\(mode) \(marks)")
-                XCTAssertEqual(pages.take(), .alphabetic)
-                XCTAssertNil(pages.take(), "once")
-            }
+        for marks in [Keyboard.KeyboardType.numeric, .symbolic] {
+            setUp()
+            turn(to: marks)
+            XCTAssertNil(type("#~"), "\(marks)")
+            XCTAssertEqual(type(" "), .alphabetic, "\(marks)")
+            XCTAssertEqual(pages.take(), .alphabetic)
+            XCTAssertNil(pages.take(), "once")
         }
     }
 
@@ -48,16 +43,11 @@ final class PageReturnTests: XCTestCase {
         XCTAssertEqual(type("( "), .alphabetic)
     }
 
-    /// `don't`. Taigi has no such words.
-    func testApostrophe_bringsTheLettersInEnglish() {
-        for mode in InputMode.allCases {
-            for apostrophe in ["'", "’"] {
-                setUp()
-                self.mode = mode
-                turn(to: .numeric)
-                XCTAssertEqual(type(apostrophe), mode == .english ? .alphabetic : nil, "\(mode)")
-            }
-        }
+    /// `don't`, but not `'quoted'`.
+    func testApostropheInsideAWord_bringsTheLetters() {
+        turn(to: .numeric)
+        XCTAssertNil(type("'"))
+        XCTAssertEqual(type("'", isInsideAWord: true), .alphabetic)
     }
 
     /// A space behind a mark was typed when the next finger came down, and that is on a page key.

@@ -245,6 +245,12 @@ extension ActionHandler {
         }
     }
 
+    /// Whether a word goes on behind `action`: in English behind any apostrophe.
+    func isApostropheInsideAWord(_ action: KeyboardAction) -> Bool {
+        guard case let .character(character) = action, Self.apostrophes.contains(character) else { return false }
+        return settings.inputMode == .english || isApostropheOfEnglishWord
+    }
+
     /// The space of a Space press that committed the word before it. It joins the held commit, so the
     /// host gets one write (`HostTextWriter`, #352), and is the first half of a double space, as after
     /// a word typed without composing.

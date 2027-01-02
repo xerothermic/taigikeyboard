@@ -685,7 +685,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         // Typed on press, as a page key acts: the next finger may be down before this one lifts, and is to find the
         // letters. Whatever key comes under this one then, its lift types nothing more.
-        if keySlide == nil, pageReturn.isOver(with: action, on: keyboardContext.keyboardType, in: settings.inputMode) {
+        let page = keyboardContext.keyboardType
+        if keySlide == nil, pageReturn.isOver(with: action, on: page, isInsideAWord: isApostropheInsideAWord(action)) {
             heldKeys.settle(action)
             performRelease(of: action)
             turnPage()
@@ -1039,7 +1040,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
             // A letter that Shift slid to had no gesture of its own.
             lastShiftTap = nil
             keySlide?.noteText()
-            pageReturn.type(action, on: keyboardContext.keyboardType, in: settings.inputMode)
+            let isInsideAWord = isApostropheInsideAWord(action)
+            pageReturn.type(action, on: keyboardContext.keyboardType, isInsideAWord: isInsideAWord)
         }
         if emojiSearch.isOpen {
             let isDone = searchEmoji(with: action)

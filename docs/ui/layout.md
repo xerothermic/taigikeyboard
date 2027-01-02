@@ -48,7 +48,7 @@ Shift and the page keys (`123`, `#+=`, `ABC`) act when the finger comes down, a 
 
 The key that a lift would type looks as under a finger that came down on it, pop-up included. It clicks when it is typed, not while the finger passes over it.
 
-The letters also come back by themselves, in every input mode: with a Space behind a mark, and in English with an apostrophe, behind which the word goes on. A Space ahead of any mark changes nothing, for it parts a word from the mark to come, and a field that opened on the marks itself keeps them.
+The letters also come back by themselves, in every input mode: with a Space behind a mark, and with an apostrophe behind which a word goes on: any in English, in Taigi that of an English word (`don't`, English Words in Taigi). A Space ahead of any mark changes nothing, for it parts a word from the mark to come, and a field that opened on the marks itself keeps them.
 
 | Piece | File (`ios/Sources/TaigiKeyboard/`) | Role |
 |---|---|---|
