@@ -37,6 +37,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
         settings.isSpaceFlickEnabled = true
         settings.isEnglishAutocorrectEnabled = false
         settings.isTaigiAutocorrectEnabled = false
+        settings.isEnglishInTaigiEnabled = false
         settings.isSpacePickEnabled = false
         settings.oneHandedMode = .off
         settings.ergonomicLayoutMode = .off

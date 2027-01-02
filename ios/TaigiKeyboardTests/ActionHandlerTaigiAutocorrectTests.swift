@@ -15,19 +15,16 @@ final class ActionHandlerTaigiAutocorrectTests: KeyGestureTestCase {
     private var restoreCandidateSettings: () -> Void = {}
 
     override func setUp() async throws {
-        let isEnglishInTaigiEnabled = settings.isEnglishInTaigiEnabled
         let isHanjiFirst = settings.storedIsHanjiFirst
         let candidateDisplayMode = settings.candidateDisplayMode
         let isLiteralRomanCandidateEnabled = settings.isLiteralRomanCandidateEnabled
         restoreCandidateSettings = { [settings] in
-            settings.isEnglishInTaigiEnabled = isEnglishInTaigiEnabled
             settings.storedIsHanjiFirst = isHanjiFirst
             settings.candidateDisplayMode = candidateDisplayMode
             settings.isLiteralRomanCandidateEnabled = isLiteralRomanCandidateEnabled
         }
         try await super.setUp()
         settings.isTaigiAutocorrectEnabled = true
-        settings.isEnglishInTaigiEnabled = false
         settings.isSpacePickEnabled = true
         settings.storedIsHanjiFirst = true
         settings.candidateDisplayMode = .sideBySide
