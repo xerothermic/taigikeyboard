@@ -68,6 +68,9 @@ const ABBREVIATION: f32 = 4.0;
 /// A word with `'s` after it, on top of the word, and the least the word itself costs then.
 const POSSESSIVE: f32 = 4.5;
 const COMMONEST_OWNER: f32 = 7.0;
+/// A word of the user's with an `s` after it, on top of the word. Of the listed words there is one
+/// use with an `s` for five without.
+const PLURAL: f32 = 1.6;
 /// How likely another word must be to be written in place of letters that are no word, in place
 /// of a word, and, among the words on the same keys, in place of one that lacks only its
 /// apostrophe (`its`).
@@ -620,8 +623,9 @@ pub fn read(typed: &Typed, finished: bool, words: &Words) -> Meanings {
         return Meanings::default();
     }
     let (mut whole, mut begun) = costs(typed, !finished, words);
-    let possessives = possessives(typed, words);
-    whole.extend(possessives.iter().cloned());
+    let mut forms = possessives(typed, words);
+    forms.extend(in_other_number(typed, words));
+    whole.extend(forms.iter().cloned());
     let correction = correction(typed, &ranked(whole.clone()), words);
     if finished {
         return Meanings {
@@ -631,7 +635,7 @@ pub fn read(typed: &Typed, finished: bool, words: &Words) -> Meanings {
         };
     }
     let completion = completion(typed, whole, &begun, correction.as_deref(), words);
-    begun.extend(possessives);
+    begun.extend(forms);
     Meanings {
         readings: ranked(begun),
         correction,
@@ -731,6 +735,34 @@ fn possessives(typed: &Typed, words: &Words) -> Costs {
             (cost + too_common + POSSESSIVE + s, format!("{text}{end}"))
         })
         .collect()
+}
+
+/// What was typed read as a word that only the user has, but for an `s` at its end: one more for
+/// several of it (`bobas`), or one less for a single one, which is as likely. Of its own words the
+/// list has both.
+fn in_other_number(typed: &Typed, words: &Words) -> Option<(f32, String)> {
+    let touches = 0..typed.touches.len();
+    let letters = typed.touches.letters(touches.clone());
+    let singular = letters.trim_end_matches('s');
+    let is_plural = singular != letters;
+    let known = if is_plural {
+        singular.to_owned()
+    } else {
+        format!("{letters}s")
+    };
+    let users = [words.own, words.learned].into_iter();
+    users
+        .flat_map(|users| users.spelled(&known))
+        .filter_map(|(text, cost)| {
+            let cost = cost - words.english.gain(typed.previous, &text);
+            Some(if is_plural {
+                (cost + PLURAL, format!("{text}s"))
+            } else {
+                (cost, text.strip_suffix('s')?.to_owned())
+            })
+        })
+        .find(|(_, text)| typed.is(text))
+        .map(|(cost, text)| (cost + typed.touches.as_typed(touches), text))
 }
 
 /// What is to be written in place of a word that ends here, if anything: the likeliest of the
@@ -1370,6 +1402,29 @@ pub(crate) mod tests {
         assert_eq!(read("kwame's").correction().as_deref(), Some("Kwame's"));
         for typed in ["kwam", "kwsme", "kwame's"] {
             assert_eq!(Case::of(typed).completion(), None, "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_word_of_the_users_stays_with_an_s_more_or_less() {
+        let read = |typed| Case {
+            learned: &["kwame", "zoltans", "HKP", "O'Kwabo", "okwabo"],
+            ..Case::of(typed)
+        };
+        for typed in ["kwames", "Kwames", "KWAMES", "zoltan", "Zoltan", "okwabos"] {
+            assert_eq!(read(typed).completion(), None, "{typed}");
+        }
+        assert_eq!(read("kwames").words(false)[0], "kwames");
+        for (typed, word) in [
+            ("hkps", "HKPs"),
+            // A contact's.
+            ("raglands", "Raglands"),
+            // Any other letter is a slip.
+            ("kwamed", "kwame"),
+            ("zolta", "zoltans"),
+            ("zoltanss", "zoltans"),
+        ] {
+            assert_eq!(read(typed).completion().as_deref(), Some(word), "{typed}");
         }
     }
 

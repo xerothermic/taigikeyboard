@@ -47,7 +47,7 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 - **Touches** — how likely the word comes out as these touches: a normal distribution around the middle of each key meant (spread 0.38 of its width, 0.24 of its height), plus the slips a hand makes, each with its own cost: a letter left out, doubled, halved, hit by mistake, two in the wrong order, another letter altogether. A letter with no known touch counts as hit anywhere in its key.
 - **Word** — its −ln p, less what the word before adds (`english_bigrams.bin`).
 - **The letters as typed** — a reading of their own, which costs what letters in that order cost as an English word nobody listed (a letter trigram of the word list), less when they begin with a capital inside a sentence, or when the platform's spelling checker knows the word (`known_as`). A letter three times in a row or more may be drawn out on purpose: `sooo` costs 7 nats more than `so`. In capitals among words that are not, they may be an abbreviation, in which any letter follows any: `HDR` costs 4 nats and ln 26 for each letter, so that it is no slip for `her`, while `TEH` is one for `the`.
-- **Two words** — a space left out (`ofthe`), or hit as the letter above the space bar (`thisbis`). **A possessive** is read by its owner (`taiwna's`).
+- **Two words** — a space left out (`ofthe`), or hit as the letter above the space bar (`thisbis`). **A possessive** is read by its owner (`taiwna's`). **An `s` more or less** than a word of the user's own has (a contact, a learned word) is no slip: `bobas` stays where only `boba` is known. The word list has both of its own words.
 
 One exact branch-and-bound search of the word tree finds the words that cost least, those the touches may be all of and those they may be the beginning of; the softmax over them is a probability. Words that cost 7 nats more than the best one, and touches with more than about three slips, are not followed up.
 
@@ -100,6 +100,7 @@ What 300 learned words do (names, firms, abbreviations and made-up words; the mo
 | Swipes, sentences / FUTO, right word first | 93.8 / 91.1 % | 93.7 / 91.1 % |
 | The learned words themselves, typed the ordinary way | 39 % | 97 % |
 | Letters of them that Space saves | 0 % | 28 % |
+| The same words with an `s` more or less, which nobody knows either | 35 % | 44 %, all that were typed right |
 | Rare words taken out of the list and learned with two uses, swiped (472 recorded swipes) | 0 % | 93 % |
 
 The few ordinary words lost are slips that spell a learned word exactly (`wr`, `os` for `we`, `is`), which then stands.

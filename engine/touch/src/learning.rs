@@ -197,6 +197,8 @@ mod tests {
             let chosen = Case::finished(Chosen, text).word();
             assert_eq!(chosen.as_deref(), Some(text));
         }
+        // Two of a contact are no slip for one.
+        assert_eq!(Case::of("raglands").word().as_deref(), Some("raglands"));
         // Nobody types an accent by accident.
         assert_eq!(Case::of("gód").word().as_deref(), Some("gód"));
         assert_eq!(Case::of("thẃ").word(), None);
