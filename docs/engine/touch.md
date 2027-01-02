@@ -88,8 +88,8 @@ Share of recorded English swipes whose word comes first / among the first four, 
 
 | Swipes | This decoder | Template matching (`SwipeDecoder`, until 2027-01) |
 |---|---|---|
-| How We Swipe, sentences people typed, 3,642 | 93.7 / 97.1 % | 80.4 / 89.3 % |
-| How We Swipe, random sample of its words, 10,000 | 83.5 / 89.0 % | 70.8 / 80.1 % |
+| How We Swipe, sentences people typed, 3,642 | 93.6 / 96.8 % | 80.4 / 89.3 % |
+| How We Swipe, random sample of its words, 10,000 | 83.5 / 88.4 % | 70.8 / 80.1 % |
 | FUTO, 966 swipes | 91.1 / 94.7 % | 73.5 / 81.7 % |
 
 Of the random sample's words 7.4 % are not in the list (company names, mostly), of FUTO's 5 %; those cannot be found.

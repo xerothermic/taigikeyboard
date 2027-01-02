@@ -84,7 +84,7 @@ Recorded swipes redrawn on the bent keys of a keyboard of 466 × 260 pt, and rea
 | straight | 93.7 / 96.8 | 91.0 / 94.6 | 92.8 / 99.1 |
 | Smile | 93.5 / 96.8 | 91.0 / 94.5 | 92.6 / 99.1 |
 | Smile, three times as deep | 93.4 / 96.9 | — | 92.4 / 99.1 |
-| Fan split | 92.3 / 97.0 | 87.5 / 94.2 | 90.4 / 98.4 |
+| Fan split | 92.7 / 97.0 | 88.2 / 94.3 | 90.9 / 98.6 |
 | Right arc | 92.7 / 96.5 | 90.2 / 94.1 | 91.1 / 98.5 |
 
 ## Tests
