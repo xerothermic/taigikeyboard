@@ -26,9 +26,10 @@ struct TaigiKeyboardView: View {
     /// Where the space bar reports its frame for the space-bar flick; nil where no flick is taken
     /// (the theme preview). Used only while the setting is on.
     var spaceFlickSurface: SpaceFlickSurface?
-    /// Where the keys of the letter page report their frames to the touch watcher; nil where nobody
-    /// watches (the theme preview). Used only while it is needed (`KeyTouchSurface.isNeeded`).
+    /// Where the keys report their frames to the touch watchers; nil where nobody touches them (the theme
+    /// preview). Likewise the key that a finger has slid to, which then looks pressed.
     var keyTouchSurface: KeyTouchSurface?
+    var keySlideTarget: KeySlideTarget?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
     /// settings panel offers the Split Keyboard toggle only then.
     var isSplitEligible: Bool
@@ -82,6 +83,7 @@ struct TaigiKeyboardView: View {
         showsGoodTaigi: Bool? = nil,
         spaceFlickSurface: SpaceFlickSurface? = nil,
         keyTouchSurface: KeyTouchSurface? = nil,
+        keySlideTarget: KeySlideTarget? = nil,
         isSplitEligible: Bool = false,
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
@@ -108,6 +110,7 @@ struct TaigiKeyboardView: View {
         self.showsGoodTaigi = showsGoodTaigi
         self.spaceFlickSurface = spaceFlickSurface
         self.keyTouchSurface = keyTouchSurface
+        self.keySlideTarget = keySlideTarget
         self.isSplitEligible = isSplitEligible
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
@@ -487,14 +490,17 @@ struct TaigiKeyboardView: View {
                     action: params.item.action,
                     isOnTouchPage: isTouchPage,
                     isSwipeTypingEnabled: isSwipeTypingEnabled,
+                    slideTarget: keySlideTarget,
+                    calloutContext: calloutContext,
                 )
                 if let ergonomicForm, showsErgonomicKeys, params.item.action == .none {
                     ergonomicKeys(
                         in: ergonomicForm,
-                        watchers: ErgonomicKeyWatchers.slides
+                        watchers: ErgonomicKeyWatchers()
                             .union(isTouchPage ? .touches : [])
                             .union(isTouchPage && isSwipeTypingEnabled ? .swipes : [])
                             .union(activeFlickSurface != nil ? .spaceFlick : []),
+                        slideTarget: keySlideTarget,
                         p: p,
                     )
                     .opacity(keyOpacity)
@@ -588,7 +594,7 @@ struct TaigiKeyboardView: View {
         .overlay(alignment: .bottom) {
             if ergonomicShapeSession.phase != .still {
                 ErgonomicDrawingView(drawing: ergonomicShapeSession.drawing) { form in
-                    ergonomicKeys(in: form, watchers: [], p: p)
+                    ergonomicKeys(in: form, watchers: [], slideTarget: nil, p: p)
                 }
             }
         }
@@ -700,12 +706,14 @@ struct TaigiKeyboardView: View {
     private func ergonomicKeys(
         in form: ErgonomicForm,
         watchers: ErgonomicKeyWatchers,
+        slideTarget: KeySlideTarget?,
         p: RenderProviders,
     ) -> some View {
         ErgonomicKeyboardView(
             page: ErgonomicPage(layout.itemRows),
             form: form,
             watchers: watchers,
+            slideTarget: slideTarget,
             services: services,
             keyboardContext: keyboardContext,
             calloutContext: calloutContext,

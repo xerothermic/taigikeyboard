@@ -110,6 +110,14 @@ extension KeyboardViewController {
         // (`cleanupServices` releases the handler by dropping it).
         let nextWordController = handler.nextWordController
         handler.composingManager.nextWordContext = { nextWordController.requestContext() }
+        // KeyboardKit opens and closes the pop-ups of the keys that fingers came down on; of this one nobody else does.
+        handler.showSlideTarget = { [weak self] key in
+            guard let self else { return }
+            if key?.action.inputCalloutText == nil {
+                state.calloutContext.resetInputActionWithDelay()
+            }
+            keySlideTarget.key = key
+        }
 
         // 4. Connect TaigiAutocompleteService with handler (requires handler already created)
         wireTaigiAutocompleteProviders(from: services.autocompleteService, to: handler)

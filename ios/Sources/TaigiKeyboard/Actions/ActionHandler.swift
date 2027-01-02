@@ -98,7 +98,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
     var shapingPair = ShapingPair()
 
     /// The finger on Shift or on a page key, which may slide on to another key (`ActionHandler+KeySlide`).
-    var keySlide: KeySlide?
+    var keySlide: KeySlide? {
+        didSet {
+            if keySlide?.target != oldValue?.target {
+                showSlideTarget?(keySlide?.target)
+            }
+        }
+    }
+
+    /// Has the key that the finger has slid to look pressed, and no other one any more.
+    var showSlideTarget: ((KeyMap.Key?) -> Void)?
 
     /// The page draws some of its keys twice, like the split keyboard: the fan of the ergonomic layouts does.
     var hasTwinKeys = false

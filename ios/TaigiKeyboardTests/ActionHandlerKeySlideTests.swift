@@ -559,7 +559,22 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
-    // MARK: - Click and haptics
+    // MARK: - What it looks and sounds like
+
+    /// The key under the finger looks pressed. None does on the way, nor one that is not typed.
+    func testSlide_showsTheKeyItWouldType() {
+        inBothOrders { order in
+            var shown: [KeyboardAction?] = []
+            handler.showSlideTarget = { shown.append($0?.action) }
+            let finger = down(.shift(.lowercased))
+            XCTAssertEqual(shown, [], order)
+            for action in [KeyboardAction.character("z"), .character("x"), .backspace, .space] {
+                move(finger, to: place(of: action))
+            }
+            up(finger)
+            XCTAssertEqual(shown, [.character("z"), .character("x"), nil, .space, nil], order)
+        }
+    }
 
     func testSlide_clicksWhenTheKeyIsTyped_asATapOnItDoes() {
         let settings = handler.feedbackContext.settings

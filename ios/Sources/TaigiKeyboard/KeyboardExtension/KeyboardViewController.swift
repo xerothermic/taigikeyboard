@@ -61,14 +61,18 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
 
-    /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
-    /// the touch watcher, which exists only while the setting is on
-    /// (`KeyboardViewController+KeyTouches.swift`).
+    /// Where the keys are, written by the keyboard view.
     let keyTouchSurface = KeyTouchSurface()
+
+    /// Swipe typing (experimental) and English: the watcher of the touches on the letters, which exists
+    /// only while either needs it (`KeyboardViewController+KeyTouches.swift`).
     var keyTouches: KeyTouchController?
 
-    /// Tells the action handler whether a finger is on the keyboard.
+    /// Tells the action handler whether a finger is on the keyboard, and to which key one has slid.
     let touchPresence = TouchPresenceRecognizer(target: nil, action: nil)
+
+    /// Has the keyboard view show that key pressed.
+    let keySlideTarget = KeySlideTarget()
 
     /// Split state the current layout was built with. The split is baked into the layout;
     /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
@@ -279,6 +283,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             },
             spaceFlickSurface: spaceFlickSurface,
             keyTouchSurface: keyTouchSurface,
+            keySlideTarget: keySlideTarget,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,

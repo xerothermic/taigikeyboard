@@ -8,6 +8,11 @@ struct KeyShape: Equatable {
     /// How far the key is turned, in radians, clockwise.
     let angle: CGFloat
 
+    /// The key without its turn.
+    var upright: CGRect {
+        CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+    }
+
     /// `point` as seen from the middle of the key, along its own sides.
     func offset(of point: CGPoint) -> CGPoint {
         let (x, y) = (point.x - center.x, point.y - center.y)

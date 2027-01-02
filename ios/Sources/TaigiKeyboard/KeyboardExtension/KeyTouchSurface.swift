@@ -90,8 +90,8 @@ struct TouchedKeyFrames: PreferenceKey {
     }
 }
 
-/// A key publishes its frame. One that swipes start on or pass through also opens its long-press callout only
-/// under a finger that rests.
+/// A key of KeyboardKit's rows that may be touched. One that swipes start on or pass through opens its long-press
+/// callout only under a finger that rests.
 struct TouchedKey: ViewModifier {
     /// How far the finger may wander, in points, for the press still to become a long one: the
     /// system's own limit (`UILongPressGestureRecognizer.allowableMovement`) where KeyboardKit has
@@ -102,35 +102,41 @@ struct TouchedKey: ViewModifier {
     /// Touches on the letters are watched, and this is their page.
     let isOnTouchPage: Bool
     let isSwipeTypingEnabled: Bool
+    /// Nil where nobody touches the keys (the theme preview).
+    let slideTarget: KeySlideTarget?
+    let calloutContext: KeyboardCalloutContext?
+
+    @State private var isUnderSlide = false
 
     func body(content: Content) -> some View {
-        // A key that types no character keeps its identity when the page is turned: the finger is still on it.
-        if isOnTouchPage, isSwipeTypingEnabled, Self.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue {
-            content
-                .keyboardGestureConfiguration(Self.gestures)
-                .background(frameReporter)
-        } else {
-            content
-                .background(frameReporter)
+        Group {
+            // A key that types no character keeps its identity when the page is turned: the finger is still on it.
+            if isOnTouchPage, isSwipeTypingEnabled, Self.frames(of: action, in: .zero) != TouchedKeyFrames.defaultValue {
+                content.keyboardGestureConfiguration(Self.gestures)
+            } else {
+                content
+            }
         }
-    }
-
-    private var frameReporter: some View {
-        GeometryReader { proxy in
-            Color.clear.preference(
-                key: TouchedKeyFrames.self,
-                value: value(in: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName))),
-            )
+        .transformEnvironment(\.keyboardButtonStyleBuilder) { [isUnderSlide] style in
+            guard isUnderSlide else { return }
+            let keyStyle = style
+            style = Keyboard.ButtonStyleBuilderBox { params in
+                keyStyle(.init(action: params.action, context: params.context, isPressed: true))
+            }
         }
-    }
-
-    private func value(in frame: CGRect) -> TouchedKeyFrames.Value {
-        var value = isOnTouchPage ? Self.frames(of: action, in: frame) : TouchedKeyFrames.defaultValue
-        // The gap of the split keyboard is no key.
-        if action != .none {
-            value.map.keys = [KeyMap.Key(action: action, shape: KeyShape(frame))]
+        .background {
+            // The gap of the split keyboard is no key.
+            if let slideTarget, action != .none {
+                KeyPlace(
+                    action: action,
+                    shape: { KeyShape($0) },
+                    isOnTouchPage: isOnTouchPage,
+                    slideTarget: slideTarget,
+                    calloutContext: calloutContext,
+                    isUnderSlide: $isUnderSlide,
+                )
+            }
         }
-        return value
     }
 
     static func frames(of action: KeyboardAction, in frame: CGRect) -> TouchedKeyFrames.Value {
