@@ -40,7 +40,7 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
             try slide(from: .shift(.lowercased), to: .character(letter))
             try tap(.character(letter))
         }
-        XCTAssertEqual(proxy.fullDocument, "ZzGgPp")
+        assertText("ZzGgPp")
     }
 
     func testSlideFromPageKey_typesAMark_andTheLettersAreBack() throws {
@@ -48,9 +48,9 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
             write(in: mode)
             proxy.reset()
             try slide(from: .keyboardType(.numeric), to: .character("$"), .character("#"))
-            XCTAssertEqual(context.keyboardType, .alphabetic, "\(mode)")
+            assertSoon(context.keyboardType, .alphabetic, "\(mode)")
             try slide(from: .keyboardType(.numeric), to: .character("#"))
-            XCTAssertEqual(proxy.fullDocument, "##", "\(mode)")
+            assertText("##", "\(mode)")
         }
     }
 
@@ -60,8 +60,8 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
         try tap(.character("#"))
         try slide(from: .keyboardType(.alphabetic), to: .character("g"))
         try tap(.character("#"))
-        XCTAssertEqual(proxy.fullDocument, "€#g#")
-        XCTAssertEqual(context.keyboardType, .numeric)
+        assertText("€#g#")
+        assertSoon(context.keyboardType, .numeric)
     }
 
     func testSlide_liftedWhereItBeganOrOffTheKeys_isATap() throws {
@@ -74,7 +74,7 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
             try fingers.slide(to: place(of: .character("?")), in: 0.2)
             try fingers.slide(to: end, in: 0.2)
             try fingers.up()
-            XCTAssertEqual(context.keyboardType, .numeric, "\(end)")
+            assertSoon(context.keyboardType, .numeric, "\(end)")
             try tap(.keyboardType(.alphabetic))
         }
         XCTAssertEqual(proxy.fullDocument, "")
@@ -93,7 +93,7 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
             try slide(from: .shift(.lowercased), to: .character("g"))
             try slide(from: .keyboardType(.numeric), to: .character("#"))
             try tap(.character("g"))
-            XCTAssertEqual(proxy.fullDocument, "G#g", "\(hand)")
+            assertText("G#g", "\(hand)")
         }
     }
 
@@ -122,7 +122,7 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
         }
         try fingers.up(1)
         try tap(.character("j"))
-        XCTAssertEqual(proxy.fullDocument, "HIj")
+        assertText("HIj")
     }
 
     /// Capitals come when Shift goes down. What a tap and a double tap make of that is KeyboardKit's.
@@ -131,36 +131,36 @@ final class KeySlideOnScreenTests: KeyboardOnScreenTestCase {
         waitOutDoubleTap()
         try fingers.tap(shift)
         try tap(.character("a"), .character("b"))
-        XCTAssertEqual(proxy.fullDocument, "Ab")
+        assertText("Ab")
 
         waitOutDoubleTap()
         try fingers.tap(shift)
         try fingers.tap(shift)
-        XCTAssertEqual(context.keyboardCase, .capsLocked)
+        assertSoon(context.keyboardCase, .capsLocked)
         try tap(.character("c"), .character("d"))
-        XCTAssertEqual(proxy.fullDocument, "AbCD")
+        assertText("AbCD")
 
         waitOutDoubleTap()
         try fingers.tap(shift)
-        XCTAssertEqual(context.keyboardCase, .lowercased)
+        assertSoon(context.keyboardCase, .lowercased)
     }
 
     func testShiftTapped_behindTheMarks_isForTheNextLetter() throws {
         waitOutDoubleTap()
         try tap(.keyboardType(.numeric), .keyboardType(.alphabetic), .shift(.lowercased), .character("a"))
-        XCTAssertEqual(proxy.fullDocument, "A")
+        assertText("A")
     }
 
     // MARK: - Back to the letters
 
     func testSpaceBehindAMark_bringsTheLetters() throws {
         try tap(.keyboardType(.numeric), .character("?"), .space, .character("g"))
-        XCTAssertEqual(proxy.fullDocument, "? g")
-        XCTAssertEqual(context.keyboardType, .alphabetic)
+        assertText("? g")
+        assertSoon(context.keyboardType, .alphabetic)
     }
 
     func testApostrophe_bringsTheLetters() throws {
         try tap(.character("i"), .keyboardType(.numeric), .character("'"), .character("m"))
-        XCTAssertEqual(proxy.fullDocument, "i'm")
+        assertText("i'm")
     }
 }

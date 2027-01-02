@@ -10,26 +10,10 @@ import XCTest
 final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     private static let choices: [ErgonomicShapeChoice] = [.smile, .fanSplit, .leftArc, .rightArc]
 
-    private var restoreShape: () -> Void = {}
-
     override func setUp() async throws {
-        let settings = SharedSettings.shared
-        let ergonomicLayoutMode = settings.ergonomicLayoutMode
-        let ergonomicSmileCurvature = settings.ergonomicSmileCurvature
-        let keyboardToolbarAction = settings.keyboardToolbarAction
-        restoreShape = {
-            settings.keyboardToolbarAction = keyboardToolbarAction
-            settings.ergonomicLayoutMode = ergonomicLayoutMode
-            settings.ergonomicSmileCurvature = ergonomicSmileCurvature
-        }
-        settings.ergonomicLayoutMode = .off
-        settings.ergonomicSmileCurvature = 1
+        // Each shape in turn, and the pictures of each.
+        executionTimeAllowance = 300
         try await super.setUp()
-    }
-
-    override func tearDown() async throws {
-        try await super.tearDown()
-        restoreShape()
     }
 
     private var session: ErgonomicShapeSession {
@@ -84,6 +68,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     func testShapes_keysAreDrawnWhereTheTouchesAreReadForThem() throws {
         let anchor = try XCTUnwrap(surface.anchorView)
         let height = anchor.bounds.height
+        let insets = KeyboardLayoutConfiguration.standard(for: controller.state.keyboardContext).buttonInsets
         _ = try picture("normal")
         for choice in Self.choices {
             choose(choice)
@@ -91,10 +76,11 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             XCTAssertEqual(anchor.bounds.height, height, accuracy: 0.5, "\(choice): the keyboard keeps its height")
             XCTAssertEqual(Set(drawnLetters.map(\.letter)).count, 26, "\(choice)")
             for (letter, key) in drawnLetters {
-                // Off the letter in the middle, and well within the cap.
-                for share in [(-0.3, -0.3), (0.3, -0.3), (-0.3, 0.3), (0.3, 0.3)] {
-                    let point = place(CGPoint(x: share.0, y: share.1), of: key)
-                    XCTAssertTrue(isWhite(point, in: picture), "\(choice): \(letter) is not drawn at \(point)")
+                // Near the corners of the cap, which are round.
+                let cap = (1 - 2 * insets.leading / key.size.width, 1 - 2 * insets.top / key.size.height)
+                for (x, y) in [(-0.35, -0.35), (0.35, -0.35), (-0.35, 0.35), (0.35, 0.35)] {
+                    let point = place(CGPoint(x: x * cap.0, y: y * cap.1), of: key)
+                    XCTAssertTrue(isOnKey(point, in: picture), "\(choice): \(letter) is not drawn at \(point)")
                     let touched = surface.touchedPlace(at: anchor.convert(point, from: window))
                     XCTAssertEqual(touched?.key.letter, letter, "\(choice): \(letter) at \(point)")
                 }
@@ -163,7 +149,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 let (x, y) = (index.isMultiple(of: 2) ? 0.35 : -0.35, index.isMultiple(of: 4) ? 0.35 : -0.35)
                 try fingers.tap(place(CGPoint(x: x, y: y), of: key))
             }
-            XCTAssertEqual(proxy.fullDocument, letters.map(\.letter).joined(), "\(choice)")
+            assertText(letters.map(\.letter).joined(), "\(choice)")
         }
     }
 
@@ -174,10 +160,15 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             for letter in ["w", "g", "l"] {
                 let key = try key(letter)
                 let middle = place(of: key)
+                let callout = controller.state.calloutContext
+                assertSoon(callout.inputAction, nil)
+                fingers.wait(0.2)
                 let before = try picture()
-                try fingers.down(at: middle, then: 0.25)
+                try fingers.down(at: middle)
+                wait { callout.inputAction != nil }
+                fingers.wait(0.2)
                 let after = try picture(letter == "g" ? "\(choice)-pressed" : nil)
-                try fingers.up(then: 0.3)
+                try fingers.up()
                 let changes = try XCTUnwrap(after.changes(since: before), "\(choice): \(letter) has no pop-up")
                 let scale = 1 / Self.pictureScale
                 let popUp = changes.applying(CGAffineTransform(scaleX: scale, y: scale))
@@ -202,8 +193,8 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             for point in word.dropFirst() {
                 try fingers.slide(to: point, in: 0.16)
             }
-            try fingers.up(then: 0.1)
-            XCTAssertEqual(proxy.fullDocument, "world ", "\(choice)")
+            try fingers.up()
+            assertText("world ", "\(choice)")
         }
     }
 
@@ -211,12 +202,10 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         write(in: .tl)
         for choice in Self.choices {
             choose(choice)
-            try fingers.down(at: place(of: key("e")), then: 0.8)
-            XCTAssertTrue(isCalloutOpen, "\(choice)")
+            try longPress(place(of: key("e")), "\(choice)")
             _ = try picture("\(choice)-accents")
-            try fingers.up()
-            XCTAssertFalse(isCalloutOpen, "\(choice)")
-            XCTAssertEqual(controller.actionHandler?.composingManager.isComposing, true, "\(choice)")
+            try liftFromCallout("\(choice)")
+            assertSoon(controller.actionHandler?.composingManager.isComposing, true, "\(choice)")
             controller.actionHandler?.composingManager.reset()
         }
     }
@@ -227,13 +216,12 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             choose(choice)
             for letter in ["a", "e", "o"] {
                 let start = try place(of: key(letter))
-                try fingers.down(at: start, then: 0.7)
-                XCTAssertTrue(isCalloutOpen, "\(choice): \(letter)")
+                try longPress(start, "\(choice): \(letter)")
                 try assertCellsFollowTheFinger(at: start.y, "\(choice): \(letter)")
                 _ = try picture("\(choice)-last-accent-\(letter)")
-                try fingers.up()
+                try liftFromCallout("\(choice): \(letter)")
             }
-            XCTAssertEqual(proxy.fullDocument.count, 3, proxy.fullDocument)
+            assertSoon(proxy.fullDocument.count, 3, "\(choice)")
         }
     }
 
@@ -248,9 +236,9 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             let start = try place(of: XCTUnwrap(row.last))
             try fingers.down(at: start)
             try fingers.slide(to: CGPoint(x: start.x - 60, y: start.y), in: 0.25)
-            XCTAssertEqual(proxy.fullDocument, "hello ", "\(choice)")
+            assertText("hello ", "\(choice)")
             try fingers.slide(to: CGPoint(x: start.x - 35, y: start.y), in: 0.15)
-            XCTAssertEqual(proxy.fullDocument, "hello you ", "\(choice)")
+            assertText("hello you ", "\(choice)")
             try fingers.up()
         }
     }
@@ -269,7 +257,8 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             for letter in ["h", "e", "l", "l", "o"] {
                 try fingers.tap(place(of: key(letter)))
             }
-            try fingers.down(at: place(of: bar), then: 0.8)
+            assertText("hello")
+            try takeHoldOfTheCaret(at: place(of: bar))
             let end = inWindow(CGPoint(x: bar.center.x - 60, y: bar.center.y))
             try fingers.slide(to: end, in: 0.4)
             try fingers.up()
@@ -322,15 +311,13 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     /// The GoodTaigi grid does not bend, but docks to the arc's hand.
     func testWholeWidth_overTheGoodTaigiGridToo_endsTheArc() throws {
         let settings = SharedSettings.shared
-        let isGridOn = settings.isGoodTaigiGridOn
-        defer { SharedSettings.sharedUserDefaults.set(isGridOn, forKey: "goodTaigi") }
         for isGrid in [false, true] {
             for choice in [ErgonomicShapeChoice.leftArc, .rightArc] {
                 write(in: .english)
                 choose(choice)
                 let button = try panelButton(isArrow: false)
                 if isGrid {
-                    SharedSettings.sharedUserDefaults.set(true, forKey: "goodTaigi")
+                    settings.selectGoodTaigi(.tl)
                     write(in: .tl)
                     wait { surface.keys.isEmpty }
                     XCTAssertTrue(surface.keys.isEmpty, "the grid is there")
@@ -364,7 +351,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             }
             try fingers.up(1)
             try fingers.tap(place(of: key("g")))
-            XCTAssertEqual(proxy.fullDocument, "G#HIg", "\(choice)")
+            assertText("G#HIg", "\(choice)")
         }
     }
 
@@ -382,7 +369,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 let (x, y) = (index.isMultiple(of: 2) ? 0.35 : -0.35, (index / 2).isMultiple(of: 2) ? 0.35 : -0.35)
                 try fingers.tap(place(CGPoint(x: x, y: y), of: key.shape))
             }
-            XCTAssertEqual(proxy.fullDocument, marks, "\(choice)")
+            assertText(marks, "\(choice)")
             controller.state.keyboardContext.keyboardType = .alphabetic
         }
     }
@@ -404,11 +391,16 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         }
     }
 
+    /// Two fingers come down on the first two of `places` and stay until they have the keys.
+    private func takeHoldOfTheKeys(at places: [CGPoint]) throws {
+        try fingers.down(1, at: places[0])
+        try fingers.down(2, at: places[1], then: 0.01)
+        assertSoon(session.phase, .held)
+    }
+
     func testTwoFingers_bowTheNormalKeyboard() throws {
         let places = try places()
-        try fingers.down(1, at: places[0])
-        try fingers.down(2, at: places[1], then: 0.4)
-        XCTAssertEqual(session.phase, .held)
+        try takeHoldOfTheKeys(at: places)
         XCTAssertEqual(session.drawing.badge, "Normal")
 
         for step in 1 ... 10 {
@@ -416,13 +408,13 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 try fingers.move(finger, to: CGPoint(x: place.x, y: place.y - 8 * CGFloat(step)))
             }
         }
-        XCTAssertEqual(session.drawing.badge, "Smile")
+        assertSoon(session.drawing.badge, "Smile")
         XCTAssertTrue(surface.isPanelOpen, "nobody swipes meanwhile")
         _ = try picture("held")
 
         try fingers.up(1)
         try fingers.up(2)
-        XCTAssertEqual(SharedSettings.shared.ergonomicLayoutMode, .smile)
+        assertSoon(SharedSettings.shared.ergonomicLayoutMode, .smile)
         XCTAssertGreaterThan(SharedSettings.shared.ergonomicSmileCurvature, 0)
         wait { session.phase == .still && surface.bend != nil }
         XCTAssertEqual(session.phase, .still)
@@ -434,27 +426,22 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
 
     /// Whoever types slowly has both fingers down for long enough to take hold of the keys.
     func testTwoFingers_slowOnTheirLetters_typeThem() throws {
-        let places = try places()
-        try fingers.down(1, at: places[0])
-        try fingers.down(2, at: places[1], then: 0.35)
-        XCTAssertEqual(session.phase, .held)
+        try takeHoldOfTheKeys(at: places())
         try fingers.up(1)
-        XCTAssertEqual(proxy.fullDocument, "dj")
-        try fingers.up(2)
+        assertText("dj")
+        try fingers.up(2, then: 0.2)
         XCTAssertEqual(proxy.fullDocument, "dj")
         XCTAssertEqual(SharedSettings.shared.ergonomicLayoutMode, .off)
     }
 
     func testTwoFingers_slowWithAThirdOneAfterThem_typeAllThree() throws {
         let places = try places(of: "djk")
-        try fingers.down(1, at: places[0])
-        try fingers.down(2, at: places[1], then: 0.35)
-        XCTAssertEqual(session.phase, .held)
+        try takeHoldOfTheKeys(at: places)
         try fingers.down(3, at: places[2])
         for finger in 1 ... 3 {
             try fingers.up(finger)
         }
-        XCTAssertEqual(proxy.fullDocument, "djk")
+        assertText("djk")
         XCTAssertEqual(SharedSettings.shared.ergonomicLayoutMode, .off)
     }
 
@@ -467,7 +454,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             try fingers.up(1)
             try fingers.up(2)
         }
-        XCTAssertEqual(proxy.fullDocument, "djdjdj")
+        assertText("djdjdj")
         XCTAssertEqual(session.phase, .still)
         XCTAssertEqual(SharedSettings.shared.ergonomicLayoutMode, .off)
     }

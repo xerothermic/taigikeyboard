@@ -1,4 +1,5 @@
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import XCTest
 
 /// Fingers for tests of the keyboard on screen. Their events enter UIKit where those of the glass do, so hit-testing,
@@ -8,7 +9,7 @@ import XCTest
 /// (`Tools/TestRunnerShared/cocoa/HIDEventGenerator`): digitizer events of IOKit, handed to UIKit for one window. None of
 /// these functions is in a public header; the app never calls them.
 ///
-/// UIKit works on an event in the next turn of the run loop: every step ends with a pause.
+/// UIKit hands an event on in a later turn of the run loop: every step waits for that, and then for its pause.
 @MainActor
 final class RealFingers {
     private static let enqueue = NSSelectorFromString("_enqueueHIDEvent:")
@@ -19,6 +20,9 @@ final class RealFingers {
     private let context: UInt32
     /// Where the fingers that are down are, in the window.
     private var places: [Int: CGPoint] = [:]
+    /// What UIKit has handed on of them.
+    private let witness = TouchWitness(target: nil, action: nil)
+    private var isKeyboardBusy = false
 
     init(in window: UIWindow) throws {
         self.window = window
@@ -27,6 +31,7 @@ final class RealFingers {
         XCTAssertTrue(UIApplication.shared.responds(to: Self.enqueue))
         XCTAssertTrue(window.responds(to: NSSelectorFromString(contextId)))
         context = try XCTUnwrap(window.value(forKey: contextId) as? NSNumber).uint32Value
+        window.addGestureRecognizer(witness)
     }
 
     func down(_ finger: Int = 1, at point: CGPoint, then pause: TimeInterval = 0.04) throws {
@@ -65,7 +70,19 @@ final class RealFingers {
     }
 
     func wait(_ time: TimeInterval) {
-        RunLoop.main.run(until: Date().addingTimeInterval(time))
+        if isKeyboardBusy {
+            Thread.sleep(forTimeInterval: time)
+        } else {
+            RunLoop.main.run(until: Date().addingTimeInterval(time))
+        }
+    }
+
+    /// The main thread does nothing else while the fingers do what `body` has them do: UIKit hands on all of it
+    /// afterwards.
+    func whileTheKeyboardIsBusy(_ body: () throws -> Void) rethrows {
+        isKeyboardBusy = true
+        defer { isKeyboardBusy = false }
+        try body()
     }
 
     /// One event for the whole hand: `finger` with what is new of it, the others where they rest.
@@ -86,6 +103,66 @@ final class RealFingers {
         }
         hid.setDigitizerInfo(hand, context, 0, 0, nil, 0, 0)
         UIApplication.shared.perform(Self.enqueue, with: hand)
+        guard !isKeyboardBusy else { return }
+        let fingers = places.filter { !(isLifting && $0.key == finger) }.map(\.value)
+        let deadline = Date().addingTimeInterval(10)
+        while !witness.sees(fingers), Date() < deadline {
+            wait(0.002)
+        }
+        XCTAssertTrue(witness.sees(fingers), "UIKit has the fingers at \(witness.places), not \(fingers)")
+    }
+}
+
+/// Sees of the fingers what the keyboard's gesture recognisers do, and has no part in it, like
+/// `TouchPresenceRecognizer`.
+private final class TouchWitness: UIGestureRecognizer {
+    /// Where the fingers that are down are, in the window.
+    private(set) var places: [CGPoint] = []
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    func sees(_ fingers: [CGPoint]) -> Bool {
+        places.count == fingers.count && fingers.allSatisfy { finger in
+            places.contains { hypot($0.x - finger.x, $0.y - finger.y) < 1 }
+        }
+    }
+
+    override func touchesBegan(_: Set<UITouch>, with event: UIEvent) {
+        note(event)
+    }
+
+    override func touchesMoved(_: Set<UITouch>, with event: UIEvent) {
+        note(event)
+    }
+
+    override func touchesEnded(_: Set<UITouch>, with event: UIEvent) {
+        note(event)
+    }
+
+    override func touchesCancelled(_: Set<UITouch>, with event: UIEvent) {
+        note(event)
+    }
+
+    override func canPrevent(_: UIGestureRecognizer) -> Bool {
+        false
+    }
+
+    override func canBePrevented(by _: UIGestureRecognizer) -> Bool {
+        false
+    }
+
+    private func note(_ event: UIEvent) {
+        places = (event.allTouches ?? [])
+            .filter { [.began, .moved, .stationary].contains($0.phase) }
+            .map { $0.location(in: nil) }
+        if places.isEmpty {
+            state = .failed
+        }
     }
 }
 
