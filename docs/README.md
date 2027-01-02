@@ -73,6 +73,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/mobile-beta-roadmap.md` | Mobile beta builds — fastlane to Play internal testing + TestFlight internal | Active |
 | `architecture/ios-english-typing.md` | iOS English typing — touches of typed letters, what the strip shows, what Space, marks and Return write, taking it back; the reading itself is `engine/touch.md` | Active |
 | `architecture/ios-swipe-typing.md` | iOS swipe typing (experimental) — capture, tap or swipe, writing the word, bundled data, known limits; the reading itself is `engine/touch.md` | Active |
+| `architecture/ios-ergonomic-layouts.md` | iOS ergonomic layouts (experiment, not for upstream) — smile, fan split and one-hand arc, holding D and J to shape the keys, how turned keys are drawn and their touches read | Active |
 | `architecture/bracket-annotation-roadmap.md` | Annotate in Brackets on every platform — D1–D4 | Done |
 | `architecture/auto-space-revamp-roadmap.md` | Engine-level auto-space and Han-Lo spacing revamp — 3-switch cascade, word-aware in-entry formatting, engine provenance FSM, host context (D1–D14) | Active |
 | `architecture/khiunnkhau-contrib-roadmap.md` | Accent-variation contribution — superseded by the community-dictionary repository; D1–D7 kept | Superseded |
