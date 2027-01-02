@@ -119,6 +119,27 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         try fingers.up()
         let accents = try XCTUnwrap(TaigiCallouts.EnglishCallouts.accents["e"])
         XCTAssertTrue(accents.contains(proxy.fullDocument), proxy.fullDocument)
+
+        var notes = ["factor \(controller.state.calloutContext.dragIndexScaleFactor), key \(width) wide"]
+        for cell in 1 ... 8 {
+            proxy.reset()
+            try fingers.down(at: start, then: 0.8)
+            try fingers.slide(to: CGPoint(x: start.x + width * CGFloat(cell), y: start.y), in: 0.2)
+            if cell == 3 {
+                _ = try picture("english-accents-e-slid")
+            }
+            try fingers.up()
+            notes.append("under cell \(cell): \(proxy.fullDocument)")
+        }
+        for (off, by) in [(0.45, 2.0), (0.35, 2.0), (-0.45, -2.0), (0.45, -2.0)] as [(CGFloat, CGFloat)] {
+            proxy.reset()
+            let point = CGPoint(x: start.x + width * off, y: start.y)
+            try fingers.down(at: point, then: 0.8)
+            try fingers.slide(to: CGPoint(x: point.x + by, y: point.y), in: 0.1)
+            try fingers.up()
+            notes.append("rested \(off) of a key beside the middle, moved \(by) pt: \(proxy.fullDocument)")
+        }
+        try keep(notes.joined(separator: "\n"), as: "accents")
     }
 
     /// The first repeat comes after half a second, then ten a second.

@@ -97,9 +97,8 @@ class KeyboardOnScreenTestCase: XCTestCase {
         // A key types what it was drawn with when the finger came down.
         try await Task.sleep(for: .milliseconds(100))
         note("end")
-        let log = caseChanges.joined(separator: "\nCASE ")
-        print("CASE \(name)\nCASE \(log)")
-        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased, log)
+        try keep(caseChanges.joined(separator: "\n"), as: "case-\(name.filter { $0.isLetter || $0 == "_" })")
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
         caseObservation = nil
     }
 
@@ -139,6 +138,13 @@ class KeyboardOnScreenTestCase: XCTestCase {
     }
 
     // MARK: - Pictures
+
+    /// Keeps `text` beside the pictures.
+    func keep(_ text: String, as name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["PICTURES_DIR"] else { return }
+        let url = URL(fileURLWithPath: directory).appendingPathComponent("\(name).txt")
+        try (text + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
 
     static let pictureScale: CGFloat = 2
 
