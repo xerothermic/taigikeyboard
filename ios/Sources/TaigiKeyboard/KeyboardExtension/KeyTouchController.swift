@@ -78,7 +78,9 @@ final class KeyTouchController: KeyTouchObserver {
             // This finger put an end to the swipe: its word goes in ahead of what this one types, unless
             // this one pressed Backspace. Its key says so (`endOpenSwipe(writes:)`) in the same
             // turn of the main thread; a finger on no key has none to say it.
-            endOvertakenSwipeInNextTurn(of: handler)
+            DispatchQueue.main.async { [weak handler] in
+                handler?.endOvertakenSwipe()
+            }
         }
     }
 
@@ -116,15 +118,12 @@ final class KeyTouchController: KeyTouchObserver {
         }
         handler.swipeTouches.lift(zip(fingers, touches).map { (finger: $0, time: $1.timestamp) })
         guard isSwipeOpen, !followed.isEmpty else { return }
-        if handler.swipeTouches.isDrawing {
-            followed.forEach { trail(on: $0.half).fadeOut() }
-            handler.writeTouchesBeforeSwipe()
-        } else if handler.hasWrittenInThisTurn {
-            // The word may have to take the place of that.
-            endOvertakenSwipeInNextTurn(of: handler)
-        } else {
+        guard handler.swipeTouches.halves != nil else {
             closeSwipe(handler.swipeTouches.ending)
+            return
         }
+        followed.forEach { trail(on: $0.half).fadeOut() }
+        writeTouchesInNextTurn()
     }
 
     // MARK: - Private
@@ -155,12 +154,6 @@ final class KeyTouchController: KeyTouchObserver {
             halves: handler.readsBothThumbs
                 ? KeyboardHalves(of: surface.keys, missingLetters: missingLetters, bend: surface.bend) : nil,
         )
-    }
-
-    private func endOvertakenSwipeInNextTurn(of handler: ActionHandler) {
-        DispatchQueue.main.async { [weak handler] in
-            handler?.endOvertakenSwipe()
-        }
     }
 
     /// Adds where the finger is now to its path, and to its trail once its touch is a swipe.
@@ -213,6 +206,20 @@ final class KeyTouchController: KeyTouchObserver {
         guard let handler = dependencies.actionHandler() else { return }
         handler.swipeTouches.end(at: ProcessInfo.processInfo.systemUptime)
         closeSwipe(writes ? handler.swipeTouches.ending : .abandoned)
+    }
+
+    /// A finger has lifted on a keyboard in two halves. Where the main thread is late, this turn of it has more to tell
+    /// of the other thumb, which may have gone on with the word; and what this turn has written can only give way to the
+    /// word in the next one.
+    private func writeTouchesInNextTurn() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isSwipeOpen, let handler = dependencies.actionHandler() else { return }
+            if handler.swipeTouches.isDrawing {
+                handler.writeTouchesBeforeSwipe()
+            } else {
+                closeSwipe(handler.swipeTouches.ending)
+            }
+        }
     }
 
     private func closeSwipe(_ end: SwipeTypingEnd) {

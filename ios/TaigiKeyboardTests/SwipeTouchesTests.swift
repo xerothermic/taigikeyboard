@@ -204,6 +204,43 @@ final class SwipeTouchesTests: XCTestCase {
         XCTAssertFalse(touches.isPressedForTheWord("i", at: time), "both halves have their finger")
     }
 
+    /// A swipe is written in the turn of the main thread after the one in which its finger lifts. However late that
+    /// turn is, a key that it brings as well may be pressed for the word.
+    func testKeyPressedBeforeTheSwipeIsWritten_goesOnWithIt() {
+        down(left, on: "s")
+        draw(left, over: "et")
+        up(left)
+        XCTAssertTrue(touches.isPressedForTheWord("o", at: time + 2))
+        down(right, on: "o")
+        XCTAssertFalse(touches.isOvertaken)
+        XCTAssertEqual(type("o"), .withTheSwipe)
+        XCTAssertEqual(take(word("set", of: 1), word(of: 1)), [writing(word("set", of: 1), over: false), .letters(["o"])])
+        XCTAssertFalse(touches.isPressedForTheWord("i", at: time), "all is written")
+    }
+
+    /// The first finger to swipe may be the one whose key typed a letter: with that it is not written yet.
+    func testKeyPressedForASwipeThatItsLetterStandsFor_goesOnWithIt() {
+        down(left, on: "s")
+        down(right, on: "o")
+        XCTAssertEqual(type("s"), .byItself)
+        draw(left, over: "et")
+        up(right)
+        XCTAssertEqual(type("o"), .withTheSwipe)
+    }
+
+    func testFingerThatEndsTheWord_hasItsSayAfterIt() {
+        down(left, on: "s")
+        draw(left, over: "et")
+        down(third, on: "l")
+        XCTAssertFalse(touches.isOvertaken, "the other thumb")
+        down(right, on: "k")
+        XCTAssertTrue(touches.isOvertaken, "one more on its half")
+        XCTAssertFalse(touches.isPressedForTheWord("k", at: time))
+        touches.settle()
+        XCTAssertFalse(touches.isOvertaken)
+        XCTAssertEqual(characters, "k")
+    }
+
     // MARK: - What the keys type
 
     func testTaps_typeTheirLetters() {
@@ -298,6 +335,18 @@ final class SwipeTouchesTests: XCTestCase {
         XCTAssertEqual(touches.takeBackLetters(of: ObjectIdentifier(left)), ["s"])
         XCTAssertEqual(touches.standingText(endOf: "say "), "")
         XCTAssertEqual(touches.takeBackLetters(of: ObjectIdentifier(left)), [])
+    }
+
+    /// The finger may have lifted by the time its letter can be taken back.
+    func testLetterTypedBeforeItsFingerSwiped_isTakenBackOnceItIsOver() {
+        down(left, on: "s")
+        down(right, on: "o")
+        XCTAssertEqual(type("s"), .byItself)
+        draw(left, over: "et")
+        up(left)
+        XCTAssertEqual(touches.takeBackLetters(of: ObjectIdentifier(right)), [], "not that of a tap")
+        XCTAssertEqual(touches.takeBackLetters(of: ObjectIdentifier(left)), ["s"])
+        XCTAssertTrue(touches.hasWordToWrite)
     }
 
     /// So is what was typed after it: the letters go back in their order.

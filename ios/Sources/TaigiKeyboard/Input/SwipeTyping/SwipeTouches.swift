@@ -97,7 +97,7 @@ struct SwipeTouches: Equatable {
     enum Typing: Equatable {
         /// The key types it.
         case byItself
-        /// It is read with a swipe under way, or is the first one of it.
+        /// It is read with a swipe that is still to be written, or is the first one of it.
         case withTheSwipe
         /// It follows a word that was drawn and may belong to it: now both are read.
         case afterTheWord
@@ -139,6 +139,17 @@ struct SwipeTouches: Equatable {
     /// Whether any finger is swiping.
     var isDrawing: Bool {
         touches.contains { $0.state == .drawing }
+    }
+
+    /// Whether there is a swipe under way, or one that is over and not written. One that only its letter stands for is
+    /// to have it taken back (`takeBackLetters`).
+    private var hasSwipeToWrite: Bool {
+        touches.dropFirst(standing?.word == nil ? 0 : standingCount).contains(where: \.isSwipe)
+    }
+
+    /// Whether the finger that came down last put an end to the word, which is written before it has its say.
+    var isOvertaken: Bool {
+        next != nil
     }
 
     // MARK: - Fingers
@@ -214,13 +225,15 @@ struct SwipeTouches: Equatable {
             || touches.compactMap(\.lifted).max().map { time - $0 <= Self.longestPause } == true
     }
 
-    /// Whether the finger that presses the key of `letter` at `time` goes on with a word under way. It came down in the
-    /// same moment, but whether that is known before its key is not certain.
+    /// Whether the finger that presses the key of `letter` at `time` may go on with a swipe that is still to be written.
+    /// It came down in the same moment, but whether that is known before its key is not certain.
     func isPressedForTheWord(_ letter: String, at time: TimeInterval) -> Bool {
-        guard isDrawing, let halves else { return false }
+        guard hasSwipeToWrite, !isOvertaken, let halves else { return false }
         if let newest = touches.last, newest.state == .resting, newest.isDown, newest.character == letter {
             return true
         }
+        // A swipe that is over is written in the next turn of the main thread: it is late where `time` is.
+        let time = isDrawing ? time : touches.compactMap(\.lifted).max() ?? time
         return [.left, .right].contains { halves.has(letter, on: $0) && isOpen($0, at: time) }
     }
 
@@ -259,14 +272,16 @@ struct SwipeTouches: Equatable {
     /// `finger` began to swipe after its key had typed its letter, for another finger was quick to follow. Returns that
     /// letter and those typed since, the end of the text: they are written no more, but read with the swipe.
     mutating func takeBackLetters(of finger: Finger) -> [String] {
-        guard standing?.word == nil, let index = index(of: finger), index < standingCount else { return [] }
+        guard standing?.word == nil, let index = touches.lastIndex(where: { $0.finger == finger && $0.isSwipe }),
+              index < standingCount
+        else { return [] }
         defer { standing?.touches = index }
         return touches[index ..< standingCount].map(\.character)
     }
 
     /// The fingers of `lifts` left the keyboard together, each at its time.
     mutating func lift(_ lifts: [(finger: Finger, time: TimeInterval)]) {
-        let holdsLettersBack = isDrawing
+        let holdsLettersBack = hasSwipeToWrite
         for (finger, time) in lifts {
             guard let index = touches.lastIndex(where: { $0.finger == finger && $0.isDown }) else { continue }
             touches[index].lifted = time
@@ -340,7 +355,7 @@ struct SwipeTouches: Equatable {
         guard let index = touch(toType: letter) else { return .byItself }
         touches[index].isKeyDone = true
         guard !touches[index].isSwipe else { return .withTheSwipe }
-        guard !isDrawing else {
+        guard !hasSwipeToWrite else {
             touches[index].state = .over
             return .withTheSwipe
         }
