@@ -3,7 +3,7 @@
 import Foundation
 import Observation
 
-/// The search for an emoji by a word, which the key above the emoji keyboard opens (`EmojiSearchKey`). While it is
+/// The search for an emoji by a word, which the key above the emoji keyboard opens (`EmojiSearchKeyPlace`). While it is
 /// open the keys write here and not into the document (`ActionHandler+EmojiSearch`), and the strip above them shows
 /// what is found (`EmojiSearchRow`).
 ///

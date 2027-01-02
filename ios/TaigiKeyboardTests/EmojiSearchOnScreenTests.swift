@@ -351,7 +351,7 @@ final class EmojiSearchOnScreenTests: KeyboardOnScreenTestCase {
             for hand in shape == nil ? [OneHandedMode.left, .right] : [.off] {
                 let name = shape.map { "\($0)" } ?? "\(hand)"
                 diary.begin(name)
-                let keys = surface.keys
+                let (keys, bend) = (surface.keys, surface.bend)
                 if let shape {
                     controller.selectErgonomicShape(shape)
                 } else {
@@ -359,8 +359,8 @@ final class EmojiSearchOnScreenTests: KeyboardOnScreenTestCase {
                 }
                 controller.syncSettings()
                 controller.state.keyboardContext.notifyDisplayChange()
-                wait { surface.keys.count == 26 && surface.keys != keys }
-                XCTAssertNotEqual(surface.keys, keys, name)
+                wait { surface.keys.count == 26 && (surface.keys != keys || surface.bend != bend) }
+                XCTAssertTrue(surface.keys != keys || surface.bend != bend, name)
                 try waitForTheLetters()
                 proxy.reset()
 

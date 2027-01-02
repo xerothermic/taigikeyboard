@@ -556,13 +556,9 @@ struct TaigiKeyboardView: View {
             },
             collapsedView: { $0.view },
             emojiKeyboard: { _ in
-                // As high as the keys with the candidate bar above them, which KeyboardKit does not show here.
-                VStack(spacing: 0) {
-                    EmojiSearchKey { openEmojiSearch() }
-                    // KeyboardKit 10: ISEmojiView requires explicit height
-                    emojiKeyboardView()
-                        .frame(height: keyAreaHeight)
-                }
+                // KeyboardKit 10: ISEmojiView requires explicit height
+                emojiKeyboardView()
+                    .frame(height: keyAreaHeight)
             },
             toolbar: { _ in
                 // The one candidate bar of all modes in place of KeyboardKit's toolbar.
@@ -684,6 +680,7 @@ struct TaigiKeyboardView: View {
         // toolbar slot stays full width, so `OneHandedDockLayout` docks the candidate bar inside it.
         // API: View.keyboardDockEdge(_:).
         .keyboardDockEdge(showsErgonomicKeys ? nil : settings.oneHandedMode.dockEdge)
+        .modifier(EmojiSearchKeyPlace(isShown: keyboardContext.keyboardType == .emojis) { openEmojiSearch() })
         // Around the docked rows, so the frame is where the space bar really is.
         .modifier(SpaceFlickSurfaceHost(
             surface: activeFlickSurface,

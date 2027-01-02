@@ -23,7 +23,7 @@
 |------|----------------|
 | `Emojis/EmojiService.swift` | Wraps vendored `ISEmojiView`; configures `KeyboardSettings`, bridges `EmojiViewDelegate` → `EmojiServiceDelegate`; exposes `emojiKeyboardView` via `UIViewRepresentable` |
 | `Emojis/EmojiSearch.swift` | The search while it is open: the query, and the emoji found for it |
-| `Emojis/EmojiSearchViews.swift` | The key above the emoji that opens the search (`EmojiSearchKey`), and the strip above the letters (`EmojiSearchRow`) |
+| `Emojis/EmojiSearchViews.swift` | The key above the emoji that opens the search (`EmojiSearchKeyPlace`), and the strip above the letters (`EmojiSearchRow`) |
 | `Actions/ActionHandler+EmojiSearch.swift` | What the keys do while the search is open, its beginning and its end |
 | `Emojis/EmojiFinder.swift`, `EmojiSearchTerms.swift`, `EmojiSearchIndex.swift` | From the query to the emoji: the lookup in the lexicon, the words to look for, and the emoji that have them. The last two are pure |
 | `ios/tools/build_emoji_search.py` | Writes `Emojis/emoji_search.txt`, the words by which an emoji is found |

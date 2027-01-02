@@ -4,8 +4,27 @@ import ISEmojiView
 import SwiftUI
 import UIKit
 
-/// Above the emoji keyboard, in the place of the candidate bar: opens the search for an emoji.
-struct EmojiSearchKey: View {
+/// Puts the key that opens the search above the emoji keyboard. KeyboardKit (11.3.2) leaves its toolbar out there and the
+/// keyboard is lower by that, so the key takes the place of the candidate bar and the keyboard keeps its height.
+struct EmojiSearchKeyPlace: ViewModifier {
+    let isShown: Bool
+    let onTap: () -> Void
+
+    @Environment(\.candidateTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, isShown ? theme.height : 0)
+            .overlay(alignment: .top) {
+                if isShown {
+                    EmojiSearchKey(action: onTap)
+                        .frame(height: theme.height)
+                }
+            }
+    }
+}
+
+private struct EmojiSearchKey: View {
     let action: () -> Void
 
     @Environment(\.candidateTheme) private var theme
