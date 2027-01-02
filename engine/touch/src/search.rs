@@ -512,8 +512,9 @@ mod tests {
         }
     }
 
-    /// The probability that a finger draws just `keys`, by the definition: each on some frames of one
-    /// touch, blanks between them; one with `again` is the key before it once more, in a later touch.
+    /// The probability that a finger draws just `keys`, by the definition: each on some frames of
+    /// one touch, blanks between them; one with `again` is the key before it once more, in a later
+    /// touch.
     fn drawn(keys: &[(u8, bool)], emissions: &Emissions) -> f64 {
         /// Keys begun, whether the finger is on the last one, and whether it was in this touch.
         type State = (usize, bool, bool);

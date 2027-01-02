@@ -2,8 +2,8 @@
 //!
 //! Each thumb draws the letters of its own half, in one touch or in several; a letter that stands
 //! alone it taps. The word is the one both halves spell together. Two thumbs also take turns, each
-//! with a word of its own, and how many words the touches make nobody says: [`read_words`] finds the
-//! likeliest way to cut them into words.
+//! with a word of its own, and how many words the touches make nobody says: [`read_words`] finds
+//! the likeliest way to cut them into words.
 
 use std::ops::Range;
 
@@ -31,10 +31,11 @@ const OUT_OF_TURN: f32 = 4.0;
 const SPREAD: (f32, f32) = (0.38, 0.24);
 const WRONG: f32 = 2.2e-4;
 
-/// What speaks against one word more, and against every second within a word in which no finger
-/// was down.
+/// What speaks against one word more, against every second within a word in which no finger was
+/// down, and against every second in which both thumbs were on their way, each with another word.
 const CUT: f32 = 0.5;
 const PAUSE: f32 = 10.0;
+const AT_ONCE: f32 = 25.0;
 /// What speaks against letters that were tapped and are no word, and against a last one that begins
 /// a word the user goes on tapping.
 const NO_WORD: f32 = 7.0;
@@ -62,6 +63,20 @@ impl Touch {
 
     fn last(&self) -> Sample {
         self.samples[self.samples.len() - 1]
+    }
+
+    /// When the finger was on its way, without its rests at either end, or on the key it tapped.
+    fn moved(&self) -> (f32, f32) {
+        /// How far off its place a finger no longer rests there, in key widths.
+        const OFF: f32 = 0.2;
+        let is_off =
+            |place: Point| move |sample: &&Sample| sample.at.distance_squared(place) > OFF * OFF;
+        let left = self.samples.iter().find(is_off(self.samples[0].at));
+        let came = self.samples.iter().rfind(is_off(self.last().at));
+        match (left, came) {
+            (Some(left), Some(came)) => (left.time, came.time),
+            _ => (self.began(), self.ended()),
+        }
     }
 }
 
@@ -165,7 +180,11 @@ pub fn read_words<E>(
                     (lowest.unwrap_or(NOTHING), ranked(costs))
                 }
             };
-            let cut = if from == 0 { 0.0 } else { CUT };
+            let cut = if from == 0 {
+                0.0
+            } else {
+                CUT + AT_ONCE * drawn.at_once(from)
+            };
             let cost = way.cost + cut + cost + PAUSE * drawn.pauses(from..to);
             if ways[to].as_ref().is_none_or(|other| cost < other.cost) {
                 ways[to] = Some(Way {
@@ -200,6 +219,19 @@ impl Drawn {
             ended = ended.max(touch.ended());
         }
         pauses
+    }
+
+    /// How long a touch before the one at `cut` and one from there on were on their way at once, in
+    /// seconds.
+    fn at_once(&self, cut: usize) -> f32 {
+        let (before, after) = self.touches.split_at(cut);
+        let mut longest = 0.0f32;
+        for (began, ended) in before.iter().map(Touch::moved) {
+            for other in after.iter().map(Touch::moved) {
+                longest = longest.max(ended.min(other.1) - began.max(other.0));
+            }
+        }
+        longest
     }
 }
 
@@ -787,6 +819,26 @@ mod tests {
             read(&crossing, &list),
             [one(1, "have"), one(1, "lunch")].concat()
         );
+    }
+
+    /// Nobody draws two words at once.
+    #[test]
+    fn thumbs_that_move_at_once_draw_one_word() {
+        let list = [("we", 5.0), ("ok", 8.0), ("work", 7.5)];
+        let slowly = |then: f32| {
+            let mut drawn = drawn(&[(LEFT, 0.0, "wr"), (RIGHT, then, "ok")], 0);
+            let samples = drawn
+                .touches
+                .iter_mut()
+                .flat_map(|touch| &mut touch.samples);
+            samples.for_each(|sample| sample.time *= 5.0);
+            drawn
+        };
+        let drawn = slowly(0.01);
+        assert!(drawn.at_once(1) > 0.1);
+        assert_eq!(read(&drawn, &list), one(2, "work"));
+        // The second one comes down when the first is at its last key.
+        assert_eq!(slowly(0.07).at_once(1), 0.0);
     }
 
     #[test]
