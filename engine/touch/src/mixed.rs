@@ -37,6 +37,10 @@ mod price {
     pub const SLIPPED: f32 = 8.0;
 }
 
+/// An English word that is said in Taigi as well: it takes no change of language. Who types it
+/// hardly ever means 惡 or 屋 alone.
+const TAIGI_TOO: &str = "ok";
+
 /// An English word among the Taigi candidates stands in front of those that are less likely than
 /// itself: how often the one in the second place, and the one in the third, is what was meant.
 const PLACES: [f32; 2] = [0.09, 0.034];
@@ -373,6 +377,9 @@ fn priced(costs: Costs, typed: &Typed, words: &Words) -> Costs {
     let price = |text: &str| {
         let letters: String = text.chars().filter(char::is_ascii_alphabetic).collect();
         let letters = letters.to_ascii_lowercase();
+        if letters == TAIGI_TOO {
+            return 0.0;
+        }
         let listed = words.find(&letters);
         // No word that is in no list is too common.
         let cost = listed.map_or(price::COMMONEST, |(_, cost)| cost);
@@ -821,6 +828,20 @@ mod tests {
         assert!(among_taigi(listed("god"), false) < price::UNSPELLED);
         assert_eq!(found.first("god").as_deref(), Some("god"));
         assert_eq!(found.first("xkcd"), None);
+    }
+
+    /// 惡 costs more than a word as common as `ok` does without a change of language, and less
+    /// than one with it.
+    #[test]
+    fn ok_is_no_change_of_language() {
+        let between = listed("ten") + price::CHANGE / 2.0;
+        let case = Case {
+            taigi: &[("ok", between), ("ten", between)],
+            own: &["ok"],
+            ..NO_TAIGI
+        };
+        assert_eq!(case.first("ok").as_deref(), Some("ok"));
+        assert_eq!(case.first("ten"), None);
     }
 
     /// A word by the first letters of its syllables is weighed by how common it is itself.

@@ -127,25 +127,40 @@ With `AppConfig.english_in_taigi` (TL / POJ, off unless the user wants it) the l
 | The least an English word costs in the first case: what finds its way into Taigi is `app` or `meeting`, not `the` | 5.5 |
 | A Taigi word is not finished | 6 |
 | Taigi has a capital behind its first letter | 8 |
-| The letters only abbreviate the Taigi (`app`, 壓迫) | 15 |
+| A Taigi word is typed by the first letters of its syllables (`tg`, 台語): one in twenty, on top of the word's own cost | 3 |
+| The Taigi candidate is spelled in neither way (`app`, 壓迫) | 15 |
 | There is a slip in the Taigi: a space writes no more of it than the words in front | 8 |
 
 Letters that are no Taigi are English unless they cost less as Taigi with a slip. Of letters that may be Taigi only a listed word, spelled as typed, is taken for English, where it costs less. Otherwise an English word has one place among the Taigi candidates, in front of those that are less likely than itself: the second from 9 %, the third from 3.4 %, the fourth from 0.3 %, and the sixth for a listed word that the letters spell, down to one in ten thousand.
+
+`ok` is said in Taigi as well and costs no change of language. By the numbers 惡 and 屋 come first (one word in 17,000), but the word list knows how common a word is in English, not how often it is said in Taiwan.
 
 **A swipe** is read as the words of both languages, and the English ones cost the change on top. At most two of them that are 1 % likely or more are answered, in their places among the Taigi readings, which stay as they are.
 
 The prices are where Taigi loses nothing that counts. What changing the language costs, in TL (POJ is within a point of it; the Taigi by how often it is used, the English words from a list of 584 that are mixed into Taigi):
 
-| −ln p | Taigi words that lose the first place | Pairs of Taigi words in one run | English word first | English word shown |
+| −ln p | Taigi words that lose the first place | Pairs of Taigi words in one run | English word first | Among the first five |
 |---|---|---|---|---|
-| 0 | 1.6 % | 0.13 % | 98.8 % | 99.1 % |
-| 2 | 0.14 % | 0.05 % | 97.3 % | 98.6 % |
-| 4 | 0.01 % | 0.03 % | 95.4 % | 97.8 % |
-| **4.5** | 0.001 % | 0.02 % | 94.7 % | 97.8 % |
-| 6 | 0.001 % | 0.01 % | 93.2 % | 96.7 % |
-| 8 | 0 | 0 | 90.8 % | 94.2 % |
+| 0 | 1.3 % | 0.12 % | 98.3 % | 100 % |
+| 2 | 0.14 % | 0.04 % | 97.1 % | 99.5 % |
+| 3 | 0.09 % | 0.04 % | 96.2 % | 99.0 % |
+| 4 | 0.016 % | 0.02 % | 94.9 % | 98.6 % |
+| **4.5** | 0.007 % | 0.015 % | 94.0 % | 98.5 % |
+| 6 | 0.007 % | 0.01 % | 92.1 % | 97.3 % |
+| 8 | 0.006 % | 0 | 89.6 % | 94.5 % |
 
-Right behind an English word, a price of 2 gives 1.1 % of Taigi words away, nearly all of it `in` and `to`, and has 97.7 % of the English ones first, so that `typing in English` comes out in one go; at 3 it is 0.09 % and 96.2 %. What a slip in the Taigi costs, with 875 names and firms in no list, typed right, and 10,574 words and pairs of words of Taigi with a slip in them:
+Of the words 0.006 % are 惡 and 屋, at every price.
+
+Right behind an English word, a price of 2 gives 1.1 % of Taigi words away, nearly all of it `in` and `to`, and has 97.7 % of the English ones first, so that `typing in English` comes out in one go; at 3 it is 0.09 % and 96.2 %. What a word by its first letters costs, with the 7,300 such letters of the words in the dictionary's corpus, by how often those are used:
+
+| −ln p | Lose the first place, TL / POJ | English word first |
+|---|---|---|
+| 1 | 0.5 / 0.3 % | 93.7 % |
+| **3** | 1.0 / 0.8 % | 94.0 % |
+| 5 | 2.1 / 1.9 % | 94.7 % |
+| Never Taigi | 12 / 12 % | 94.9 % |
+
+What a slip in the Taigi costs, with 875 names and firms in no list, typed right, and 10,574 words and pairs of words of Taigi with a slip in them:
 
 | −ln p | Word in no list first | The letters as typed in front of a Taigi candidate |
 |---|---|---|
@@ -159,10 +174,10 @@ What comes out with these prices:
 
 | | TL | POJ |
 |---|---|---|
-| The 584 English words: first / among the first five | 94.2 / 98.8 % | 94.2 / 98.5 % |
-| The same typed in a hurry, nearly half of them with a slip: first | 81.3 % | 80.9 % |
+| The 584 English words: first / among the first five | 94.0 / 98.5 % | 94.0 / 98.1 % |
+| The same typed in a hurry, nearly half of them with a slip: first | 81.2 % | 80.9 % |
 | English words behind another one: first | 97.9 % | 97.9 % |
-| Taigi words that lose the first place, of 100 used | 0.0008 (`at`) | 0.0001 |
+| Taigi words that lose the first place, of 100 used | 0.007 (`ok`, `at`) | 0.007 (`ok`) |
 | Runs of five Taigi words that do, of 1,200 | none | none |
 | Swiped Taigi words, right one first: without English / with it | 88.3 / 88.3 % | 88.5 / 88.5 % |
 | Swipes of the 584 words (1,801): first / among three | 69 / 89 % | 69 / 89 % |

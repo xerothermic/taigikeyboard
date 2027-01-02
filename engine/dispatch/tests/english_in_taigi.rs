@@ -288,7 +288,7 @@ fn taigi_keeps_its_candidates_and_has_an_english_word_near_them() {
         ("tai-gi", false),
         ("i", false),
         ("line", true),
-        ("ok", true),
+        ("single", true),
         ("ai", true),
         ("in", true),
     ] {
@@ -301,6 +301,20 @@ fn taigi_keeps_its_candidates_and_has_an_english_word_near_them() {
         // 𪜶 is also listed by its romanization alone: one `in` is enough.
         today.retain(|row| !found || row.hanji.is_some() || row.roman != letters);
         assert!(without_english(rows) == today, "{letters}");
+    }
+}
+
+/// 惡 and 屋 alone are rarer than a word that is said in both languages.
+#[test]
+fn ok_comes_before_the_taigi_words_it_spells() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    for mode in MODES {
+        let rows = mixed(mode, "ok", typed("ok", ""));
+        assert_eq!(leading(&rows), Some("ok"), "{mode}");
+        assert_eq!(rows[1].hanji.as_deref(), Some("惡"), "{mode}");
+        assert_eq!(without_english(rows), today(mode, "ok"), "{mode}");
     }
 }
 

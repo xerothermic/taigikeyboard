@@ -161,15 +161,15 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         assertText("台語 typing in English ")
     }
 
-    /// trace: 惡 takes in both letters of `ok`, so the English word stands behind it; no Taigi word takes in `hello`.
+    /// trace: 牲醴 takes in all of `single`, so the English word stands behind it; no Taigi word takes in `hello`.
     func testEnglishWordAmongTaigi_isWrittenByATapOnTheStrip() throws {
         readTaigiAndEnglish()
         let strip = controller.state.autocompleteContext
         func placeOfTheEnglishWord() -> Int? {
             strip.suggestions.firstIndex { CandidateCellScript.marker(for: $0) == CandidateCellScript.english }
         }
-        try type("ok")
-        assertSoon(placeOfTheEnglishWord(), 1, "ok")
+        try type("single")
+        assertSoon(placeOfTheEnglishWord(), 1, "single")
         _ = try picture("english-word-behind-a-taigi-one")
         controller.actionHandler?.composingManager.reset()
         proxy.reset()
