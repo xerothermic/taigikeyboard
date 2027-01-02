@@ -55,6 +55,7 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     /// Without auto-capitals Shift alone makes one, for one letter.
     func testShift_makesOneCapital() throws {
         try fingers.tap(shift())
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .uppercased)
         try type("hi")
         XCTAssertEqual(proxy.fullDocument, "Hi")
     }

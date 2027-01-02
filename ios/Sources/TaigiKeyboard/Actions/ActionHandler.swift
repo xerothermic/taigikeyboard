@@ -120,6 +120,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// How long after the last finger left KeyboardKit may still report its lift, in seconds.
     private static let lateLiftWindow: TimeInterval = 0.3
 
+    /// A gesture of Shift is being handled: a change of the keyboard case now is the person's doing
+    /// (`KeyboardViewController.takeBackUnaskedCapitals`).
+    private(set) var isHandlingShift = false
+
     /// The clock key gestures are timed on; tests set their own.
     var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
@@ -472,7 +476,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
         let action = action.pressedKey
+        isHandlingShift = action.isShiftAction
         defer {
+            isHandlingShift = false
             if gesture == .end {
                 pickedKey = nil
             }
@@ -1369,12 +1375,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// An action run by code, such as a key of the GoodTaigi grid, which follows its own touches.
     override public func handle(_ action: KeyboardAction) {
+        isHandlingShift = action.isShiftAction
+        defer { isHandlingShift = false }
         performUnclaimedRelease(of: action)
     }
 
-    /// FIXME: Workaround for KeyboardKit 10 auto-capitalization override.
-    /// Part of 3-layer workaround — see KeyboardViewController.setupKeyboardCaseProtection() (Layer 2).
-    /// 2026-08-28: removing all layers after migrating to `setupKeyboardKit(for:)`
+    /// FIXME: Workaround for KeyboardKit 10–11, which starts sentences with a capital with
+    /// auto-capitalization off as well — see `KeyboardViewController.takeBackUnaskedCapitals()`.
+    /// 2026-08-28: removing all of it after migrating to `setupKeyboardKit(for:)`
     /// (KK 10.9.0) still produced sentence-initial uppercase on device with
     /// auto-cap OFF — the benchmark-extension result did not reproduce in this
     /// app, so the workaround stays. Do NOT remove again without a passing

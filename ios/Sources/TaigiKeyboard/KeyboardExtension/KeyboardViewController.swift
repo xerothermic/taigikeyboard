@@ -23,19 +23,6 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
     private var cancellables = Set<AnyCancellable>()
 
-    /// FIXME: Workaround for KeyboardKit 10–11 auto-capitalization override.
-    /// These two properties are part of a 2-layer workaround:
-    /// - Layer 1: textDidChangeAsync override (this file) — skips super when auto-cap off
-    /// - Layer 2: setupKeyboardCaseProtection (this file) — Combine guard for internal path
-    /// Also: tryChangeKeyboardCase override (ActionHandler.swift) — blocks non-shift case changes;
-    /// setPreferredKeyboardCase override (this file) — replaces KK 10's removed autocap override
-    /// 2026-08-28: the standard `setupKeyboardKit(for:)` path (KK 10.9.0) did NOT
-    /// fix the symptom on device in this app (benchmark result not reproduced) —
-    /// workaround restored. Do NOT remove again without a passing on-device
-    /// dogfood of the standard path in THIS app.
-    private var expectedKeyboardCase: Keyboard.KeyboardCase = .lowercased
-    private var justSwitchedToAlphabetic = false
-
     /// Previous values for change detection in syncSettings()
     var lastInputMode: InputMode?
     var lastKeyboardLayoutType: KeyboardLayoutType?
@@ -179,8 +166,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         // Observe settings changes (live sync from main app)
         setupSettingsObserver()
 
-        // Guard keyboardCase against KeyboardKit 10 internal path overriding state
-        setupKeyboardCaseProtection()
+        takeBackUnaskedCapitals()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -392,7 +378,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         actionHandler?.clearSpaceMarks()
     }
 
-    /// FIXME: Workaround layer 1/2 for KeyboardKit 10 auto-capitalization override.
+    /// FIXME: Part of the workaround for KeyboardKit's capitals (`takeBackUnaskedCapitals`).
     /// Skips super's setKeyboardCase(preferredKeyboardCase) when auto-cap is off.
     override func textDidChangeAsync(_ textInput: UITextInput?) {
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
@@ -419,65 +405,31 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         }
     }
 
-    // MARK: - KeyboardCase Protection
-
-    /// FIXME: Workaround layer 2/2 — Combine-based guard against KeyboardKit 10
-    /// internally setting keyboardCase = preferredKeyboardCase via a code path that
-    /// bypasses our setKeyboardCase/tryChangeKeyboardCase overrides.
+    /// FIXME: Workaround for KeyboardKit 10–11, which starts sentences with a capital with
+    /// auto-capitalization off as well. With it off only Shift makes capitals: every other change
+    /// to upper case is taken back.
     ///
-    /// KeyboardKit 10 sets keyboardCase = preferredKeyboardCase via an internal path
-    /// when keyboardType switches to alphabetic, bypassing our tryChangeKeyboardCase
-    /// and setKeyboardCase overrides. This guard observes keyboardCase changes and
-    /// restores the expected state when auto-capitalization is off.
-    private func setupKeyboardCaseProtection() {
-        // Initialize expected value
-        expectedKeyboardCase = state.keyboardContext.keyboardCase
-
-        // Observe keyboardType changes and set the flag
-        state.keyboardContext.$keyboardType
-            .removeDuplicates()
-            .dropFirst()
-            .sink { [weak self] newType in
-                guard let self else { return }
-                if newType == .alphabetic {
-                    justSwitchedToAlphabetic = true
-                    logger.debug("[CASE][PROTECT] keyboardType → alphabetic, flag set")
-                }
-            }
-            .store(in: &cancellables)
-
-        // Observe keyboardCase changes and block unexpected mutations
+    /// KeyboardKit writes the case straight into the context, past `setKeyboardCase(_:)`,
+    /// `setPreferredKeyboardCase()` and `ActionHandler.tryChangeKeyboardCase(after:on:)`: a moment
+    /// after the keyboard has appeared, and when another page turns back to the letters (11.3.2;
+    /// held by `KeyboardRealTouchTests` and `KeyboardCaseTests`).
+    /// 2026-08-28: the standard `setupKeyboardKit(for:)` path (KK 10.9.0) did NOT
+    /// fix the symptom on device in this app (benchmark result not reproduced) —
+    /// workaround restored. Do NOT remove again without a passing on-device
+    /// dogfood of the standard path in THIS app.
+    private func takeBackUnaskedCapitals() {
         state.keyboardContext.$keyboardCase
             .removeDuplicates()
-            .dropFirst()
-            .sink { [weak self] newCase in
-                guard let self else { return }
-                let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
-
-                logger.debug("[CASE][PROTECT] newCase=\(String(describing: newCase)) expected=\(String(describing: expectedKeyboardCase)) isAutoCap=\(isAutoCap) justSwitched=\(justSwitchedToAlphabetic)")
-
-                // Block unexpected uppercased when auto-cap is off and just switched to alphabetic
-                if !isAutoCap,
-                   justSwitchedToAlphabetic,
-                   newCase == .uppercased,
-                   expectedKeyboardCase != .uppercased,
-                   expectedKeyboardCase != .capsLocked
-                {
-                    logger.debug("[CASE][PROTECT] ⚠️ BLOCKING uppercased, restoring to \(String(describing: expectedKeyboardCase))")
-                    // Restore asynchronously to ensure KeyboardKit internal processing completes first
-                    let targetCase = expectedKeyboardCase
-                    DispatchQueue.main.async { [weak self] in
-                        guard let self else { return }
-                        logger.debug("[CASE][PROTECT] async restoring to \(String(describing: targetCase))")
-                        state.keyboardContext.keyboardCase = targetCase
-                    }
-                } else {
-                    // Update expected value (legitimate change)
-                    expectedKeyboardCase = newCase
-                }
-
-                // Clear the flag regardless of whether we blocked
-                justSwitchedToAlphabetic = false
+            .filter { [weak self] keyboardCase in
+                guard let self else { return false }
+                return keyboardCase == .uppercased
+                    && !state.keyboardContext.settings.isAutocapitalizationEnabled
+                    && actionHandler?.isHandlingShift != true
+            }
+            // It reports the case before the context has it.
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.setPreferredKeyboardCase()
             }
             .store(in: &cancellables)
     }

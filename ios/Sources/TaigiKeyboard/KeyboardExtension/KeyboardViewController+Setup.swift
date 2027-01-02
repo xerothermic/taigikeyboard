@@ -13,8 +13,8 @@ extension KeyboardViewController {
     func setupServices() {
         // Must be called before any KeyboardSettings access. Legacy setup path
         // kept on purpose: the standard setupKeyboardKit(for:) migration did
-        // NOT fix the auto-cap symptom on device (2026-08-28) — see the
-        // FIXME: layers in KeyboardViewController.
+        // NOT fix the auto-cap symptom on device (2026-08-28) — see
+        // `KeyboardViewController.takeBackUnaskedCapitals()`.
         KeyboardSettings.setupStore(for: .taigiKeyboard)
 
         state.keyboardContext.settings.spacebarLongPressBehavior = .moveInputCursor
@@ -280,8 +280,8 @@ extension KeyboardViewController {
         // Ergonomic layouts: the two fingers that shape the keys.
         refreshErgonomicShapeTriggerIfNeeded()
 
-        // Auto-cap off → drop a pending uppercase. The case KeyboardKit sets itself is guarded
-        // by the FIXME: layers in KeyboardViewController and ActionHandler.tryChangeKeyboardCase.
+        // Auto-cap off → drop a pending uppercase. The one that KeyboardKit sets itself is taken
+        // back by `takeBackUnaskedCapitals()`.
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
 
         setupLogger.debug("[AUTOCAP][SYNC] isAutoCap=\(isAutoCap) keyboardCase=\(String(describing: state.keyboardContext.keyboardCase))")
