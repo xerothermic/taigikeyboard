@@ -33,4 +33,10 @@ public interface ResetUserDataOrBuilder extends
    * @return The learnedPhrases.
    */
   boolean getLearnedPhrases();
+
+  /**
+   * <code>bool learned_english = 5;</code>
+   * @return The learnedEnglish.
+   */
+  boolean getLearnedEnglish();
 }

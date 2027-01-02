@@ -98,4 +98,33 @@ final class KeyTouchSurfaceTests: XCTestCase {
         XCTAssertEqual(letters(count: 26), Self.alphabet)
         XCTAssertNotNil(controller.keyTouches)
     }
+
+    /// A finger may slide to any key from Shift or `123` (`KeySlide`), whoever watches the letters.
+    func testEveryPage_reportsAllItsKeys_inTaigiWithSwipeTypingOff() throws {
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        // KeyboardKit picks the page itself while the keyboard appears.
+        wait { controller.keyTouches != nil }
+        change(to: .tl)
+        XCTAssertEqual(letters(count: 0), "")
+        let surface = controller.keyTouchSurface
+        let pages: [(page: Keyboard.KeyboardType, keys: [KeyboardAction], other: KeyboardAction)] = [
+            (.alphabetic, [.character("g"), .shift(.lowercased), .keyboardType(.numeric)], .character("#")),
+            (.numeric, [.character("#"), .keyboardType(.symbolic), .keyboardType(.alphabetic)], .character("g")),
+            (.symbolic, [.character("€"), .keyboardType(.numeric), .keyboardType(.alphabetic)], .character("#")),
+        ]
+        for (page, keys, other) in pages {
+            controller.state.keyboardContext.keyboardType = page
+            let wanted = keys + [.space, .backspace, .primary(.return)]
+            func actions() -> [KeyboardAction] {
+                surface.map.keys.map(\.action.pressedKey)
+            }
+            wait { wanted.allSatisfy(actions().contains) }
+            for key in wanted {
+                XCTAssertEqual(actions().filter { $0 == key }.count, 1, "\(key) on \(page)")
+            }
+            XCTAssertFalse(actions().contains(other), "\(other) on \(page)")
+            let bounds = try XCTUnwrap(surface.anchorView).bounds
+            XCTAssertTrue(surface.map.keys.allSatisfy { bounds.contains($0.shape.center) })
+        }
+    }
 }

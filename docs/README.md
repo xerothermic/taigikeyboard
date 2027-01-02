@@ -21,7 +21,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `engine/tone.md` | Tone marks, tone numbers, nasal marker — `engine/phonetics` | Active |
 | `engine/tps.md` | TPS (Taiwanese Phonetic Symbols) — `engine/phonetics::tps` | Active |
 | `engine/nextword.md` | Next-word association lookup and scoring — `engine/nextword` | Active |
-| `engine/touch.md` | Swipes: network, search, ranking, `ReadSwipe` — `engine/touch` | Active |
+| `engine/touch.md` | Swipes and English key presses: network, search, ranking, `ReadSwipe`, `ReadTaps`; the words the user teaches the keyboard, `LearnWord` — `engine/touch` | Active |
 | `engine/custom-dictionary.md` | Custom dictionary, CSV and `.taigi` backup — `engine/userdata` | Active |
 | `engine/binary-format.md` | `dictionary.fst`, `dictionary.bin`, `association.bin`, `syllables.fst` formats | Active |
 | `engine/rust-core-proto.md` | Proto envelope and per-slice request / response map | Active |
@@ -71,7 +71,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | `architecture/windows-arm64-roadmap.md` | Windows on Arm64 — Arm64X forwarder, universal installer | Done |
 | `architecture/linux-arm64-roadmap.md` | Linux arm64 packages on an Arm runner | Active |
 | `architecture/mobile-beta-roadmap.md` | Mobile beta builds — fastlane to Play internal testing + TestFlight internal | Active |
-| `architecture/ios-english-typing.md` | iOS English typing — touches of typed letters, what the strip shows, what Space, marks and Return write, taking it back; the reading itself is `engine/touch.md` | Active |
+| `architecture/ios-english-typing.md` | iOS English typing — touches of typed letters, what the strip shows, what Space, marks and Return write, taking it back, learning words; the reading itself is `engine/touch.md` | Active |
 | `architecture/ios-swipe-typing.md` | iOS swipe typing (experimental) — capture, tap or swipe, writing the word, bundled data, known limits; the reading itself is `engine/touch.md` | Active |
 | `architecture/ios-ergonomic-layouts.md` | iOS ergonomic layouts (experiment, not for upstream) — smile, fan split and one-hand arc, holding D and J to shape the keys, how turned keys are drawn and their touches read | Active |
 | `architecture/bracket-annotation-roadmap.md` | Annotate in Brackets on every platform — D1–D4 | Done |
@@ -83,7 +83,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | File | Description | Status |
 |------|-------------|--------|
 | `ui/app-ui.md` | App tabs, Home content, Dictionary screens | Active |
-| `ui/layout.md` | Keyboard layouts per platform, device size classes | Active |
+| `ui/layout.md` | Keyboard layouts per platform, Shift and the page keys under a finger (iOS), device size classes | Active |
 | `ui/case.md` | Shift, Caps Lock, case transform | Active |
 | `ui/theme.md` | Themes, fonts, custom theme editor | Active |
 | `ui/emoji.md` | Emoji keyboard (iOS / Android) over `emoji/` data | Active |

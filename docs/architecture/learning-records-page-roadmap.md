@@ -14,6 +14,7 @@ One page, **Learning Records**, with a kind switch:
 |---|---|---|---|
 | Word frequency (the ranking score) | Hanji / word, TL reading, count, last used | count; delete row (no Add to Custom Dictionary — P12) | all five |
 | Learned phrases | Hanji, TL reading, count | count; delete row; Add to Custom Dictionary (moves it, P7) | all five |
+| English words | the word, count, last used | count; delete row (no Add to Custom Dictionary: the English keyboard does not read it) | iOS, the one platform that learns them (`../engine/touch.md` § Words the user teaches the keyboard) |
 
 - **The count is what the user edits.** The engine's boost / decay maths stays where it is. For word frequency only, the desktop edit dialog says that counts above 40 rank the same; learned phrases make no such promise, and mobile shows no such note. No page refuses a count above the ceiling: the desktops pull it into range, the phones leave it to the engine's clamp (`SetLearningRecordCount`). Every page shows the last-used day as `yyyy-MM-dd` in the device's time zone (desktop-core `last_used_label`).
 - **Search** filters by Hanji or romanization substring, in SQL, like the Custom Dictionary filter.
@@ -32,14 +33,14 @@ One page, **Learning Records**, with a kind switch:
 New `UserDataRequest` methods (tags 12–14), answered by `engine/userdata`:
 
 ```proto
-enum LearningRecordKind { FREQUENCY = 0; LEARNED_PHRASE = 1; }   // 2 (association) reserved
+enum LearningRecordKind { FREQUENCY = 0; LEARNED_PHRASE = 1; LEARNED_ENGLISH = 3; }   // 2 (association) reserved
 enum LearningRecordOrder { MOST_USED = 0; MOST_RECENT = 1; }
 
 message LearningRecord {
   LearningRecordKind kind = 1;
   int64 id = 2;              // the store's row id — a page handle, not identity
-  string text = 3;           // word / phrase Hanji
-  string tl = 4;             // canonical TL of `text`
+  string text = 3;           // word / phrase Hanji / English word
+  string tl = 4;             // canonical TL of `text`; empty for an English word
   int64 count = 7;           // 5 / 6 (association previous word) reserved
   int64 last_used_ms = 8;
   bool can_add_to_custom_dictionary = 9;
@@ -64,7 +65,7 @@ message DeleteLearningRecord { record }                              → Learnin
 
 | Platform | Entry | Page |
 |---|---|---|
-| iOS | Dictionary tab → "Keyboard Data": one Learning Records row after Custom Dictionary, opening a subpage with two rows, Word Frequency and Phrases (maintainer dogfood 2026-10-03: one item per kind, no kind picker; 2026-10-05: group them under Learning Records, matching desktop) | `LearningRecordsMenuView` → `LearningRecordsView(kind:)` + view model over `UserDataClient`; order menu row, list, bottom `SearchBar`, swipe delete, alert edit — the Custom Dictionary idiom, but engine-paged (100 rows, load more at the end; a re-read of the listed rows is one engine read) with the filter sent to the engine as typed |
+| iOS | Dictionary tab → "Keyboard Data": one Learning Records row after Custom Dictionary, opening a subpage with a row each for Word Frequency, Phrases and English Words (maintainer dogfood 2026-10-03: one item per kind, no kind picker; 2026-10-05: group them under Learning Records, matching desktop) | `LearningRecordsMenuView` → `LearningRecordsView(kind:)` + view model over `UserDataClient`; order menu row, list, bottom `SearchBar`, swipe delete, alert edit — the Custom Dictionary idiom, but engine-paged (100 rows, load more at the end; a re-read of the listed rows is one engine read) with the filter sent to the engine as typed |
 | Android | Dictionary settings → "Keyboard Data": the same Learning Records row and subpage | `LearningRecordsMenuActivity` / `Screen` → `LearningRecordsActivity` (kind as intent extra) / `Screen` / `ViewModel`; order card, `FilterSearchBar`, dialog edit; same engine paging as iOS |
 | macOS | sidebar pane after Custom Dictionary (`SettingsSplitView.swift` `learningRecords`) | `LearningRecordsPage` on `UserDataPageChrome` (`UserDataFilterField`, `Table`, `UserDataListPager`) |
 | Windows / Linux | sidebar pane after Custom Dictionary (`settings/choices.rs` `SettingsPane::LearningRecords`) | shared model `desktop-core/src/settings/learning_records.rs` (reusing the `Listing` paging / settle logic) + one page file per toolkit |

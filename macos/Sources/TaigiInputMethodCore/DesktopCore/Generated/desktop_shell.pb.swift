@@ -427,6 +427,9 @@ public nonisolated enum Taigi_DesktopShell_LearningRecordKind: SwiftProtobuf.Enu
   public typealias RawValue = Int
   case frequency // = 0
   case learnedPhrase // = 1
+
+  /// Never listed here: macOS keeps no learned English words.
+  case learnedEnglish // = 2
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -437,6 +440,7 @@ public nonisolated enum Taigi_DesktopShell_LearningRecordKind: SwiftProtobuf.Enu
     switch rawValue {
     case 0: self = .frequency
     case 1: self = .learnedPhrase
+    case 2: self = .learnedEnglish
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -445,6 +449,7 @@ public nonisolated enum Taigi_DesktopShell_LearningRecordKind: SwiftProtobuf.Enu
     switch self {
     case .frequency: return 0
     case .learnedPhrase: return 1
+    case .learnedEnglish: return 2
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -453,6 +458,7 @@ public nonisolated enum Taigi_DesktopShell_LearningRecordKind: SwiftProtobuf.Enu
   public static let allCases: [Taigi_DesktopShell_LearningRecordKind] = [
     .frequency,
     .learnedPhrase,
+    .learnedEnglish,
   ]
 
 }
@@ -3479,7 +3485,7 @@ nonisolated extension Taigi_DesktopShell_CustomDictionaryRefusal: SwiftProtobuf.
 }
 
 nonisolated extension Taigi_DesktopShell_LearningRecordKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0LEARNING_RECORD_KIND_FREQUENCY\0\u{1}LEARNING_RECORD_KIND_LEARNED_PHRASE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0LEARNING_RECORD_KIND_FREQUENCY\0\u{1}LEARNING_RECORD_KIND_LEARNED_PHRASE\0\u{1}LEARNING_RECORD_KIND_LEARNED_ENGLISH\0")
 }
 
 nonisolated extension Taigi_DesktopShell_LearningRecordOrder: SwiftProtobuf._ProtoNameProviding {

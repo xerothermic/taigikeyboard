@@ -277,5 +277,6 @@ final class EnglishWordEditTests: XCTestCase {
         XCTAssertEqual(EnglishWordEdit.matchingCase("I", typed: "i"), "I")
         XCTAssertEqual(EnglishWordEdit.matchingCase("Monday", typed: "monday"), "Monday")
         XCTAssertEqual(EnglishWordEdit.matchingCase("a", typed: "A"), "A")
+        XCTAssertEqual(EnglishWordEdit.matchingCase("iPhone", typed: "Ipho"), "iPhone", "nor does it get one more")
     }
 }

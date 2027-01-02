@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One kind's Learning Records list (word frequency or learned phrases),
-/// opened from its row on the Learning Records subpage.
+/// One kind's Learning Records list (word frequency, learned phrases or
+/// English words), opened from its row on the Learning Records subpage.
 /// What the keyboard learned from the user's picks, in the order picked: edit
 /// one row's count, swipe to delete one row, swipe a row the other way to
 /// add its word to the custom dictionary. No add by hand (a word
@@ -185,9 +185,12 @@ struct LearningRecordsView: View {
                     Text(record.text)
                         .font(AppStyle.bodyFont)
                         .foregroundColor(.primary)
-                    Text(record.tl)
-                        .font(AppStyle.captionFont)
-                        .foregroundColor(.secondary)
+                    // An English word has none.
+                    if !record.tl.isEmpty {
+                        Text(record.tl)
+                            .font(AppStyle.captionFont)
+                            .foregroundColor(.secondary)
+                    }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -232,7 +235,11 @@ struct LearningRecordsView: View {
 extension Taigi_Engine_LearningRecordKind {
     /// The kind's row on the Learning Records subpage and its list's title.
     var titleKey: StringKey {
-        self == .frequency ? .dictionaryLearningRecordsFrequency : .dictionaryLearningRecordsPhrases
+        switch self {
+        case .learnedPhrase: .dictionaryLearningRecordsPhrases
+        case .learnedEnglish: .dictionaryLearningRecordsEnglishWords
+        case .frequency, .UNRECOGNIZED: .dictionaryLearningRecordsFrequency
+        }
     }
 }
 

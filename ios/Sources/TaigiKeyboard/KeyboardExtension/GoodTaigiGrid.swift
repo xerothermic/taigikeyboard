@@ -348,6 +348,7 @@ struct GoodTaigiGrid: View {
     /// Turns to another keyboard page. KeyboardKit's action does it on press, and a stroke only has
     /// a release to send.
     private func show(_ type: Keyboard.KeyboardType) {
+        (parent.services.actionHandler as? ActionHandler)?.pageReturn.turn(from: parent.keyboardContext.keyboardType, to: type)
         parent.keyboardContext.keyboardType = type
     }
 

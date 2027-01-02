@@ -11,7 +11,7 @@
 
 - With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
 - While the finger is on its way, the strip shows the word it would write now.
-- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS no gesture recogniser is installed and no key is measured either; English always notes where a typed letter's finger came down (ios-english-typing.md).
+- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS its gesture recogniser is not installed either; English always notes where a typed letter's finger came down (ios-english-typing.md).
 - iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
 ## Capture
@@ -19,7 +19,7 @@
 | Piece | File | Role |
 | --- | --- | --- |
 | `KeyTouchRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before. It reports the newest finger |
-| `KeyTouchSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, the digits, marks and room around them, and whether a panel is open |
+| `KeyTouchSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, the digits, marks and room around them, and whether a panel is open. Apart from these, every key of every page, for a finger that slides from Shift or a page key ([`layout.md`](../ui/layout.md)) |
 | `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
 | `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
 | `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |
@@ -81,7 +81,7 @@ All in `ios/Sources/TaigiKeyboard/Input/SwipeTyping/`, a synchronized group of t
 
 | File | From | Committed |
 | --- | --- | --- |
-| `swipe_network.kvsw` | KeyVox's swipe encoder (MIT, `THIRD_PARTY_LICENSES.md`) | yes, with its licence beside it |
+| `swipe_network.kvsw` | KeyVox's swipe encoder, tuned further for Taigi (MIT, `THIRD_PARTY_LICENSES.md`) | yes, with its licence beside it |
 | `english_words.txt`, `english_bigrams.bin` | SymSpell's English words and word pairs (MIT), by `ios/tools/build_swipe_lexicons.py` (below) | no: `make ios-lexicons` |
 | `english_next_words.txt` | The same: the likeliest next words, for the English strip (`EnglishNextWords`) | no: `make ios-lexicons` |
 
@@ -97,6 +97,8 @@ SymSpell's lists were counted on books and web pages from before smartphones, in
 - **Word pairs.** What the word before adds to a word (`english_gains`) comes from SymSpell's pairs, each scaled as the count of its second word was: a word the web has ten times too often is there ten times too often after every word. A word without pairs takes those of its twin (`mom` of `mother`; `PAIR_TWINS`). The source has `I` only where somebody wrote it small, a fifteenth of its pairs, so these are counted up (`PAIRS_MISSING_OF_I`). Coarse words are taken out of the pairs.
 - **Words on one path.** `its` and `it's`, `of` and `off` or `met` and `meet` are the same swipe, and `its` and `it's` the same taps, so only the rate and the word before tell them apart, and after many words the pairs do not: they hold no contraction and nothing rare on the web. `ios/tools/english_pairs_by_hand.txt` names the words after which one of them is meant (`of its`) or is not (`or it's`); `told_apart` moves its gain as far as that takes at the weights of swipes and of taps. It does the same for a plural, which loses to the possessive where the pairs know the noun (`good girl's` for `good girls`).
 - **Next words.** The likeliest of these pairs. `ios/tools/english_next_words_by_hand.txt` gives those after a contraction and after the commonest words, and lists the pairs of adult pages and shops that are not offered; after a person or a place the same few words follow (`SECTION_NEXT_WORDS`).
+
+A word in no list can be swiped once the user has taught it the keyboard (`ios-english-typing.md` § Learning).
 
 To add a word, or to have one win over another, edit `english_vocabulary.txt`; a word with a British spelling also goes into `english_spellings.txt`; to have it win after certain words only, `english_pairs_by_hand.txt`; never a count in the script or the source.
 

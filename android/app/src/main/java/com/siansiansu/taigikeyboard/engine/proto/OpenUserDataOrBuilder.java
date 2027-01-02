@@ -72,4 +72,16 @@ public interface OpenUserDataOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDirectoryBytes();
+
+  /**
+   * <pre>
+   * Whether `learned_english.db` is opened as well: the English words typing
+   * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+   * key presses the engine reads; the others never have the file.
+   * </pre>
+   *
+   * <code>bool learns_english = 8;</code>
+   * @return The learnsEnglish.
+   */
+  boolean getLearnsEnglish();
 }

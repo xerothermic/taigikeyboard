@@ -11,7 +11,7 @@ use protos::engine::{
     UserDataRequest, UserDataResponse,
 };
 
-use crate::{JournalMode, RequestError, UserDataPaths, UserDataStores};
+use crate::{JournalMode, RequestError, UserDataPaths, UserDataStores, LEARNED_ENGLISH_FILE};
 
 /// Where and how the stores were opened, and the stores.
 struct Opened {
@@ -127,21 +127,27 @@ fn finish_open(stores: &UserDataStores, initialized: &Once) {
     initialized.call_once(|| {
         stores.open_blocking();
         log::info!(
-            "user_data.open frequency={} association={} custom_dictionary={} learned_phrases={}",
+            "user_data.open frequency={} association={} custom_dictionary={} learned_phrases={} learned_english={:?}",
             stores.frequency.is_ready(),
             stores.association.is_ready(),
             stores.custom_dictionary.is_ready(),
-            stores.learned_phrases.is_ready()
+            stores.learned_phrases.is_ready(),
+            stores.learned_english.as_ref().map(|store| store.is_ready())
         );
     });
 }
 
 /// The files `open` names: its directory under the shared names, with a
-/// non-empty `association_path` overriding that one file (Android).
+/// non-empty `association_path` overriding that one file (Android), and the
+/// learned English words' where it asks for them (iOS).
 fn requested_paths(open: &OpenUserData) -> Result<UserDataPaths, RequestError> {
-    let mut paths = UserDataPaths::in_directory(&absolute(&open.directory)?);
+    let directory = absolute(&open.directory)?;
+    let mut paths = UserDataPaths::in_directory(&directory);
     if !open.association_path.is_empty() {
         paths.association = absolute(&open.association_path)?;
+    }
+    if open.learns_english {
+        paths.learned_english = Some(directory.join(LEARNED_ENGLISH_FILE));
     }
     Ok(paths)
 }

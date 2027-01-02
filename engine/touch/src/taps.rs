@@ -63,9 +63,14 @@ const MOST_DRAWN_OUT: usize = 3;
 const KNOWN_ELSEWHERE: f32 = 12.0;
 /// How much less a word no list has costs when the user gave it a capital: it is a name.
 const CAPITAL: f32 = 3.0;
+/// An abbreviation no list has (`HDR`), on top of its letters, of which any may follow any.
+const ABBREVIATION: f32 = 4.0;
 /// A word with `'s` after it, on top of the word, and the least the word itself costs then.
 const POSSESSIVE: f32 = 4.5;
 const COMMONEST_OWNER: f32 = 7.0;
+/// A word of the user's with an `s` after it, on top of the word. Of the listed words there is one
+/// use with an `s` for five without.
+const PLURAL: f32 = 1.6;
 /// How likely another word must be to be written in place of letters that are no word, in place
 /// of a word, and, among the words on the same keys, in place of one that lacks only its
 /// apostrophe (`its`).
@@ -152,7 +157,7 @@ impl Touches {
     }
 
     /// The first `count` of them.
-    fn first(&self, count: usize) -> Self {
+    pub(crate) fn first(&self, count: usize) -> Self {
         let hits = self.hits[..count].to_vec();
         Self {
             taps: self.taps[..count].to_vec(),
@@ -184,7 +189,7 @@ impl Touches {
     }
 
     /// The letters typed by the touches `range`, in lower case; a digit is a `#`.
-    fn letters(&self, range: Range<usize>) -> String {
+    pub(crate) fn letters(&self, range: Range<usize>) -> String {
         self.taps[range]
             .iter()
             .map(|tap| tap.unit.map_or('#', |unit| char::from(b'a' + unit)))
@@ -483,11 +488,13 @@ pub struct Words<'a> {
     pub english: &'a English,
     /// The user's own, such as the names of their contacts.
     pub own: &'a Vocabulary,
+    /// Those the keyboard has learned from what the user types.
+    pub learned: &'a Vocabulary,
 }
 
 impl Words<'_> {
-    fn vocabularies(&self) -> [&Vocabulary; 2] {
-        [&self.english.words, self.own]
+    fn vocabularies(&self) -> [&Vocabulary; 3] {
+        [&self.english.words, self.own, self.learned]
     }
 
     /// The words that `letters` (a-z) spell (`its` and `it's`), as they are written, with their
@@ -520,7 +527,7 @@ pub struct Typed<'a> {
     pub known_as: &'a str,
 }
 
-impl Typed<'_> {
+impl<'a> Typed<'a> {
     /// What the word costs as a word of its own that no list has, or, not `whole`, as the
     /// beginning of one.
     fn cost(&self, words: &Words, whole: bool) -> f32 {
@@ -541,6 +548,10 @@ impl Typed<'_> {
         // The first word of a sentence has its capital from the keyboard.
         if !self.previous.is_empty() && self.text.starts_with(char::is_uppercase) {
             cost -= CAPITAL;
+        }
+        // Who shouts does so for more than a word.
+        if is_in_capitals(self.text) && !is_in_capitals(self.previous) {
+            cost = cost.min(ABBREVIATION + letters.len() as f32 * 26f32.ln());
         }
         cost + touches.as_typed(0..touches.len())
     }
@@ -563,8 +574,22 @@ impl Typed<'_> {
     }
 
     /// Whether `text` is the word typed, whatever its capitals.
-    fn is(&self, text: &str) -> bool {
+    pub(crate) fn is(&self, text: &str) -> bool {
         plain(text) == plain(self.text)
+    }
+
+    /// Whose something is, where the word says so with `'s` at its end, and that end.
+    pub(crate) fn owner(&self) -> Option<(&'a str, &'a str)> {
+        let (owner, s) = self.text.rsplit_once(APOSTROPHES)?;
+        s.eq_ignore_ascii_case("s")
+            .then(|| (owner, &self.text[owner.len()..]))
+    }
+
+    /// The word the keyboard has learned that was typed, as it is to be written.
+    pub(crate) fn learned(&self, words: &Words) -> Option<String> {
+        let letters = self.touches.letters(0..self.touches.len());
+        let mut learned = words.learned.spelled(&letters).map(|(text, _)| text);
+        learned.find(|text| self.is(text))
     }
 
     /// Whether what was typed is a word as it stands: a listed one, drawn out or not, or one the
@@ -598,8 +623,9 @@ pub fn read(typed: &Typed, finished: bool, words: &Words) -> Meanings {
         return Meanings::default();
     }
     let (mut whole, mut begun) = costs(typed, !finished, words);
-    let possessives = possessives(typed, words);
-    whole.extend(possessives.iter().cloned());
+    let mut forms = possessives(typed, words);
+    forms.extend(in_other_number(typed, words));
+    whole.extend(forms.iter().cloned());
     let correction = correction(typed, &ranked(whole.clone()), words);
     if finished {
         return Meanings {
@@ -609,7 +635,7 @@ pub fn read(typed: &Typed, finished: bool, words: &Words) -> Meanings {
         };
     }
     let completion = completion(typed, whole, &begun, correction.as_deref(), words);
-    begun.extend(possessives);
+    begun.extend(forms);
     Meanings {
         readings: ranked(begun),
         correction,
@@ -693,18 +719,15 @@ pub(crate) fn near(typed: &Typed, vocabulary: &Vocabulary) -> Costs {
 /// The readings of a word typed with `'s` at its end as somebody's or something's, whose name
 /// was typed before it. The word list has those that are short for two words (`it's`).
 fn possessives(typed: &Typed, words: &Words) -> Costs {
-    let plain = plain(typed.text);
-    let Some(owner) = plain.strip_suffix("'s") else {
+    let Some((owner, end)) = typed.owner() else {
         return Vec::new();
     };
     let count = typed.touches.len() - 1;
-    if count < 3 || owner.contains('\'') {
+    if count < 3 || owner.contains(APOSTROPHES) {
         return Vec::new();
     }
-    let end: String = typed.text.chars().skip(owner.chars().count()).collect();
-    let owner: String = typed.text.chars().take(owner.chars().count()).collect();
     let owner = Typed {
-        text: &owner,
+        text: owner,
         touches: &typed.touches.first(count),
         previous: typed.previous,
         known_as: "",
@@ -723,17 +746,56 @@ fn possessives(typed: &Typed, words: &Words) -> Costs {
         .collect()
 }
 
+/// What was typed read as a word that only the user has, but for an `s` at its end: one more for
+/// several of it (`bobas`), or one less for a single one, which is as likely. Of its own words the
+/// list has both.
+fn in_other_number(typed: &Typed, words: &Words) -> Option<(f32, String)> {
+    let touches = 0..typed.touches.len();
+    let letters = typed.touches.letters(touches.clone());
+    let singular = letters.trim_end_matches('s');
+    let is_plural = singular != letters;
+    let known = if is_plural {
+        singular.to_owned()
+    } else {
+        format!("{letters}s")
+    };
+    // An `s` at the end of a contact belongs to the name.
+    let own = is_plural.then_some(words.own);
+    own.into_iter()
+        .chain([words.learned])
+        .flat_map(|users| users.spelled(&known))
+        .filter_map(|(text, cost)| {
+            let cost = cost - words.english.gain(typed.previous, &text);
+            Some(if is_plural {
+                (cost + PLURAL, format!("{text}s"))
+            } else {
+                (cost, text.strip_suffix('s')?.to_owned())
+            })
+        })
+        .find(|(_, text)| typed.is(text))
+        .map(|(cost, text)| (cost + typed.touches.as_typed(touches), text))
+}
+
 /// What is to be written in place of a word that ends here, if anything: the likeliest of the
 /// words it may be, `readings`, where it is likely enough to be written unasked.
 pub(crate) fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<String> {
     let best = readings.first()?;
     let has_capital = |text: &str| text.contains(char::is_uppercase);
-    let wants_capital = !has_capital(typed.text) && has_capital(&best.text);
+    let wants_capital = |text: &str| !has_capital(typed.text) && has_capital(text);
     let is_same = typed.is(&best.text);
     let is_word = typed.is_word(words);
     // A word in capitals is meant as it is (`ID` is no `I'd`).
     let is_in_capitals = !typed.text.contains(char::is_lowercase);
-    if typed.is_deliberate() || is_same && !wants_capital || is_word && is_in_capitals {
+    if typed.is_deliberate() || is_word && is_in_capitals {
+        return None;
+    }
+    // So is one the user has taught the keyboard, whatever else is likely. At most it lacks its
+    // capitals (`hdr`, and `Hdr` at the beginning of a sentence, for `HDR`).
+    if let Some(learned) = typed.learned(words) {
+        let has_inner_capital = learned.chars().skip(1).any(char::is_uppercase);
+        return (has_inner_capital || wants_capital(&learned)).then_some(learned);
+    }
+    if is_same && !wants_capital(&best.text) {
         return None;
     }
     let keys = on_keys_of(&best.text, readings);
@@ -795,7 +857,7 @@ fn completion(
 }
 
 /// The plain apostrophe and the one of print.
-const APOSTROPHES: [char; 2] = ['\'', '\u{2019}'];
+pub(crate) const APOSTROPHES: [char; 2] = ['\'', '\u{2019}'];
 
 /// The words that `letters` may be drawn out from: with one or two of each letter that stands
 /// there three times in a row or more (`so` and `soo` of `sooo`). None for letters without one,
@@ -822,6 +884,12 @@ fn undrawn(letters: &str) -> Vec<String> {
 /// `text` in lower case, its apostrophes plain.
 fn plain(text: &str) -> String {
     text.to_lowercase().replace('\u{2019}', "'")
+}
+
+/// Whether `text` is written in capitals throughout, more than one of them.
+pub(crate) fn is_in_capitals(text: &str) -> bool {
+    let mut letters = text.chars().filter(|letter| letter.is_alphabetic());
+    letters.clone().count() > 1 && letters.all(char::is_uppercase)
 }
 
 /// Whether two words have the same letter keys: capitals and apostrophes take others.
@@ -860,10 +928,10 @@ fn two_words(typed: &Typed, words: &Words) -> Costs {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::english::tests::{open, pair_file};
-    use crate::english::{own_words, Spelling};
+    use crate::english::{learned_words, own_words, Learned, Spelling};
     use crate::keyboard::tests::qwerty;
     use crate::vocabulary::tests::vocabulary;
 
@@ -891,7 +959,7 @@ mod tests {
         adventure";
 
     /// English with its commonest words, at counts like theirs in a large body of text.
-    fn english() -> English {
+    pub(crate) fn english() -> English {
         let words = "the\t23135851\nof\t13151942\nto\t12136980\nin\t8469404\nis\t4705743\n\
             be\t2398724\nI\t3086225\nhe\t1630000\nyou\t2996181\nten\t100744\nthen\t227389\n\
             them\t403000\nthey\t883223\ntree\t46000\ngod\t123000\ngood\t411000\nhello\t32960\n\
@@ -911,7 +979,7 @@ mod tests {
 
     /// What the finger hit: each letter with how far from the middle of its key it came down,
     /// in key widths and key heights; `None` for letters nothing is known of.
-    fn touches(typed: &str, off: Option<&[(f32, f32)]>) -> Touches {
+    pub(crate) fn touches(typed: &str, off: Option<&[(f32, f32)]>) -> Touches {
         let keyboard = qwerty();
         let taps: Vec<Tap> = typed
             .chars()
@@ -933,12 +1001,23 @@ mod tests {
         Touches::new(&keyboard, &taps)
     }
 
+    /// A vocabulary of words learned, each used ten times.
+    pub(crate) fn learned(words: &[&str]) -> Vocabulary {
+        let words = words.iter().map(|&written| Learned {
+            written,
+            uses: 10,
+            days_unused: 0,
+        });
+        learned_words(words)
+    }
+
     /// A word typed, and what becomes of it.
     struct Case<'a> {
         typed: &'a str,
         off: Option<&'a [(f32, f32)]>,
         previous: &'a str,
         known_as: &'a str,
+        learned: &'a [&'a str],
     }
 
     impl<'a> Case<'a> {
@@ -948,14 +1027,19 @@ mod tests {
                 off: None,
                 previous: "",
                 known_as: "",
+                learned: &[],
             }
         }
 
         fn read(&self, finished: bool) -> Meanings {
-            let (english, own) = (english(), own_words(["Ragland", "Field"].into_iter()));
+            let (english, own) = (
+                english(),
+                own_words(["Ragland", "Field", "Tobias"].into_iter()),
+            );
             let words = Words {
                 english: &english,
                 own: &own,
+                learned: &learned(self.learned),
             };
             let typed = Typed {
                 text: self.typed,
@@ -1172,6 +1256,7 @@ mod tests {
         let words = Words {
             english: &english,
             own: &Vocabulary::default(),
+            learned: &Vocabulary::default(),
         };
         for (previous, text, wanted) in [
             // 96 in 100 of them are `it's`.
@@ -1244,6 +1329,25 @@ mod tests {
     }
 
     #[test]
+    fn a_word_in_capitals_among_others_is_an_abbreviation_unless_it_is_an_obvious_slip() {
+        for (typed, previous, word) in [
+            ("HKP", "the", None),
+            ("hkp", "the", Some("help")),
+            // One that is shouted with the word before it.
+            ("HKP", "OH", Some("help")),
+            ("HLP", "the", Some("help")),
+            ("TEH", "of", Some("the")),
+        ] {
+            let case = Case {
+                off: Some(&[]),
+                previous,
+                ..Case::of(typed)
+            };
+            assert_eq!(case.correction().as_deref(), word, "{typed} {previous}");
+        }
+    }
+
+    #[test]
     fn a_word_is_one_of_a_list_or_one_the_checker_knows() {
         let is_word = |text, known_as| {
             let (english, own) = (english(), own_words(["Ragland"].into_iter()));
@@ -1256,6 +1360,7 @@ mod tests {
             typed.is_word(&Words {
                 english: &english,
                 own: &own,
+                learned: &Vocabulary::default(),
             })
         };
         for word in [
@@ -1269,6 +1374,73 @@ mod tests {
         assert!(is_word("taiuan", "taiuan"));
         // It is one with its capital only.
         assert!(!is_word("hebert", "Hebert"));
+    }
+
+    #[test]
+    fn a_learned_word_stays_as_it_is_but_for_its_capitals() {
+        let learned = &["teh", "HDR", "Xiulan", "eBay"];
+        let read = |typed| Case {
+            learned,
+            ..Case::of(typed)
+        };
+        for (typed, word) in [
+            ("teh", None),
+            ("Teh", None),
+            ("TEH", None),
+            ("hdr", Some("HDR")),
+            // Its first capital may come from the beginning of a sentence.
+            ("Hdr", Some("HDR")),
+            ("HDR", None),
+            ("xiulan", Some("Xiulan")),
+            ("Xiulan", None),
+            ("XIULAN", None),
+            ("ebay", Some("eBay")),
+            ("Ebay", Some("eBay")),
+            ("eBay", None),
+        ] {
+            assert_eq!(read(typed).correction().as_deref(), word, "{typed}");
+            assert_eq!(read(typed).completion().as_deref(), word, "{typed}");
+        }
+        assert_eq!(Case::of("teh").correction().as_deref(), Some("the"));
+    }
+
+    #[test]
+    fn a_learned_word_is_offered_finished_and_corrected_to_like_a_listed_one() {
+        let read = |typed| Case {
+            learned: &["Kwame"],
+            ..Case::of(typed)
+        };
+        assert_eq!(read("kwa").words(false)[0], "Kwame");
+        assert_eq!(read("kwam").completion().as_deref(), Some("Kwame"));
+        assert_eq!(read("kwsme").correction().as_deref(), Some("Kwame"));
+        assert_eq!(read("kwame's").correction().as_deref(), Some("Kwame's"));
+        for typed in ["kwam", "kwsme", "kwame's"] {
+            assert_eq!(Case::of(typed).completion(), None, "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_word_of_the_users_stays_with_an_s_more_or_less() {
+        let read = |typed| Case {
+            learned: &["kwame", "zoltans", "HKP", "O'Kwabo", "okwabo"],
+            ..Case::of(typed)
+        };
+        for typed in ["kwames", "Kwames", "KWAMES", "zoltan", "Zoltan", "okwabos"] {
+            assert_eq!(read(typed).completion(), None, "{typed}");
+        }
+        assert_eq!(read("kwames").words(false)[0], "kwames");
+        for (typed, word) in [
+            ("hkps", "HKPs"),
+            // Contacts: several of one name, and a name with an `s` of its own.
+            ("raglands", "Raglands"),
+            ("tobia", "Tobias"),
+            // Any other letter is a slip.
+            ("kwamed", "kwame"),
+            ("zolta", "zoltans"),
+            ("zoltanss", "zoltans"),
+        ] {
+            assert_eq!(read(typed).completion().as_deref(), Some(word), "{typed}");
+        }
     }
 
     #[test]
@@ -1330,6 +1502,7 @@ mod tests {
         let words = Words {
             english: &english,
             own: &Vocabulary::default(),
+            learned: &Vocabulary::default(),
         };
         let typed = Typed {
             text: "car",

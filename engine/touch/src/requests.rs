@@ -4,7 +4,7 @@ use protos::engine::{LetterKey, ReadSwipe, ReadTaps, SwipeReadings, TapReadings,
 
 use crate::error::TouchError;
 use crate::geometry::Sample;
-use crate::keyboard::{unit_of_key, unit_of_letter, Key, Keyboard};
+use crate::keyboard::{plain_letter, unit_of_key, unit_of_letter, Key, Keyboard};
 use crate::reading::Reading;
 use crate::taps::{Tap, MOST_TAPS};
 
@@ -58,6 +58,19 @@ pub fn swipe(request: &ReadSwipe) -> Result<(Keyboard, Vec<Sample>), TouchError>
 /// The layout and the key presses of a word. No press for a word that is not read: one with
 /// another character than letters a-z, digits and apostrophes, or longer than any word.
 pub fn taps(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
+    presses(request, Some)
+}
+
+/// The same with accented letters as presses of their plain keys.
+pub fn taps_of_any_letters(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
+    presses(request, plain_letter)
+}
+
+/// The key presses of a word, each character of it typed on the key `key_of` names, if any.
+fn presses(
+    request: &ReadTaps,
+    key_of: fn(char) -> Option<char>,
+) -> Result<(Keyboard, Vec<Tap>), TouchError> {
     let keyboard = if request.keys.is_empty() {
         Keyboard::of_a_phone()
     } else {
@@ -69,6 +82,9 @@ pub fn taps(request: &ReadTaps) -> Result<(Keyboard, Vec<Tap>), TouchError> {
     }
     let mut taps = Vec::with_capacity(count);
     for (index, letter) in request.typed.chars().enumerate() {
+        let Some(letter) = key_of(letter) else {
+            continue;
+        };
         let unit = unit_of_letter(letter);
         match letter {
             '\'' | '\u{2019}' => continue,

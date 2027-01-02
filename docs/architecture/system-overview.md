@@ -66,7 +66,7 @@ graph TB
     domains -. mmap read-only .-> artifacts
 ```
 
-User-writable state is four SQLite files, **owned by the engine crate `userdata`** on every platform (`rusqlite`): `user_frequency.db` (schema v3), `user_association.db` (v7), `custom_dictionary.db` (stamped ≥ 4), `learned_phrases.db` (`behavioral-invariants.md` §50). The platforms name the files and send the picks; the engine reads, ranks and writes. Details: [`data-artifacts-portability.md`](data-artifacts-portability.md) §4–8. Settings: iOS / Android keep their own stores and send `AppConfig` per request; Windows / Linux keep `settings.json` in `taigi-desktop-storage`; the web page keeps its own (`taigi-web` `page_settings.rs`); macOS keeps UserDefaults and sends a per-request snapshot (`taigi-macos-ffi` `settings.rs`).
+User-writable state is four SQLite files, **owned by the engine crate `userdata`** on every platform (`rusqlite`): `user_frequency.db` (schema v3), `user_association.db` (v7), `custom_dictionary.db` (stamped ≥ 4), `learned_phrases.db` (`behavioral-invariants.md` §50). iOS has a fifth, `learned_english.db`, the English words the user taught the keyboard ([`touch.md`](../engine/touch.md)). The platforms name the files and send the picks; the engine reads, ranks and writes. Details: [`data-artifacts-portability.md`](data-artifacts-portability.md) §4–8. Settings: iOS / Android keep their own stores and send `AppConfig` per request; Windows / Linux keep `settings.json` in `taigi-desktop-storage`; the web page keeps its own (`taigi-web` `page_settings.rs`); macOS keeps UserDefaults and sends a per-request snapshot (`taigi-macos-ffi` `settings.rs`).
 
 | Platform | Shell | Engine hop | Candidate UI | Settings UI | Dogfood gate |
 |---|---|---|---|---|---|
@@ -194,7 +194,7 @@ sequenceDiagram
 
 | Step | iOS file | Engine crate |
 |---|---|---|
-| Input dispatch | `Actions/ActionHandler.swift` (+ `+KeyActions`, `+Backspace`, `+CustomActions`): keys type in the order they went down (`HeldKeys`); case conversion by `keyboardCase`; punctuation confirms the composition first; letters / digits enter composing | — |
+| Input dispatch | `Actions/ActionHandler.swift` (+ `+KeyActions`, `+Backspace`, `+CustomActions`, `+KeySlide`): keys type in the order they went down (`HeldKeys`), and a finger may slide from Shift or a page key to the one it wants (`KeySlide`); case conversion by `keyboardCase`; punctuation confirms the composition first; letters / digits enter composing | — |
 | Composing wrapper | `Input/Composing/ComposingManager.swift` + `ComposingDelegate.swift` (three-phase apply of the engine `Effect` list onto `UITextDocumentProxy`; `rawInput` / `composingText` snapshot) | `engine/composing` |
 | Candidate fetch | `Candidates/Services/TaigiAutocompleteService.swift` — continuous `FetchAtPos` (candidates arrive cased) | `engine/composing` → `engine/lexicon::continuous` (dedup + sort) → `engine/ranking` (score, user weight) |
 | Bridge | `Engine/RustEngineBridge.swift` + `RustEngineBridge+{Composing,Lexicon,Phonetics,CaseTransform,NextWord,UserData}.swift`; `UserDataOpening.swift`, `SwiftLoggerSink.swift`, `RustVec+UInt8.swift` | `engine/dispatch` via `engine/swift-ffi` |

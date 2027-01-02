@@ -97,6 +97,21 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The two keys that shape the keyboard when they are held together (ergonomic layouts).
     var shapingPair = ShapingPair()
 
+    /// The finger on Shift or on a page key, which may slide on to another key (`ActionHandler+KeySlide`).
+    var keySlide: KeySlide? {
+        didSet {
+            if keySlide?.target != oldValue?.target {
+                showSlideTarget?(keySlide?.target)
+            }
+        }
+    }
+
+    /// Has the key that the finger has slid to look pressed, and no other one any more.
+    var showSlideTarget: ((KeyMap.Key?) -> Void)?
+
+    /// The page that the keyboard goes back to by itself, which it does as soon as no finger is on it.
+    var pageReturn = PageReturn()
+
     /// The page draws some of its keys twice, like the split keyboard: the fan of the ergonomic layouts does.
     var hasTwinKeys = false
 
@@ -146,6 +161,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
     private var englishSubstitutionAtEventStart: EnglishWordEdit.Substitution?
     /// Words in lower case that the user wanted as typed: left alone until the keyboard goes away.
     private var keptEnglishWords: Set<String> = []
+
+    /// English: what the current event did that the keyboard may learn from, or nil. Event-scoped like the
+    /// arm: whether it counts is for the next event to say (`ActionHandler+EnglishLearning`).
+    var learningMark: LearningMark?
+    var learningMarkAtEventStart: LearningMark?
+    /// Has the engine learn from a word; tests set their own.
+    var learnEnglishWord: (RustEngineBridge.FinishedWord) -> Void = TouchReadingData.learn
 
     /// English: what the current event's Backspace did to the text before the caret, or nil.
     /// Cleared when an event begins, read once by `syncEnglishKeyboardCase`.
@@ -231,6 +253,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceWasOwnNbsp = false
         englishSubstitutionAtEventStart = englishSubstitution
         englishSubstitution = nil
+        learningMarkAtEventStart = learningMark
+        learningMark = nil
         englishBackspaceEdit = nil
         swipeTakeBackAtEventStart = swipeTakeBack
         swipeTakeBack = nil
@@ -264,6 +288,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             composingManager.performAsSelfCommit { hostText.endEvent() }
         }
         body()
+        learn(from: learningMarkAtEventStart)
     }
 
     /// Emoji and symbol-panel picks: commit any live preedit together with
@@ -379,12 +404,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// Hands the arm this event consumed on to the next, for a key that writes
-    /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`.
+    /// nothing (`keepsAutoSpaceArm`): `Tâi-gí ` + 123 + `…` → `Tâi-gí…`. The learning mark goes with it.
     /// CROSS-PLATFORM INVARIANT — mirrors Android `TaigiKeyboard.retainAutoSpaceArm`.
     func retainAutoSpaceArm() {
         engineSpaceArmed = wasEngineSpaceArmedAtEventStart
         englishAutoSpaceArmed = wasEnglishAutoSpaceArmedAtEventStart
         didUpdateEngineAutoSpaceInEvent = true
+        learningMark = learningMarkAtEventStart
+        learningMarkAtEventStart = nil
     }
 
     /// Requests a pre-commit space swallow on `hostText` when the engine verdict approved it.
@@ -432,6 +459,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceUptime = nil
         plainSpaceWasOwnNbsp = false
         englishSubstitution = nil
+        learnFinishedEnglishWords()
         typedTouches.forgetText()
         swipeTakeBack = nil
         takenBackSwipes = []
@@ -497,6 +525,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             isHandlingShift = false
             if gesture == .end {
                 pickedKey = nil
+                endLiftedKeySlide()
             }
         }
         switch gesture {
@@ -546,7 +575,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             let hasCallout = opensCallout(action)
             // A key typed for another one has had its say: no callout, no cursor drag. So has the one that a
             // new page put under the finger.
-            if Self.isTextKey(action), !heldKeys.isWaiting(action) {
+            if action.isTextKey, !heldKeys.isWaiting(action) {
                 if hasCallout {
                     keyboardController?.state.calloutContext.resetSecondaryActions()
                 }
@@ -577,7 +606,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !heldKeys.isSwipeKeyMissing {
             endOpenSwipe?(true)
         }
-        let isText = Self.isTextKey(action)
+        let isSlideOver = keySlide?.press(action) == true
+        let isText = action.isTextKey
         let overtakenKeys = pressKey(action, isText: isText)
         if isText {
             super.handle(.press, on: action)
@@ -586,7 +616,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !shapingPair.postpones(overtakenKeys, for: action) {
             overtakenKeys.forEach { performRelease(of: $0) }
         }
+        if isSlideOver {
+            endKeySlide()
+        }
         guard !isText else { return }
+        beginKeySlide(on: action)
+        if case let .keyboardType(page) = action {
+            pageReturn.turn(from: keyboardContext.keyboardType, to: page)
+        }
         super.handle(.press, on: action)
         // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
         // finger, so a release on `ABC` may belong to `123`.
@@ -609,9 +646,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
             performUnclaimedRelease(of: action)
             return
         }
-        switch heldKeys.release(action, isText: Self.isTextKey(action), on: keyPage, at: uptime()) {
+        switch heldKeys.release(action, isText: action.isTextKey, on: keyPage, at: uptime()) {
         case let .types(key):
             if holdsReleaseForSpaceFlick(of: key) {
+                return
+            }
+            if case .shift = key {
+                // On which key a finger lifts that has slid to one, only its touch says (`TouchPresenceRecognizer`).
+                if keySlide?.key == key, keySlide?.target == nil {
+                    liftKeySlide()
+                }
                 return
             }
             performRelease(of: key)
@@ -652,7 +696,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         untouched = (uptime(), isCancelled)
         if isCancelled {
             forgetHeldKeys()
+        } else {
+            liftKeySlide()
         }
+        turnPageBack()
+    }
+
+    /// Not while a finger is on the keyboard: its key would go from under it, and KeyboardKit might report no lift.
+    private func turnPageBack() {
+        guard untouched != nil, let page = pageReturn.take() else { return }
+        keyboardContext.keyboardType = page
     }
 
     private func isLiftOverdue(since time: TimeInterval) -> Bool {
@@ -667,6 +720,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         // Typed when the key after it went down, so no longer held.
         typePostponedKey()
+        cancelKeySlide()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
         closeCallouts()
@@ -696,6 +750,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
             at: uptime(),
             leaving: unsettledKeys,
         )
+    }
+
+    /// A letter or a space is still under a finger, or a swipe.
+    var isTextPending: Bool {
+        heldKeys.isAnyWaiting || endOpenSwipe != nil
     }
 
     var keyPage: KeyPage {
@@ -769,9 +828,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return TaigiCallouts.taigiCalloutActions(params)?.isEmpty == false
     }
 
-    /// Backspace went down while another finger still holds a letter or a space, or is swiping. Returns whether
-    /// it takes that one back, which is not in the text yet: it is left out. To write and delete it in one event
-    /// is no option: a host may get the writes of one main-thread turn merged, text first (`HostTextWriter`).
+    /// Backspace went down while another finger still holds a letter or a space, is swiping, or has slid to a key.
+    /// Returns whether it takes that one back, which is not in the text yet: it is left out. To write and delete it
+    /// in one event is no option: a host may get the writes of one main-thread turn merged, text first
+    /// (`HostTextWriter`).
     func takeBackHeldKey() -> Bool {
         var overtakenKeys = pressKey(.backspace, isText: false)
         let takesBack: Bool
@@ -779,21 +839,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
             endOpenSwipe(false)
             takesBack = true
         } else {
-            takesBack = overtakenKeys.popLast() != nil
+            takesBack = takeBackKeySlide() || overtakenKeys.popLast() != nil
         }
         typePostponedKey()
         for key in overtakenKeys {
             performRelease(of: key)
         }
         return takesBack
-    }
-
-    /// Whether `action` is a key whose release writes text at once: these type in the order they go down.
-    private static func isTextKey(_ action: KeyboardAction) -> Bool {
-        switch action {
-        case .character, .space: true
-        default: false
-        }
     }
 
     /// The finger that went down on `action`'s key at `startLocation` is at `currentLocation`, both from the key's upper
@@ -829,6 +881,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !Self.keepsAutoSpaceArm(action) {
             swipeAlternatives.current = nil
         }
+        if action.isTextKey {
+            // A letter that Shift slid to had no gesture of its own.
+            lastShiftTap = nil
+            keySlide?.noteText()
+            pageReturn.type(action, on: keyboardContext.keyboardType, in: settings.inputMode)
+        }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
             // Every release gets exactly one chance at the swap: the arm is
@@ -843,6 +901,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                     retainAutoSpaceArm()
                 }
             }
+            turnPageBack()
             if handled {
                 syncEnglishKeyboardCase()
             }
@@ -934,7 +993,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
             performRelease(of: .character(character))
         case let .path(path):
             writeSwipe(path)
+            keySlide?.noteText()
         }
+        endLiftedKeySlide()
     }
 
     /// A new touch went down: a release that arrives from here on is its own.
@@ -1069,11 +1130,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 switch EnglishStrip.role(of: suggestion) {
                 case .replaced:
                     _ = takeBackEnglishSubstitution(keepsEnding: true)
+                    learnFinishedEnglishWords()
                 case .typed:
                     keptEnglishWords.insert(suggestion.text.lowercased())
-                    insertEnglishPick(suggestion)
+                    insertEnglishPick(suggestion, as: .chosen)
+                    learnFinishedEnglishWords()
                 case .chosen, nil:
-                    insertEnglishPick(suggestion)
+                    insertEnglishPick(suggestion, as: .written)
                 }
             }
             syncEnglishKeyboardCase()
@@ -1090,19 +1153,27 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// (`englishPickEdit`; issue #826). Where the text or the line ends there, the pick takes the
     /// keyboard's own space (`writeEnglishWord`), written whatever Auto-Space says, as the system
     /// keyboard does after a pick. Nothing is written for a stale strip: the caller refreshes it.
+    /// `finish`: the user chose the letters they had typed, or a word of the keyboard.
     // Android (`CandidateClickHandler.handleEnglishCandidateClick`) still replaces only up to the
     // caret and spaces under Auto-Space alone.
-    private func insertEnglishPick(_ suggestion: AutocompleteSuggestion) {
+    private func insertEnglishPick(_ suggestion: AutocompleteSuggestion, as finish: Taigi_Engine_WordFinish) {
         let proxy = controllerContext.textDocumentProxy
+        let textBeforeCaret = proxy.documentContextBeforeInput
         guard let edit = Self.englishPickEdit(
             suggestion.text,
             madeFor: suggestion.additionalInfo[EnglishWordEdit.wordInfoKey],
             after: suggestion.additionalInfo[EnglishWordEdit.previousWordInfoKey],
-            textBeforeCaret: proxy.documentContextBeforeInput,
+            textBeforeCaret: textBeforeCaret,
             textAfterCaret: proxy.documentContextAfterInput,
             hasSelection: !(proxy.selectedText ?? "").isEmpty,
         ) else { return }
         writeEnglishWord(edit.insertText, over: edit.deleteCount, appendsSpace: edit.appendsSpace)
+        let textBefore = String((textBeforeCaret ?? "").dropLast(edit.deleteCount))
+        noteFinishedEnglishWords([
+            finish == .chosen
+                ? ownEnglishWord(suggestion.text, .chosen, behind: textBefore)
+                : .written(suggestion.text),
+        ])
     }
 
     /// Writes an English word (a pick, a swipe) in place of the last `deleteCount` characters
@@ -1122,6 +1193,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
             hasSelection: !(proxy.selectedText ?? "").isEmpty,
         )
         let written = appendsSpace ? text + " " : text
+        if deleteCount > 0 {
+            // The word goes that the last event finished.
+            learningMarkAtEventStart = nil
+        }
         for _ in 0 ..< deleteCount {
             hostText.deleteBackward()
         }
@@ -1229,12 +1304,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
               !keptEnglishWords.contains(word.lowercased())
         else { return [] }
         let proxy = controllerContext.textDocumentProxy
-        let isAllowed = Self.allowsEnglishAutocorrection(
-            autocorrectionType: proxy.autocorrectionType,
-            keyboardType: proxy.keyboardType,
-        )
         let isInsideWord = proxy.documentContextAfterInput?.first.map(EnglishWordEdit.isWordCharacter) ?? false
-        guard isAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
+        guard isEnglishAutocorrectionAllowed, !isInsideWord, (proxy.selectedText ?? "").isEmpty else { return [] }
         return edits
     }
 
@@ -1258,8 +1329,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
               ending.first?.isWhitespace == true || keyboardContext.textInputType != .webSearch
         else { return }
         let isReturn = ending == "\n"
-        guard var substitution = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all)
-        else { return }
+        let pending = pendingEnglishSubstitution(allowing: isReturn ? .corrections : .all)
+        noteFinishedEnglishWords([endedEnglishWord(replacedBy: pending)])
+        guard var substitution = pending else { return }
         substitution.ending = ending
         write(EnglishWordEdit.edit(from: substitution.typed, to: substitution.written))
         englishSubstitution = isReturn ? nil : substitution
@@ -1287,8 +1359,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// then on. With `keepsEnding` what ended the word is written back behind them. False when the
     /// previous event replaced no word, or the text before the caret is no longer that word.
     func takeBackEnglishSubstitution(keepsEnding: Bool) -> Bool {
-        let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput
         guard let substitution = englishSubstitutionAtEventStart,
+              let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput,
               let edit = EnglishWordEdit.revert(
                   substitution,
                   textBeforeCaret: textBeforeCaret,
@@ -1296,12 +1368,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
               )
         else { return false }
         write(edit)
-        if let textBeforeCaret {
-            noteBackspaceEdit(
-                EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
-            )
-        }
+        noteBackspaceEdit(
+            EnglishBackspaceEdit(deleting: edit.deleteCount, from: textBeforeCaret, inserting: edit.insertText),
+        )
         keptEnglishWords.insert(substitution.typed.lowercased())
+        if keepsEnding {
+            let textBefore = textBeforeCaret.dropLast(substitution.written.count + substitution.ending.count)
+            noteFinishedEnglishWords([ownEnglishWord(substitution.typed, .chosen, behind: String(textBefore))])
+        } else {
+            learningMark = .broughtBack(substitution.typed)
+        }
         logger.debug("[AUTOCORRECT] taken back")
         return true
     }
@@ -1321,6 +1397,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !edit.insertText.isEmpty {
             hostText.insert(edit.insertText)
         }
+    }
+
+    /// `allowsEnglishAutocorrection` of the field there is.
+    var isEnglishAutocorrectionAllowed: Bool {
+        let proxy = controllerContext.textDocumentProxy
+        return Self.allowsEnglishAutocorrection(
+            autocorrectionType: proxy.autocorrectionType,
+            keyboardType: proxy.keyboardType,
+        )
     }
 
     /// Whether the field takes auto-correction: not one that turned it off (user names,
@@ -1346,7 +1431,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// sentence with a capital and nothing else does. These events never reach
     /// KeyboardKit's `tryChangeKeyboardCase`, and the host's text-change callback, the only
     /// other thing that sets the case, comes after the next key of a fast typist, or not at
-    /// all. Auto-capitalisation off and Caps Lock are left alone.
+    /// all. Auto-capitalisation off, Caps Lock and a Shift under a finger are left alone.
     /// The English service is told the same, for the next words it offers
     /// (`EnglishAutocompleteService.setNextWordStartsCapitalized`): it knows
     /// neither the field nor the keyboard case.
@@ -1372,7 +1457,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             autocapitalizationType: proxy.autocapitalizationType,
         )
         let wanted: Keyboard.KeyboardCase = startsCapitalized ? .uppercased : .lowercased
-        if keyboardContext.keyboardCase != wanted {
+        if keyboardContext.keyboardCase != wanted, !isShiftPressed {
             keyboardContext.keyboardCase = wanted
             logger.debug("[AUTOCAP][SYNC] english keyboardCase=\(String(describing: wanted))")
         }
@@ -1380,8 +1465,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// Backspace in the document (a character, a word, an auto-correction or a swiped word taken
     /// back): the text it left, for the rest of its touch (`BackspaceHold`), and in English for the
-    /// case to follow (`syncEnglishKeyboardCase`).
+    /// case to follow (`syncEnglishKeyboardCase`). What the last event finished has not been left standing.
     func noteBackspaceEdit(_ edit: EnglishBackspaceEdit) {
+        learningMarkAtEventStart = nil
         backspaceHold.noteEdit(before: edit.before, after: edit.after)
         guard settings.inputMode == .english else { return }
         englishBackspaceEdit = edit
@@ -1466,7 +1552,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// - Shift: two taps in a row lock the capitals, counted here. KeyboardKit takes its own start for a tap
     ///   (`StandardKeyboardBehavior.lastShiftCheck`), so the first one of a keyboard that has just come up would lock
     ///   them, and a letter between two taps makes no difference to it.
-    /// - Other actions: only call super when auto-cap is on
+    /// - Other actions: only call super when auto-cap is on, and never while a finger is on Shift
     override public func tryChangeKeyboardCase(
         after gesture: Keyboard.Gesture,
         on action: KeyboardAction,
@@ -1484,12 +1570,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
             return
         }
 
-        // Other actions: only call super when auto-cap is on
-        if isAutoCap {
+        if isAutoCap, !isShiftPressed {
             super.tryChangeKeyboardCase(after: gesture, on: action)
             logger.debug("[CASE][tryChange] after autoCap: \(String(describing: keyboardContext.keyboardCase))")
         } else {
-            logger.debug("[CASE][tryChange] skipped (autoCap=false)")
+            logger.debug("[CASE][tryChange] skipped")
         }
     }
 

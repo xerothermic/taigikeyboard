@@ -21,34 +21,23 @@ class KeyboardOnScreenTestCase: XCTestCase {
     private(set) var fingers: RealFingers!
     /// The letter keys of the normal keyboard, in the window.
     private(set) var normalKeys: [String: CGRect] = [:]
-    private var restoreSettings: () -> Void = {}
+    private let defaults = SharedSettings.sharedUserDefaults
+    /// The app's settings as they were before the test, and KeyboardKit's switch.
+    private var storedSettings: [String: Any] = [:]
+    private var storedAutocapitalization: Any?
 
     override func setUp() async throws {
+        storedSettings = defaults.dictionaryRepresentation()
+        storedAutocapitalization = UserDefaults.keyboardSettings.object(forKey: Self.autocapitalization)
         let settings = SharedSettings.shared
-        let inputMode = settings.inputMode
-        let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
-        let isSpaceFlickEnabled = settings.isSpaceFlickEnabled
-        let isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
-        let isSpacePickEnabled = settings.isSpacePickEnabled
-        let oneHandedMode = settings.oneHandedMode
-        let selectedThemeId = settings.selectedThemeId
-        let isAutocapitalizationEnabled = UserDefaults.keyboardSettings.object(forKey: Self.autocapitalization)
-        restoreSettings = {
-            settings.inputMode = inputMode
-            settings.isSwipeTypingEnabled = isSwipeTypingEnabled
-            settings.isSpaceFlickEnabled = isSpaceFlickEnabled
-            settings.isEnglishAutocorrectEnabled = isEnglishAutocorrectEnabled
-            settings.isSpacePickEnabled = isSpacePickEnabled
-            settings.oneHandedMode = oneHandedMode
-            settings.selectedThemeId = selectedThemeId
-            UserDefaults.keyboardSettings.set(isAutocapitalizationEnabled, forKey: Self.autocapitalization)
-        }
         settings.inputMode = .english
         settings.isSwipeTypingEnabled = true
         settings.isSpaceFlickEnabled = true
         settings.isEnglishAutocorrectEnabled = false
         settings.isSpacePickEnabled = false
         settings.oneHandedMode = .off
+        settings.ergonomicLayoutMode = .off
+        settings.ergonomicSmileCurvature = 1
         settings.selectedThemeId = Self.theme
         // Before there is a keyboard: it picks its case while it appears.
         UserDefaults.keyboardSettings.set(false, forKey: Self.autocapitalization)
@@ -88,11 +77,28 @@ class KeyboardOnScreenTestCase: XCTestCase {
         window = nil
         proxy = nil
         fingers = nil
-        restoreSettings()
+        UserDefaults.keyboardSettings.set(storedAutocapitalization, forKey: Self.autocapitalization)
+        let settings = defaults.dictionaryRepresentation()
+        for (key, value) in settings where !(value as AnyObject).isEqual(storedSettings[key]) {
+            defaults.set(storedSettings[key], forKey: key)
+        }
+        for (key, value) in storedSettings where settings[key] == nil {
+            defaults.set(value, forKey: key)
+        }
     }
 
     var surface: KeyTouchSurface {
         controller.keyTouchSurface
+    }
+
+    /// The middle of a key in the window, once its page is there.
+    func place(of action: KeyboardAction) throws -> CGPoint {
+        func key() -> KeyMap.Key? {
+            surface.map.keys.first { $0.action.pressedKey == action }
+        }
+        wait { key() != nil }
+        let middle = try XCTUnwrap(key(), "no key for \(action)").shape.center
+        return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
     }
 
     /// Goes on with `inputMode`, as the key for it does.
@@ -103,9 +109,45 @@ class KeyboardOnScreenTestCase: XCTestCase {
         controller.state.keyboardContext.keyboardCase = .lowercased
     }
 
+    /// Waits for `value` to become `expected`: a slow Mac is a moment behind the fingers.
+    func assertSoon<Value: Equatable>(
+        _ value: @autoclosure () -> Value, _ expected: Value, _ message: String = "",
+        file: StaticString = #filePath, line: UInt = #line,
+    ) {
+        wait { value() == expected }
+        XCTAssertEqual(value(), expected, message, file: file, line: line)
+    }
+
+    /// Waits for the document to read `expected`.
+    func assertText(
+        _ expected: String, _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
+    ) {
+        assertSoon(proxy.fullDocument, expected, message, file: file, line: line)
+    }
+
     /// Whether the callout of a long press is open.
     var isCalloutOpen: Bool {
         !controller.state.calloutContext.secondaryActions.isEmpty
+    }
+
+    /// Comes down on `point` and stays there until the callout of its key is open.
+    func longPress(
+        _ point: CGPoint, _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
+    ) throws {
+        try fingers.down(at: point)
+        assertSoon(isCalloutOpen, true, message, file: file, line: line)
+    }
+
+    /// Comes down on the space bar at `point` and stays there until the caret follows the finger.
+    func takeHoldOfTheCaret(at point: CGPoint) throws {
+        try fingers.down(at: point)
+        assertSoon(controller.state.keyboardContext.isSpacebarDragGestureActive, true)
+    }
+
+    /// Lifts the finger that holds a callout open.
+    func liftFromCallout(_ message: String = "", file: StaticString = #filePath, line: UInt = #line) throws {
+        try fingers.up()
+        assertSoon(isCalloutOpen, false, message, file: file, line: line)
     }
 
     /// Takes the finger that holds a callout open at `height` over all of its cells. The one above it is the one that is
@@ -124,7 +166,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
             let message = "\(message): \(action) at \(x), key \(key)"
             XCTAssertTrue((cell / 2 ... window.bounds.width - cell / 2).contains(x), "\(message): the cell is on the screen")
             try fingers.slide(to: CGPoint(x: x, y: height), in: 0.1)
-            XCTAssertEqual(callout.selectedSecondaryAction, action, message)
+            assertSoon(callout.selectedSecondaryAction, action, message)
             // The highlight has gone from the first cell to this one.
             let changes = try XCTUnwrap(picture().changes(since: opened), message)
             let end = (isLeading ? changes.maxX : changes.minX) / Self.pictureScale
@@ -159,11 +201,45 @@ class KeyboardOnScreenTestCase: XCTestCase {
         return try RenderedPixels(XCTUnwrap(image.cgImage))
     }
 
-    /// Whether `point` of the window is on the cap of a key.
-    func isWhite(_ point: CGPoint, in picture: RenderedPixels) -> Bool {
+    /// A key that a finger has slid to from `start` is to look as one that a finger came down on, pop-up and all, and as
+    /// before once the finger has left it. The finger on `start` stays down throughout.
+    func assertKeyLooksPressed(_ action: KeyboardAction, underASlideFrom start: KeyboardAction) throws {
+        let start = try place(of: start)
+        try fingers.down(1, at: start)
+        let key = try place(of: action)
+        /// The key and what is over it, without the ends of its row: `start` is there.
+        func look(_ name: String) throws -> [UInt8] {
+            fingers.wait(0.25)
+            let picture = try picture("\(name)-\(Int(key.x))-\(Int(key.y))")
+            let area = CGRect(x: key.x - 50, y: key.y - 110, width: 100, height: 130).intersection(window.bounds)
+            var colors: [UInt8] = []
+            for y in stride(from: area.minY, to: area.maxY, by: 1) {
+                for x in stride(from: area.minX, to: area.maxX, by: 1) {
+                    let (red, green, blue) = picture.rgb(x: Int(x * Self.pictureScale), y: Int(y * Self.pictureScale))
+                    colors += [red, green, blue]
+                }
+            }
+            return colors
+        }
+        let untouched = try look("untouched")
+        try fingers.slide(1, to: key, in: 0.2)
+        let underSlide = try look("slid-to")
+        try fingers.slide(1, to: start, in: 0.2)
+        let left = try look("left")
+        try fingers.down(2, at: key)
+        let pressed = try look("pressed")
+        try fingers.up(2)
+        try fingers.up(1)
+        XCTAssertTrue(underSlide != untouched, "\(action) does not change")
+        XCTAssertTrue(underSlide == pressed, "\(action) is not as under a finger that came down on it")
+        XCTAssertTrue(left == untouched, "\(action) stays pressed")
+    }
+
+    /// Whether `point` of the window is on a key. A cap is white and the letter on it gray; what is behind them is pink.
+    func isOnKey(_ point: CGPoint, in picture: RenderedPixels) -> Bool {
         let (x, y) = (Int(point.x * Self.pictureScale), Int(point.y * Self.pictureScale))
         guard (0 ..< picture.width).contains(x), (0 ..< picture.height).contains(y) else { return false }
         let (red, green, blue) = picture.rgb(x: x, y: y)
-        return min(red, green, blue) >= 253
+        return max(red, green, blue) - min(red, green, blue) <= 4
     }
 }

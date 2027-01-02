@@ -257,6 +257,7 @@ fn to_proto_kind(kind: user_data::LearningRecordKind) -> LearningRecordKind {
     match kind {
         user_data::LearningRecordKind::Frequency => LearningRecordKind::Frequency,
         user_data::LearningRecordKind::LearnedPhrase => LearningRecordKind::LearnedPhrase,
+        user_data::LearningRecordKind::LearnedEnglish => LearningRecordKind::LearnedEnglish,
     }
 }
 
@@ -264,6 +265,7 @@ fn to_engine_kind(kind: LearningRecordKind) -> user_data::LearningRecordKind {
     match kind {
         LearningRecordKind::Frequency => user_data::LearningRecordKind::Frequency,
         LearningRecordKind::LearnedPhrase => user_data::LearningRecordKind::LearnedPhrase,
+        LearningRecordKind::LearnedEnglish => user_data::LearningRecordKind::LearnedEnglish,
     }
 }
 

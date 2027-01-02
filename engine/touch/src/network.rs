@@ -359,7 +359,7 @@ impl Network {
                 emissions.keys[usize::from(unit) * frames + frame] =
                     (of_key(key) - highest).exp() / total * meant;
             }
-            emissions.blanks.push(1.0 - meant);
+            emissions.blanks.push(sigmoid(-gate));
         }
         emissions
     }

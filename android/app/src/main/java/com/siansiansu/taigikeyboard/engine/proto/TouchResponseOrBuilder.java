@@ -54,5 +54,16 @@ public interface TouchResponseOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.SetOwnWordsResult getSetOwnWordsResult();
 
+  /**
+   * <code>.taigi.engine.LearnWordResult learn_word_result = 5;</code>
+   * @return Whether the learnWordResult field is set.
+   */
+  boolean hasLearnWordResult();
+  /**
+   * <code>.taigi.engine.LearnWordResult learn_word_result = 5;</code>
+   * @return The learnWordResult.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.LearnWordResult getLearnWordResult();
+
   public com.siansiansu.taigikeyboard.engine.proto.TouchResponse.ResultCase getResultCase();
 }

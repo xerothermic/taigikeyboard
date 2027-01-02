@@ -1,5 +1,7 @@
 //! Where the letter keys are, and the units a swiped word is spelled with.
 
+use unicode_normalization::char::{decompose_canonical, is_combining_mark};
+
 use crate::geometry::Point;
 
 /// Units a path is spelled with: the letters a-z, then [`O_DOT`].
@@ -22,6 +24,18 @@ pub fn unit_of_key(text: &str) -> Option<u8> {
 pub fn unit_of_letter(letter: char) -> Option<u8> {
     let lower = letter.to_ascii_lowercase();
     lower.is_ascii_lowercase().then(|| lower as u8 - b'a')
+}
+
+/// The letter on whose key `letter` is typed: an accented one on its plain one (`e` for `ë`), any
+/// other on its own. None for an accent that stands by itself behind its letter.
+pub(crate) fn plain_letter(letter: char) -> Option<char> {
+    let mut plain = None;
+    decompose_canonical(letter, |part| {
+        if !is_combining_mark(part) {
+            plain.get_or_insert(part);
+        }
+    });
+    plain
 }
 
 /// One key as the platform lays it out, in the coordinates of the touches.

@@ -100,7 +100,7 @@ CSV is **custom-dictionary-only**. For whole-user-data backup see `.taigi` below
 
 ## `.taigi` Backup (whole user data)
 
-A `.taigi` file is a single plain-text **JSON** document carrying all **four** user-data SQLite DBs in one container — `custom_dictionary.db`, `user_frequency.db`, `user_association.db`, `learned_phrases.db` (§50, since v4) — with the times ranking reads, so a restore on any platform types as the writer did (#1032). It is the **only** cross-device user-data path on the phones (their DBs are excluded from OS auto-backup — behavioral-invariants.md §29).
+A `.taigi` file is a single plain-text **JSON** document carrying the **four** user-data SQLite DBs of every platform in one container — `custom_dictionary.db`, `user_frequency.db`, `user_association.db`, `learned_phrases.db` (§50, since v4); not the learned English words of iOS, `learned_english.db` — with the times ranking reads, so a restore on any platform types as the writer did (#1032). It is the **only** cross-device user-data path on the phones (their DBs are excluded from OS auto-backup — behavioral-invariants.md §29).
 
 | File | Responsibility |
 |------|----------------|

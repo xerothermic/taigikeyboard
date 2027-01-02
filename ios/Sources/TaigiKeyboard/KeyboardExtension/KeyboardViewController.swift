@@ -48,14 +48,18 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     let spaceFlickSurface = SpaceFlickSurface()
     var spaceFlick: SpaceFlickController?
 
-    /// Swipe typing (experimental): where the letter keys are, written by the keyboard view, and
-    /// the touch watcher, which exists only while the setting is on
-    /// (`KeyboardViewController+KeyTouches.swift`).
+    /// Where the keys are, written by the keyboard view.
     let keyTouchSurface = KeyTouchSurface()
+
+    /// Swipe typing (experimental) and English: the watcher of the touches on the letters, which exists
+    /// only while either needs it (`KeyboardViewController+KeyTouches.swift`).
     var keyTouches: KeyTouchController?
 
-    /// Tells the action handler whether a finger is on the keyboard.
+    /// Tells the action handler whether a finger is on the keyboard, and to which key one has slid.
     let touchPresence = TouchPresenceRecognizer(target: nil, action: nil)
+
+    /// Has the keyboard view show that key pressed.
+    let keySlideTarget = KeySlideTarget()
 
     /// Split state the current layout was built with. The split is baked into the layout;
     /// `refreshSplitKeyboardIfNeeded()` re-renders when it changes
@@ -161,6 +165,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         setupCoreServices()
 
         touchPresence.controller = self
+        touchPresence.surface = keyTouchSurface
         view.addGestureRecognizer(touchPresence)
 
         // Observe settings changes (live sync from main app)
@@ -269,6 +274,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             spaceFlickSurface: spaceFlickSurface,
             keyTouchSurface: keyTouchSurface,
             swipePreview: swipePreview,
+            keySlideTarget: keySlideTarget,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,
@@ -381,15 +387,17 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         actionHandler?.nextWordController.bumpEnvelopeGeneration()
         // A space written in the old field is no auto space or double-space half here.
         actionHandler?.clearSpaceMarks()
+        // Nor is the page that this field opens on one that a key has opened.
+        actionHandler?.pageReturn = PageReturn()
     }
 
     /// FIXME: Part of the workaround for KeyboardKit's capitals (`takeBackUnaskedCapitals`).
-    /// Skips super's setKeyboardCase(preferredKeyboardCase) when auto-cap is off.
+    /// Skips super's setKeyboardCase(preferredKeyboardCase) when auto-cap is off, and while a finger is on Shift.
     override func textDidChangeAsync(_ textInput: UITextInput?) {
         let isAutoCap = state.keyboardContext.settings.isAutocapitalizationEnabled
         logger.debug("[CASE][textDidChangeAsync] isAutoCap=\(isAutoCap) keyboardCase=\(String(describing: state.keyboardContext.keyboardCase))")
 
-        if isAutoCap {
+        if isAutoCap, !isShiftPressed {
             super.textDidChangeAsync(textInput)
         } else {
             performAutocomplete()
@@ -397,8 +405,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     }
 
     /// FIXME: Stands in for KeyboardKit 10's `autocapitalizationTypeOverride = .none`, removed in
-    /// KeyboardKit 11. Auto-cap off → the preferred case is lowercase; caps lock is kept.
+    /// KeyboardKit 11. Auto-cap off → the preferred case is lowercase; caps lock is kept, and capitals while a
+    /// finger is on Shift.
     override func setPreferredKeyboardCase() {
+        guard !isShiftPressed else { return }
         guard !state.keyboardContext.settings.isAutocapitalizationEnabled else {
             super.setPreferredKeyboardCase()
             return
@@ -408,6 +418,10 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         {
             state.keyboardContext.keyboardCase = .lowercased
         }
+    }
+
+    private var isShiftPressed: Bool {
+        actionHandler?.isShiftPressed == true
     }
 
     /// FIXME: Workaround for KeyboardKit 10–11, which starts sentences with a capital with

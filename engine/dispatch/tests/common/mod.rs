@@ -1,5 +1,8 @@
 //! Helpers the user-data integration suites share.
 
+#[allow(dead_code)]
+pub mod touch;
+
 use prost::Message;
 use protos::engine::{
     request, response, user_data_request, AppConfig, OpenUserData, Request, Response,

@@ -1,5 +1,5 @@
 //! The Learning Records page's SQL: list one kind of learned row, correct a
-//! row's count, forget a row. One shape over the two learning tables the
+//! row's count, forget a row. One shape over the learning tables the
 //! pages list (the bigram store has no page); each store describes its own
 //! table with a [`Table`] beside its schema and keeps its learning, ranking
 //! and eviction SQL.
@@ -26,7 +26,7 @@ const MAX_COUNT: i64 = 1_000_000;
 pub(crate) struct Table {
     pub(crate) name: &'static str,
     /// The columns that say which word a row is, in [`LearningRecord`]
-    /// order: text, TL.
+    /// order: text, TL (`''` in a table of words without one).
     pub(crate) identity: [&'static str; 2],
     pub(crate) count: &'static str,
     /// A column counting a share of [`count`](Self::count)'s picks, which a
@@ -40,7 +40,7 @@ pub(crate) struct Table {
 
 impl Table {
     /// The columns [`decode`] reads. The identity columns are `NOT NULL` in
-    /// both tables; a NULL count lists as 0, as does a time SQLite cannot
+    /// every table; a NULL count lists as 0, as does a time SQLite cannot
     /// parse.
     fn columns(&self) -> String {
         let [text, tl] = self.identity;
@@ -94,8 +94,8 @@ impl Table {
 fn target(
     stores: &UserDataStores,
     kind: LearningRecordKind,
-) -> (&'static Table, &UserDataDatabase) {
-    match kind {
+) -> Result<(&'static Table, &UserDataDatabase), UserDataDatabaseError> {
+    Ok(match kind {
         LearningRecordKind::Frequency => (
             &crate::frequency::LEARNING_TABLE,
             &stores.frequency.database,
@@ -104,6 +104,18 @@ fn target(
             &crate::learned_phrases::LEARNING_TABLE,
             &stores.learned_phrases.database,
         ),
+        LearningRecordKind::LearnedEnglish => (
+            &crate::learned_english::LEARNING_TABLE,
+            &stores.kept_learned_english()?.database,
+        ),
+    })
+}
+
+/// After a row of `kind` was changed here: the learned English words are
+/// held in memory as well.
+fn changed(stores: &UserDataStores, kind: LearningRecordKind) {
+    if let (LearningRecordKind::LearnedEnglish, Some(words)) = (kind, &stores.learned_english) {
+        words.refresh();
     }
 }
 
@@ -141,7 +153,7 @@ pub(crate) fn list(
     limit: u32,
     offset: u32,
 ) -> Result<LearningRecords, UserDataDatabaseError> {
-    let (table, database) = target(stores, kind);
+    let (table, database) = target(stores, kind)?;
     let filter = filter.trim();
     let pattern = (!filter.is_empty()).then(|| format!("%{}%", escaped_for_like(filter)));
     let filter_clause = pattern
@@ -205,7 +217,7 @@ pub(crate) fn set_count(
     record: &LearningRecord,
     count: i64,
 ) -> Result<Option<LearningRecord>, UserDataDatabaseError> {
-    let (table, database) = target(stores, kind);
+    let (table, database) = target(stores, kind)?;
     let (guard, guard_values) = table.guard(record);
     let mut values = vec![Value::from(count.clamp(1, MAX_COUNT))];
     values.extend(guard_values);
@@ -213,7 +225,7 @@ pub(crate) fn set_count(
         .count_share
         .map(|share| format!(", {share} = MIN({share}, ?1)"))
         .unwrap_or_default();
-    database.perform::<_, UserDataDatabaseError>(move |connection| {
+    let saved = database.perform::<_, UserDataDatabaseError>(move |connection| {
         Ok(connection
             .query_row(
                 &format!(
@@ -226,7 +238,9 @@ pub(crate) fn set_count(
                 |row| decode(kind, row),
             )
             .optional()?)
-    })
+    })?;
+    changed(stores, kind);
+    Ok(saved)
 }
 
 /// Forgets `record` and what its store deletes with it, in one transaction;
@@ -236,10 +250,10 @@ pub(crate) fn delete(
     kind: LearningRecordKind,
     record: &LearningRecord,
 ) -> Result<bool, UserDataDatabaseError> {
-    let (table, database) = target(stores, kind);
+    let (table, database) = target(stores, kind)?;
     let (guard, values) = table.guard(record);
     let id = record.id;
-    database.perform::<_, UserDataDatabaseError>(move |connection| {
+    let removed = database.perform::<_, UserDataDatabaseError>(move |connection| {
         immediate_transaction::<_, UserDataDatabaseError>(connection, |connection| {
             let removed = connection.execute(
                 &format!("DELETE FROM {} WHERE {guard};", table.name),
@@ -250,7 +264,9 @@ pub(crate) fn delete(
             }
             Ok(removed)
         })
-    })
+    })?;
+    changed(stores, kind);
+    Ok(removed)
 }
 
 #[cfg(test)]

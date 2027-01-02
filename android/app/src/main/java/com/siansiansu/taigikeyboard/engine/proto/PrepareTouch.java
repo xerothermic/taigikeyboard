@@ -10,7 +10,9 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * Loads what the request's input mode needs and is not loaded yet: the
  * network, and the mode's words. Sent before the first swipe or key press and
  * again when the input mode or the dictionary switches change, always off the
- * main thread: the words take tenths of a second.
+ * main thread: the words take tenths of a second. Under English the words the
+ * keyboard has learned are read from their file again too: another process may
+ * have changed it.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.PrepareTouch}
@@ -280,7 +282,9 @@ public  final class PrepareTouch extends
    * Loads what the request's input mode needs and is not loaded yet: the
    * network, and the mode's words. Sent before the first swipe or key press and
    * again when the input mode or the dictionary switches change, always off the
-   * main thread: the words take tenths of a second.
+   * main thread: the words take tenths of a second. Under English the words the
+   * keyboard has learned are read from their file again too: another process may
+   * have changed it.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.PrepareTouch}

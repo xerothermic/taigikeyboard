@@ -1,9 +1,10 @@
-//! The four stores opened together, and the in-process search-key
+//! The stores opened together, and the in-process search-key
 //! derivation they write with.
 
 use crate::{
-    CustomDictionaryStore, JournalMode, LearnedPhraseStore, SearchKeyDeriver, UserAssociationStore,
-    UserDataPaths, UserFrequencyStore,
+    CustomDictionaryStore, JournalMode, LearnedEnglishStore, LearnedPhraseStore, SearchKeyDeriver,
+    UserAssociationStore, UserDataDatabaseError, UserDataPaths, UserFrequencyStore,
+    LEARNED_ENGLISH_FILE,
 };
 use phonetics::api::CustomSearchKey;
 use std::path::PathBuf;
@@ -31,6 +32,9 @@ pub struct UserDataStores {
     pub custom_dictionary: Arc<CustomDictionaryStore>,
     /// Store holding multi-segment phrases learned from final commits.
     pub learned_phrases: Arc<LearnedPhraseStore>,
+    /// Store of the English words typing taught the keyboard, where the
+    /// platform keeps them.
+    pub learned_english: Option<LearnedEnglishStore>,
 }
 
 impl UserDataStores {
@@ -67,6 +71,14 @@ impl UserDataStores {
                 derive_search_keys,
                 LearnedPhraseStore::MAX_ENTRIES,
             )),
+            learned_english: paths.learned_english.map(|path| {
+                LearnedEnglishStore::new(
+                    path,
+                    journal,
+                    LearnedEnglishStore::MAX_ENTRIES,
+                    LearnedEnglishStore::MAX_SEEN,
+                )
+            }),
         }
     }
 
@@ -77,6 +89,9 @@ impl UserDataStores {
         self.association.open();
         self.custom_dictionary.open();
         self.learned_phrases.open();
+        if let Some(learned_english) = &self.learned_english {
+            learned_english.open();
+        }
     }
 
     /// Opens all of them and finishes the custom dictionary's and the learned
@@ -84,12 +99,15 @@ impl UserDataStores {
     /// which stores are ready. Blocks: never on a UI thread or a store worker.
     /// A failure is logged and leaves that store as it is; the others go on.
     pub fn open_blocking(&self) {
-        // All four start opening on their own workers first, so the waits
+        // All of them start opening on their own workers first, so the waits
         // below overlap instead of running one file after another.
         self.open();
         self.frequency.open_blocking();
         self.association.open_blocking();
         self.learned_phrases.open_blocking();
+        if let Some(learned_english) = &self.learned_english {
+            learned_english.open_blocking();
+        }
         self.custom_dictionary.open_blocking();
         if self.custom_dictionary.is_ready() {
             self.custom_dictionary.finish_takeover();
@@ -97,6 +115,15 @@ impl UserDataStores {
         if self.learned_phrases.is_ready() {
             self.learned_phrases.finish_takeover();
         }
+    }
+
+    /// The learned English words, for what the user asks of them by name.
+    pub(crate) fn kept_learned_english(
+        &self,
+    ) -> Result<&LearnedEnglishStore, UserDataDatabaseError> {
+        self.learned_english
+            .as_ref()
+            .ok_or_else(|| UserDataDatabaseError::NotOpen(LEARNED_ENGLISH_FILE.to_owned()))
     }
 
     /// One pick: counted under the `(display_text, canonical_tl)` pair and,

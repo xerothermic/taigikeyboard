@@ -5,7 +5,7 @@ package taigi.engine;
 option java_package = "com.siansiansu.taigikeyboard.engine.proto";
 option java_multiple_files = true;
 
-// User-data module — the four SQLite stores the engine owns
+// User-data module — the SQLite stores the engine owns
 // (`docs/contributing/rust-migration-policy.md` §6; plan and status in
 // `docs/architecture/user-data-engine-roadmap.md`). The platform decides
 // WHERE each file lives and how it journals; everything about WHAT is in
@@ -104,6 +104,10 @@ message OpenUserData {
   // shares (`user_frequency.db`, `user_association.db`,
   // `custom_dictionary.db`, `learned_phrases.db`). Required.
   string directory = 7;
+  // Whether `learned_english.db` is opened as well: the English words typing
+  // teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+  // key presses the engine reads; the others never have the file.
+  bool learns_english = 8;
 }
 
 // Acknowledges the open. A store that is not ready — a file from a later
@@ -124,6 +128,7 @@ message ResetUserData {
   bool association = 2;
   bool custom_dictionary = 3;
   bool learned_phrases = 4;
+  bool learned_english = 5;
 }
 
 // Every selected store is attempted: one that cannot be emptied is no
@@ -304,6 +309,8 @@ enum LearningRecordKind {
   LEARNING_RECORD_KIND_FREQUENCY = 0;
   // The phrases the user composed segment by segment.
   LEARNING_RECORD_KIND_LEARNED_PHRASE = 1;
+  // The English words typing taught the keyboard (`OpenUserData.learns_english`).
+  LEARNING_RECORD_KIND_LEARNED_ENGLISH = 3;
 }
 
 enum LearningRecordOrder {
@@ -323,9 +330,9 @@ message LearningRecord {
 
   LearningRecordKind kind = 1;
   int64 id = 2;
-  // The word / the phrase's Hanji.
+  // The word / the phrase's Hanji / the English word as it is written.
   string text = 3;
-  // Canonical TL of `text`; may be empty.
+  // Canonical TL of `text`; may be empty, and always is for an English word.
   string tl = 4;
   int64 count = 7;
   // Epoch milliseconds; 0 when the stored time cannot be read.

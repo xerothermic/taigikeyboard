@@ -51,7 +51,8 @@ pub const ORDERS: [LearningRecordOrder; 2] = [
 ];
 
 /// The kind the page reopens on (`keys::LEARNING_RECORDS_KIND`). `ALL` / `DEFAULT`
-/// mirror [`KINDS`] (tested); macOS reads them from `UserDataRules`.
+/// mirror [`KINDS`] (tested); macOS reads them from `UserDataRules`. Learned
+/// English words are no kind of the desktop's: it reads no English key presses.
 impl SettingChoice for LearningRecordKind {
     const ALL: &'static [Self] = &[KINDS[0].0, KINDS[1].0];
     const DEFAULT: Self = KINDS[0].0;
@@ -59,6 +60,7 @@ impl SettingChoice for LearningRecordKind {
         match self {
             Self::Frequency => "frequency",
             Self::LearnedPhrase => "learnedPhrase",
+            Self::LearnedEnglish => "learnedEnglish",
         }
     }
 }

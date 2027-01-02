@@ -49,31 +49,65 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
 
     func testTaps_typeTheirLettersAndSpace() throws {
         try type("hello you")
-        XCTAssertEqual(proxy.fullDocument, "hello you")
+        assertText("hello you")
+    }
+
+    /// The keyboard hangs again and again while a finger is down. That one lifts and the next one comes down meanwhile:
+    /// every letter is typed, in order.
+    func testTaps_whileTheKeyboardHangs_areAllTyped() throws {
+        for pause in [0.1, 0.4, 0.8] {
+            proxy.reset()
+            let letters = try "quicknoise".map(place)
+            try fingers.down(at: letters[0])
+            for letter in letters.dropFirst() {
+                try fingers.whileTheKeyboardIsBusy {
+                    fingers.wait(pause / 2)
+                    try fingers.up(then: pause / 2)
+                    try fingers.down(at: letter)
+                }
+                fingers.wait(0.02)
+            }
+            try fingers.up()
+            assertText("quicknoise", "hangs for \(pause) s")
+        }
+    }
+
+    /// A whole line while the keyboard does not answer at all.
+    func testLine_whileTheKeyboardHangs_isTyped() throws {
+        let line = try "hello you".map { try $0 == " " ? spaceBar() : place($0) }
+        try fingers.whileTheKeyboardIsBusy {
+            for key in line {
+                try fingers.tap(key)
+            }
+        }
+        assertText("hello you")
     }
 
     /// Without auto-capitals Shift alone makes one, for one letter.
     func testShift_makesOneCapital() throws {
+        let context = controller.state.keyboardContext
         try fingers.tap(shift())
-        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .uppercased)
+        assertSoon(context.keyboardCase, .uppercased)
         try type("hi")
-        XCTAssertEqual(proxy.fullDocument, "Hi")
+        assertText("Hi")
     }
 
     /// Also as the first key once the letters are back from another page.
     func testShift_afterAnotherPage_makesACapital() throws {
+        let context = controller.state.keyboardContext
         try type("a")
         let pageKey = try pageKey()
         try fingers.tap(pageKey)
-        XCTAssertEqual(controller.state.keyboardContext.keyboardType, .numeric)
+        assertSoon(context.keyboardType, .numeric)
         fingers.wait(0.3)
         try fingers.tap(pageKey)
-        XCTAssertEqual(controller.state.keyboardContext.keyboardType, .alphabetic)
+        assertSoon(context.keyboardType, .alphabetic)
         fingers.wait(0.3)
-        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
+        XCTAssertEqual(context.keyboardCase, .lowercased)
         try fingers.tap(shift())
+        assertSoon(context.keyboardCase, .uppercased)
         try type("hi")
-        XCTAssertEqual(proxy.fullDocument, "aHi")
+        assertText("aHi")
     }
 
     /// The first letters of a word, where the fingers landed, and the word before are enough for Space.
@@ -81,21 +115,25 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         SharedSettings.shared.isSpacePickEnabled = true
         readEnglish()
         try type("see you tomor")
+        let strip = controller.state.autocompleteContext
+        wait { strip.suggestions.contains { $0.text == "tomorrow" } }
         _ = try picture("first-letters")
         try type(" ")
-        XCTAssertEqual(proxy.fullDocument, "see you tomorrow ")
+        assertText("see you tomorrow ")
     }
 
     func testWordOfTheStrip_isWrittenByATap() throws {
         readEnglish()
         try type("tomor")
-        let words = controller.state.autocompleteContext.suggestions.map(\.text)
+        let strip = controller.state.autocompleteContext
+        wait { strip.suggestions.contains { $0.text == "tomorrow" } }
+        let words = strip.suggestions.map(\.text)
         let index = try XCTUnwrap(words.firstIndex(of: "tomorrow"), "\(words)")
         // Three cells of equal width behind the button at the left.
         let (start, end) = (CGFloat(36), window.bounds.width)
         let top = try XCTUnwrap(surface.anchorView).convert(CGPoint.zero, to: window).y
         try fingers.tap(CGPoint(x: start + (end - start) * (CGFloat(index) + 0.5) / 3, y: top + 30))
-        XCTAssertEqual(proxy.fullDocument, "tomorrow ")
+        assertText("tomorrow ")
     }
 
     /// In fast typing the next finger is down before the last one has lifted, and may lift first.
@@ -109,20 +147,20 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         try fingers.up(1)
         try fingers.up(2)
         try fingers.tap(place("o"))
-        XCTAssertEqual(proxy.fullDocument, "the o")
+        assertText("the o")
     }
 
     func testSwipe_writesItsWord() throws {
         readEnglish()
-        for word in ["hello", "world"] {
+        for (word, text) in [("hello", "hello "), ("world", "hello world ")] {
             let way = try word.map(place)
             try fingers.down(at: way[0])
             for point in way.dropFirst() {
                 try fingers.slide(to: point, in: 0.16)
             }
-            try fingers.up(then: 0.1)
+            try fingers.up()
+            assertText(text)
         }
-        XCTAssertEqual(proxy.fullDocument, "hello world ")
     }
 
     /// The strip follows the finger, and the document waits for it to lift.
@@ -142,12 +180,10 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         for point in way[3...] {
             try fingers.slide(to: point, in: 0.4)
         }
-        try fingers.up(then: 0.1)
-        XCTAssertEqual(proxy.fullDocument, "hello ")
-        let strip = controller.state.autocompleteContext
-        wait { strip.suggestions.first?.text == "hello" }
-        XCTAssertEqual(strip.suggestions.first?.text, "hello")
-        XCTAssertEqual(preview.cells, [], "the strip has its own words again")
+        try fingers.up()
+        assertText("hello ")
+        assertSoon(controller.state.autocompleteContext.suggestions.first?.text, "hello")
+        assertSoon(preview.cells, [], "the strip has its own words again")
     }
 
     /// Whether the strip, behind the button at its left, looks different from `before`.
@@ -162,11 +198,9 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
 
     func testLongPress_writesAnAccent() throws {
         write(in: .tl)
-        try fingers.down(at: place("e"), then: 0.8)
-        XCTAssertTrue(isCalloutOpen)
-        try fingers.up()
-        XCTAssertFalse(isCalloutOpen)
-        XCTAssertEqual(controller.actionHandler?.composingManager.isComposing, true)
+        try longPress(place("e"))
+        try liftFromCallout()
+        assertSoon(controller.actionHandler?.composingManager.isComposing, true)
     }
 
     /// The letter itself is first in its list: a finger that only rested on the key types it. The accents lie beside
@@ -174,12 +208,10 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     func testLongPress_inEnglish_offersTheAccentsOfALetter() throws {
         for letter: Character in ["e", "o"] {
             proxy.reset()
-            try fingers.down(at: place(letter), then: 0.8)
-            XCTAssertTrue(isCalloutOpen, "\(letter)")
+            try longPress(place(letter), "\(letter)")
             _ = try picture("english-accents-\(letter)")
-            try fingers.up()
-            XCTAssertFalse(isCalloutOpen, "\(letter)")
-            XCTAssertEqual(proxy.fullDocument, String(letter))
+            try liftFromCallout("\(letter)")
+            assertText(String(letter))
         }
     }
 
@@ -194,31 +226,29 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
             let accents = try XCTUnwrap(TaigiCallouts.EnglishCallouts.calloutChars(for: String(letter)))
             for index in 1 ... accents.count {
                 proxy.reset()
-                try fingers.down(at: start, then: 0.7)
-                XCTAssertTrue(isCalloutOpen)
+                try longPress(start, "\(letter)")
                 try fingers.slide(to: CGPoint(x: start.x + way * cell * CGFloat(index), y: start.y), in: 0.16)
-                try fingers.up()
+                try liftFromCallout("\(letter)")
                 // Past the last one it stays with the last one.
-                XCTAssertEqual(proxy.fullDocument, accents[min(index, accents.count - 1)], "\(letter), cell \(index)")
+                assertText(accents[min(index, accents.count - 1)], "\(letter), cell \(index)")
             }
             // And back again.
             proxy.reset()
-            try fingers.down(at: start, then: 0.7)
+            try longPress(start, "\(letter)")
             try fingers.slide(to: CGPoint(x: start.x + way * cell * 3, y: start.y), in: 0.16)
             try fingers.slide(to: CGPoint(x: start.x - way * cell / 4, y: start.y), in: 0.16)
-            try fingers.up()
-            XCTAssertEqual(proxy.fullDocument, String(letter), "back on the key")
+            try liftFromCallout("\(letter)")
+            assertText(String(letter), "back on the key")
         }
     }
 
     func testLongPress_highlightsTheAccentAboveTheFinger() throws {
         for letter: Character in ["e", "o"] {
             let start = try place(letter)
-            try fingers.down(at: start, then: 0.7)
-            XCTAssertTrue(isCalloutOpen, "\(letter)")
+            try longPress(start, "\(letter)")
             try assertCellsFollowTheFinger(at: start.y, "\(letter)")
             _ = try picture("last-accent-\(letter)")
-            try fingers.up()
+            try liftFromCallout("\(letter)")
         }
     }
 
@@ -226,10 +256,9 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         write(in: .tl)
         for letter: Character in ["a", "i", "o"] {
             let start = try place(letter)
-            try fingers.down(at: start, then: 0.7)
-            XCTAssertTrue(isCalloutOpen, "\(letter)")
+            try longPress(start, "\(letter)")
             try assertCellsFollowTheFinger(at: start.y, "\(letter)")
-            try fingers.up()
+            try liftFromCallout("\(letter)")
             controller.actionHandler?.composingManager.reset()
         }
     }
@@ -241,23 +270,24 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         for side in [-0.45, 0.45] as [CGFloat] {
             proxy.reset()
             let point = CGPoint(x: start.x + width * side, y: start.y)
-            try fingers.down(at: point, then: 0.7)
-            XCTAssertTrue(isCalloutOpen)
+            try longPress(point)
             try fingers.slide(to: CGPoint(x: point.x + 4, y: point.y), in: 0.05)
             try fingers.slide(to: CGPoint(x: point.x - 4, y: point.y), in: 0.05)
             try fingers.slide(to: CGPoint(x: point.x + 3, y: point.y), in: 0.05)
-            try fingers.up()
-            XCTAssertEqual(proxy.fullDocument, "e", "\(side) of a key beside the middle")
+            try liftFromCallout()
+            assertText("e", "\(side) of a key beside the middle")
         }
     }
 
     /// The first repeat comes after half a second, then ten a second.
     func testBackspaceHeld_deletesOnAndOn() throws {
         try type("hello you")
-        try fingers.down(at: backspace(), then: 1.2)
+        assertText("hello you")
+        try fingers.down(at: backspace())
+        wait { proxy.fullDocument.count <= 4 }
         try fingers.up()
         let count = proxy.fullDocument.count
-        XCTAssertTrue((0 ... 4).contains(count), proxy.fullDocument)
+        XCTAssertLessThanOrEqual(count, 4, proxy.fullDocument)
         fingers.wait(0.4)
         XCTAssertEqual(proxy.fullDocument.count, count, "nothing goes once the finger is up")
     }
@@ -265,20 +295,22 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
     /// A word for every 22 points, back again with the finger.
     func testSlideFromBackspace_takesWords() throws {
         try type("hello you there")
+        assertText("hello you there")
         let start = try backspace()
         try fingers.down(at: start)
         try fingers.slide(to: CGPoint(x: start.x - 60, y: start.y), in: 0.25)
-        XCTAssertEqual(proxy.fullDocument, "hello ")
+        assertText("hello ")
         try fingers.slide(to: CGPoint(x: start.x - 35, y: start.y), in: 0.15)
-        XCTAssertEqual(proxy.fullDocument, "hello you ")
-        try fingers.up()
+        assertText("hello you ")
+        try fingers.up(then: 0.2)
         XCTAssertEqual(proxy.fullDocument, "hello you ")
     }
 
     func testFingerHeldOnSpace_movesTheCaret() throws {
         try type("hello")
+        assertText("hello")
         let space = try spaceBar()
-        try fingers.down(at: space, then: 0.8)
+        try takeHoldOfTheCaret(at: space)
         try fingers.slide(to: CGPoint(x: space.x - 60, y: space.y), in: 0.4)
         try fingers.up()
         XCTAssertEqual(proxy.fullDocument, "hello")

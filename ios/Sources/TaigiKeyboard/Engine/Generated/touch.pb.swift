@@ -20,6 +20,52 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
+/// How a word came to stand in the text.
+public nonisolated enum Taigi_Engine_WordFinish: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// Typed key by key, and nothing was made of it.
+  case typed // = 0
+
+  /// The user insisted on its letters: they took the word as typed where others
+  /// were offered, or took back what was written in its place.
+  case chosen // = 1
+
+  /// Written by the keyboard: swiped, picked, corrected to or finished.
+  case written // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .typed
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .typed
+    case 1: self = .chosen
+    case 2: self = .written
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .typed: return 0
+    case .chosen: return 1
+    case .written: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Taigi_Engine_WordFinish] = [
+    .typed,
+    .chosen,
+    .written,
+  ]
+
+}
+
 public nonisolated struct Taigi_Engine_TouchRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -59,6 +105,14 @@ public nonisolated struct Taigi_Engine_TouchRequest: Sendable {
     set {method = .setOwnWords(newValue)}
   }
 
+  public var learnWord: Taigi_Engine_LearnWord {
+    get {
+      if case .learnWord(let v)? = method {return v}
+      return Taigi_Engine_LearnWord()
+    }
+    set {method = .learnWord(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Method: Equatable, Sendable {
@@ -66,6 +120,7 @@ public nonisolated struct Taigi_Engine_TouchRequest: Sendable {
     case readSwipe(Taigi_Engine_ReadSwipe)
     case readTaps(Taigi_Engine_ReadTaps)
     case setOwnWords(Taigi_Engine_SetOwnWords)
+    case learnWord(Taigi_Engine_LearnWord)
 
   }
 
@@ -111,6 +166,14 @@ public nonisolated struct Taigi_Engine_TouchResponse: Sendable {
     set {result = .setOwnWordsResult(newValue)}
   }
 
+  public var learnWordResult: Taigi_Engine_LearnWordResult {
+    get {
+      if case .learnWordResult(let v)? = result {return v}
+      return Taigi_Engine_LearnWordResult()
+    }
+    set {result = .learnWordResult(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Result: Equatable, Sendable {
@@ -118,6 +181,7 @@ public nonisolated struct Taigi_Engine_TouchResponse: Sendable {
     case swipeReadings(Taigi_Engine_SwipeReadings)
     case tapReadings(Taigi_Engine_TapReadings)
     case setOwnWordsResult(Taigi_Engine_SetOwnWordsResult)
+    case learnWordResult(Taigi_Engine_LearnWordResult)
 
   }
 
@@ -127,7 +191,9 @@ public nonisolated struct Taigi_Engine_TouchResponse: Sendable {
 /// Loads what the request's input mode needs and is not loaded yet: the
 /// network, and the mode's words. Sent before the first swipe or key press and
 /// again when the input mode or the dictionary switches change, always off the
-/// main thread: the words take tenths of a second.
+/// main thread: the words take tenths of a second. Under English the words the
+/// keyboard has learned are read from their file again too: another process may
+/// have changed it.
 public nonisolated struct Taigi_Engine_PrepareTouch: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -336,13 +402,62 @@ public nonisolated struct Taigi_Engine_SetOwnWordsResult: Sendable {
   public init() {}
 }
 
+/// An English word the user has finished and left standing, for the keyboard to
+/// learn from: which words it takes, and after how many uses, is the engine's to
+/// say (`docs/engine/touch.md`). Nothing is kept where no learned words are
+/// (`OpenUserData.learns_english`) or learning is paused. Answered before the
+/// word is written down.
+public nonisolated struct Taigi_Engine_LearnWord: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The word as it stands in the text, and the one before it, as `ReadTaps` has
+  /// them; where it was typed (`WORD_FINISH_TYPED`), with its keys and touches.
+  /// `is_finished`, `limit` and `may_finish` say nothing here.
+  public var word: Taigi_Engine_ReadTaps {
+    get {_word ?? Taigi_Engine_ReadTaps()}
+    set {_word = newValue}
+  }
+  /// Returns true if `word` has been explicitly set.
+  public var hasWord: Bool {self._word != nil}
+  /// Clears the value of `word`. Subsequent reads from it will return its default value.
+  public mutating func clearWord() {self._word = nil}
+
+  public var finish: Taigi_Engine_WordFinish = .typed
+
+  /// Whether a word has a capital in this place anyway, as at the start of a
+  /// sentence: it says nothing about the spelling there.
+  public var capitalIsGiven: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _word: Taigi_Engine_ReadTaps? = nil
+}
+
+public nonisolated struct Taigi_Engine_LearnWordResult: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "taigi.engine"
 
+nonisolated extension Taigi_Engine_WordFinish: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WORD_FINISH_TYPED\0\u{1}WORD_FINISH_CHOSEN\0\u{1}WORD_FINISH_WRITTEN\0")
+}
+
 nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TouchRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}prepare\0\u{3}read_swipe\0\u{3}read_taps\0\u{3}set_own_words\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}prepare\0\u{3}read_swipe\0\u{3}read_taps\0\u{3}set_own_words\0\u{3}learn_word\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -402,6 +517,19 @@ nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftPro
           self.method = .setOwnWords(v)
         }
       }()
+      case 5: try {
+        var v: Taigi_Engine_LearnWord?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .learnWord(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .learnWord(v)
+        }
+      }()
       default: break
       }
     }
@@ -429,6 +557,10 @@ nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftPro
       guard case .setOwnWords(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
     }()
+    case .learnWord?: try {
+      guard case .learnWord(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -443,7 +575,7 @@ nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Taigi_Engine_TouchResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TouchResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}prepare_result\0\u{3}swipe_readings\0\u{3}tap_readings\0\u{3}set_own_words_result\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}prepare_result\0\u{3}swipe_readings\0\u{3}tap_readings\0\u{3}set_own_words_result\0\u{3}learn_word_result\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -503,6 +635,19 @@ nonisolated extension Taigi_Engine_TouchResponse: SwiftProtobuf.Message, SwiftPr
           self.result = .setOwnWordsResult(v)
         }
       }()
+      case 5: try {
+        var v: Taigi_Engine_LearnWordResult?
+        var hadOneofValue = false
+        if let current = self.result {
+          hadOneofValue = true
+          if case .learnWordResult(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.result = .learnWordResult(v)
+        }
+      }()
       default: break
       }
     }
@@ -529,6 +674,10 @@ nonisolated extension Taigi_Engine_TouchResponse: SwiftProtobuf.Message, SwiftPr
     case .setOwnWordsResult?: try {
       guard case .setOwnWordsResult(let v)? = self.result else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    }()
+    case .learnWordResult?: try {
+      guard case .learnWordResult(let v)? = self.result else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     }()
     case nil: break
     }
@@ -935,6 +1084,69 @@ nonisolated extension Taigi_Engine_SetOwnWordsResult: SwiftProtobuf.Message, Swi
   }
 
   public static func ==(lhs: Taigi_Engine_SetOwnWordsResult, rhs: Taigi_Engine_SetOwnWordsResult) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_LearnWord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LearnWord"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}word\0\u{1}finish\0\u{3}capital_is_given\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._word) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.finish) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.capitalIsGiven) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._word {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.finish != .typed {
+      try visitor.visitSingularEnumField(value: self.finish, fieldNumber: 2)
+    }
+    if self.capitalIsGiven != false {
+      try visitor.visitSingularBoolField(value: self.capitalIsGiven, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_LearnWord, rhs: Taigi_Engine_LearnWord) -> Bool {
+    if lhs._word != rhs._word {return false}
+    if lhs.finish != rhs.finish {return false}
+    if lhs.capitalIsGiven != rhs.capitalIsGiven {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Taigi_Engine_LearnWordResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LearnWordResult"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_LearnWordResult, rhs: Taigi_Engine_LearnWordResult) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

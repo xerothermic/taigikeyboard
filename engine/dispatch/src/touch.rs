@@ -7,15 +7,18 @@ use composing::Preceding;
 use lexicon::PreviousWord;
 use phonetics::{InputMode, KeyFamily};
 use protos::engine::{
-    touch_request::Method, touch_response::Result as Answer, AppConfig, ErrorCode, PrepareTouch,
-    PrepareTouchResult, ReadSwipe, ReadTaps, SetOwnWords, SetOwnWordsResult, SwipeReadings,
-    TapReadings, TouchRequest, TouchResponse,
+    touch_request::Method, touch_response::Result as Answer, AppConfig, ErrorCode, LearnWord,
+    LearnWordResult, PrepareTouch, PrepareTouchResult, ReadSwipe, ReadTaps, SetOwnWords,
+    SetOwnWordsResult, SwipeReadings, TapReadings, TouchRequest, TouchResponse,
 };
-use touch::english::own_words;
+use touch::english::{own_words, English};
+use touch::learning::Finished;
 use touch::swipe::{candidates, contenders, rank, worth_showing, SHORTLIST};
 use touch::taps::{read, Touches, Typed, Words};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
+
+use crate::user_data::learned_english;
 
 /// Room for the Taigi words: about what the whole dictionary has.
 const MOST_READINGS: usize = 1 << 17;
@@ -31,6 +34,7 @@ pub(crate) fn handle(
         Method::ReadSwipe(swipe) => Answer::SwipeReadings(read_swipe(swipe, config, generation)?),
         Method::ReadTaps(taps) => Answer::TapReadings(read_taps(taps, config)?),
         Method::SetOwnWords(own) => Answer::SetOwnWordsResult(set_own_words(own)),
+        Method::LearnWord(word) => Answer::LearnWordResult(learn_word(word, config)?),
     };
     Ok(TouchResponse {
         result: Some(answer),
@@ -61,7 +65,10 @@ fn prepare(files: &PrepareTouch, config: &AppConfig) -> Result<PrepareTouchResul
         handle.network()?;
     }
     match Language::of(config)? {
-        Language::English => drop(handle.english()?),
+        Language::English => {
+            handle.english()?;
+            learned_english::refresh();
+        }
         Language::Taigi(taigi) => drop(taigi.words(handle)?),
     }
     Ok(PrepareTouchResult {})
@@ -81,11 +88,11 @@ fn read_swipe(
     // the Taigi one would push a Hanji candidate aside.
     let (found, gains, always) = match &language {
         Language::English => {
-            let english = handle.english()?;
-            let found = read(&[&english.words, &handle.own_words()]);
+            let words = EnglishWords::now(handle)?;
+            let found = read(&[&words.english.words, &words.own, &words.learned]);
             let gains = contenders(&found)
                 .iter()
-                .map(|word| english.gain(&swipe.previous_word, &word.text))
+                .map(|word| words.english.gain(&swipe.previous_word, &word.text))
                 .collect();
             (found, gains, 2)
         }
@@ -118,12 +125,8 @@ fn read_taps(request: &ReadTaps, config: &AppConfig) -> Result<TapReadings, Touc
     let Language::English = Language::of(config)? else {
         return Err(TouchError::UnsupportedMode);
     };
-    let handle = EngineHandle::instance();
-    let (english, own) = (handle.english()?, handle.own_words());
-    let words = Words {
-        english: &english,
-        own: &own,
-    };
+    let words = EnglishWords::now(EngineHandle::instance())?;
+    let words = words.as_read();
     let (keyboard, taps) = requests::taps(request)?;
     let typed = Typed {
         text: &request.typed,
@@ -150,6 +153,60 @@ fn set_own_words(own: &SetOwnWords) -> SetOwnWordsResult {
     let words = own_words(own.words.iter().map(String::as_str));
     EngineHandle::instance().set_own_words(words);
     SetOwnWordsResult {}
+}
+
+fn learn_word(request: &LearnWord, config: &AppConfig) -> Result<LearnWordResult, TouchError> {
+    let Language::English = Language::of(config)? else {
+        return Err(TouchError::UnsupportedMode);
+    };
+    if config.learning_paused {
+        return Ok(LearnWordResult {});
+    }
+    let word = request
+        .word
+        .as_ref()
+        .ok_or(TouchError::Malformed("no word to learn from"))?;
+    let words = EnglishWords::now(EngineHandle::instance())?;
+    let (keyboard, taps) = requests::taps_of_any_letters(word)?;
+    let finished = Finished {
+        typed: Typed {
+            text: &word.typed,
+            touches: &Touches::new(&keyboard, &taps),
+            previous: &word.previous_word,
+            known_as: &word.known_as,
+        },
+        finish: request.finish(),
+        capital_is_given: request.capital_is_given,
+    };
+    if let Some(used) = finished.teaches(&words.as_read()) {
+        learned_english::record(&used, finished.finish);
+    }
+    Ok(LearnWordResult {})
+}
+
+/// The English words there are at one moment: everybody's, and the user's.
+struct EnglishWords {
+    english: Arc<English>,
+    own: Arc<Vocabulary>,
+    learned: Arc<Vocabulary>,
+}
+
+impl EnglishWords {
+    fn now(handle: &EngineHandle) -> Result<Self, TouchError> {
+        Ok(Self {
+            english: handle.english()?,
+            own: handle.own_words(),
+            learned: learned_english::words(handle)?,
+        })
+    }
+
+    fn as_read(&self) -> Words<'_> {
+        Words {
+            english: &self.english,
+            own: &self.own,
+            learned: &self.learned,
+        }
+    }
 }
 
 /// What is typed.

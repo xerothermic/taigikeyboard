@@ -80,14 +80,7 @@ extension ActionHandler {
                 )
             }
         }
-        resetSingleShift()
-    }
-
-    /// Reset single-shift (preserve Caps Lock), as a typed letter does.
-    private func resetSingleShift() {
-        if keyboardContext.keyboardCase == .uppercased {
-            keyboardContext.keyboardCase = .lowercased
-        }
+        spendSingleShift()
     }
 
     /// English: the word goes straight to the document under the keyboard's case, with a space
@@ -109,7 +102,9 @@ extension ActionHandler {
                 let hasTrailingSpace = SwipeTypingText.needsTrailingSpace(
                     textAfterCaret: proxy.documentContextAfterInput,
                 )
-                let typedWordEdit = (hasLeadingSpace ? pendingEnglishSubstitution() : nil)
+                let typedWordSubstitution = hasLeadingSpace ? pendingEnglishSubstitution() : nil
+                let typedWord = hasLeadingSpace ? endedEnglishWord(replacedBy: typedWordSubstitution) : nil
+                let typedWordEdit = typedWordSubstitution
                     .map { EnglishWordEdit.edit(from: $0.typed, to: $0.written) }
                 let typedWordRest = typedWordEdit?.insertText ?? ""
                 let written = writeEnglishWord(
@@ -119,10 +114,11 @@ extension ActionHandler {
                 )
                 let swiped = String(written.dropFirst(typedWordRest.count))
                 noteSwipedText(.document(swiped), of: word, keepsArmBefore: !swiped.hasPrefix(" "))
+                noteFinishedEnglishWords([typedWord, .written(best)])
             }
         }
         // Then the case follows the text.
-        resetSingleShift()
+        spendSingleShift()
         syncEnglishKeyboardCase()
         swipeAlternatives.current = SwipeAlternatives(
             words: words.map { SwipeTypingText.cased($0, as: letterCase) },
@@ -150,6 +146,7 @@ extension ActionHandler {
                 let isOwnSpace = swap.hasTrailingSpace && wasEnglishAutoSpaceArmedAtEventStart
                 let typedSpace = swap.hasTrailingSpace && !isOwnSpace ? " " : ""
                 writeEnglishWord(pick + typedSpace, over: swap.deleteCount, appendsSpace: isOwnSpace)
+                noteFinishedEnglishWords([.written(pick)])
             }
         }
         swipeAlternatives.current = picked

@@ -63,8 +63,10 @@ extension KeyboardViewController {
     /// Ensure clean state for next keyboard activation
     func cleanupInputState() {
         if let handler = actionHandler {
+            handler.learnFinishedEnglishWords()
             handler.heldKeys = HeldKeys()
             handler.shapingPair = ShapingPair()
+            handler.cancelKeySlide()
             // The touch goes with the keyboard, but KeyboardKit can go on repeating the key.
             handler.backspaceHold = BackspaceHold()
             handler.composingManager.reset()

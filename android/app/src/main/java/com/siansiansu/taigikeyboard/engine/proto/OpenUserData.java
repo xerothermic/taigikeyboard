@@ -252,6 +252,50 @@ public  final class OpenUserData extends
 
   }
 
+  public static final int LEARNS_ENGLISH_FIELD_NUMBER = 8;
+  private boolean learnsEnglish_;
+  /**
+   * <pre>
+   * Whether `learned_english.db` is opened as well: the English words typing
+   * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+   * key presses the engine reads; the others never have the file.
+   * </pre>
+   *
+   * <code>bool learns_english = 8;</code>
+   * @return The learnsEnglish.
+   */
+  @java.lang.Override
+  public boolean getLearnsEnglish() {
+    return learnsEnglish_;
+  }
+  /**
+   * <pre>
+   * Whether `learned_english.db` is opened as well: the English words typing
+   * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+   * key presses the engine reads; the others never have the file.
+   * </pre>
+   *
+   * <code>bool learns_english = 8;</code>
+   * @param value The learnsEnglish to set.
+   */
+  private void setLearnsEnglish(boolean value) {
+
+    learnsEnglish_ = value;
+  }
+  /**
+   * <pre>
+   * Whether `learned_english.db` is opened as well: the English words typing
+   * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+   * key presses the engine reads; the others never have the file.
+   * </pre>
+   *
+   * <code>bool learns_english = 8;</code>
+   */
+  private void clearLearnsEnglish() {
+
+    learnsEnglish_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.OpenUserData parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -593,6 +637,52 @@ public  final class OpenUserData extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether `learned_english.db` is opened as well: the English words typing
+     * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+     * key presses the engine reads; the others never have the file.
+     * </pre>
+     *
+     * <code>bool learns_english = 8;</code>
+     * @return The learnsEnglish.
+     */
+    @java.lang.Override
+    public boolean getLearnsEnglish() {
+      return instance.getLearnsEnglish();
+    }
+    /**
+     * <pre>
+     * Whether `learned_english.db` is opened as well: the English words typing
+     * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+     * key presses the engine reads; the others never have the file.
+     * </pre>
+     *
+     * <code>bool learns_english = 8;</code>
+     * @param value The learnsEnglish to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLearnsEnglish(boolean value) {
+      copyOnWrite();
+      instance.setLearnsEnglish(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether `learned_english.db` is opened as well: the English words typing
+     * teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+     * key presses the engine reads; the others never have the file.
+     * </pre>
+     *
+     * <code>bool learns_english = 8;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLearnsEnglish() {
+      copyOnWrite();
+      instance.clearLearnsEnglish();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.OpenUserData)
   }
   @java.lang.Override
@@ -613,10 +703,11 @@ public  final class OpenUserData extends
             "journal_",
             "inBackground_",
             "directory_",
+            "learnsEnglish_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0002\u0007\u0004\u0000\u0000\u0000\u0002\u0208\u0005\f" +
-              "\u0006\u0007\u0007\u0208";
+              "\u0000\u0005\u0000\u0000\u0002\b\u0005\u0000\u0000\u0000\u0002\u0208\u0005\f\u0006" +
+              "\u0007\u0007\u0208\b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
