@@ -182,18 +182,22 @@ struct KeyboardSurfaceSlice: Equatable {
         return CGRect(x: -columns.x, y: -topInset, width: columns.fullWidth, height: fullHeight)
     }
 
-    /// A full-height surface of `size` laid out over `mode`'s docked key area by
-    /// `OneHandedDockLayout` (the expanded candidates): the keyboard is `size.width /
-    /// keyAreaFraction` wide and the surface covers `mode.keyAreaSpan` of it. `nil` for `.off`,
-    /// where the surface is the whole keyboard.
-    static func docked(_ mode: OneHandedMode, surfaceSize size: CGSize) -> KeyboardSurfaceSlice? {
-        guard mode != .off, OneHandedMode.keyAreaFraction > 0 else { return nil }
-        let fullWidth = size.width / OneHandedMode.keyAreaFraction
-        let span = mode.keyAreaSpan(inWidth: fullWidth)
+    /// A full-height surface of `size` laid out over `mode`'s docked key area by `OneHandedDockLayout` (the expanded
+    /// candidates) on a keyboard `keyboardWidth` wide. `nil` for `.off`, where the surface is the whole keyboard.
+    static func docked(
+        _ mode: OneHandedMode,
+        surfaceSize size: CGSize,
+        keyboardWidth: CGFloat,
+    ) -> KeyboardSurfaceSlice? {
+        guard mode != .off else { return nil }
         return KeyboardSurfaceSlice(
             fullHeight: size.height,
             topInset: 0,
-            columns: Columns(fullWidth: fullWidth, x: span.x, width: span.width),
+            columns: Columns(
+                fullWidth: keyboardWidth,
+                x: mode == .left ? 0 : keyboardWidth - size.width,
+                width: size.width,
+            ),
         )
     }
 }

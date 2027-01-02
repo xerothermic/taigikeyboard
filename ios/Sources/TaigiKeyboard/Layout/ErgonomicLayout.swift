@@ -218,6 +218,15 @@ enum ErgonomicLayout {
     static let arcMaximumWidthToHeight: CGFloat = 2.1
     /// The key area grows by the bow of an arc, up to this share of the screen's height.
     static let arcMaximumScreenShare: CGFloat = 0.45
+    /// On a keyboard this wide or wider, which no phone held upright has, a hand holds the screen by its edge, and its
+    /// thumb gets this far from there (tried on a foldable's inner screen held sideways: the middle of the last key is
+    /// then where the thumb still goes with ease). No arc is narrower than the least width, for the keys' sake.
+    static let wideKeyboardWidth: CGFloat = 500
+    static let thumbReach: CGFloat = 320
+    static let arcMinimumWidth: CGFloat = 240
+    /// Least height of the rows of an arc within a thumb's reach. The straight rows of a keyboard held sideways are
+    /// lower, but their keys are wider.
+    static let arcMinimumRowHeight: CGFloat = 40
 
     // MARK: - Resolving the setting
 
@@ -248,13 +257,15 @@ enum ErgonomicLayout {
 
     /// Every key's placement for `shape` in a key area of `size`, the rooms beside short rows last.
     /// Empty rows are skipped. `smileCurvature` multiplies the smile's lift (`ErgonomicShaping`) and, by
-    /// `fanCurveFraction`, the fan split's; the other shapes ignore it.
+    /// `fanCurveFraction`, the fan split's; the other shapes ignore it. `arcReach` is how far an arc goes at most
+    /// (`arcReach(keyboardWidth:screenWidth:)`).
     static func layout(
         rows: [[Key]],
         size: CGSize,
         shape: Shape,
         dockSide: DockSide = .right,
         smileCurvature: CGFloat = 1,
+        arcReach: CGFloat = .infinity,
     ) -> Result {
         let wholeRows = rows.filter { !$0.isEmpty }
         let rows = wholeRows.map { row in row.filter { $0.width != .room } }
@@ -268,7 +279,7 @@ enum ErgonomicLayout {
         case .fanSplit:
             return Result(placements: fan(rows: rows, size: size, curvature: smileCurvature), pivot: nil, rowRadii: [])
         case .oneHandArc:
-            return arc(rows: rows, size: size, dockSide: dockSide)
+            return arc(rows: rows, size: size, dockSide: dockSide, reach: arcReach)
         }
     }
 
@@ -550,19 +561,38 @@ enum ErgonomicLayout {
 
     // MARK: - One-hand arc
 
-    /// How high the key area is for an arc on a keyboard `width` wide whose straight rows are `straightHeight` high
-    /// together: the rows of the arc are as high, and its bow comes on top.
-    static func arcHeight(width: CGFloat, straightHeight: CGFloat, screenHeight: CGFloat) -> CGFloat {
-        let bow = (width * arcAreaFraction - 2 * edgeMargin) * tan(arcSweep / 2)
-        let height = straightHeight * cos(arcSweep) + bow + 2 * edgeMargin
+    /// How far an arc goes at most from the side of the keyboard it is docked to. A keyboard held sideways has a margin
+    /// on both sides, which takes from the thumb's reach.
+    static func arcReach(keyboardWidth width: CGFloat, screenWidth: CGFloat) -> CGFloat {
+        guard width >= wideKeyboardWidth else { return .infinity }
+        return max(arcMinimumWidth, thumbReach - max(0, screenWidth - width) / 2)
+    }
+
+    /// The width an arc has to itself on a keyboard `width` wide.
+    static func arcAreaWidth(keyboardWidth width: CGFloat, reach: CGFloat) -> CGFloat {
+        min(width * arcAreaFraction, reach)
+    }
+
+    /// How high the key area is for an arc on a keyboard `width` wide whose `rowCount` straight rows are `straightHeight`
+    /// high together: the rows of the arc are as high, and its bow comes on top.
+    static func arcHeight(
+        width: CGFloat,
+        reach: CGFloat,
+        straightHeight: CGFloat,
+        rowCount: Int,
+        screenHeight: CGFloat,
+    ) -> CGFloat {
+        let bow = (arcAreaWidth(keyboardWidth: width, reach: reach) - 2 * edgeMargin) * tan(arcSweep / 2)
+        let rowsHeight = reach.isFinite ? max(straightHeight, CGFloat(rowCount) * arcMinimumRowHeight) : straightHeight
+        let height = rowsHeight * cos(arcSweep) + bow + 2 * edgeMargin
         return max(straightHeight, min(height, screenHeight * arcMaximumScreenShare))
     }
 
-    private static func arc(rows: [[Key]], size: CGSize, dockSide: DockSide) -> Result {
+    private static func arc(rows: [[Key]], size: CGSize, dockSide: DockSide, reach: CGFloat) -> Result {
         let width = size.width
         let height = size.height
         let rowCount = CGFloat(rows.count)
-        let areaWidth = width * arcAreaFraction
+        let areaWidth = arcAreaWidth(keyboardWidth: width, reach: reach)
         // The top row's outer edge starts upright at the docked side and ends as far up as its far corner is below the
         // top; the bottom row's inner one ends at the area's bottom (`arcHeight` has the same the other way round).
         let designWidth = max(1, min(areaWidth, height * arcMaximumWidthToHeight) - 2 * edgeMargin)
@@ -1221,10 +1251,11 @@ extension ErgonomicLayout {
         size: CGSize,
         source: ErgonomicShapeGesture.Source,
         preview: ErgonomicShapeGesture.Preview,
+        arcReach: CGFloat = .infinity,
     ) -> Result {
         let curvature = ErgonomicShaping.curvature(forCurveProgress: preview.curve)
         let start: [Placement] = if case let .arc(side) = source {
-            layout(rows: rows, size: size, shape: .oneHandArc, dockSide: side).placements
+            layout(rows: rows, size: size, shape: .oneHandArc, dockSide: side, arcReach: arcReach).placements
         } else {
             layout(rows: rows, size: size, shape: .smile, smileCurvature: curvature).placements
         }
@@ -1240,7 +1271,7 @@ extension ErgonomicLayout {
         guard let side = preview.arc, preview.arcFraction > 0 else {
             return Result(placements: base, pivot: nil, rowRadii: [])
         }
-        let arc = layout(rows: rows, size: size, shape: .oneHandArc, dockSide: side)
+        let arc = layout(rows: rows, size: size, shape: .oneHandArc, dockSide: side, arcReach: arcReach)
         return Result(
             placements: morph(from: base, to: arc.placements, fraction: preview.arcFraction),
             pivot: nil,

@@ -286,10 +286,11 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 self?.advanceToNextInputMode()
             },
             ergonomicForm: ergonomicForm,
-            ergonomicArcHeight: ErgonomicLayout.arcHeight(
-                width: metrics.keyboardWidth,
+            ergonomicRoom: ErgonomicRoom(
+                keyboardWidth: metrics.keyboardWidth,
+                screenSize: metrics.screenSize,
                 straightHeight: layout.totalHeight,
-                screenHeight: metrics.screenSize.height,
+                rowCount: layout.itemRows.count,
             ),
             ergonomicShapeSession: ergonomicShapeSession,
             onSelectErgonomicShape: { [weak self] choice in

@@ -23,9 +23,10 @@ enum OneHandedMode: String, CaseIterable {
     }
 
     /// Horizontal span of the docked key area inside a keyboard `width` points wide: the leading
-    /// 80% for `.left`, the trailing 80% for `.right`, all of it for `.off`.
-    func keyAreaSpan(inWidth width: CGFloat) -> (x: CGFloat, width: CGFloat) {
-        let keyAreaWidth = width * Self.keyAreaFraction
+    /// 80% for `.left`, the trailing 80% for `.right`, all of it for `.off`. Docked, it goes no farther than `reach`
+    /// from the edge (iOS only, the arcs of the ergonomic layouts).
+    func keyAreaSpan(inWidth width: CGFloat, reach: CGFloat = .infinity) -> (x: CGFloat, width: CGFloat) {
+        let keyAreaWidth = min(width * Self.keyAreaFraction, reach)
         switch self {
         case .off: return (0, width)
         case .left: return (0, keyAreaWidth)
