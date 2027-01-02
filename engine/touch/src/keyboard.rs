@@ -53,6 +53,18 @@ pub struct Key {
     pub height: f32,
 }
 
+impl Key {
+    fn is_usable(&self) -> bool {
+        usize::from(self.unit) < UNIT_COUNT
+            && self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+            && self.width > 0.0
+            && self.height > 0.0
+    }
+}
+
 /// The letter keys of a layout. Distances here and in everything built on it are in key widths,
 /// so nothing depends on the size of the keyboard.
 #[derive(Clone, Debug)]
@@ -72,16 +84,7 @@ pub struct Keyboard {
 impl Keyboard {
     /// The keyboard of `keys`. None without a key of usable size.
     pub fn new(keys: &[Key]) -> Option<Self> {
-        let usable = |key: &&Key| {
-            usize::from(key.unit) < UNIT_COUNT
-                && key.x.is_finite()
-                && key.y.is_finite()
-                && key.width.is_finite()
-                && key.height.is_finite()
-                && key.width > 0.0
-                && key.height > 0.0
-        };
-        let keys: Vec<&Key> = keys.iter().filter(usable).collect();
+        let keys: Vec<&Key> = keys.iter().filter(|key| key.is_usable()).collect();
         if keys.is_empty() {
             return None;
         }
@@ -123,7 +126,7 @@ impl Keyboard {
             centres: [None; UNIT_COUNT],
             ..self.clone()
         };
-        for key in of {
+        for key in of.iter().filter(|key| key.is_usable()) {
             keyboard.centres[usize::from(key.unit)] =
                 Some(keyboard.point(key.x + key.width / 2.0, key.y + key.height / 2.0));
         }

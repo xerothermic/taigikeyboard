@@ -23,4 +23,30 @@ public interface SwipeReadingsOrBuilder extends
    * <code>repeated .taigi.engine.TouchReading readings = 1;</code>
    */
   int getReadingsCount();
+
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  java.util.List<com.siansiansu.taigikeyboard.engine.proto.SwipedWord>
+      getWordsList();
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  com.siansiansu.taigikeyboard.engine.proto.SwipedWord getWords(int index);
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  int getWordsCount();
 }

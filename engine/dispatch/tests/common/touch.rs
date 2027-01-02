@@ -5,12 +5,15 @@ use std::sync::OnceLock;
 
 use protos::engine::{
     request, response, touch_request, touch_response, AppConfig, LetterKey, PrepareTouch,
-    ReadSwipe, ReadTaps, Response, TapReadings, TouchReading, TouchRequest,
+    ReadSwipe, ReadTaps, Response, SwipeReadings, SwipedWord, TapReadings, ThumbTouch,
+    ThumbTouches, TouchReading, TouchRequest,
 };
 
 use super::{roundtrip, tl_config};
 
 pub const NOW_MS: i64 = 1_800_000_000_000;
+/// When a swipe begins, in seconds.
+const START: f32 = 50.0;
 const WORDS: &str =
     "he\t5000\nhello\t900\nhero\t300\nto\t9000\ntoo\t2000\ntomorrow\t400\nthe\t9000\n\
     don't\t700\ndint\t2\n";
@@ -85,7 +88,7 @@ pub fn swipe(letters: &str) -> ReadSwipe {
         (key.x + key.width / 2.0, key.y + key.height / 2.0)
     };
     let stops: Vec<_> = letters.chars().map(centre).collect();
-    let (mut x, mut y, mut time, mut start) = (Vec::new(), Vec::new(), Vec::new(), 50.0);
+    let (mut x, mut y, mut time, mut start) = (Vec::new(), Vec::new(), Vec::new(), START);
     for pair in stops.windows(2) {
         let way = (pair[1].0 - pair[0].0, pair[1].1 - pair[0].1);
         let duration = 0.09 + 0.022 * way.0.hypot(way.1) / 39.0;
@@ -110,7 +113,58 @@ pub fn swipe(letters: &str) -> ReadSwipe {
     }
 }
 
+/// What the thumbs draw on the two halves of the same keyboard, `g` and `v` on both: each touch by
+/// the half it comes down on, when, in seconds, and the keys it goes along. One key is a tap.
+pub fn thumbs(touches: &[(Half, f32, &str)]) -> ReadSwipe {
+    let keys = swipe("to").keys;
+    let of = |letters: &str| -> Vec<LetterKey> {
+        let keys = keys.iter().filter(|key| letters.contains(&key.text));
+        keys.cloned().collect()
+    };
+    let touches = touches.iter().map(|&(half, start, letters)| {
+        // A tap is there and back in no time at all.
+        let drawn = match letters.len() {
+            1 => swipe(&letters.repeat(2)),
+            _ => swipe(letters),
+        };
+        ThumbTouch {
+            is_right: half == Half::Right,
+            x: drawn.x,
+            y: drawn.y,
+            time: drawn.time.iter().map(|time| time - START + start).collect(),
+        }
+    });
+    let thumbs = ThumbTouches {
+        left_keys: of("qwertasdfgzxcv"),
+        right_keys: of("yuiopghjklvbnm"),
+        touches: touches.collect(),
+        ..ThumbTouches::default()
+    };
+    ReadSwipe {
+        keys,
+        thumbs: Some(thumbs),
+        limit: 5,
+        now_ms: NOW_MS,
+        ..ReadSwipe::default()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Half {
+    Left,
+    Right,
+}
+
 pub fn readings(mode: &str, generation: u64, swipe: ReadSwipe) -> Vec<TouchReading> {
+    read(mode, generation, swipe).readings
+}
+
+/// The words that both thumbs drew.
+pub fn words(mode: &str, generation: u64, swipe: ReadSwipe) -> Vec<SwipedWord> {
+    read(mode, generation, swipe).words
+}
+
+fn read(mode: &str, generation: u64, swipe: ReadSwipe) -> SwipeReadings {
     let answer = ask(
         mode,
         generation,
@@ -118,7 +172,7 @@ pub fn readings(mode: &str, generation: u64, swipe: ReadSwipe) -> Vec<TouchReadi
     );
     match answer.payload {
         Some(response::Payload::Touch(touch)) => match touch.result {
-            Some(touch_response::Result::SwipeReadings(found)) => found.readings,
+            Some(touch_response::Result::SwipeReadings(found)) => found,
             other => panic!("the swipe answered {other:?}"),
         },
         other => panic!("the swipe answered {other:?}"),

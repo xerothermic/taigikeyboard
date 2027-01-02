@@ -184,4 +184,25 @@ public interface ReadSwipeOrBuilder extends
    * @return The nowMs.
    */
   long getNowMs();
+
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   * @return Whether the thumbs field is set.
+   */
+  boolean hasThumbs();
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   * @return The thumbs.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.ThumbTouches getThumbs();
 }

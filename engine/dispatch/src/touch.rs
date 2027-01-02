@@ -9,12 +9,13 @@ use phonetics::{InputMode, KeyFamily};
 use protos::engine::{
     touch_request::Method, touch_response::Result as Answer, AppConfig, ErrorCode, LearnWord,
     LearnWordResult, PrepareTouch, PrepareTouchResult, ReadSwipe, ReadTaps, SetOwnWords,
-    SetOwnWordsResult, SwipeReadings, TapReadings, TouchRequest, TouchResponse,
+    SetOwnWordsResult, SwipeReadings, TapReadings, ThumbTouches, TouchRequest, TouchResponse,
 };
 use touch::english::{own_words, English};
 use touch::learning::Finished;
-use touch::swipe::{candidates, contenders, rank, worth_showing, SHORTLIST};
+use touch::swipe::{candidates, contenders, rank, worth_showing, Candidate, SHORTLIST};
 use touch::taps::{read, Touches, Typed, Words};
+use touch::thumbs::{self, read_words, Before};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
 
@@ -79,14 +80,15 @@ fn read_swipe(
     config: &AppConfig,
     generation: u64,
 ) -> Result<SwipeReadings, TouchError> {
+    if let Some(thumbs) = &swipe.thumbs {
+        return read_thumbs(swipe, thumbs, config, generation);
+    }
     let handle = EngineHandle::instance();
     let language = Language::of(config)?;
     let network = handle.network()?;
     let (keyboard, samples) = requests::swipe(swipe)?;
     let read = |words: &[&Vocabulary]| candidates(&network, &keyboard, &samples, words, SHORTLIST);
-    // How many words are shown however unlikely: the English strip has room for the next best one,
-    // the Taigi one would push a Hanji candidate aside.
-    let (found, gains, always) = match &language {
+    let (found, gains) = match &language {
         Language::English => {
             let words = EnglishWords::now(handle)?;
             let found = read(&[&words.english.words, &words.own, &words.learned]);
@@ -94,31 +96,79 @@ fn read_swipe(
                 .iter()
                 .map(|word| words.english.gain(&swipe.previous_word, &word.text))
                 .collect();
-            (found, gains, 2)
+            (found, gains)
         }
         Language::Taigi(taigi) => {
             let words = taigi.words(handle)?;
             let found = read(&[&words]);
-            let readings: Vec<String> = contenders(&found)
-                .iter()
-                .map(|word| word.text.clone())
-                .collect();
-            let gains = match previous_word(config, generation, swipe.now_ms) {
-                Some(previous) => {
-                    lexicon::gains_after(&previous, &readings, taigi.mode, taigi.sources)
-                        .map_err(dictionary)?
-                }
-                None => Vec::new(),
-            };
-            (found, gains, 1)
+            let previous = previous_word(config, generation, swipe.now_ms, "");
+            let gains = taigi.gains(previous.as_ref(), contenders(&found))?;
+            (found, gains)
         }
     };
     let readings = rank(found, &gains, &swipe.taken_back);
     Ok(requests::swipe_readings(worth_showing(
         readings,
-        always,
+        language.always_shown(),
         swipe.limit as usize,
     )))
+}
+
+/// The words that both thumbs drew.
+fn read_thumbs(
+    swipe: &ReadSwipe,
+    thumbs: &ThumbTouches,
+    config: &AppConfig,
+    generation: u64,
+) -> Result<SwipeReadings, TouchError> {
+    let handle = EngineHandle::instance();
+    let language = Language::of(config)?;
+    let network = handle.network()?;
+    let drawn = requests::thumbs(swipe, thumbs)?;
+    let standing = &thumbs.standing_text;
+    let mut found = match &language {
+        Language::English => {
+            let words = EnglishWords::now(handle)?;
+            let gains = |before: Before<'_>, found: &[Candidate]| {
+                let before = match before {
+                    Before::Everything => &swipe.previous_word,
+                    Before::Standing => standing,
+                    Before::Word(word) => word,
+                };
+                let gain = |word: &Candidate| words.english.gain(before, &word.text);
+                Ok(found.iter().map(gain).collect())
+            };
+            let words = thumbs::Words {
+                vocabularies: &[&words.english.words, &words.own, &words.learned],
+                of_one_key: &units(b"ai"),
+            };
+            read_words(&network, &drawn, words, &swipe.taken_back, gains)
+        }
+        Language::Taigi(taigi) => {
+            let words = taigi.words(handle)?;
+            let previous = previous_word(config, generation, swipe.now_ms, standing);
+            let gains = |before: Before<'_>, found: &[Candidate]| match before {
+                Before::Everything => taigi.gains(previous.as_ref(), found),
+                Before::Standing => taigi.gains(open_word(standing, config).as_ref(), found),
+                Before::Word(word) => taigi.gains(open_word(word, config).as_ref(), found),
+            };
+            let words = thumbs::Words {
+                vocabularies: &[&words],
+                of_one_key: &units(b"aeioum"),
+            };
+            read_words(&network, &drawn, words, &swipe.taken_back, gains)
+        }
+    }?;
+    for word in &mut found {
+        let readings = std::mem::take(&mut word.readings);
+        word.readings = worth_showing(readings, language.always_shown(), swipe.limit as usize);
+    }
+    Ok(requests::swiped_words(found))
+}
+
+/// The keys of `letters`.
+fn units<const COUNT: usize>(letters: &[u8; COUNT]) -> [u8; COUNT] {
+    letters.map(|letter| letter - b'a')
 }
 
 fn read_taps(request: &ReadTaps, config: &AppConfig) -> Result<TapReadings, TouchError> {
@@ -233,9 +283,31 @@ impl Language {
             InputMode::Tps => Err(TouchError::UnsupportedMode),
         }
     }
+
+    /// How many words of a swipe are shown however unlikely: the English strip has room for the
+    /// next best one, the Taigi one would push a Hanji candidate aside.
+    fn always_shown(&self) -> usize {
+        match self {
+            Self::English => 2,
+            Self::Taigi(_) => 1,
+        }
+    }
 }
 
 impl Taigi {
+    /// What the word before adds to the ln p of each of `found`; nothing where none is known.
+    fn gains(
+        &self,
+        previous: Option<&PreviousWord>,
+        found: &[Candidate],
+    ) -> Result<Vec<f32>, TouchError> {
+        let Some(previous) = previous else {
+            return Ok(Vec::new());
+        };
+        let readings: Vec<String> = found.iter().map(|word| word.text.clone()).collect();
+        lexicon::gains_after(previous, &readings, self.mode, self.sources).map_err(dictionary)
+    }
+
     fn words(&self, handle: &EngineHandle) -> Result<Arc<Vocabulary>, TouchError> {
         let poj = self.mode == InputMode::Poj;
         let scope = TaigiScope {
@@ -268,12 +340,18 @@ fn dictionary(err: lexicon::LexiconError) -> TouchError {
     TouchError::Dictionary(err.to_string())
 }
 
-/// The word a swipe written now follows: the last one of the pending text,
-/// which may still be any word of its reading, else the last one settled on
-/// (§56). None where the swipe goes on with a word, and where nothing is known.
-fn previous_word(config: &AppConfig, generation: u64, now_ms: i64) -> Option<PreviousWord> {
+/// The word a swipe follows that is written now in place of `written`, the end
+/// of the pending text: the last one before it there, which may still be any
+/// word of its reading, else the last one settled on (§56). None where the
+/// swipe goes on with a word, and where nothing is known.
+fn previous_word(
+    config: &AppConfig,
+    generation: u64,
+    now_ms: i64,
+    written: &str,
+) -> Option<PreviousWord> {
     let composition = composing::EngineHandle::instance().engine_at(generation)?;
-    match composition.preceding() {
+    match composition.preceding_in_place_of(written) {
         Preceding::Pending(letters) => open_word(&letters, config),
         Preceding::Settled(context) => {
             let (hanji, tl) = crate::context::settled_word(&context, now_ms)?;

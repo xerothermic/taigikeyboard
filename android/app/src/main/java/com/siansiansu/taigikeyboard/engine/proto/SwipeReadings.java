@@ -23,6 +23,7 @@ public  final class SwipeReadings extends
     SwipeReadingsOrBuilder {
   private SwipeReadings() {
     readings_ = emptyProtobufList();
+    words_ = emptyProtobufList();
   }
   public static final int READINGS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.TouchReading> readings_;
@@ -116,6 +117,144 @@ public  final class SwipeReadings extends
   private void removeReadings(int index) {
     ensureReadingsIsMutable();
     readings_.remove(index);
+  }
+
+  public static final int WORDS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.SwipedWord> words_;
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.siansiansu.taigikeyboard.engine.proto.SwipedWord> getWordsList() {
+    return words_;
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  public java.util.List<? extends com.siansiansu.taigikeyboard.engine.proto.SwipedWordOrBuilder>
+      getWordsOrBuilderList() {
+    return words_;
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  @java.lang.Override
+  public int getWordsCount() {
+    return words_.size();
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.SwipedWord getWords(int index) {
+    return words_.get(index);
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  public com.siansiansu.taigikeyboard.engine.proto.SwipedWordOrBuilder getWordsOrBuilder(
+      int index) {
+    return words_.get(index);
+  }
+  private void ensureWordsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.SwipedWord> tmp = words_;
+    if (!tmp.isModifiable()) {
+      words_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  private void setWords(
+      int index, com.siansiansu.taigikeyboard.engine.proto.SwipedWord value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWordsIsMutable();
+    words_.set(index, value);
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  private void addWords(com.siansiansu.taigikeyboard.engine.proto.SwipedWord value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWordsIsMutable();
+    words_.add(value);
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  private void addWords(
+      int index, com.siansiansu.taigikeyboard.engine.proto.SwipedWord value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWordsIsMutable();
+    words_.add(index, value);
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  private void addAllWords(
+      java.lang.Iterable<? extends com.siansiansu.taigikeyboard.engine.proto.SwipedWord> values) {
+    ensureWordsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, words_);
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  private void clearWords() {
+    words_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+   * </pre>
+   *
+   * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+   */
+  private void removeWords(int index) {
+    ensureWordsIsMutable();
+    words_.remove(index);
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.SwipeReadings parseFrom(
@@ -324,6 +463,156 @@ public  final class SwipeReadings extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    @java.lang.Override
+    public java.util.List<com.siansiansu.taigikeyboard.engine.proto.SwipedWord> getWordsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getWordsList());
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    @java.lang.Override
+    public int getWordsCount() {
+      return instance.getWordsCount();
+    }/**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.SwipedWord getWords(int index) {
+      return instance.getWords(index);
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder setWords(
+        int index, com.siansiansu.taigikeyboard.engine.proto.SwipedWord value) {
+      copyOnWrite();
+      instance.setWords(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder setWords(
+        int index, com.siansiansu.taigikeyboard.engine.proto.SwipedWord.Builder builderForValue) {
+      copyOnWrite();
+      instance.setWords(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder addWords(com.siansiansu.taigikeyboard.engine.proto.SwipedWord value) {
+      copyOnWrite();
+      instance.addWords(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder addWords(
+        int index, com.siansiansu.taigikeyboard.engine.proto.SwipedWord value) {
+      copyOnWrite();
+      instance.addWords(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder addWords(
+        com.siansiansu.taigikeyboard.engine.proto.SwipedWord.Builder builderForValue) {
+      copyOnWrite();
+      instance.addWords(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder addWords(
+        int index, com.siansiansu.taigikeyboard.engine.proto.SwipedWord.Builder builderForValue) {
+      copyOnWrite();
+      instance.addWords(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder addAllWords(
+        java.lang.Iterable<? extends com.siansiansu.taigikeyboard.engine.proto.SwipedWord> values) {
+      copyOnWrite();
+      instance.addAllWords(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder clearWords() {
+      copyOnWrite();
+      instance.clearWords();
+      return this;
+    }
+    /**
+     * <pre>
+     * For `thumbs`, instead of `readings`: what the touches wrote, in order.
+     * </pre>
+     *
+     * <code>repeated .taigi.engine.SwipedWord words = 2;</code>
+     */
+    public Builder removeWords(int index) {
+      copyOnWrite();
+      instance.removeWords(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.SwipeReadings)
   }
   @java.lang.Override
@@ -342,9 +631,12 @@ public  final class SwipeReadings extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "readings_",
             com.siansiansu.taigikeyboard.engine.proto.TouchReading.class,
+            "words_",
+            com.siansiansu.taigikeyboard.engine.proto.SwipedWord.class,
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u001b\u0002\u001b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

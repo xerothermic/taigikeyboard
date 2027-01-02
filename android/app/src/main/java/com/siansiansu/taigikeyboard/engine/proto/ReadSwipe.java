@@ -7,7 +7,7 @@ package com.siansiansu.taigikeyboard.engine.proto;
 
 /**
  * <pre>
- * One swipe.
+ * One swipe, or what both thumbs drew.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.ReadSwipe}
@@ -26,6 +26,7 @@ public  final class ReadSwipe extends
     previousWord_ = "";
     takenBack_ = emptyProtobufList();
   }
+  private int bitField0_;
   public static final int KEYS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<com.siansiansu.taigikeyboard.engine.proto.LetterKey> keys_;
   /**
@@ -689,6 +690,78 @@ public  final class ReadSwipe extends
     nowMs_ = 0L;
   }
 
+  public static final int THUMBS_FIELD_NUMBER = 9;
+  private com.siansiansu.taigikeyboard.engine.proto.ThumbTouches thumbs_;
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   */
+  @java.lang.Override
+  public boolean hasThumbs() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.ThumbTouches getThumbs() {
+    return thumbs_ == null ? com.siansiansu.taigikeyboard.engine.proto.ThumbTouches.getDefaultInstance() : thumbs_;
+  }
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   */
+  private void setThumbs(com.siansiansu.taigikeyboard.engine.proto.ThumbTouches value) {
+    java.util.Objects.requireNonNull(value);
+    thumbs_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeThumbs(com.siansiansu.taigikeyboard.engine.proto.ThumbTouches value) {
+    java.util.Objects.requireNonNull(value);
+    if (thumbs_ != null &&
+        thumbs_ != com.siansiansu.taigikeyboard.engine.proto.ThumbTouches.getDefaultInstance()) {
+      thumbs_ =
+        com.siansiansu.taigikeyboard.engine.proto.ThumbTouches.newBuilder(thumbs_).mergeFrom(value).buildPartial();
+    } else {
+      thumbs_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+   * two halves.
+   * </pre>
+   *
+   * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+   */
+  private void clearThumbs() {
+    thumbs_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.ReadSwipe parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -774,7 +847,7 @@ public  final class ReadSwipe extends
 
   /**
    * <pre>
-   * One swipe.
+   * One swipe, or what both thumbs drew.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.ReadSwipe}
@@ -1464,6 +1537,83 @@ public  final class ReadSwipe extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+     * two halves.
+     * </pre>
+     *
+     * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+     */
+    @java.lang.Override
+    public boolean hasThumbs() {
+      return instance.hasThumbs();
+    }
+    /**
+     * <pre>
+     * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+     * two halves.
+     * </pre>
+     *
+     * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.ThumbTouches getThumbs() {
+      return instance.getThumbs();
+    }
+    /**
+     * <pre>
+     * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+     * two halves.
+     * </pre>
+     *
+     * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+     */
+    public Builder setThumbs(com.siansiansu.taigikeyboard.engine.proto.ThumbTouches value) {
+      copyOnWrite();
+      instance.setThumbs(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+     * two halves.
+     * </pre>
+     *
+     * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+     */
+    public Builder setThumbs(
+        com.siansiansu.taigikeyboard.engine.proto.ThumbTouches.Builder builderForValue) {
+      copyOnWrite();
+      instance.setThumbs(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+     * two halves.
+     * </pre>
+     *
+     * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+     */
+    public Builder mergeThumbs(com.siansiansu.taigikeyboard.engine.proto.ThumbTouches value) {
+      copyOnWrite();
+      instance.mergeThumbs(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Instead of `x`, `y` and `time`: the touches of both thumbs on a keyboard in
+     * two halves.
+     * </pre>
+     *
+     * <code>.taigi.engine.ThumbTouches thumbs = 9;</code>
+     */
+    public Builder clearThumbs() {  copyOnWrite();
+      instance.clearThumbs();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ReadSwipe)
   }
   @java.lang.Override
@@ -1480,6 +1630,7 @@ public  final class ReadSwipe extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "keys_",
             com.siansiansu.taigikeyboard.engine.proto.LetterKey.class,
             "x_",
@@ -1489,10 +1640,11 @@ public  final class ReadSwipe extends
             "takenBack_",
             "limit_",
             "nowMs_",
+            "thumbs_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0005\u0000\u0001\u001b\u0002$\u0003$\u0004" +
-              "$\u0005\u0208\u0006\u021a\u0007\u000b\b\u0002";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0005\u0000\u0001\u001b\u0002$\u0003$\u0004" +
+              "$\u0005\u0208\u0006\u021a\u0007\u000b\b\u0002\t\u1009\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

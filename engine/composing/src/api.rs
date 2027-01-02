@@ -718,8 +718,17 @@ impl Engine {
     /// A hyphen at the end joins the word to what stands before it: no word
     /// of its own comes before then.
     pub fn preceding(&self) -> Preceding {
+        self.preceding_in_place_of("")
+    }
+
+    /// What a word would follow that is written in place of `written`, the last letters of the
+    /// composition.
+    pub fn preceding_in_place_of(&self, written: &str) -> Preceding {
         let Phase::Continuous { raw, nailed, .. } = &self.state.phase else {
             return Preceding::Settled(ListContext::Committed);
+        };
+        let Some(raw) = raw.trim_end_matches(' ').strip_suffix(written) else {
+            return Preceding::Settled(ListContext::Cut);
         };
         let pending = raw.trim_end_matches(' ');
         if let Some(last) = pending.rsplit([' ', '-']).next() {
