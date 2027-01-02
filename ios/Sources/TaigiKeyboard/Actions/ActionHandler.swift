@@ -534,11 +534,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // KeyboardKit gesture entry. Every key is followed from touch-down to lift (`HeldKeys`), Backspace on its own.
     // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
-        let action = action.pressedKey
+        let action = gesture == .press ? action.pressedKey : keyOfFinger(on: action.pressedKey)
         noteShift(action)
         defer {
             isHandlingShift = false
             if gesture == .end {
+                if action == keyTypedOnPress {
+                    keyTypedOnPress = nil
+                }
                 pickedKey = nil
                 endLiftedKeySlide()
             }
@@ -618,10 +621,20 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
+    /// KeyboardKit has a finger for on the place where it came down. The one that brought the letters back is on a letter
+    /// there now, and stays with its own key: the space bar goes on to move the cursor, and nothing more is typed.
+    private func keyOfFinger(on action: KeyboardAction) -> KeyboardAction {
+        guard let keyTypedOnPress, action != .backspace, !heldKeys.isTouched(action) else { return action }
+        return keyTypedOnPress
+    }
+
     /// A finger went down on a key other than Backspace. The letter or space another finger still holds is
     /// typed now: behind the click of a key that types on its release, ahead of anything a key does on press.
     private func handlePress(of action: KeyboardAction) {
-        keyTypedOnPress = nil
+        // The space bar goes on moving the cursor, and its lift is still to end that.
+        if !keyboardContext.isSpacebarDragGestureActive {
+            keyTypedOnPress = nil
+        }
         backspaceHold.interrupt()
         if !heldKeys.isSwipeKeyMissing {
             endOpenSwipe?(true)
@@ -909,9 +922,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         from startLocation: CGPoint,
         to currentLocation: CGPoint,
     ) {
-        pickCalloutCell(after: action.pressedKey, from: startLocation, to: currentLocation)
+        let action = keyOfFinger(on: action.pressedKey)
+        pickCalloutCell(after: action, from: startLocation, to: currentLocation)
         guard action == .backspace else {
-            heldKeys.hear(action.pressedKey, at: uptime())
+            heldKeys.hear(action, at: uptime())
             super.handleDrag(on: action, from: startLocation, to: currentLocation)
             return
         }
@@ -990,6 +1004,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     func endSpaceFlick(isFlick: Bool) {
         if spaceFlickGate.end(isFlick: isFlick) {
             performRelease(of: .space)
+        } else if isFlick, keyTypedOnPress == .space {
+            // Typed as it went down, before it was a flick.
+            performInputEvent {
+                guard controllerContext.textDocumentProxy.documentContextBeforeInput?.last == " " else { return }
+                hostText.deleteBackward()
+            }
         }
     }
 
