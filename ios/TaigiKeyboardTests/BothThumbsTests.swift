@@ -196,23 +196,23 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     /// English Words in Taigi: each word is picked before one of the other language follows it.
     func testBothThumbs_writeWordsOfBothLanguages() {
-        for lifts in [Lifts.apart, .inOneTurn] {
+        for late in [Late.never, .fromTheFirstLift, .fromTheStart] {
             startTaigi(hasEnglish: true)
             time += 1
-            swipe("sOMetHINg", lifts: lifts)
+            swipe("sOMetHINg", late: late)
             settle()
             XCTAssertEqual(text, "something")
             XCTAssertEqual(handler.composingManager.fetchContinuousCandidates().first?.cellScript, .english)
             time += 1
-            swipe("gUa", lifts: lifts)
+            swipe("gUa", late: late)
             settle()
             XCTAssertEqual(text, "gua")
-            XCTAssertEqual(proxy.fullDocument, "something gua", "\(lifts)")
+            XCTAssertEqual(proxy.fullDocument, "something gua", "\(late)")
             time += 1
-            swipe("wOrK", lifts: lifts)
+            swipe("wOrK", late: late)
             settle()
             XCTAssertEqual(text, "work")
-            XCTAssertEqual(proxy.fullDocument, "something我work", "\(lifts)")
+            XCTAssertEqual(proxy.fullDocument, "something我work", "\(late)")
         }
     }
 
