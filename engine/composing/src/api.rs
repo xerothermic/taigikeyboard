@@ -686,7 +686,7 @@ impl Engine {
             return None;
         };
         let is_next = raw.trim_matches(' ').is_empty();
-        is_next.then(|| self.english_before_pending())?
+        is_next.then(|| self.english_before_pending()).flatten()
     }
 
     /// What a `FetchAtPos` ranks against (`PendingSnapshot`): the text it

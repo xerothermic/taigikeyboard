@@ -84,6 +84,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 67. [A space typed in a TL / POJ buffer ends a syllable, most likely a word](#67--a-space-typed-in-a-tl--poj-buffer-ends-a-syllable-most-likely-a-word)
 68. [The other readings of a swiped word share its list](#68--the-other-readings-of-a-swiped-word-share-its-list)
 69. [The pending tail is swapped in one step](#69--the-pending-tail-is-swapped-in-one-step)
+70. [English words among Taigi are written whole](#70--english-words-among-taigi-are-written-whole)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -1573,6 +1574,35 @@ A swipe keyboard gives the word just swiped another of its readings. Deleted let
 **Engine sites**: `composing/src/transition.rs` (`replace_pending`, `replace_tail`, `commit_pick`), `composing/src/pending.rs` (`check_pending_raw`), `composing/src/requests.rs` (`checked_intent`).
 
 **Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire); iOS `ActionHandlerContinuousPickTests.testCellOfAnotherReading_sendsTheTextItReads`, `ComposingManagerSwipeTests` (`testPickOfAnotherReading_*`).
+
+---
+
+## §70 — English words among Taigi are written whole
+
+### `INVARIANT_ENGLISH_IN_TAIGI`
+
+With English Words in Taigi on (off by default), the letters of a TL / POJ composition may be an English word: `台語 typing in English` is typed in one go. Taigi comes first wherever it may be meant, and letters that cannot be Taigi never become half a word of Hanji with the rest left over (`send` is not 細 and `nd`). How the two languages are weighed is in `docs/engine/touch.md` § English among Taigi; here is what holds whatever they weigh.
+
+- **Who does not ask gets what there is without it.** Unless `AppConfig.english_in_taigi` is set and the input mode is TL or POJ, a fetch and a swipe answer byte for byte as if there were no English, and none is loaded.
+- **The Taigi rows stay, in their order.** An English word is a row of its own among them (`CELL_SCRIPT_ENGLISH`): the word in `roman` and `display_text`, neither Hanji nor canonical TL, and it takes in every pending letter. Only a row that shows the same makes way: no word is there twice. Until the words of both languages are loaded there is none; a fetch does not wait.
+- **Letters that are no Taigi lead as the English word they are**: as the list writes it (`google` → Google), as typed where no list has it, and mended only where the client lets it (`PendingWord.corrects`) and the letters are not as near to a Taigi word. A digit and a hyphen are Taigi as long as the letters they part may be (`tai5`, `tai-gi`, but `mp3`, `t-shirt`); an apostrophe is not (`it's`). Taigi with an English word typed on to it (`taigihello`) is Taigi first, so that the pick of 台語 leaves the word.
+- **Letters that may be Taigi are English only as a listed word, spelled as typed.** It leads where it is the likelier of the two (`app`, which Taigi only abbreviates), else it has one cell, the nearer to the front the likelier it is. A lone letter is no English word unless one stands right before it. A word filed in the user's own dictionary keeps its lead.
+- **What stands right before the letters counts.** English behind an English word is likelier (`in` is 𪜶, and English behind `typing`). The engine knows what was picked within the composition; the client says which English word stands before it (`ReadTaps.previous_word`, `ReadSwipe.previous_word`), none where a Taigi word or a mark does.
+- **A pick writes the word as it is** (`COMMIT_SCRIPT_ENGLISH`) under every Candidate Display and Annotate in Brackets, with the automatic spaces of a romanization. It is no Taigi word: no usage, no learned phrase, no next-word pair across it, no prediction after it.
+- **A swipe may mean a word of either language** at the same price (`TouchReading.is_english`). The Taigi readings keep their order; no English one takes a Taigi one's place among those sent.
+
+On iOS:
+
+- **Space and a mark write an English word that leads**, with Space Picks First Candidate off as well: it is what was typed. The Space is the one behind the word; the mark stands right behind it. Return leaves the letters as they were typed, and so does everything in a field that takes an address.
+- **An apostrophe behind it goes on with the word** (`don` + `'` + `t`) in place of ending the composition.
+- **A tap writes the word with the keyboard's own space** at the end of the text or a line, as a pick in the English input mode: the next Space writes nothing, and an attaching mark takes its place.
+- **A swiped English word is a word of its own.** What is typed or swiped next begins the next one, and it is picked before that; one swiped behind other letters picks those first where Space would. Taigi words swiped one after another wait together (§67).
+
+**Scope**: shared Rust engine (`touch`, `dispatch`, `composing`); iOS alone sets the switch. Android and the desktops send nothing new.
+
+**Engine sites**: `touch/src/mixed.rs` (`offers`, `swiped`, `offers_of_swipe`), `dispatch/src/english_rows.rs`, `dispatch/src/touch.rs` (`read_swipe`, `prepare`), `composing/src/commit_text.rs` (`CommitScript::English`), `composing/src/transition.rs` (`SegmentPick::is_english`), `composing/src/api.rs` (`english_before_pending`, `english_before_next`). iOS: `EnglishInTaigi`, `ComposingManager`, `ActionHandler.firstCandidatePick`.
+
+**Tests**: `dispatch/tests/english_in_taigi.rs` (production dictionary and word list), `composing/tests/english_pick.rs`, `touch/src/mixed.rs`, `dispatch/src/english_rows.rs`; iOS `ActionHandlerEnglishInTaigiTests`, `EnglishInTaigiTests`, `SwipeReadingTests.testTaigi_readsEnglishWordsAmongThem`, `TaigiAutocompleteServiceContinuousTests.testEnglishRow_isOneCellUnderEveryDisplay`, `KeyboardRealTouchTests.testSpace_writesTheEnglishWordsAmongTaigi`.
 
 ---
 

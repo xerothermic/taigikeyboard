@@ -203,7 +203,8 @@ pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer
         cut.with_english_behind(&letters, words) + touched
     };
 
-    let among_english = otherwise - price::GO_ON.min(price::CHANGE);
+    // At the lower price of the two: a word that is only worth a far place is found as well.
+    let among_english = otherwise - price::GO_ON;
     let (whole, begun) = costs(typed, true, Some(among_english), words);
     let (whole, begun) = (priced(whole, typed, words), priced(begun, typed, words));
     let is_listed = words.find(&letters).is_some();
