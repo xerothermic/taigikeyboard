@@ -38,6 +38,8 @@ iOS calls `RustEngineBridge.transformInputCase` from `ActionHandler+KeyActions.s
 
 iOS stores the setting in KeyboardKit's own `KeyboardSettings` (`isAutocapitalizationEnabled`). When it is off, `KeyboardViewController.setPreferredKeyboardCase()` resolves the preferred case to `.lowercased`, and `KeyboardViewController+Setup.swift` forces `keyboardCase` back to `.lowercased` on a settings sync; caps lock is kept in both. KeyboardKit still sets a capital itself when the keyboard has appeared and when another page turns back to the letters: `KeyboardViewController.takeBackUnaskedCapitals()` takes back every one that does not come from Shift. Android applies it in `CapsStateManager.updateCapsState()`.
 
+Caps lock on iOS: two taps of Shift within half a second, with no other key between them. `ActionHandler.tryChangeKeyboardCase` counts them itself, because KeyboardKit takes its own start for a tap: the first one of a keyboard that has just come up would lock the capitals.
+
 ---
 
 ## Core Components

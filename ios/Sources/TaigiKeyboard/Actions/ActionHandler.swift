@@ -127,6 +127,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// (`KeyboardViewController.takeBackUnaskedCapitals`).
     private(set) var isHandlingShift = false
 
+    /// When Shift was tapped, as long as no other key had a gesture since; nil after the second tap in a row.
+    private var lastShiftTap: TimeInterval?
+
+    /// Two taps of Shift within this time lock the capitals, in seconds: KeyboardKit's `doubleTapThreshold`.
+    private static let capsLockWindow: TimeInterval = 0.5
+
     /// The clock key gestures are timed on; tests set their own.
     var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
@@ -479,7 +485,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     // A release types what went down; what the Taigi handler leaves falls through to super.
     override public func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
         let action = action.pressedKey
-        isHandlingShift = action.isShiftAction
+        noteShift(action)
         defer {
             isHandlingShift = false
             if gesture == .end {
@@ -1414,9 +1420,17 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// An action run by code, such as a key of the GoodTaigi grid, which follows its own touches.
     override public func handle(_ action: KeyboardAction) {
-        isHandlingShift = action.isShiftAction
+        noteShift(action)
         defer { isHandlingShift = false }
         performUnclaimedRelease(of: action)
+    }
+
+    /// `action` is about to be handled, Shift or another key.
+    private func noteShift(_ action: KeyboardAction) {
+        isHandlingShift = action.isShiftAction
+        if !isHandlingShift {
+            lastShiftTap = nil
+        }
     }
 
     /// FIXME: Workaround for KeyboardKit 10–11, which starts sentences with a capital with
@@ -1427,7 +1441,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// app, so the workaround stays. Do NOT remove again without a passing
     /// on-device dogfood of the standard path in THIS app.
     ///
-    /// - Shift: always let super handle (preserves doubleTap → Caps Lock)
+    /// - Shift: two taps in a row lock the capitals, counted here. KeyboardKit takes its own start for a tap
+    ///   (`StandardKeyboardBehavior.lastShiftCheck`), so the first one of a keyboard that has just come up would lock
+    ///   them, and a letter between two taps makes no difference to it.
     /// - Other actions: only call super when auto-cap is on
     override public func tryChangeKeyboardCase(
         after gesture: Keyboard.Gesture,
@@ -1438,9 +1454,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
         logger.debug("[CASE][tryChange] gesture=\(String(describing: gesture)) action=\(String(describing: action)) before=\(String(describing: beforeCase)) isAutoCap=\(isAutoCap)")
 
-        // Shift: always let super handle (preserves doubleTap → Caps Lock)
-        if case .shift = action {
-            super.tryChangeKeyboardCase(after: gesture, on: action)
+        if action.isShiftAction {
+            if gesture == .release {
+                lockCapitalsAfterTwoTaps()
+            }
             logger.debug("[CASE][tryChange] after shift: \(String(describing: keyboardContext.keyboardCase))")
             return
         }
@@ -1451,6 +1468,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
             logger.debug("[CASE][tryChange] after autoCap: \(String(describing: keyboardContext.keyboardCase))")
         } else {
             logger.debug("[CASE][tryChange] skipped (autoCap=false)")
+        }
+    }
+
+    /// Shift was tapped.
+    private func lockCapitalsAfterTwoTaps() {
+        let now = uptime()
+        let isSecondTap = lastShiftTap.map { now - $0 < Self.capsLockWindow } ?? false
+        lastShiftTap = isSecondTap ? nil : now
+        if isSecondTap {
+            keyboardContext.keyboardCase = .capsLocked
         }
     }
 }

@@ -28,6 +28,7 @@ final class KeyboardCaseTests: KeyGestureTestCase {
         XCTAssertEqual(context.keyboardCase, .uppercased)
         try await waitForTheMainQueue()
         XCTAssertEqual(context.keyboardCase, .uppercased)
+        time += 1
         tap(.shift(.uppercased))
         XCTAssertEqual(context.keyboardCase, .lowercased)
     }
@@ -38,6 +39,36 @@ final class KeyboardCaseTests: KeyGestureTestCase {
         XCTAssertEqual(context.keyboardCase, .uppercased)
         try await waitForTheMainQueue()
         XCTAssertEqual(context.keyboardCase, .uppercased)
+    }
+
+    func testTwoTapsOfShift_lockTheCapitals() {
+        for (pause, expected) in [(0.49, Keyboard.KeyboardCase.capsLocked), (0.51, .lowercased)] {
+            context.keyboardCase = .lowercased
+            tap(.shift(.lowercased))
+            XCTAssertEqual(context.keyboardCase, .uppercased)
+            time += pause
+            tap(.shift(.uppercased))
+            XCTAssertEqual(context.keyboardCase, expected, "\(pause) s apart")
+            time += 1
+        }
+    }
+
+    func testTapOfShiftAfterCapsLock_endsIt() {
+        tap(.shift(.lowercased))
+        tap(.shift(.uppercased))
+        XCTAssertEqual(context.keyboardCase, .capsLocked)
+        tap(.shift(.capsLocked))
+        XCTAssertEqual(context.keyboardCase, .lowercased)
+    }
+
+    /// Each of them is for the one letter after it.
+    func testTwoTapsOfShift_withALetterBetween_lockNothing() {
+        for _ in 0 ..< 2 {
+            tap(.shift(.lowercased))
+            XCTAssertEqual(context.keyboardCase, .uppercased)
+            tap(.character("a"))
+            context.keyboardCase = .lowercased
+        }
     }
 
     func testCapsLock_stays() async throws {
