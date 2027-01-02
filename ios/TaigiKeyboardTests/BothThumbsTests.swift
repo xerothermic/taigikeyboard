@@ -545,6 +545,31 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// The space that the first thumb's word wrote in front of itself goes with the longer one.
+    func testBackspaceAfterAWordThatGaveWay_takesAllOfItBack() {
+        for (inputMode, before, drawn, rest, word) in [
+            (InputMode.english, "He is", "fr", "OM", "He is from "), (.tl, "gua", "se", "H", "gua seh"),
+        ] {
+            if inputMode == .english {
+                startEnglish(with: before)
+            } else {
+                startTaigi(); type(before)
+            }
+            time += 1
+            let first = down(on: drawn.first!)
+            draw(first, over: drawn)
+            upFarAway(first, from: .character(String(drawn.first!)))
+            XCTAssertTrue(text.hasPrefix(before + " "), text)
+            time += 0.1
+            swipe(rest)
+            settle()
+            XCTAssertEqual(text, word)
+            time += 0.2
+            tap(.backspace)
+            XCTAssertEqual(text, before)
+        }
+    }
+
     /// Who draws it again means another one.
     func testWordTakenBack_isNotWrittenAgain() {
         swipe("sON")
