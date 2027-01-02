@@ -226,8 +226,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// The search for an emoji. While it is open the keys write into it (`ActionHandler+EmojiSearch`).
     var emojiSearch = EmojiSearch()
-    /// Adds an emoji that was found and written to the recent ones of the emoji keyboard.
-    var noteRecentEmoji: ((String) -> Void)?
+    /// Adds an emoji that was written, which is `found` or one of its skin tones, to the recent ones of the emoji keyboard.
+    var noteRecentEmoji: ((_ emoji: String, _ found: FoundEmoji) -> Void)?
 
     /// Swipe typing: ends the swipe under way, writing its word or not; nil while there is none.
     private var endOpenSwipe: ((_ writes: Bool) -> Void)?

@@ -162,11 +162,16 @@ public final class EmojiView: UIView {
 
 extension EmojiView: EmojiCollectionViewDelegate {
     func emojiViewDidSelectEmoji(emojiView: EmojiCollectionView, emoji: Emoji, selectedEmoji: String) {
+        addRecent(emoji, selectedEmoji: selectedEmoji)
+
+        delegate?.emojiViewDidSelectEmoji(selectedEmoji, emojiView: self)
+    }
+
+    /// TaigiKeyboard: local patch — of its own, for the emoji that the host writes from elsewhere.
+    public func addRecent(_ emoji: Emoji, selectedEmoji: String) {
         if RecentEmojisManager.sharedInstance.add(emoji: emoji, selectedEmoji: selectedEmoji, maxCount: countOfRecentsEmojis), (keyboardSettings?.updateRecentEmojiImmediately) ?? true {
             emojiCollectionView?.updateRecentsEmojis(RecentEmojisManager.sharedInstance.recentEmojis())
         }
-
-        delegate?.emojiViewDidSelectEmoji(selectedEmoji, emojiView: self)
     }
 
     func emojiViewDidChangeCategory(_ category: Category, emojiView: EmojiCollectionView) {

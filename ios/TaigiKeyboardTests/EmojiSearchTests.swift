@@ -55,12 +55,35 @@ final class EmojiSearchTests: XCTestCase {
     }
 
     func testAnswer_withNothing() {
+        XCTAssertFalse(search.hasFoundNothing, "nothing was looked for")
         search.type("x")
         XCTAssertTrue(search.isLooking)
+        XCTAssertFalse(search.hasFoundNothing, "not yet")
         answer(0)
         XCTAssertFalse(search.isLooking)
         XCTAssertEqual(found, [])
         XCTAssertNil(search.best)
+        XCTAssertTrue(search.hasFoundNothing)
+        search.deleteBackward()
+        XCTAssertFalse(search.hasFoundNothing)
+    }
+
+    func testSkinTones_areOfferedUntilTheQueryChanges() {
+        let hand = FoundEmoji(emoji: "✋", skinTones: ["✋🏻", "✋🏿"])
+        search.type("hand")
+        searches[0].answer([FoundEmoji(emoji: "👋", skinTones: ["👋🏻"]), hand])
+        search.showSkinTones(of: hand)
+        XCTAssertEqual(search.toned, hand)
+        XCTAssertEqual(search.best, hand, "the first of those offered")
+        XCTAssertEqual(found, ["👋", "✋"])
+
+        search.hideSkinTones()
+        XCTAssertNil(search.toned)
+        XCTAssertEqual(search.best?.emoji, "👋")
+
+        search.showSkinTones(of: hand)
+        search.type("s")
+        XCTAssertNil(search.toned)
     }
 
     /// A space says nothing new, so what was found stays found.

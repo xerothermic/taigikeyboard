@@ -11,16 +11,20 @@ extension ActionHandler {
         keyboardContext.settings.isAutocapitalizationEnabled && !emojiSearch.isOpen
     }
 
-    /// The search field above the emoji keyboard was tapped: the letters come up and write into the search. The text
-    /// stays as it is, and so does a composition under way, which an emoji that is picked then commits.
+    /// The search key above the emoji keyboard: the letters come up and write into the search. The text stays as it is,
+    /// and so does a composition under way, which an emoji that is picked then commits.
     func openEmojiSearch() {
         emojiSearch.open()
         keyboardContext.keyboardCase = .lowercased
         keyboardContext.keyboardType = .alphabetic
     }
 
-    /// The cross beside the emoji found: back to the emoji keyboard.
+    /// The cross beside the emoji found: back to them from the skin tones of one, else to the emoji keyboard.
     func leaveEmojiSearch() {
+        guard emojiSearch.toned == nil else {
+            emojiSearch.hideSkinTones()
+            return
+        }
         closeEmojiSearch()
         keyboardContext.keyboardType = .emojis
     }
@@ -35,10 +39,12 @@ extension ActionHandler {
         keyboardContext.keyboardCase = .lowercased
     }
 
-    /// Writes an emoji that was found, as the emoji keyboard does. The search stays open for another one.
-    func writeFoundEmoji(_ emoji: String) {
+    /// Writes an emoji that was found, or one of its skin tones, as the emoji keyboard does. The search stays open for
+    /// another one.
+    func writeFoundEmoji(_ emoji: String, of found: FoundEmoji) {
         insertExternalText(emoji)
-        noteRecentEmoji?(emoji)
+        emojiSearch.hideSkinTones()
+        noteRecentEmoji?(emoji, found)
     }
 
     /// What a key does on its release in the search. Returns false for the keys that write nothing and move no caret,
@@ -58,7 +64,7 @@ extension ActionHandler {
             backspaceHold.noteEdit(before: query, after: emojiSearch.query)
         case .primary:
             if let best = emojiSearch.best {
-                writeFoundEmoji(best.emoji)
+                writeFoundEmoji(best.emoji, of: best)
             }
         case let .custom(name) where action == .goodTaigi:
             handleCustomAction(name)

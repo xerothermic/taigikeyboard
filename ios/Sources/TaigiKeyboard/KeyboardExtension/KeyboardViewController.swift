@@ -276,6 +276,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             keyTouchSurface: keyTouchSurface,
             swipePreview: swipePreview,
             keySlideTarget: keySlideTarget,
+            emojiSearchHandler: actionHandler,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,

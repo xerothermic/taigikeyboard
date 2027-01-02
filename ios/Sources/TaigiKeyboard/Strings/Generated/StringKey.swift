@@ -170,6 +170,7 @@ enum StringKey: String {
     case keyboardExpandCandidates = "i18n_keyboard_expandCandidates"
     case keyboardToggleToolbar = "i18n_keyboard_toggleToolbar"
     case keyboardSymbolPanel = "i18n_keyboard_symbolPanel"
+    case keyboardSearchEmoji = "i18n_keyboard_searchEmoji"
     case keyboardSwitchLayout = "i18n_keyboard_switchLayout"
     case keyboardSwitchInputMethod = "i18n_keyboard_switchInputMethod"
     case keyboardSwitchInputMethodHint = "i18n_keyboard_switchInputMethodHint"

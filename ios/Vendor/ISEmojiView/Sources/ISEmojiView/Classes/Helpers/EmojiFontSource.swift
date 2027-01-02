@@ -1,4 +1,4 @@
-// TaigiKeyboard: local patch — hands out the emoji font in a way that frees the glyph images behind it.
+// TaigiKeyboard: local patch — draws emoji with a font that is handed out in a way that frees the glyph images behind it.
 
 import CoreText
 import UIKit
@@ -41,5 +41,30 @@ enum EmojiFontSource {
             return EmojiFont
         }
         return CTFontCreateWithGraphicsFont(graphicsFont, shared.pointSize, nil, nil) as UIFont
+    }
+}
+
+/// Draws one emoji itself, because a label keeps its font, and with it the images of every emoji drawn from that font.
+public final class EmojiDrawingView: UIView {
+    public var emoji = "" {
+        didSet { setNeedsDisplay() }
+    }
+
+    override public init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        contentMode = .redraw
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override public func draw(_: CGRect) {
+        guard let font = EmojiFontSource.next() else { return }
+        let text = NSAttributedString(string: emoji, attributes: [.font: font])
+        let size = text.size()
+        text.draw(at: CGPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
     }
 }

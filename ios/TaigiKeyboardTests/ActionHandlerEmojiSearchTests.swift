@@ -6,6 +6,9 @@ import XCTest
 /// nor a composition under way changes before an emoji is picked (`ActionHandler+EmojiSearch`).
 @MainActor
 final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
+    private static let dog = FoundEmoji(emoji: "🐶", skinTones: [])
+    private static let hand = FoundEmoji(emoji: "👋", skinTones: ["👋🏻", "👋🏽"])
+
     private var search: EmojiSearch {
         handler.emojiSearch
     }
@@ -22,7 +25,7 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         try await super.setUp()
         // `dog` has two emoji, and anything else has none. The answers come at once.
         handler.emojiSearch = EmojiSearch { query, then in
-            then(query == "dog" ? ["🐶", "🐕"].map { FoundEmoji(emoji: $0, skinTones: []) } : [])
+            then(query == "dog" ? [Self.dog, FoundEmoji(emoji: "🐕", skinTones: [])] : [])
             return DispatchWorkItem {}
         }
         context.keyboardType = .emojis
@@ -219,7 +222,7 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
             }
             proxy.mergesTurn = true
             if isSearching {
-                handler.writeFoundEmoji("🐶")
+                handler.writeFoundEmoji("🐶", of: Self.dog)
             } else {
                 controller.emojiDidSelect("🐶")
             }
@@ -230,13 +233,19 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         XCTAssertEqual(documents, ["tâi🐶", "tâi🐶"])
     }
 
-    func testPick_isNotedForTheRecentOnes() {
+    func testPick_ofASkinTone_isNotedForTheRecentOnes() {
         var recent: [String] = []
-        handler.noteRecentEmoji = { recent.append($0) }
+        handler.noteRecentEmoji = { emoji, found in
+            XCTAssertEqual(found, Self.hand)
+            recent.append(emoji)
+        }
         handler.openEmojiSearch()
-        handler.writeFoundEmoji("👋🏽")
+        search.showSkinTones(of: Self.hand)
+        handler.writeFoundEmoji("👋🏽", of: Self.hand)
         XCTAssertEqual(recent, ["👋🏽"])
         XCTAssertEqual(proxy.fullDocument, "👋🏽")
+        XCTAssertNil(search.toned)
+        XCTAssertTrue(search.isOpen)
     }
 
     // MARK: - Ending
@@ -257,6 +266,20 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         tap(.character("5"))
         XCTAssertEqual(composition, "tai5", "the keys write into the text again")
         XCTAssertEqual(proxy.fullDocument, "tâi")
+    }
+
+    func testCross_goesBackFromTheSkinTonesFirst() {
+        handler.openEmojiSearch()
+        type("dog")
+        search.showSkinTones(of: Self.hand)
+        handler.leaveEmojiSearch()
+        XCTAssertNil(search.toned)
+        XCTAssertTrue(search.isOpen)
+        XCTAssertEqual(search.query, "dog")
+        XCTAssertEqual(context.keyboardType, .alphabetic)
+        handler.leaveEmojiSearch()
+        XCTAssertFalse(search.isOpen)
+        XCTAssertEqual(context.keyboardType, .emojis)
     }
 
     func testEmojiKey_endsTheSearch() {

@@ -3,7 +3,7 @@
 import Foundation
 import Observation
 
-/// The search for an emoji by a word, which the field above the emoji keyboard opens (`EmojiSearchField`). While it is
+/// The search for an emoji by a word, which the key above the emoji keyboard opens (`EmojiSearchKey`). While it is
 /// open the keys write here and not into the document (`ActionHandler+EmojiSearch`), and the strip above them shows
 /// what is found (`EmojiSearchRow`).
 ///
@@ -19,6 +19,8 @@ final class EmojiSearch {
     private(set) var query = ""
     /// The best first. While `isLooking` they are those of the query before, which stay until there are new ones.
     private(set) var found: [FoundEmoji] = []
+    /// The one of them whose skin tones are offered in place of all.
+    private(set) var toned: FoundEmoji?
     private(set) var isLooking = false
 
     @ObservationIgnored private let find: Find
@@ -32,7 +34,12 @@ final class EmojiSearch {
 
     /// The emoji that the query means most likely; nil while it is still looked for, and where there is none.
     var best: FoundEmoji? {
-        isLooking ? nil : found.first
+        isLooking ? nil : toned ?? found.first
+    }
+
+    /// There is no emoji for the query.
+    var hasFoundNothing: Bool {
+        !isLooking && !words.isEmpty && found.isEmpty
     }
 
     /// The query without the spaces around it.
@@ -47,6 +54,15 @@ final class EmojiSearch {
     func close() {
         isOpen = false
         setQuery("")
+    }
+
+    /// The emoji was held, until another is looked for.
+    func showSkinTones(of emoji: FoundEmoji) {
+        toned = emoji
+    }
+
+    func hideSkinTones() {
+        toned = nil
     }
 
     /// A key has typed `text`.
@@ -75,6 +91,7 @@ final class EmojiSearch {
         let wordsBefore = words
         query = newQuery
         queryBeforeSwipe = nil
+        toned = nil
         guard words != wordsBefore else { return }
         work?.cancel()
         isLooking = !words.isEmpty

@@ -11,22 +11,7 @@ import UIKit
 class EmojiCollectionCell: UICollectionViewCell {
     // MARK: - Private variables
 
-    // TaigiKeyboard: local patch — draws the emoji itself, because a label keeps its font, and with it the images
-    // of every emoji drawn from that font (`EmojiFontSource`).
-    private final class EmojiDrawingView: UIView {
-        var emoji = "" {
-            didSet { setNeedsDisplay() }
-        }
-
-        override func draw(_: CGRect) {
-            guard let font = EmojiFontSource.next() else { return }
-            let text = NSAttributedString(string: emoji, attributes: [.font: font])
-            let size = text.size()
-            text.draw(at: CGPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
-        }
-    }
-
-    private let emojiView = EmojiDrawingView()
+    private let emojiView = EmojiDrawingView() // TaigiKeyboard: local patch
 
     // MARK: - Override functions
 
@@ -52,8 +37,6 @@ class EmojiCollectionCell: UICollectionViewCell {
     private func setupView() {
         emojiView.frame = bounds
         emojiView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        emojiView.isOpaque = false
-        emojiView.contentMode = .redraw
         addSubview(emojiView)
         // As the label did for VoiceOver.
         isAccessibilityElement = true
