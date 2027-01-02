@@ -117,12 +117,12 @@ class KeyboardOnScreenTestCase: XCTestCase {
         return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
     }
 
-    /// Draws `word` as `ThumbedWord` has it, in its time: on a slow Mac with fewer places on the way. The thumbs stay
-    /// where they are at the end where `lifts` is false.
+    /// Draws `word` as `ThumbedWord` has it, in its time: on a slow Mac with fewer places on the way, but each thumb
+    /// to its end. They stay there where `lifts` is false.
     func drawWithBothThumbs(_ word: String, lifts: Bool = true) throws {
         let steps = try ThumbedWord(word, place: place(of:isRight:)).steps
         let start = ProcessInfo.processInfo.systemUptime
-        for step in steps where step.event != .up || lifts {
+        for step in steps {
             let finger = step.isRight ? 2 : 1
             let early = start + step.time - ProcessInfo.processInfo.systemUptime
             if early > 0 {
@@ -137,7 +137,9 @@ class KeyboardOnScreenTestCase: XCTestCase {
                 try fingers.move(finger, to: step.point, then: 0)
             case .up:
                 try fingers.move(finger, to: step.point, then: 0)
-                try fingers.up(finger, then: 0)
+                if lifts {
+                    try fingers.up(finger, then: 0)
+                }
             }
         }
     }
