@@ -250,6 +250,13 @@ final class TurnedKeyActionHandlerTests: KeyGestureTestCase {
         )
         XCTAssertEqual(place.frame, CGRect(x: 96, y: 175, width: 32, height: 40))
         XCTAssertEqual(self.place(turnedBy: 0).frame, CGRect(x: 80, y: 175, width: 40, height: 50), "wide enough")
+
+        let handler = turned(place, handing: handler)
+        handler.handle(.press, on: .character("a"))
+        XCTAssertEqual(callout.buttonFrame, key, "the pop-up grows out of the key itself")
+        handler.handle(.longPress, on: .character("a"))
+        XCTAssertEqual(callout.buttonFrame, place.frame)
+        handler.handle(.end, on: .character("a"))
     }
 
     func testSlideDown_closesTheAccents() {
