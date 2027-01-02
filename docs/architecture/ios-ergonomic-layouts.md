@@ -60,6 +60,7 @@ A picked shape ends a split chosen by hand, and the other way round.
 KeyboardKit lays keys out in rows only. `TaigiKeyboardView` therefore gives it a layout of one empty cell as high as the whole keyboard, and `ErgonomicKeyboardView` fills that cell with the same finished keys (`View.keyboardButton(for:…)`, KeyboardKit 11.3.2), each at its place and turned about its middle. KeyboardKit's own container stays around it, so the toolbar, pop-ups, accents and emoji panel are the same.
 
 - A key's pop-up is drawn upright: KeyboardKit takes the frame of a key for it, and for a turned key gets the upright one around the same middle (`ErgonomicKey.fitCallout`).
+- KeyboardKit reports a finger's way in the coordinates of its key. `TurnedKeyActionHandler` hands it on as it is on the screen, for the cells of a long press, the slide from Backspace and the caret.
 - The gaps that open between bent rows belong to the nearest key, up to 12 pt (`ErgonomicLayout.reaches`).
 - While two fingers shape the keys and until these have settled, no swipe starts and nothing is measured.
 - With no shape set, KeyboardKit draws the keyboard as before and none of this runs. Only the recogniser watches on, and it takes hold of nothing unless two fingers rest on the two keys of a letter page.

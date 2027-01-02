@@ -42,9 +42,7 @@ extension ActionHandler {
             reported: { proxy.documentContextBeforeInput },
         )
         guard let edit else { return }
-        if feedbackContext.settings.isHapticFeedbackEnabled {
-            triggerHapticFeedback(.selectionChanged)
-        }
+        tickForSelection()
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=slideBackspace deletes=\(edit.deleteCount) restores=\(edit.insertedText.count)")
             performInputEvent { writeSlide(edit) }

@@ -1,5 +1,6 @@
 import CoreGraphics
 import KeyboardKit
+import SwiftUI
 @testable import TaigiKeyboard
 import UIKit
 import XCTest
@@ -105,6 +106,30 @@ class KeyboardOnScreenTestCase: XCTestCase {
     /// Whether the callout of a long press is open.
     var isCalloutOpen: Bool {
         !controller.state.calloutContext.secondaryActions.isEmpty
+    }
+
+    /// Takes the finger that holds a callout open at `height` over all of its cells. The one above it is the one that is
+    /// picked, and the one that is highlighted.
+    func assertCellsFollowTheFinger(at height: CGFloat, _ message: String) throws {
+        let callout = controller.state.calloutContext
+        let isLeading = callout.secondaryActionsAlignment == .leading
+        let actions = isLeading ? callout.secondaryActions : callout.secondaryActions.reversed()
+        let inset = KeyboardLayoutConfiguration.standard(for: controller.state.keyboardContext).buttonInsets.leading
+        let cell = min(callout.buttonFrame.width - 2 * inset, 50)
+        let key = try XCTUnwrap(surface.anchorView).convert(callout.buttonFrame, to: window)
+        let opened = try picture()
+        for (index, action) in actions.enumerated().dropFirst() {
+            let way = inset + (CGFloat(index) + 0.5) * cell
+            let x = isLeading ? key.minX + way : key.maxX - way
+            let message = "\(message): \(action) at \(x), key \(key)"
+            XCTAssertTrue((cell / 2 ... window.bounds.width - cell / 2).contains(x), "\(message): the cell is on the screen")
+            try fingers.slide(to: CGPoint(x: x, y: height), in: 0.1)
+            XCTAssertEqual(callout.selectedSecondaryAction, action, message)
+            // The highlight has gone from the first cell to this one.
+            let changes = try XCTUnwrap(picture().changes(since: opened), message)
+            let end = (isLeading ? changes.maxX : changes.minX) / Self.pictureScale
+            XCTAssertEqual(end, isLeading ? x + cell / 2 : x - cell / 2, accuracy: 2, message)
+        }
     }
 
     /// Gives the keyboard up to five seconds until `isReached`.

@@ -74,6 +74,16 @@ So `layout → symbol → POJ/TL tone`. TPS/MOE punctuation overrides symbols; s
 
 ---
 
+## Picking a cell
+
+The cell above the finger is picked. A finger that only rested on its key has the first one, one past the last cell keeps the last, and each cell that it comes to ticks (with haptics on).
+
+**iOS** — KeyboardKit counts the cells in other steps than it draws them (0.8 of the key's width against the width of its cap), so that its pick runs ahead of the finger, and goes back to the first cell past the end of the row. `ActionHandler.pickCalloutCell` therefore picks anew after each move (`Callouts/CalloutCells.swift`).
+
+**Android** — `KeyPopupManager.propagateMotionEvent` counts in the cells' own width.
+
+---
+
 ## Cross-platform divergence
 
 | Aspect | iOS | Android |
@@ -82,7 +92,7 @@ So `layout → symbol → POJ/TL tone`. TPS/MOE punctuation overrides symbols; s
 | Engine cache used by UI? | Yes (`TaigiToneMaps` proxies it) | Yes (`CompositionRoot.toneVariations` → `LayoutManager`, `CustomLayoutTables`) |
 | Lookup chain | Runtime `layout → symbol → tone` | None at press time; pre-resolved into `KeyData.popup` |
 | English letters | Their accents (`EnglishCallouts`) | None yet |
-| Selection on commit | KeyboardKit `ActionsBuilder` | `KeyPopupManager.activeKeyData()` (motion hit-test) → `KeyTouchCoordinator` |
+| Selection on commit | `ActionHandler.pickCalloutCell`, written by KeyboardKit | `KeyPopupManager.activeKeyData()` (motion hit-test) → `KeyTouchCoordinator` |
 
 ---
 

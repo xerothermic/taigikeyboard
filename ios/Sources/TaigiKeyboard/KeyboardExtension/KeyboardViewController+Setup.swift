@@ -102,6 +102,8 @@ extension KeyboardViewController {
 
         services.actionHandler = handler
         actionHandler = handler
+        // It picks the cells of a callout, and ticks for them (`ActionHandler.pickCalloutCell`).
+        state.calloutContext.selectionFeedbackHandler = {}
 
         handler.composingManager.setContextSink(state.keyboardContext)
         handler.composingManager.delegate = self

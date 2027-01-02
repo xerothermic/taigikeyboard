@@ -176,6 +176,29 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         }
     }
 
+    func testLongPress_highlightsTheAccentAboveTheFinger() throws {
+        for letter: Character in ["e", "o"] {
+            let start = try place(letter)
+            try fingers.down(at: start, then: 0.7)
+            XCTAssertTrue(isCalloutOpen, "\(letter)")
+            try assertCellsFollowTheFinger(at: start.y, "\(letter)")
+            _ = try picture("last-accent-\(letter)")
+            try fingers.up()
+        }
+    }
+
+    func testLongPress_inTaigi_highlightsTheToneAboveTheFinger() throws {
+        write(in: .tl)
+        for letter: Character in ["a", "i", "o"] {
+            let start = try place(letter)
+            try fingers.down(at: start, then: 0.7)
+            XCTAssertTrue(isCalloutOpen, "\(letter)")
+            try assertCellsFollowTheFinger(at: start.y, "\(letter)")
+            try fingers.up()
+            controller.actionHandler?.composingManager.reset()
+        }
+    }
+
     /// A finger that came down near the edge of its key is above the next cell already, or nearly so.
     func testLongPress_ofAFingerThatRests_writesTheLetterItself() throws {
         let start = try place("e")

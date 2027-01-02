@@ -215,6 +215,40 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         }
     }
 
+    /// The accents stand in an upright row, whichever way the key is turned.
+    func testLongPress_onATurnedKey_highlightsTheAccentAboveTheFinger() throws {
+        for choice in Self.choices {
+            choose(choice)
+            for letter in ["a", "e", "o"] {
+                let start = try place(of: key(letter))
+                try fingers.down(at: start, then: 0.7)
+                XCTAssertTrue(isCalloutOpen, "\(choice): \(letter)")
+                try assertCellsFollowTheFinger(at: start.y, "\(choice): \(letter)")
+                _ = try picture("\(choice)-last-accent-\(letter)")
+                try fingers.up()
+            }
+            XCTAssertEqual(proxy.fullDocument.count, 3, proxy.fullDocument)
+        }
+    }
+
+    /// A word for every 22 points across the screen, as on the normal keyboard.
+    func testSlideFromTheTurnedBackspace_takesWords() throws {
+        for choice in Self.choices {
+            choose(choice)
+            proxy.insertText("hello you there")
+            // At the end of the row of `m`.
+            let m = try key("m")
+            let row = try XCTUnwrap(surface.bend?.rows.first { $0.contains(m) })
+            let start = try place(of: XCTUnwrap(row.last))
+            try fingers.down(at: start)
+            try fingers.slide(to: CGPoint(x: start.x - 60, y: start.y), in: 0.25)
+            XCTAssertEqual(proxy.fullDocument, "hello ", "\(choice)")
+            try fingers.slide(to: CGPoint(x: start.x - 35, y: start.y), in: 0.15)
+            XCTAssertEqual(proxy.fullDocument, "hello you ", "\(choice)")
+            try fingers.up()
+        }
+    }
+
     /// The fan has a space bar for each hand.
     func testFingerHeldOnEitherSpaceBar_movesTheCaret() throws {
         choose(.fanSplit)

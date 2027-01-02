@@ -157,6 +157,13 @@ private struct ErgonomicKey<Content: View>: View {
         )
     }
 
+    private var touchArea: CGSize {
+        CGSize(
+            width: placement.size.width + reach.left + reach.right,
+            height: placement.size.height + reach.top + reach.bottom,
+        )
+    }
+
     /// The middle of the touch area, which reaches farther on one side than on another.
     private var middle: CGPoint {
         let (x, y) = ((reach.right - reach.left) / 2, (reach.bottom - reach.top) / 2)
@@ -175,10 +182,7 @@ private struct ErgonomicKey<Content: View>: View {
                 key
             }
         }
-        .frame(
-            width: placement.size.width + reach.left + reach.right,
-            height: placement.size.height + reach.top + reach.bottom,
-        )
+        .frame(width: touchArea.width, height: touchArea.height)
         .rotationEffect(.radians(placement.angle))
         .position(middle)
         .onChange(of: isPressed) { _, isPressed in
@@ -199,7 +203,7 @@ private struct ErgonomicKey<Content: View>: View {
                 style: item.action.isSpacer
                     ? .spacer
                     : style(.init(action: item.action, context: keyboardContext, isPressed: isPressed)),
-                actionHandler: services.actionHandler,
+                actionHandler: TurnedKeyActionHandler(services.actionHandler, angle: placement.angle, size: touchArea),
                 repeatTimer: services.repeatGestureTimer,
                 keyboardContext: keyboardContext,
                 calloutContext: calloutContext,

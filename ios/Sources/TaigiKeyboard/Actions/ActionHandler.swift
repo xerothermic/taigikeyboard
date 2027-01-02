@@ -103,6 +103,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The key that opened a long-press callout last: a callout that is open is its own.
     private var lastCalloutKey: KeyboardAction?
 
+    /// The cell of that callout which is picked; 0 is the first one, above the key.
+    private var calloutCell = 0
+
     /// The key whose callout the lift under way picked from, until the lift's `.end` says which key it was of.
     private var pickedKey: KeyboardAction?
 
@@ -533,7 +536,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 return
             }
             if hasCallout {
-                lastCalloutKey = action
+                beginCallout(of: action)
             }
             heldKeys.hear(action, at: uptime())
             super.handle(gesture, on: action)
@@ -698,6 +701,41 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return lastCalloutKey
     }
 
+    /// The callout of `key` has opened, with its first cell picked.
+    private func beginCallout(of key: KeyboardAction) {
+        lastCalloutKey = key
+        calloutCell = 0
+        tickForSelection()
+    }
+
+    /// The finger on `key` moved. KeyboardKit has picked a cell of the open callout for that by now, whosever key it is,
+    /// and often not the one above the finger (`CalloutCells`): picks that one.
+    private func pickCalloutCell(after key: KeyboardAction, from start: CGPoint, to point: CGPoint) {
+        guard let openCalloutKey, let callout = keyboardController?.state.calloutContext else { return }
+        let cells = CalloutCells(
+            keyWidth: callout.buttonFrame.width,
+            inset: KeyboardLayoutConfiguration.standard(for: keyboardContext).buttonInsets.leading,
+            count: callout.secondaryActions.count,
+            isLeading: callout.secondaryActionsAlignment == .leading,
+        )
+        if key == openCalloutKey {
+            let cell = cells.index(at: point.x, from: start.x)
+            if cell != calloutCell {
+                calloutCell = cell
+                tickForSelection()
+            }
+        }
+        let place = CGPoint(x: cells.place(picking: calloutCell, scale: callout.dragIndexScaleFactor), y: point.y)
+        callout.updateSecondaryActionsSelection(with: GestureButtonDragValue(startLocation: place, location: place))
+    }
+
+    /// The tick of a selection that changes under the finger.
+    func tickForSelection() {
+        if feedbackContext.settings.isHapticFeedbackEnabled {
+            triggerHapticFeedback(.selectionChanged)
+        }
+    }
+
     /// Whether a long press of `action` opens a callout. One that opens none leaves another key's open.
     private func opensCallout(_ action: KeyboardAction) -> Bool {
         let params = KeyboardCalloutActions.BuilderParams(action: action, context: keyboardContext)
@@ -731,15 +769,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
     }
 
-    /// The finger that went down on `action`'s key at `startLocation` is at `currentLocation`. Only the way
-    /// between the two counts, whatever coordinates they are in. KeyboardKit's last open-source version (9.9)
-    /// reports it on every move, for every key. That 11.3.2, a binary, still does is to be verified on a device:
-    /// without it Backspace has no slide, and a letter held for long types on its lift.
+    /// The finger that went down on `action`'s key at `startLocation` is at `currentLocation`, both from the key's upper
+    /// left corner. KeyboardKit reports it on every move, for every key (its last open-source version, 9.9; that 11.3.2,
+    /// a binary, does is held by `KeyboardRealTouchTests`). Without it Backspace has no slide, a callout no pick, and a
+    /// letter held for long types on its lift.
     override public func handleDrag(
         on action: KeyboardAction,
         from startLocation: CGPoint,
         to currentLocation: CGPoint,
     ) {
+        pickCalloutCell(after: action.pressedKey, from: startLocation, to: currentLocation)
         guard action == .backspace else {
             heldKeys.hear(action.pressedKey, at: uptime())
             super.handleDrag(on: action, from: startLocation, to: currentLocation)
