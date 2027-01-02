@@ -40,7 +40,7 @@ Same concept, different names — check both columns before porting. Paths: iOS 
 | Engine bridge | `Engine/RustEngineBridge+<Domain>.swift` | `engine/<Domain>Bridge.kt` (DTOs top-level in the same file; Kotlin cannot nest them into `RustEngineBridge` from another file) |
 | Composing executor | `Input/Composing/ComposingManager`, `ComposingDelegate` | `ime/text/composing/ComposingManager`, `ComposingDelegate` |
 | Key events | `Actions/ActionHandler` + `+KeyActions` | `ime/text/keyboard/TextInputKeyHandler`, `ime/text/TextInputManager` |
-| Overlapping touches (two thumbs), cancelled touches | `Actions/HeldKeys`, `KeyboardExtension/TouchPresenceRecognizer` | `ime/text/keyboard/KeyTouchCoordinator` |
+| Overlapping touches (two thumbs), cancelled touches, taps KeyboardKit never reports | `Actions/HeldKeys`, `Actions/UnheardTaps`, `KeyboardExtension/TouchPresenceRecognizer` | `ime/text/keyboard/KeyTouchCoordinator` |
 | Candidate taps | `Actions/ActionHandler+Suggestions` | `ime/text/candidates/CandidateClickHandler` |
 | Candidate strip | `Candidates/Views/CandidateView` | `ime/text/candidates/CandidateStrip`, `ime/text/smartbar/` |
 | Autocomplete | `Candidates/Services/{Taigi,English}AutocompleteService` | `ime/text/candidates/{Taigi,English}AutocompleteService` |

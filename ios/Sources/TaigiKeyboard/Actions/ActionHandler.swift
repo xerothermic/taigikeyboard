@@ -141,6 +141,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// How long after the last finger left KeyboardKit may still report its lift, in seconds.
     private static let lateLiftWindow: TimeInterval = 0.3
 
+    /// The taps of which KeyboardKit has reported no press yet (`TouchPresenceRecognizer`).
+    private var unheardTaps = UnheardTaps<KeyboardAction, ObjectIdentifier>()
+
     /// A gesture of Shift is being handled: a change of the keyboard case now is the person's doing
     /// (`KeyboardViewController.takeBackUnaskedCapitals`).
     private(set) var isHandlingShift = false
@@ -549,7 +552,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch gesture {
         case .press:
             fingerWentDown()
-            if swallowsPressWhileShaping(of: action) {
+            if swallowsLatePress(of: action) || swallowsPressWhileShaping(of: action) {
                 return
             }
         case .longPress, .repeatPress:
@@ -750,6 +753,55 @@ public class ActionHandler: StandardKeyboardActionHandler {
         turnPageBack()
     }
 
+    // MARK: - Taps Without a Press
+
+    /// `finger` came down on `key`, as the keys are drawn now.
+    func finger(_ finger: ObjectIdentifier, cameDownOn key: KeyboardAction) {
+        // The keys are drawn under the emoji keyboard as well.
+        guard keyboardContext.keyboardType != .emojis else { return }
+        unheardTaps.cameDown(finger, on: key.pressedKey, isText: key.isTextKey, at: uptime())
+    }
+
+    /// `finger` left the keyboard. Should KeyboardKit go on saying nothing of one that lifted, it has tapped its key all
+    /// the same.
+    func fingerLeft(_ finger: ObjectIdentifier, isCancelled: Bool) {
+        guard !isCancelled else {
+            unheardTaps.forget(finger)
+            return
+        }
+        guard unheardTaps.lifted(finger, at: uptime()) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.unheardTapCheck) { [weak self] in
+            self?.typeMissedTaps()
+        }
+    }
+
+    /// A little behind `UnheardTaps.patience`, in seconds.
+    private static let unheardTapCheck: TimeInterval = 0.06
+
+    func typeMissedTaps() {
+        unheardTaps.missed(at: uptime()).forEach(typeMissedTap(of:))
+    }
+
+    /// Types the taps before this press that KeyboardKit said nothing of. True for a press that is late itself: its key
+    /// is typed already, and types nothing more until it lifts.
+    private func swallowsLatePress(of key: KeyboardAction) -> Bool {
+        let press = unheardTaps.heard(key, at: uptime())
+        press.missed.forEach(typeMissedTap(of:))
+        guard press.isTyped else { return false }
+        pressKey(key, isText: true).forEach { performRelease(of: $0) }
+        heldKeys.settle(key)
+        return true
+    }
+
+    private func typeMissedTap(of key: KeyboardAction) {
+        logger.debug("[INPUT] a tap without a press")
+        if !swallowsPressWhileShaping(of: key) {
+            handlePress(of: key)
+            handleRelease(of: key)
+        }
+        heldKeys.end(key)
+    }
+
     /// Not while a finger is on the keyboard: its key would go from under it, and KeyboardKit might report no lift.
     private func turnPageBack() {
         guard untouched != nil else { return }
@@ -775,6 +827,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         // Typed when the key after it went down, so no longer held.
         typePostponedKey()
         cancelKeySlide()
+        unheardTaps = UnheardTaps()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
         closeCallouts()
@@ -787,6 +840,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         endOpenSwipe?(false)
         typePostponedKey()
         cancelKeySlide()
+        unheardTaps = UnheardTaps()
         heldKeys.waitingKeys.forEach { heldKeys.settle($0) }
         closeCallouts()
     }
@@ -1054,6 +1108,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         typePostponedKey()
         endOpenSwipe = end
         swipeReleaseGate.begin()
+        unheardTaps.forgetNewest()
         heldKeys.beginSwipe()
         TaigiCallouts.isSwipeTypingActive = true
         closeCallouts()
