@@ -1,4 +1,5 @@
 import KeyboardKit
+import OSLog
 @testable import TaigiKeyboard
 import UIKit
 import XCTest
@@ -78,6 +79,20 @@ final class KeyTouchSurfaceTests: XCTestCase {
             + "drawn: \(keys.joined(separator: " "))"
     }
 
+    /// What SwiftUI says in the log about values that change too often.
+    private func complaints(since start: Date, from zero: Date) -> [String] {
+        do {
+            let store = try OSLogStore(scope: .currentProcessIdentifier)
+            return try store.getEntries(at: store.position(date: start))
+                .compactMap { $0 as? OSLogEntryLog }
+                .filter { $0.composedMessage.contains("per frame") || $0.subsystem.contains("SwiftUI") }
+                .suffix(60)
+                .map { "\(String(format: "%.3f", $0.date.timeIntervalSince(zero))) \($0.composedMessage.prefix(160))" }
+        } catch {
+            return ["no log: \(error)"]
+        }
+    }
+
     private func change(to inputMode: InputMode) {
         SharedSettings.shared.inputMode = inputMode
         controller.syncSettings()
@@ -152,11 +167,15 @@ final class KeyTouchSurfaceTests: XCTestCase {
             SharedSettings.shared.inputMode = .english
             try openKeyboard()
             XCTAssertEqual(letters(count: 26), Self.alphabet, "round \(round), \(onScreen)")
+            let taigi = Date()
             change(to: .tl)
             XCTAssertEqual(letters(count: 0), "")
+            let english = Date()
             change(to: .english)
             guard letters(count: 26) != Self.alphabet else { continue }
             let before = onScreen
+            XCTFail("English \(english.timeIntervalSince(taigi)) s after Taigi; the log since the first keyboard: "
+                + complaints(since: start, from: taigi).joined(separator: " | "))
             controller.state.keyboardContext.notifyDisplayChange()
             let drawnAgain = letters(count: 26)
             let after = onScreen
