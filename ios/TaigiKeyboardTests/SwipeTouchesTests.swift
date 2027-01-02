@@ -149,8 +149,28 @@ final class SwipeTouchesTests: XCTestCase {
         down(left, on: "s")
         time += 0.5
         down(right, on: "o")
+        XCTAssertFalse(touches.hasWordToWrite, "its key has its letter still")
         touches.settle()
         XCTAssertEqual(characters, "o")
+    }
+
+    func testFingerOnADigit_isJoinedByNone() {
+        down(left, on: "1")
+        down(right, on: "o")
+        touches.settle()
+        XCTAssertEqual(characters, "o")
+    }
+
+    /// It draws its word all over the keyboard. What the other one has done meanwhile is no part of it.
+    func testFingerThatGoesOverToTheOtherHalf_writesNoWordWithTheOther() {
+        down(left, on: "s")
+        draw(left, over: "et")
+        down(right, on: "o")
+        up(right)
+        XCTAssertEqual(type("o"), .withTheSwipe)
+        XCTAssertTrue(touches.mayBeOneWord)
+        draw(left, over: "yu")
+        XCTAssertFalse(touches.mayBeOneWord)
     }
 
     /// The engine takes no more.
@@ -241,6 +261,42 @@ final class SwipeTouchesTests: XCTestCase {
         XCTAssertEqual(characters, "k")
     }
 
+    // MARK: - Taps and swipes
+
+    /// In fast typing a finger slides, and nobody swipes that soon after a letter.
+    func testSlideRightAfterALetter_isNoSwipe() {
+        for keyboard in [DrawnSwipe.halves, DrawnSwipe.qwerty] {
+            keys = keyboard
+            touches.forget()
+            time += 1
+            down(right, on: "h")
+            up(right)
+            down(left, on: "s")
+            XCTAssertFalse(draw(left, over: "d"), "the tap before it")
+            touches.forget()
+            time += 1
+            down(left, on: "s")
+            XCTAssertTrue(draw(left, over: "d"), "long after it")
+        }
+        keys = DrawnSwipe.halves
+        touches.forget()
+        time += 1
+        down(left, on: "s")
+        down(right, on: "h")
+        XCTAssertFalse(draw(left, over: "d"), "its own letter, which its key types for the other finger")
+    }
+
+    /// A swipe so short is a hurried tap. Its key is not released, so its letter is written here, and only once.
+    func testBrushedKey_isATapThatNoKeyTypes() {
+        down(left, on: "s")
+        time += 0.05
+        XCTAssertTrue(touches.move(ObjectIdentifier(left), to: point(of: "d", for: left), time: time, isCalloutOpen: false))
+        up(left)
+        XCTAssertFalse(touches.awaits("s"))
+        XCTAssertEqual(touches.lettersTakenFromKeys, [])
+        XCTAssertEqual(take(word("sd", of: 1)), [.letters(["s"])])
+    }
+
     // MARK: - What the keys type
 
     func testTaps_typeTheirLetters() {
@@ -321,6 +377,7 @@ final class SwipeTouchesTests: XCTestCase {
             time += held
             up(finger)
             XCTAssertEqual(type(key), typing, name)
+            XCTAssertEqual(characters, typing == .byItself ? key : "so", name)
         }
     }
 
@@ -411,6 +468,53 @@ final class SwipeTouchesTests: XCTestCase {
         XCTAssertEqual(take(hat), [.word(hat.readings, replacesStanding: true, at: first)])
         XCTAssertEqual(touches.standingText(endOf: "Hat"), "Hat")
         XCTAssertFalse(touches.hasWordToWrite)
+    }
+
+    /// Shift was pressed for the word that stands, and this one begins behind it.
+    func testPlaceOfTheNextWord_isNotThatOfTheOneBefore() {
+        place = SwipeTouches.Place(letterCase: .uppercased, takenBack: ["set"])
+        down(left, on: "s")
+        draw(left, over: "et")
+        up(left)
+        _ = take(word("set", of: 1))
+        time += 0.1
+        down(left, on: "s")
+        draw(left, over: "ed")
+        XCTAssertEqual(touches.toRead.count, 2)
+        XCTAssertNil(touches.place)
+    }
+
+    /// Whether the finger that moves rests says when the strip is read anew.
+    func testNewestPath_isThatOfTheThumbThatMovedLast() {
+        down(left, on: "s")
+        draw(left, over: "e")
+        down(right, on: "o")
+        draw(right, over: "i")
+        XCTAssertEqual(touches.newestPath, touches.touches[1].path)
+        draw(left, over: "r")
+        XCTAssertEqual(touches.newestPath, touches.touches[0].path)
+    }
+
+    /// A thumb that rests where the strip was read last means what the strip says, unless the other one has done something
+    /// since.
+    func testQuestionsAboutBothThumbs_areAlikeWhileNoFingerComes() throws {
+        func thumbs() throws -> RustEngineBridge.SwipeQuestion.Thumbs {
+            try XCTUnwrap(RustEngineBridge.SwipeQuestion.Thumbs(touches, standingText: ""))
+        }
+        down(left, on: "w")
+        draw(left, over: "er")
+        down(right, on: "o")
+        draw(right, over: "k")
+        let asked = try thumbs()
+        draw(right, over: "k")
+        XCTAssertNotEqual(try thumbs(), asked)
+        XCTAssertTrue(try thumbs().isAlike(asked))
+        up(left)
+        XCTAssertTrue(try thumbs().isAlike(asked), "it had drawn all of its stroke")
+        down(left, on: "s")
+        up(left)
+        XCTAssertEqual(characters, "wos")
+        XCTAssertFalse(try thumbs().isAlike(asked))
     }
 
     /// The one that lifted first has its word now, the other one goes on.
