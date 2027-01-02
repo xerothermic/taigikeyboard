@@ -28,7 +28,7 @@ pub const MOST_TAPS: usize = MAX_KEYS;
 
 /// What goes wrong on the way from a word to its touches, as −ln p. A touch costs nothing where
 /// the key meant is hit in the middle.
-mod slip {
+pub(crate) mod slip {
     /// Spread of the touches around the middle of a key, as shares of its width and height:
     /// that of the first touches of recorded swipes (`docs/engine/touch.md`), widened for fast
     /// thumbs.
@@ -99,6 +99,38 @@ pub struct Tap {
     pub at: Option<Point>,
 }
 
+impl Tap {
+    /// What the touch costs for each key that may have been meant on `keyboard`, infinite for one
+    /// that is not there, and for the space bar.
+    pub(crate) fn key_costs(&self, keyboard: &Keyboard) -> ([f32; UNIT_COUNT], f32) {
+        let wrong = (-slip::WRONG).exp();
+        let cost = |likely: f32| -(likely + wrong).ln();
+        let row_height = keyboard.row_height();
+        let typed = self.unit.and_then(|unit| keyboard.centre(unit));
+        let likely = |centre: Point, slack: f32| {
+            let off = |at: Point| {
+                let aside = ((at.x - centre.x).abs() - slack).max(0.0);
+                (aside, (at.y - centre.y) / row_height)
+            };
+            match (self.at.map(off), typed.map(off)) {
+                (Some((aside, down)), _) => {
+                    peak_share(aside, slip::SPREAD.0) * peak_share(down, slip::SPREAD.1)
+                }
+                (None, Some((aside, down))) => {
+                    key_share(aside, slip::SPREAD.0) * key_share(down, slip::SPREAD.1)
+                }
+                (None, None) => 0.0,
+            }
+        };
+        let mut hits = [f32::INFINITY; UNIT_COUNT];
+        for (unit, centre) in keyboard.keys() {
+            hits[usize::from(unit)] = cost(likely(centre, 0.0));
+        }
+        let (bar, half) = keyboard.space_bar();
+        (hits, cost(likely(bar, half)))
+    }
+}
+
 /// The touches of one word, with what each of them says about every key.
 pub struct Touches {
     taps: Vec<Tap>,
@@ -114,34 +146,8 @@ impl Touches {
     /// The touches `taps` on `keyboard`; those after the [`MOST_TAPS`]th are left out.
     pub fn new(keyboard: &Keyboard, taps: &[Tap]) -> Self {
         let taps = taps[..taps.len().min(MOST_TAPS)].to_vec();
-        let wrong = (-slip::WRONG).exp();
-        let cost = |likely: f32| -(likely + wrong).ln();
-        let row_height = keyboard.row_height();
-        let (bar, half) = keyboard.space_bar();
-        let mut hits = vec![[f32::INFINITY; UNIT_COUNT]; taps.len()];
-        let mut spaces = Vec::with_capacity(taps.len());
-        for (tap, hits) in taps.iter().zip(&mut hits) {
-            let typed = tap.unit.and_then(|unit| keyboard.centre(unit));
-            let likely = |centre: Point, slack: f32| {
-                let off = |at: Point| {
-                    let aside = ((at.x - centre.x).abs() - slack).max(0.0);
-                    (aside, (at.y - centre.y) / row_height)
-                };
-                match (tap.at.map(off), typed.map(off)) {
-                    (Some((aside, down)), _) => {
-                        peak_share(aside, slip::SPREAD.0) * peak_share(down, slip::SPREAD.1)
-                    }
-                    (None, Some((aside, down))) => {
-                        key_share(aside, slip::SPREAD.0) * key_share(down, slip::SPREAD.1)
-                    }
-                    (None, None) => 0.0,
-                }
-            };
-            for (unit, centre) in keyboard.keys() {
-                hits[usize::from(unit)] = cost(likely(centre, 0.0));
-            }
-            spaces.push(cost(likely(bar, half)));
-        }
+        let (hits, spaces): (Vec<_>, Vec<_>) =
+            taps.iter().map(|tap| tap.key_costs(keyboard)).unzip();
         let rest = Self::rest(&hits);
         Self {
             taps,

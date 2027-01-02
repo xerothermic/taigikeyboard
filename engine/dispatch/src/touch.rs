@@ -14,6 +14,7 @@ use protos::engine::{
 use touch::english::{own_words, English};
 use touch::learning::Finished;
 use touch::swipe::{candidates, contenders, rank, worth_showing, SHORTLIST};
+use touch::taigi::TaigiWords;
 use touch::taps::{read, Touches, Typed, Words};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
@@ -98,7 +99,7 @@ fn read_swipe(
         }
         Language::Taigi(taigi) => {
             let words = taigi.words(handle)?;
-            let found = read(&[&words]);
+            let found = read(&[&words.words]);
             let readings: Vec<String> = contenders(&found)
                 .iter()
                 .map(|word| word.text.clone())
@@ -236,21 +237,30 @@ impl Language {
 }
 
 impl Taigi {
-    fn words(&self, handle: &EngineHandle) -> Result<Arc<Vocabulary>, TouchError> {
-        let poj = self.mode == InputMode::Poj;
-        let scope = TaigiScope {
-            poj,
+    fn scope(&self) -> TaigiScope {
+        TaigiScope {
+            poj: self.mode == InputMode::Poj,
             sources: self.sources,
             installation: lexicon::EngineHandle::installation(),
-        };
+        }
+    }
+
+    fn words(&self, handle: &EngineHandle) -> Result<Arc<TaigiWords>, TouchError> {
+        let scope = self.scope();
         handle.taigi(scope, || {
             let mut words = Builder::with_capacity(MOST_READINGS);
+            let mut of_one_key: Vec<(Box<str>, f32)> = Vec::new();
             lexicon::for_each_reading(self.mode, self.sources, |reading, cost| {
+                let path = WordPath::of_letters(reading);
+                if path.is_none() && reading.len() < 3 {
+                    of_one_key.push((reading.into(), cost));
+                }
                 // `oo` is two touches of `o`, or one of the key POJ layouts have for it.
-                let with_key = poj
+                let with_key = scope
+                    .poj
                     .then(|| WordPath::of_letters_with_o_dot_key(reading))
                     .flatten();
-                for path in WordPath::of_letters(reading).into_iter().chain(with_key) {
+                for path in path.into_iter().chain(with_key) {
                     words.add(Entry {
                         path,
                         cost,
@@ -259,7 +269,10 @@ impl Taigi {
                 }
             })
             .map_err(dictionary)?;
-            Ok(words.finish())
+            Ok(TaigiWords {
+                words: words.finish(),
+                of_one_key,
+            })
         })
     }
 }

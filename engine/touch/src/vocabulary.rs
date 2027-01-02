@@ -87,6 +87,20 @@ impl WordPath {
         }
     }
 
+    /// The path with the letter of key `index` written twice.
+    pub(crate) fn with_doubled(self, index: usize) -> Self {
+        Self {
+            doubled: self.doubled | 1 << index,
+            ..self
+        }
+    }
+
+    /// The letters written twice here and once in `other`, which has the same keys: a bit for
+    /// each key.
+    pub(crate) fn doubled_beyond(&self, other: &Self) -> u32 {
+        self.doubled & !other.doubled
+    }
+
     /// The units in order.
     pub fn units(&self) -> impl ExactSizeIterator<Item = u8> + '_ {
         (0..self.len()).map(|index| self.unit(index))
@@ -337,7 +351,7 @@ impl Vocabulary {
     pub(crate) fn path(&self, word: WordId, path: &WordPath) -> WordPath {
         WordPath {
             code: path.code,
-            doubled: self.words[word.0 as usize].doubled & !LAST,
+            doubled: self.doubled(word),
         }
     }
 
@@ -356,6 +370,78 @@ impl Vocabulary {
                 .filter(move |&(word, _)| self.path(word, &path) == path)
                 .map(move |(word, cost)| (self.text(word, &path), cost))
         })
+    }
+
+    /// The words that stand at the beginning of `letters` (a-z), and those that go on from all
+    /// of them.
+    pub(crate) fn along(&self, letters: &str) -> Along {
+        let mut along = Along {
+            words: Vec::new(),
+            longer: f32::INFINITY,
+        };
+        let (mut place, mut keys, mut doubled) = (self.root(), 0, 0);
+        let mut last = None;
+        for (index, letter) in letters.chars().enumerate() {
+            let unit = unit_of_letter(letter);
+            if unit.is_some() && unit == last {
+                let mark = 1 << (keys - 1);
+                if doubled & mark != 0 {
+                    return along;
+                }
+                doubled |= mark;
+            } else {
+                let step = self.steps(place).find(|step| Some(step.unit) == unit);
+                let Some(step) = step else {
+                    return along;
+                };
+                (place, last, keys) = (step.to, unit, keys + 1);
+            }
+            let word = self
+                .words_at(place)
+                .find(|&(word, _)| self.doubled(word) == doubled);
+            if let Some((_, cost)) = word {
+                along.words.push((index + 1, cost));
+            }
+        }
+        if keys > 0 {
+            self.find_longer(place, doubled, keys, &mut along.longer);
+        }
+        along
+    }
+
+    /// Lowers `least` to the cost of a word at or below `place` that is longer than the `keys`
+    /// keys on the way there with `doubled` of them written twice, if one costs less.
+    fn find_longer(&self, place: Place, doubled: u32, keys: usize, least: &mut f32) {
+        // The last letter may still come a second time.
+        let last = 1 << (keys - 1);
+        let goes_on = |word: u32, is_below: bool| {
+            (word ^ doubled) & (last - 1) == 0
+                && (word & last >= doubled & last)
+                && (is_below || word & last != doubled & last)
+        };
+        let mut visit = vec![(place, 0.0, false)];
+        while let Some((place, lowest, is_below)) = visit.pop() {
+            if lowest >= *least {
+                continue;
+            }
+            let word = self
+                .words_at(place)
+                .find(|&(word, _)| goes_on(self.doubled(word), is_below));
+            if let Some((_, cost)) = word {
+                *least = least.min(cost);
+            }
+            let from = visit.len();
+            visit.extend(
+                self.steps(place)
+                    .map(|step| (step.to, step.lowest_cost, true)),
+            );
+            // The best one last: it is the next one visited.
+            visit[from..].sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
+        }
+    }
+
+    fn doubled(&self, word: WordId) -> u32 {
+        self.words[word.0 as usize].doubled & !LAST
     }
 
     pub(crate) fn root(&self) -> Place {
@@ -396,6 +482,15 @@ impl Vocabulary {
             Some((WordId(index), read_cost(word.cost)))
         })
     }
+}
+
+/// The words of a vocabulary along some letters.
+pub(crate) struct Along {
+    /// Those the first letters spell: how many letters, and what the likeliest of them costs.
+    pub words: Vec<(usize, f32)>,
+    /// What the likeliest word costs that all the letters begin and do not finish; infinite
+    /// where none goes on from them.
+    pub longer: f32,
 }
 
 /// Where a search stands: the keys so far, as a node of the map.
@@ -503,6 +598,15 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn letters_are_written_twice_one_by_one() {
+        let path = |word| WordPath::of_letters(word).unwrap();
+        assert_eq!(path("hoki").with_doubled(1), path("hooki"));
+        assert_eq!(path("hookki").doubled_beyond(&path("hooki")), 1 << 2);
+        assert_eq!(path("hooki").doubled_beyond(&path("hokki")), 1 << 1);
+        assert_eq!(path("hooki").doubled_beyond(&path("hookki")), 0);
+    }
+
+    #[test]
     fn the_o_dot_key_writes_oo() {
         let path = |word| WordPath::of_letters_with_o_dot_key(word);
         assert_eq!(path("hoo").unwrap().units().collect::<Vec<_>>(), [7, O_DOT]);
@@ -558,6 +662,33 @@ pub(crate) mod tests {
         let found = all(&words);
         assert!(found[0].1 > 31.0 && found[0].1 <= 32.0);
         assert_eq!(found[1].1, 0.0);
+    }
+
+    #[test]
+    fn words_are_found_along_letters_that_go_on() {
+        let words = vocabulary(&[
+            ("ta", 3.0),
+            ("tai", 5.0),
+            ("taigi", 8.0),
+            ("ho", 4.0),
+            ("hoo", 6.0),
+            ("hook", 7.0),
+        ]);
+        let along = |letters| {
+            let along = words.along(letters);
+            (along.words, along.longer)
+        };
+        let none = f32::INFINITY;
+        assert_eq!(along("taik"), (vec![(2, 3.0), (3, 5.0)], none));
+        assert_eq!(along("tai"), (vec![(2, 3.0), (3, 5.0)], 8.0));
+        assert_eq!(along("t"), (vec![], 3.0));
+        // A letter typed twice is another word than the letter typed once, and goes on from it.
+        assert_eq!(along("ho"), (vec![(2, 4.0)], 6.0));
+        assert_eq!(along("hoo"), (vec![(2, 4.0), (3, 6.0)], 7.0));
+        assert_eq!(along("hok"), (vec![(2, 4.0)], none));
+        for letters in ["", "x", "taa", "hooo", "ta1"] {
+            assert_eq!(along(letters).1, none, "{letters}");
+        }
     }
 
     #[test]

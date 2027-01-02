@@ -8,8 +8,10 @@
 //! meant ([`network`]); an exact search finds the words that spell it best
 //! ([`search`], [`vocabulary`]); how closely the path follows each word's keys
 //! ([`alignment`]), how common the word is and what the word before makes of
-//! it decide their order ([`swipe`]). Everything the process shares is in
-//! [`EngineHandle`]; `engine/dispatch` brings in the Taigi words.
+//! it decide their order ([`swipe`]). Keys pressed one by one are read from
+//! where each was hit: English words in [`taps`], Taigi in [`taigi`].
+//! Everything the process shares is in [`EngineHandle`]; `engine/dispatch`
+//! brings in the Taigi words.
 //!
 //! Spec: `docs/engine/touch.md`.
 
@@ -23,8 +25,10 @@ pub mod learning;
 pub mod network;
 pub mod reading;
 pub mod requests;
+mod run;
 pub mod search;
 pub mod swipe;
+pub mod taigi;
 pub mod taps;
 pub mod vocabulary;
 

@@ -3,7 +3,7 @@
 use protos::engine::{LetterKey, ReadSwipe, ReadTaps, SwipeReadings, TapReadings, TouchReading};
 
 use crate::error::TouchError;
-use crate::geometry::Sample;
+use crate::geometry::{Point, Sample};
 use crate::keyboard::{plain_letter, unit_of_key, unit_of_letter, Key, Keyboard};
 use crate::reading::Reading;
 use crate::taps::{Tap, MOST_TAPS};
@@ -71,17 +71,9 @@ fn presses(
     request: &ReadTaps,
     key_of: fn(char) -> Option<char>,
 ) -> Result<(Keyboard, Vec<Tap>), TouchError> {
-    let keyboard = if request.keys.is_empty() {
-        Keyboard::of_a_phone()
-    } else {
-        keyboard(&request.keys)?
-    };
-    let count = request.typed.chars().count();
-    if request.x.len() != count || request.y.len() != count {
-        return Err(TouchError::Malformed("characters without a position"));
-    }
-    let mut taps = Vec::with_capacity(count);
-    for (index, letter) in request.typed.chars().enumerate() {
+    let (keyboard, points) = points(request)?;
+    let mut taps = Vec::with_capacity(points.len());
+    for (letter, at) in request.typed.chars().zip(points) {
         let Some(letter) = key_of(letter) else {
             continue;
         };
@@ -91,16 +83,30 @@ fn presses(
             _ if unit.is_some() || letter.is_ascii_digit() => {}
             _ => return Ok((keyboard, Vec::new())),
         }
-        let (x, y) = (request.x[index], request.y[index]);
-        taps.push(Tap {
-            unit,
-            at: (x.is_finite() && y.is_finite()).then(|| keyboard.point(x, y)),
-        });
+        taps.push(Tap { unit, at });
     }
     if taps.len() > MOST_TAPS {
         taps.clear();
     }
     Ok((keyboard, taps))
+}
+
+/// The layout, and for each character typed where the finger came down, if that is known.
+pub fn points(request: &ReadTaps) -> Result<(Keyboard, Vec<Option<Point>>), TouchError> {
+    let keyboard = if request.keys.is_empty() {
+        Keyboard::of_a_phone()
+    } else {
+        keyboard(&request.keys)?
+    };
+    let count = request.typed.chars().count();
+    if request.x.len() != count || request.y.len() != count {
+        return Err(TouchError::Malformed("characters without a position"));
+    }
+    let points = request.x.iter().zip(&request.y);
+    let points = points
+        .map(|(&x, &y)| (x.is_finite() && y.is_finite()).then(|| keyboard.point(x, y)))
+        .collect();
+    Ok((keyboard, points))
 }
 
 /// The answer to a swipe.
