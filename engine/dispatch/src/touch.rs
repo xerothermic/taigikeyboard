@@ -130,11 +130,15 @@ fn read_thumbs(
     };
     let vocabularies: Vec<_> = languages.iter().map(Swipable::vocabularies).collect();
     let of_one_key: Vec<_> = languages.iter().map(Swipable::of_one_key).collect();
-    let words = vocabularies.iter().zip(&of_one_key);
+    let words = languages.iter().zip(vocabularies.iter().zip(&of_one_key));
     let words: Vec<_> = words
-        .map(|(vocabularies, of_one_key)| thumbs::Words {
+        .map(|(language, (vocabularies, of_one_key))| thumbs::Words {
             vocabularies,
             of_one_key,
+            cost: match language {
+                Swipable::Taigi(..) | Swipable::English(_) => 0.0,
+                Swipable::EnglishAmongTaigi(_) => changing(false),
+            },
         })
         .collect();
     let found = read_words(&network, &drawn, &words, weigh)?.into_iter();

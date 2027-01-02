@@ -87,13 +87,14 @@ enum SwipedText: Equatable {
     }
 
     /// The text of a word that has taken the place of `swiped`, the word of the same touches before there were more of
-    /// them: what that one wrote in front of itself counts on.
+    /// them: the space that one wrote in front of itself counts on, if it still stands there.
     func replacing(_ swiped: SwipedText) -> SwipedText {
         switch (self, swiped) {
         case let (.document(written), .document(before)):
             before.first == " " ? .document(" " + written) : self
-        case let (.preedit(rawInput, _), .preedit(before, letterCount)):
-            .preedit(rawInput: rawInput, letterCount: rawInput.count - (before.count - letterCount))
+        case let (.preedit(rawInput, letterCount), .preedit(before, countBefore))
+            where before.suffix(countBefore).first == " " && rawInput.dropLast(letterCount).last == " ":
+            .preedit(rawInput: rawInput, letterCount: letterCount + 1)
         default:
             self
         }

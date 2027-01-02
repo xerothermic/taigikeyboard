@@ -6,13 +6,13 @@ mod common;
 
 use std::sync::{Mutex, PoisonError};
 
-use common::touch::swipe;
+use common::touch::{swipe, thumbs, Half};
 use common::{composing, production_lexicon_ready, roundtrip, tl_config};
 use protos::engine::{
     composing_request, pending_word, request, response, touch_request, touch_response, AppConfig,
     CandidateMessage, CellScript, CommitContinuous, CommitScript, DeleteBackward, ErrorCode,
-    FetchAtPos, PendingWord, PrepareTouch, ReadSwipe, ReadTaps, Start, SwipeReadings, TouchReading,
-    TouchRequest,
+    FetchAtPos, PendingWord, PrepareTouch, ReadSwipe, ReadTaps, Start, SwipeReadings, SwipedWord,
+    TouchReading, TouchRequest,
 };
 
 const MODES: [&str; 2] = ["tl", "poj"];
@@ -99,18 +99,23 @@ impl Keyboard {
 
     /// What a swipe along `letters` may mean, where `previous` is sent as the word before it.
     fn read(&self, config: &AppConfig, letters: &str, previous: &str) -> Vec<TouchReading> {
-        let method = Some(touch_request::Method::ReadSwipe(ReadSwipe {
+        let swipe = ReadSwipe {
             previous_word: previous.to_owned(),
             ..swipe(letters)
-        }));
+        };
+        self.answer(config, swipe).readings
+    }
+
+    fn answer(&self, config: &AppConfig, swipe: ReadSwipe) -> SwipeReadings {
+        let method = Some(touch_request::Method::ReadSwipe(swipe));
         let request = request::Payload::Touch(TouchRequest { method });
         let answer = roundtrip(config.clone(), self.generation, request);
         let Some(response::Payload::Touch(touch)) = answer.payload else {
-            panic!("{letters}: {answer:?}");
+            panic!("{answer:?}");
         };
         match touch.result {
-            Some(touch_response::Result::SwipeReadings(swipe)) => swipe.readings,
-            other => panic!("{letters}: {other:?}"),
+            Some(touch_response::Result::SwipeReadings(swipe)) => swipe,
+            other => panic!("{other:?}"),
         }
     }
 }
@@ -552,6 +557,84 @@ fn a_swipe_follows_the_word_picked_within_the_composition() {
 }
 
 /// Swiping Taigi with the English words on gives the words it gives without them, in their order.
+/// The words of both thumbs, behind `standing_text` that the first `standing` touches wrote.
+fn drawn(
+    mode: &str,
+    touches: &[(Half, f32, &str)],
+    standing: u32,
+    standing_text: &str,
+) -> Vec<SwipedWord> {
+    let mut keyboard = KEYBOARD.lock().unwrap_or_else(PoisonError::into_inner);
+    let config = AppConfig {
+        input_mode: mode.to_owned(),
+        english_in_taigi: true,
+        ..tl_config(true)
+    };
+    keyboard.load(&config);
+    keyboard.generation += 1;
+    let mut swipe = thumbs(touches);
+    let thumbs = swipe.thumbs.as_mut().unwrap();
+    (thumbs.standing, thumbs.standing_text) = (standing, standing_text.to_owned());
+    keyboard.answer(&config, swipe).words
+}
+
+#[test]
+fn both_thumbs_write_words_of_both_languages() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    let (left, right) = (Half::Left, Half::Right);
+    let something = [(left, 0.0, "setg"), (right, 0.06, "omhin")];
+    let tsiah = [(left, 0.0, "tsa"), (right, 0.14, "ih")];
+    let later = |strokes: [(Half, f32, &'static str); 2]| {
+        strokes.map(|(half, start, keys)| (half, start + 2.5, keys))
+    };
+    for mode in MODES {
+        let tsiah = if mode == "tl" {
+            tsiah
+        } else {
+            [(left, 0.0, "ca"), (right, 0.03, "hih")]
+        };
+        let taigi = if mode == "tl" { "tsiah" } else { "chiah" };
+        for (strokes, expected) in [
+            (something.to_vec(), vec![("something", true)]),
+            (tsiah.to_vec(), vec![(taigi, false)]),
+            (
+                [tsiah, later(something)].concat(),
+                vec![(taigi, false), ("something", true)],
+            ),
+            (
+                [something, later(tsiah)].concat(),
+                vec![("something", true), (taigi, false)],
+            ),
+        ] {
+            let words = drawn(mode, &strokes, 0, "");
+            assert!(words.iter().all(|word| word.touches == 2), "{words:?}");
+            let best = words.iter().map(|word| &word.readings[0]);
+            let best: Vec<_> = best.map(|word| (&word.text[..], word.is_english)).collect();
+            assert_eq!(best, expected);
+        }
+    }
+}
+
+/// `to` after `way`, which is no Taigi, whether the touches drew it just now or it stands already.
+#[test]
+fn a_word_of_both_thumbs_follows_an_english_one() {
+    if !production_lexicon_ready() {
+        return;
+    }
+    let to = |before: &'static str, standing: u32| {
+        let strokes = [(Half::Left, 0.0, before), (Half::Left, 0.9, "to")];
+        let words = drawn("tl", &strokes, standing, before);
+        assert_eq!(words.len(), 2, "{words:?}");
+        share_of_too(&words[1].readings)
+    };
+    for standing in [0, 1] {
+        let (english, taigi) = (to("way", standing), to("gua", standing));
+        assert!(english > taigi, "{english} {taigi}");
+    }
+}
+
 #[test]
 fn taigi_swipes_keep_their_readings() {
     if !production_lexicon_ready() {

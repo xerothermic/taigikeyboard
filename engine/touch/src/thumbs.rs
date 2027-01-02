@@ -118,6 +118,8 @@ pub struct Words<'a> {
     pub vocabularies: &'a [&'a Vocabulary],
     /// The keys that are words by themselves, which no vocabulary has.
     pub of_one_key: &'a [u8],
+    /// What speaks against any of them: how seldom the language is written there.
+    pub cost: f32,
 }
 
 impl Words<'_> {
@@ -129,6 +131,13 @@ impl Words<'_> {
                 vocabularies.any(|words| words.words_of(path).next().is_some())
             }),
         }
+    }
+
+    /// Whether a word goes on from `units`.
+    fn begin_with(&self, units: &[u8]) -> bool {
+        let letters: String = units.iter().map(|unit| char::from(b'a' + unit)).collect();
+        let mut vocabularies = self.vocabularies.iter();
+        vocabularies.any(|words| words.along(&letters).longer.is_finite())
     }
 }
 
@@ -290,13 +299,14 @@ impl<'a> Thumbs<'a> {
             }
         }
         let is_last = touches.end == self.drawn.touches.len() && touches.end > self.drawn.standing;
-        cost + if is_last {
-            FIRST_LETTER
-        } else if self.languages.iter().any(|words| words.have(&letters)) {
-            0.0
-        } else {
-            NO_WORD
+        if !is_last && self.languages.iter().any(|words| words.have(&letters)) {
+            return cost;
         }
+        let begun = self.languages.iter();
+        let begun = begun.filter(|words| is_last && words.begin_with(&letters));
+        cost + begun
+            .map(|words| FIRST_LETTER + words.cost)
+            .fold(NO_WORD, f32::min)
     }
 
     /// The words of each language that `touches` may draw, best first as far as they alone tell, at
@@ -704,6 +714,7 @@ mod tests {
         let words = Words {
             vocabularies: &[&words],
             of_one_key: &[0, 8],
+            cost: 0.0,
         };
         let alone = |_, _: Before<'_>, found| Ok::<_, ()>(weigh(found, &[], &[]));
         read_words(&shipped(), drawn, &[words], alone)
@@ -793,6 +804,7 @@ mod tests {
         let words = Words {
             vocabularies: &[&words],
             of_one_key: &[],
+            cost: 0.0,
         };
         let drawn = drawn(&[(RIGHT, 0.0, "op"), (LEFT, 0.1, "sa")], 0);
         let network = shipped();
@@ -878,6 +890,42 @@ mod tests {
         }
     }
 
+    /// What is left behind a word is the beginning of the next one, or nothing.
+    #[test]
+    fn a_letter_that_begins_no_word_belongs_to_the_one_before() {
+        let (ours, theirs) = (vocabulary(&[("goo", 5.0)]), vocabulary(&[("good", 6.0)]));
+        let languages = [(&[&ours], 0.0), (&[&theirs], 4.0)];
+        let languages = languages.map(|(vocabularies, cost)| Words {
+            vocabularies,
+            of_one_key: &[],
+            cost,
+        });
+        let good = drawn(
+            &[
+                (LEFT, 0.0, "g"),
+                (RIGHT, 0.06, "o"),
+                (RIGHT, 0.2, "o"),
+                (LEFT, 0.3, "d"),
+            ],
+            0,
+        );
+        let thumbs = Thumbs::new(&shipped(), &good, &languages);
+        let (last, other) = (thumbs.letters(3..4), thumbs.letters(0..1));
+        // No word begins with `d`, and nothing at all goes on from a `g` that is not the last one.
+        assert!((last - other).abs() < 0.1, "{last} {other}");
+        let again = Drawn {
+            touches: good.touches[..1].to_vec(),
+            ..good.clone()
+        };
+        let g = Thumbs::new(&shipped(), &again, &languages).letters(0..1);
+        assert!((other - g - (NO_WORD - FIRST_LETTER)).abs() < 1e-3, "{g}");
+        let g = Thumbs::new(&shipped(), &again, &languages[1..]).letters(0..1);
+        assert!(
+            (other - g - (NO_WORD - FIRST_LETTER - 4.0).max(0.0)).abs() < 1e-3,
+            "{g}"
+        );
+    }
+
     #[test]
     fn what_stands_in_the_text_stays_in_one_piece() {
         let list = [("as", 5.0), ("on", 5.0), ("we", 5.0)];
@@ -898,6 +946,7 @@ mod tests {
         let words = Words {
             vocabularies: &all,
             of_one_key: &[],
+            cost: 0.0,
         };
         let network = shipped();
         let samples = &drawn.touches[0].samples;
@@ -970,6 +1019,7 @@ mod tests {
         let languages = languages.each_ref().map(|words| Words {
             vocabularies: words,
             of_one_key: &[],
+            cost: 0.0,
         });
         let asked = std::cell::RefCell::new(Vec::new());
         let weigh = |language, before: Before<'_>, found| {

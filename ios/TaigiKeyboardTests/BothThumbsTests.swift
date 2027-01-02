@@ -7,19 +7,28 @@ import XCTest
 /// them. `SwipeTouchesTests` has the decisions one by one.
 @MainActor
 final class BothThumbsTests: KeyTouchTestCase {
-    private var restoreSplitKeyboard: () -> Void = {}
+    private var restoreSettings: () -> Void = {}
 
     override func setUp() async throws {
         try await super.setUp()
-        let isSplitKeyboardShown = SharedSettings.shared.isSplitKeyboardShown
-        restoreSplitKeyboard = { SharedSettings.shared.isSplitKeyboardShown = isSplitKeyboardShown }
-        SharedSettings.shared.isSplitKeyboardShown = true
+        let settings = SharedSettings.shared
+        let isSplitKeyboardShown = settings.isSplitKeyboardShown
+        let isEnglishInTaigiEnabled = settings.isEnglishInTaigiEnabled
+        let isHanjiFirst = settings.storedIsHanjiFirst
+        let isSpacePickEnabled = settings.isSpacePickEnabled
+        restoreSettings = {
+            settings.isSplitKeyboardShown = isSplitKeyboardShown
+            settings.isEnglishInTaigiEnabled = isEnglishInTaigiEnabled
+            settings.storedIsHanjiFirst = isHanjiFirst
+            settings.isSpacePickEnabled = isSpacePickEnabled
+        }
+        settings.isSplitKeyboardShown = true
         surface.keys = DrawnSwipe.halves
         hasTurns = true
     }
 
     override func tearDown() async throws {
-        restoreSplitKeyboard()
+        restoreSettings()
         try await super.tearDown()
     }
 
@@ -125,11 +134,15 @@ final class BothThumbsTests: KeyTouchTestCase {
         SharedSettings.shared.inputMode == .english ? proxy.fullDocument : handler.composingManager.rawInput
     }
 
-    private func startTaigi(_ inputMode: InputMode = .tl) {
+    /// `hasEnglish`: with English Words in Taigi and Space Picks First Candidate on, and Hanji first.
+    private func startTaigi(_ inputMode: InputMode = .tl, hasEnglish: Bool = false) {
         handler.composingManager.bumpGeneration()
         proxy.reset()
         SharedSettings.shared.inputMode = inputMode
-        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: inputMode)))
+        SharedSettings.shared.isEnglishInTaigiEnabled = hasEnglish
+        SharedSettings.shared.storedIsHanjiFirst = hasEnglish
+        SharedSettings.shared.isSpacePickEnabled = hasEnglish
+        XCTAssertTrue(TouchReadingData.loadNow(for: SharedSettings.shared))
         // The keyboard hears of new settings in a later turn.
         settle()
     }
@@ -180,6 +193,51 @@ final class BothThumbsTests: KeyTouchTestCase {
             swipe(drawn)
             settle()
             XCTAssertEqual(text, "\(word) \(word)", "the next word is its own")
+        }
+    }
+
+    /// English Words in Taigi: each word is picked before one of the other language follows it.
+    func testBothThumbs_writeWordsOfBothLanguages() {
+        for lifts in [Lifts.apart, .inOneTurn] {
+            startTaigi(hasEnglish: true)
+            time += 1
+            swipe("sOMetHINg", lifts: lifts)
+            settle()
+            XCTAssertEqual(text, "something")
+            XCTAssertEqual(handler.composingManager.fetchContinuousCandidates().first?.cellScript, .english)
+            time += 1
+            swipe("gUa", lifts: lifts)
+            settle()
+            XCTAssertEqual(text, "gua")
+            XCTAssertEqual(proxy.fullDocument, "something gua", "\(lifts)")
+            time += 1
+            swipe("wOrK", lifts: lifts)
+            settle()
+            XCTAssertEqual(text, "work")
+            XCTAssertEqual(proxy.fullDocument, "something我work", "\(lifts)")
+        }
+    }
+
+    /// The first thumb wrote a Taigi word, which waits with the one before it; with the other thumb it is English.
+    func testOtherThumb_makesAnEnglishWordOfATaigiOne() {
+        for order in Order.allCases {
+            startTaigi(hasEnglish: true)
+            time += 1
+            swipe("gUa", order: order)
+            time += 1
+            let first = down(on: "s", order: order)
+            draw(first, over: "se")
+            time += 0.05
+            upFarAway(first, from: .character("s"))
+            XCTAssertEqual(text, "gua se", "\(order)")
+            time += 0.1
+            swipe("Nd", order: order)
+            settle()
+            XCTAssertEqual(text, "send", "\(order)")
+            XCTAssertEqual(proxy.fullDocument, "我send", "\(order)")
+            tap(.backspace)
+            settle()
+            XCTAssertEqual(proxy.fullDocument, "我", "\(order)")
         }
     }
 
