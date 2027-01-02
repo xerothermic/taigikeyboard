@@ -1,7 +1,7 @@
 # Typing by touch: swipes and key presses
 
 > **Type**: Feature
-> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `English words in Taigi`, `touch crate`, `ReadSwipe`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `PendingWord`, `CTC`, `noisy channel`, `swipe_network.kvsw`
+> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `English words in Taigi`, `touch crate`, `both thumbs`, `ReadSwipe`, `ThumbTouches`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `PendingWord`, `CTC`, `noisy channel`, `swipe_network.kvsw`
 > **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md and ../architecture/ios-english-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
 > **Status**: Active. iOS is the only caller; the request is platform-neutral.
 
@@ -11,6 +11,7 @@
 
 - A finger drawn across the letter keys writes a word. `engine/touch` reads the path and answers the words it may mean, each with a probability.
 - A small neural network says for each stretch of the path which key was meant; an exact search finds the words that spell it; the words' keys, frequency and the word before rank them. The network knows key positions, not letters or words, so one network serves English, TL, POJ and every layout.
+- On a keyboard in two halves both thumbs may draw one word together: the same network and the same search, with the letters of each half drawn by its thumb (`thumbs.rs`).
 - English letter keys pressed one by one are read from where each finger came down (`taps.rs`): which word was meant, what Space should write in its place, and how an unfinished one goes on. No network here: a noisy channel over the same words and word pairs.
 - An English word that no list has is learned from who types it (`learning.rs`), and read from then on like a listed one.
 - Letters typed among Taigi, and swipes there, may be English words too, if the user wants that (`mixed.rs`): the two languages are weighed against each other.
@@ -23,7 +24,7 @@
 | Op | What it does |
 |---|---|
 | `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet; in English the learned words are read from their file again, for what another process has changed. With `AppConfig.english_in_taigi` TL and POJ need the English words as well, and get them after their own. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
-| `ReadSwipe` | Keys as laid out, samples with time, and the word before the cursor where that is an English one → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English; among Taigi ones `is_english`) or the letters of a toneless reading (`taiuan`, TL / POJ) |
+| `ReadSwipe` | Keys as laid out, samples with time, and the word before the cursor where that is an English one → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English; among Taigi ones `is_english`) or the letters of a toneless reading (`taiuan`, TL / POJ). With `thumbs` in place of the samples: what both thumbs drew → the words they wrote, each with its readings (§ Both thumbs) |
 | `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place (the rest of the word too with `may_finish`), and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
 | `LearnWord` | An English word the user has finished and left standing, and how it came there: typed, chosen by the user as it was typed, typed and brought back after a correction, or written by the keyboard. § Words the user teaches the keyboard |
@@ -42,6 +43,30 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 6. **Answer** (`swipe.rs`, `worth_showing`) — the likeliest reading, in English the second as well, the others of 1 % or more, and, however unlikely, the first one with an `h` more or less inside it (`tsi` and `tshi`, `then` and `ten`): the key lies on the way between many others, and the network can be far too sure of a finger that came past it. A second word nearly never meant would push a Hanji candidate aside in the Taigi strip.
 
 One read takes about 4 ms on one core of a server, whether a quarter of the word is drawn or all of it, and 8 ms for the longest path the engine takes (1,200 samples).
+
+## Both thumbs
+
+On a keyboard in two halves both thumbs may draw one word, each the letters of its own half. They also take turns, each with a word of its own, and the clock does not tell the two apart: the other thumb follows as soon either way. So the platform sends the touches that come close upon each other (`ReadSwipe.thumbs`, 8 at most; which ones, `../architecture/ios-swipe-typing.md` § Both thumbs), and the answer says what they wrote, word by word (`SwipeReadings.words`). A touch that went nowhere is a tap. A letter of the middle may be on both halves.
+
+1. **Each touch by itself.** The network reads a swipe as it reads any other, and of what it read (`network.rs`, `Waves`) only the keys of the thumb's half are asked for. A tap is one key for certain, the likelier the nearer it is. Touches of the same thumb are put one behind the other, and no key goes on past a lift.
+2. **Search** (`search.rs`, `search_together`). The same exact search of the word tree, which keeps how far either thumb has come: every key of the word belongs to one of them, and each has drawn its own in their order and nothing else. A thumb that is still on the key it came to last may type it once more without leaving it (the second `p` of `papa`), or comes down on it again.
+3. **Rank** (`thumbs.rs`). The cost of a word is that of one finger's swipe with the parts of both thumbs added up, and: what the taps cost (§ Reading key presses); 0.19 more of the word's −ln p, since two short strokes say less than a long one; up to 1.8 nats for every key that one thumb reached after the other one had reached the next (the two are loose about it within 0.06 s); and 4 nats where a whole touch was over before the one began whose letter comes first. A tap on the key where the same thumb's last touch ended may also mean a letter that the word has twice (`off`); both ways are read.
+4. **How many words.** Every way to cut the touches into words is read, and the one that costs least is the answer. A touch by itself is read as one finger's swipe is. One word more costs 0.5 nats. Within a word every second in which no finger was down costs 10. Between two words every second in which both thumbs were on their way at once costs 25: nobody draws two words at the same time. Tapped letters that are no word cost 7, unless they are the last ones and the next word may begin with them (3.2).
+
+With English words among the Taigi ones (§ English among Taigi) each of the words may be of either language: one that is drawn costs what its language costs there, and tapped letters at the end cost 3.2 and that, where a word of the language begins with them.
+
+What stands in the text already goes along as `standing`, the first so many touches, and `standing_text`. It is not cut, and the word before it is `previous_word`; in Taigi the engine finds that one itself (`composing::Engine::preceding_in_place_of`). So a word grows with every touch, and each answer is about all of it.
+
+What comes out of words that a program has drawn with two thumbs, on words that none of the prices was set by; there are no recordings of it:
+
+| Right first / among the first four | One word | Two words, one behind the other |
+|---|---|---|
+| English | 92.1 / 94.5 % | 88.8 / 98.0 % |
+| TL | 87.4 / 94.3 % | 75.2 / 93.0 % |
+| TL with English among it: Taigi words | 87.4 / 94.2 % | 75.0 / 93.0 % |
+| TL with English among it: English words | 74.4 / 86.1 % | 68.5 / 89.1 % |
+
+An answer takes 8 to 15 ms on one core of a server.
 
 ## Reading key presses
 
@@ -205,3 +230,25 @@ Of the random sample's words 7.4 % are not in the list (company names, mostly), 
 There are no recordings of Taigi swipes. On swipes put together from pieces of the English recordings, after a word still pending, the right reading comes first for 92.9 % (TL) and 93.0 % (POJ), and is among the first four for 99 %; template matching has 72 and 73 %. Real Taigi swipes will do worse than these.
 
 With a rest of half a second to two seconds put into recorded swipes, at the beginning, in the middle or at the end, the right word comes first for 95.1 % of 911 English ones (94.0 % where the rest is not cut down, 95.7 % without any rest) and for 93.3 % of 807 in TL (92.8 %; 94.1 %). Swipes as they were recorded come out the same either way.
+
+### Both thumbs
+
+Nobody has recorded swipes of both thumbs. These are put together from pieces of recorded one-finger swipes: words of typed sentences with the word before them, each thumb drawing its letters in one touch, the letters of the word 0.12 to 0.20 s apart, and each thumb some 0.07 s too early or too late. Words that one thumb draws alone are not among them. Each touch is read as the platform has it read, so these numbers include words cut in two by mistake. Right word first / among the first four, of 100:
+
+| | English, 2,339 | TL, 2,881 | POJ, 2,966 |
+|---|---|---|---|
+| One finger draws the same words | 97.4 / 99.6 | 93.9 / 99.5 | 93.8 / 99.6 |
+| **Both thumbs** | 92.1 / 94.5 | 87.4 / 94.7 | 87.1 / 94.8 |
+| …each at its own pace from its first letter on | 89.9 / 92.9 | 86.0 / 93.9 | |
+| …each waiting at a key until it is time for the next one | 92.4 / 95.3 | 88.6 / 95.2 | |
+| …the letters of the two in another order of time than the word has | 87.0 / 90.0 | 77.0 / 85.0 | |
+| …in three touches, one thumb having lifted within the word | 71 | 79 | |
+| …in four | 55 | 70 | |
+
+Both thumbs are read less surely than one finger: two short strokes say less about a word than a long one, and words with the same letters on either half (`form` and `from`, `how` and `who`) are told apart by the order of time alone, or else the commoner one wins. That is so for 8 % of the English words and a quarter of the Taigi readings.
+
+Two words in a row, each drawn by one thumb, the second begun between 0.1 s before the first is over and 0.3 s after it, are taken for one in 0.4 % of 2,500 English and 4.0 % of 2,500 TL pairs. As close to each other, a word of one letter that the other thumb taps and the swipe after it are taken for one in 0.9 and 2.6 %, and a swipe and the first letter of the next word, tapped by the other thumb, in 3.7 and 9.5 %. How far two words that real thumbs draw one after the other overlap is not known; where they overlap for longer, they are likelier to be taken for one.
+
+A letter that the word has twice in a row may be tapped twice at the end of a touch: of 67 English words 66 come out right that way (65 without it), of 33 in TL 31 (25).
+
+A question takes as long as reading each of its swipes does, and is asked again with every touch: 7 to 11 ms on average, 56 ms at most, on one core of a server.

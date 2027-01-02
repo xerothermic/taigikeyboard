@@ -294,6 +294,15 @@ final class EnglishLearningTests: EnglishTypingTestCase {
 
     // MARK: - Where nothing is learned
 
+    /// The other thumb goes on with the swipe (`SwipeTouches`): its first word was never meant.
+    func testWritten_aSwipeUnlessALongerWordTakesItsPlace() {
+        handler.writeSwipedWords([RustEngineBridge.TouchReading(word: "no", probability: 1)])
+        handler.writeSwipedWords([RustEngineBridge.TouchReading(word: "now", probability: 1)], over: "no")
+        XCTAssertEqual(proxy.fullDocument, "now ")
+        tap(.space)
+        XCTAssertEqual(words(.written), ["now"])
+    }
+
     func testNothing_inAFieldWithoutAutocorrectionOrInCapitalsThroughout() {
         leaveWordsAsTyped()
         let field = TraitsProxy()
