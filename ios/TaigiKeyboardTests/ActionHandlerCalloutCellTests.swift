@@ -1,5 +1,6 @@
 import CoreGraphics
 import KeyboardKit
+import SwiftUI
 @testable import TaigiKeyboard
 import XCTest
 
