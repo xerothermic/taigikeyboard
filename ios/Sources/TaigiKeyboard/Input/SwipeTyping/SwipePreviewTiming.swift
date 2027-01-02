@@ -69,6 +69,12 @@ struct SwipePreviewTiming {
         return true
     }
 
+    /// Whether the finger has stopped about where the last read found it: another was due by `time`, and there is
+    /// nothing new to read.
+    func isResting(at time: TimeInterval) -> Bool {
+        isSwiping && !isReading && !hasTravelled && time >= earliestRead
+    }
+
     /// The swipe is over, however it ended.
     mutating func end() {
         isSwiping = false

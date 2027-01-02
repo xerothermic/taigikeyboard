@@ -16,7 +16,7 @@
 
 ## Touches
 
-`TypedTouches` (`ios/Sources/TaigiKeyboard/Input/`) brings a finger and its letter together: the finger comes down on a key (`KeyTouchRecognizer`, ios-swipe-typing.md § Capture), and the key types when it lifts or when the next finger comes down. `HostTextWriter` tells it every character the keyboard writes and deletes, so it can go back from the caret letter by letter. For text it did not see written it knows no touch, nor for a capital that a finger slid to from Shift, and the engine then counts the letter as hit anywhere in its key.
+`TypedTouches` (`ios/Sources/TaigiKeyboard/Input/`) brings a finger and its letter together: the finger comes down on a key (`KeyTouchRecognizer`, ios-swipe-typing.md § Capture), and the key types when it lifts or when the next finger comes down. `HostTextWriter` tells it every character the keyboard writes and deletes, so it can go back from the caret letter by letter. For a capital that a finger slid to from Shift the touch is where it lifted. For text it did not see written it knows no touch, and the engine then counts the letter as hit anywhere in its key.
 
 The touches are kept in memory for the last 64 characters and never stored. Nothing is noted in Taigi or TPS unless swipe typing is on.
 
@@ -70,11 +70,12 @@ A word that none of them has the keyboard learns from the user. From then on it 
 | --- | --- | --- |
 | Keys typed it from its first letter to its last | typed | when the next event leaves it standing |
 | A tap on the letters in quotes, before or after Space | chosen | at once |
-| Backspace right behind a correction brought the letters back; or behind a word finished too soon, and they end there | chosen | when the next event leaves it standing |
+| Backspace right behind a word finished too soon brought the letters back, and they end there | chosen | when the next event leaves it standing |
+| Backspace right behind a correction brought the letters back: meant, or one Backspace too many for the space | taken back | when the next event leaves it standing |
 | A correction, a finished word, a pick, a swipe or another word of the swipe | written: it was used, no more | when the next event leaves it standing |
 
-- Shift and 123 write nothing and leave the question to the next event. Leaving the field or closing the keyboard leaves the word standing. A Backspace or a pick over the word drops it.
-- Nothing is told from a field that takes no auto-correction or wants capitals throughout, from an address (`EnglishWordEdit.wordFinishedBySpace`; also where a letter follows the mark at once, `example.com`), or of a word that stood in the text before, in whole or in part. Nor in Taigi or TPS.
+- Shift and 123 write nothing and leave the question to the next event. Leaving the field or closing the keyboard leaves the word standing. A Backspace, a pick over the word, a selection or a caret moved back into it drops it.
+- Nothing is told from a field that takes no auto-correction or wants capitals throughout, from one for a name, a password or a code to sign in with (`allowsEnglishAutocorrection`, which keeps such a field from being corrected too), from an address (`EnglishWordEdit.wordFinishedBySpace`; also where a letter follows the mark at once, `example.com`), or of a word that stood in the text before, in whole or in part. Nor in Taigi or TPS.
 - With the word go where the fingers came down, the word before it, how the contacts or the system write it (`EnglishAutocompleteService.knownSpelling(atEndOf:)`) and whether its place gives a word a capital anyway. All of it is read when the word ends, so the next key cannot change it. The engine works on it off the main thread (`TouchReadingData.learn`).
 - The words are in a user-data store of the engine, which the keyboard opens only with Full Access: without it nothing is learned.
 - The app lists them (Dictionary, Learning Records, English Words). One deleted there is a stranger again to the keyboard the next time it appears.

@@ -71,9 +71,14 @@ final class TouchPresenceRecognizer: UIGestureRecognizer {
 
     private func followSlide(of touches: Set<UITouch>, isLifted: Bool) {
         guard let surface, let (touch, start) = slide, touches.contains(touch) else { return }
+        let point = touch.location(in: surface.anchorView)
+        // A letter it has slid to was touched where the finger lifts.
+        if isLifted, let touched = surface.touchedPlace(at: point) {
+            controller?.actionHandler?.typedTouches.fingerCameDown(on: touched.key, at: touched.point, of: surface.keys)
+        }
         controller?.actionHandler?.followKeySlide(
             from: start,
-            to: touch.location(in: surface.anchorView),
+            to: point,
             on: surface.map,
             isLifted: isLifted,
         )

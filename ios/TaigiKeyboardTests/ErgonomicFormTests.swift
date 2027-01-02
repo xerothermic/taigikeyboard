@@ -56,6 +56,31 @@ final class ErgonomicFormTests: XCTestCase {
         )
     }
 
+    func testForm_onlyAnArcMakesTheKeyboardHigher() {
+        let room = ErgonomicRoom(straightHeight: 188, arcHeight: 246, arcReach: .infinity)
+        XCTAssertEqual(forms.map { $0.height(in: room) }, [188, 188, 188, 188, 246, 246])
+        // While two fingers hold the keys, the keyboard stays as high as it was.
+        let held = forms.map { ErgonomicForm.shaping(from: $0.source, ErgonomicShapeGesture.start($0.source)) }
+        XCTAssertEqual(held.map { $0.height(in: room) }, [188, 188, 188, 188, 246, 246])
+    }
+
+    /// An arc within a thumb's reach is there in every form that comes from it or leads to it.
+    func testForm_keepsAnArcWithinReach() {
+        let size = CGSize(width: 740, height: 235)
+        for side in [ErgonomicLayout.DockSide.left, .right] {
+            let arc = ErgonomicForm.at(.oneHandArc, side: side, curvature: 0)
+            let held = ErgonomicForm.shaping(from: arc.source, ErgonomicShapeGesture.start(arc.source))
+            let brought = ErgonomicForm.shaping(
+                from: ErgonomicForm.straight.source,
+                ErgonomicShapeGesture.Preview(curve: 0, fan: 0, arc: side, arcFraction: 1),
+            )
+            for form in [arc, held, brought] {
+                let keys = Layout.boundingBox(of: form.placements(of: rows, in: size, arcReach: 245))
+                XCTAssertLessThanOrEqual(keys.width, 245, "\(form)")
+            }
+        }
+    }
+
     // MARK: - Held
 
     /// Two fingers that take hold of the keys and have not moved yet: every key stays where it is.

@@ -48,6 +48,8 @@ struct TaigiKeyboardView: View {
     /// Ergonomic layouts (iOS only, not for upstream): how the settings have the keys on a keyboard of this size; nil:
     /// straight, as on the normal keyboard.
     var ergonomicForm: ErgonomicForm?
+    /// Ergonomic layouts: the room the keys have together in straight rows, and on an arc.
+    let ergonomicRoom: ErgonomicRoom
     /// Ergonomic layouts: the keys on their way from one form to another.
     @ObservedObject var ergonomicShapeSession: ErgonomicShapeSession
     /// Ergonomic layouts: a shape was picked in the keyboard button's callout.
@@ -93,6 +95,7 @@ struct TaigiKeyboardView: View {
         onToggleSplitKeyboard: @escaping () -> Void = {},
         onNextKeyboard: @escaping () -> Void = {},
         ergonomicForm: ErgonomicForm? = nil,
+        ergonomicRoom: ErgonomicRoom? = nil,
         ergonomicShapeSession: ErgonomicShapeSession = ErgonomicShapeSession(),
         onSelectErgonomicShape: @escaping (ErgonomicShapeChoice) -> Void = { _ in },
         calloutContext: KeyboardCalloutContext? = nil,
@@ -121,6 +124,7 @@ struct TaigiKeyboardView: View {
         self.onToggleSplitKeyboard = onToggleSplitKeyboard
         self.onNextKeyboard = onNextKeyboard
         self.ergonomicForm = ergonomicForm
+        self.ergonomicRoom = ergonomicRoom ?? ErgonomicRoom(straightHeight: layout.totalHeight)
         self.ergonomicShapeSession = ergonomicShapeSession
         self.onSelectErgonomicShape = onSelectErgonomicShape
         self.calloutContext = calloutContext
@@ -326,6 +330,16 @@ struct TaigiKeyboardView: View {
         }
     }
 
+    /// How far from the docked side the candidate bar and its overlays go at most: with an arc within a thumb's reach not
+    /// much farther than its keys, or the first candidates would be out of reach of a right hand.
+    private var dockReach: CGFloat {
+        guard showsErgonomicKeys, isArcChosen else { return .infinity }
+        return max(ergonomicRoom.arcReach, Self.leastBarWidth)
+    }
+
+    /// What the bar needs for its buttons (`ToolShortcutsToolbar`: 300 pt).
+    private static let leastBarWidth: CGFloat = 320
+
     /// Writes the input mode and moves the view with it, so no frame shows the old one.
     func switchInputMode(to mode: InputMode) {
         // The theme editor's preview shows the Taigi keyboards only; its switch between them stands in the Taigi candidate row.
@@ -363,7 +377,7 @@ struct TaigiKeyboardView: View {
                     GoodTaigiGrid(parent: self, mode: currentInputMode, isFullWidth: SharedSettings.shared.isFullWidthPunctuation,
                                   left: effectiveOneHandedMode == .left, selection: $gridChoice)
                         .candidateViewStyle(candidateStyle)
-                        .frame(height: layout.totalHeight)
+                        .frame(height: keyAreaHeight)
                 }
             }
         }
@@ -403,6 +417,7 @@ struct TaigiKeyboardView: View {
             ergonomicShape: isGoodTaigiGridUp ? nil : ergonomicForm?.shape,
             offersErgonomicShapes: !isGoodTaigiGridUp,
             effectiveOneHandedMode: effectiveOneHandedMode,
+            dockReach: dockReach,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
                 panels.isOneHandedMenuExpanded = false
@@ -474,12 +489,12 @@ struct TaigiKeyboardView: View {
                 isAlphabeticPage: keyboardContext.keyboardType == .alphabetic,
                 isPanelOpen: false,
             )
-        // Keys that are on their way are drawn over these, which go on taking the touches (`ErgonomicDrawingView`): at
-        // no opacity at all they would take none.
-        let keyOpacity = ergonomicShapeSession.phase == .still ? 1 : 0.001
+        // Keys that are on their way are drawn over these, which go on taking the touches (`ErgonomicDrawingView`). They
+        // are as good as invisible: a view with an alpha below 0.01 takes none (`UIView.hitTest(_:with:)`).
+        let keyOpacity = ergonomicShapeSession.phase == .still ? 1 : 0.011
         // KeyboardKit 10: uses layout: and services: parameters
         return KeyboardView(
-            layout: showsErgonomicKeys ? Self.layoutOfOneCell(insteadOf: layout) : layout,
+            layout: showsErgonomicKeys || isArcCovered ? layoutOfOneCell : layout,
             services: services,
             buttonContent: { params in
                 keyContent(for: params.item.action, standardContent: params.view, p: p)
@@ -537,12 +552,12 @@ struct TaigiKeyboardView: View {
             emojiKeyboard: { _ in
                 // KeyboardKit 10: ISEmojiView requires explicit height
                 emojiKeyboardView()
-                    .frame(height: layout.totalHeight)
+                    .frame(height: keyAreaHeight)
             },
             toolbar: { _ in
                 // The one candidate bar of all modes in place of KeyboardKit's toolbar.
                 // One-handed: the bar (candidates and tool shortcuts alike) docks with the keys.
-                OneHandedDockLayout(mode: effectiveOneHandedMode) {
+                OneHandedDockLayout(mode: effectiveOneHandedMode, reach: dockReach) {
                     CandidateView(
                         suggestions: suggestions,
                         selectedCandidateIndex: selectedCandidateIndex,
@@ -718,6 +733,7 @@ struct TaigiKeyboardView: View {
         ErgonomicKeyboardView(
             page: ErgonomicPage(layout.itemRows),
             form: form,
+            room: ergonomicRoom,
             watchers: watchers,
             slideTarget: slideTarget,
             services: services,
@@ -734,14 +750,14 @@ struct TaigiKeyboardView: View {
                 keyContent(for: action, standardContent: Keyboard.ButtonContent(action: action), p: p)
             },
         )
-        .frame(height: layout.totalHeight)
+        .frame(height: keyAreaHeight)
     }
 
-    /// A layout of one empty cell, as large as the rows of `layout` together, in which the bent keys stand: KeyboardKit
-    /// then puts its callouts above them as above its own keys. Made anew, because a copy of `layout` with other rows may
-    /// still have the widths worked out for the old ones.
-    private static func layoutOfOneCell(insteadOf layout: KeyboardLayout) -> KeyboardLayout {
-        let size = KeyboardLayoutItem.Size(width: .available, height: layout.totalHeight)
+    /// A layout of one empty cell, as large as the bent keys together, in which these stand: KeyboardKit then puts its
+    /// callouts above them as above its own keys. Made anew, because a copy of `layout` with other rows may still have the
+    /// widths worked out for the old ones.
+    private var layoutOfOneCell: KeyboardLayout {
+        let size = KeyboardLayoutItem.Size(width: .available, height: keyAreaHeight)
         return KeyboardLayout(
             itemRows: [[KeyboardLayoutItem(action: .none, size: size)]],
             configuration: layout.configuration,
@@ -751,6 +767,17 @@ struct TaigiKeyboardView: View {
     /// The letter keys stand on an arc, whether they show or something else covers them, which docks to the arc's hand.
     private var isArcChosen: Bool {
         ergonomicForm?.arcSide != nil
+    }
+
+    /// The GoodTaigi grid or the emoji keyboard shows in place of an arc.
+    private var isArcCovered: Bool {
+        isArcChosen && areKeyRowsCovered
+    }
+
+    /// How high the keys are together. What shows in place of an arc is as high, so that the keyboard keeps its height.
+    private var keyAreaHeight: CGFloat {
+        guard let ergonomicForm, showsErgonomicKeys || isArcCovered else { return ergonomicRoom.straightHeight }
+        return ergonomicForm.height(in: ergonomicRoom)
     }
 
     /// A tap on the toolbar's keyboard button (`KeyboardContext.performKeyboardToolbarAction()`). Where it docks the keys
@@ -770,9 +797,11 @@ struct TaigiKeyboardView: View {
     }
 
     /// Side panel in the 20% gap KeyboardKit leaves beside the docked keys, key-area high: the gap
-    /// beside the docked candidate bar above it stays empty.
+    /// beside the docked candidate bar above it stays empty. Beside an arc that ends sooner, it stands next to that.
     private func oneHandedSidePanel(mode: OneHandedMode) -> some View {
         GeometryReader { geo in
+            let gap = geo.size.width * (1 - OneHandedMode.keyAreaFraction)
+            let keys = mode.keyAreaSpan(inWidth: geo.size.width, reach: showsErgonomicKeys ? ergonomicRoom.arcReach : .infinity)
             OneHandedSidePanel(
                 mode: mode,
                 onSwapSide: {
@@ -791,8 +820,9 @@ struct TaigiKeyboardView: View {
                     keyboardContext.selectOneHandedMode(.off)
                 },
             )
-            .frame(width: geo.size.width * (1 - OneHandedMode.keyAreaFraction), height: layout.totalHeight)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mode == .left ? .bottomTrailing : .bottomLeading)
+            .frame(width: gap, height: keyAreaHeight)
+            .padding(mode == .left ? .leading : .trailing, keys.width)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mode == .left ? .bottomLeading : .bottomTrailing)
         }
     }
 

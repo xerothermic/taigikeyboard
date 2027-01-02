@@ -843,6 +843,102 @@ final class ErgonomicLayoutTests: XCTestCase {
         }
     }
 
+    /// A small phone, a large one, and the two screens of a foldable, held upright: five rows of 47 pt, as the normal
+    /// keyboard has them.
+    private static let uprightScreens = [
+        CGSize(width: 375, height: 667),
+        CGSize(width: 440, height: 956),
+        CGSize(width: 466, height: 678),
+        CGSize(width: 626, height: 890),
+    ]
+
+    /// The bow comes on top of the rows: keys on an arc are as high as those of the normal keyboard.
+    func testOneHandArc_rowsAreAsHighAsStraightOnes() {
+        for screen in Self.uprightScreens {
+            let room = ErgonomicRoom(keyboardWidth: screen.width, screenSize: screen, straightHeight: 235, rowCount: 5)
+            let height = room.arcHeight
+            XCTAssertGreaterThan(height, 235, "at \(screen)")
+            XCTAssertLessThanOrEqual(height, screen.height * 0.45, "at \(screen)")
+            for dockSide in [Layout.DockSide.left, .right] {
+                let size = CGSize(width: screen.width, height: height)
+                let result = Layout.layout(
+                    rows: Self.page, size: size, shape: .oneHandArc, dockSide: dockSide, arcReach: room.arcReach,
+                )
+                let step = result.rowRadii[0] - result.rowRadii[1]
+                XCTAssertEqual(step, 47, accuracy: 1.5, "at \(screen)")
+                let g = result.placements.first { $0.id == "g" }!
+                XCTAssertEqual(g.size.height, step - Layout.keyGap, accuracy: 0.5, "at \(screen)")
+                let bounds = Layout.boundingBox(of: result.placements)
+                XCTAssertGreaterThan(bounds.height, height - 6, "at \(screen)")
+            }
+        }
+    }
+
+    /// Sideways there is no height to spare: the normal keyboard's has to do.
+    func testOneHandArc_onALowScreen_growsNoFartherThanItsShare() {
+        for (width, straight, screenHeight, expected) in [
+            (852, 174, 393, 393 * 0.45), (667, 174, 375, 174), (626, 330, 700, 330),
+        ] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            let room = ErgonomicRoom(
+                keyboardWidth: width,
+                screenSize: CGSize(width: width, height: screenHeight),
+                straightHeight: straight,
+                rowCount: 5,
+            )
+            XCTAssertEqual(room.arcHeight, expected, accuracy: 0.01)
+        }
+    }
+
+    /// A foldable's inner screen (626 × 890 pt), held by its edge: 320 pt from there a thumb still gets with ease. Held
+    /// sideways, 75 pt of that are the margin beside a keyboard 740 pt wide, and the rows, 33 pt high when straight, are
+    /// 40 pt high on the arc: 5 × 40 × cos 22° + 243 × tan 11° + 2.
+    func testOneHandArc_onAScreenHeldByItsEdge_staysWithinReachOfTheThumb() {
+        let sideways = ErgonomicRoom(
+            keyboardWidth: 740, screenSize: CGSize(width: 890, height: 626), straightHeight: 165, rowCount: 5,
+        )
+        XCTAssertEqual(sideways.arcReach, 245)
+        XCTAssertEqual(sideways.arcHeight, 234.7, accuracy: 0.1)
+        let upright = ErgonomicRoom(
+            keyboardWidth: 626, screenSize: CGSize(width: 626, height: 890), straightHeight: 235, rowCount: 5,
+        )
+        XCTAssertEqual(upright.arcReach, 320)
+        for (width, room) in [(740, sideways), (626, upright)] as [(CGFloat, ErgonomicRoom)] {
+            for dockSide in [Layout.DockSide.left, .right] {
+                let result = Layout.layout(
+                    rows: Self.page,
+                    size: CGSize(width: width, height: room.arcHeight),
+                    shape: .oneHandArc,
+                    dockSide: dockSide,
+                    arcReach: room.arcReach,
+                )
+                let keys = Layout.boundingBox(of: result.placements)
+                XCTAssertEqual(keys.width, room.arcReach, accuracy: 4, "\(dockSide) at \(width)")
+                XCTAssertEqual(dockSide == .left ? keys.minX : width - keys.maxX, Layout.edgeMargin, accuracy: 2)
+                XCTAssertGreaterThanOrEqual(result.rowRadii[0] - result.rowRadii[1], 39, "\(dockSide) at \(width)")
+            }
+        }
+    }
+
+    /// Phones held upright keep the one-handed dock's 80 %, and so does a small keyboard that floats on a large screen.
+    func testArcReach_endsOnlyOnAWideKeyboard() {
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 466, screenWidth: 466), .infinity)
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 320, screenWidth: 1024), .infinity)
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 626, screenWidth: 626), 320)
+        // Never too narrow for its keys.
+        XCTAssertEqual(Layout.arcReach(keyboardWidth: 560, screenWidth: 890), 240)
+    }
+
+    /// The same whatever the height: nothing stays free above the highest key but where the arc is as wide as it may be.
+    func testOneHandArc_fillsItsArea() {
+        for size in Self.sizes + Self.sidewaysPhones {
+            let result = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc)
+            let other = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .left)
+            let bounds = Layout.boundingBox(of: result.placements).union(Layout.boundingBox(of: other.placements))
+            XCTAssertEqual(bounds.minY, Layout.edgeMargin, accuracy: 1, "at \(size)")
+            XCTAssertEqual(bounds.maxY, size.height - Layout.edgeMargin, accuracy: 0.5, "at \(size)")
+        }
+    }
+
     func testOneHandArc_leftHandMirrorsTheArcButNotTheKeyOrder() {
         for size in Self.sizes {
             let right = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc, dockSide: .right)

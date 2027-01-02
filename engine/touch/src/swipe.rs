@@ -1,7 +1,7 @@
 //! From a swipe to the words it may mean.
 
 use crate::alignment::{Aligner, Fit};
-use crate::geometry::{evenly_in_time, Sample};
+use crate::geometry::{evenly_in_time, without_long_rests, Sample};
 use crate::keyboard::Keyboard;
 use crate::network::{Emissions, Network};
 use crate::reading::{ranked, Reading};
@@ -83,6 +83,7 @@ impl<'a> Drawn<'a> {
         if !moved {
             return None;
         }
+        let samples = &without_long_rests(samples);
         let path: Vec<_> = evenly_in_time(samples, network.points())
             .into_iter()
             .map(|point| keyboard.share(point))

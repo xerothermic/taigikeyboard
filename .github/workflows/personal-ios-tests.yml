@@ -1,8 +1,8 @@
 name: iOS tests (personal Mac)
 
 # PERSONAL, NOT FOR UPSTREAM: builds this branch and runs the iOS unit tests on the fork owner's
-# own Mac and on GitHub's, whichever is there, without signing or uploading anything. Drop it
-# together with the branch's push triggers in ios.yml and android.yml.
+# own Mac, which has the newest iOS, without signing or uploading anything. GitHub's Macs run ios.yml.
+# Drop it together with the branch's push triggers in ios.yml and android.yml.
 
 on:
   push:
@@ -25,23 +25,12 @@ concurrency:
 
 jobs:
   test:
-    name: TaigiKeyboardTests on ${{ matrix.machine }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - machine: the owner's Mac
-            runner: [self-hosted, macOS, ARM64]
-            target: aarch64-apple-ios-sim
-          # Free for a public repository, and slow. GitHub's other Macs run ios.yml.
-          - machine: GitHub's Intel Mac
-            runner: macos-26-intel
-            target: x86_64-apple-ios
-    runs-on: ${{ matrix.runner }}
+    name: TaigiKeyboardTests on the owner's Mac
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 120
     env:
       # As in ios.yml: the simulator slice alone, linked quickly.
-      TAIGI_IOS_TARGETS: ${{ matrix.target }}
+      TAIGI_IOS_TARGETS: aarch64-apple-ios-sim
       CARGO_PROFILE_RELEASE_LTO: "thin"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
@@ -68,17 +57,7 @@ jobs:
           echo "Using $best ($bestv)"
 
       - name: Install protoc
-        if: runner.arch == 'ARM64'
         uses: ./.github/actions/setup-protoc
-
-      # Which has none for an Intel Mac.
-      - name: Install protoc (Intel)
-        if: runner.arch == 'X64'
-        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
-        with:
-          version: 2026.11.2
-          install_args: protoc
-          cache: false
 
       - name: Install the toolchain (engine/rust-toolchain.toml)
         working-directory: engine
@@ -177,3 +156,10 @@ jobs:
             base64 -b 1000 -i "$picture"
           done
           echo "--- pictures end"
+          for diary in "$RUNNER_TEMP"/pictures/*.txt; do
+            [ -f "$diary" ] || continue
+            echo "--- diary $(basename "$diary" .txt)"
+            cat "$diary"
+            echo
+          done
+          echo "--- diaries end"

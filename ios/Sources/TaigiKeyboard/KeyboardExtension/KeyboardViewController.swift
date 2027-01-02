@@ -245,6 +245,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
         let ergonomicForm = resolveErgonomicForm()
         lastErgonomicForm = ergonomicForm
         noteErgonomicKeys(of: layout, in: ergonomicForm)
+        let metrics = splitKeyboardMetrics
 
         return TaigiKeyboardView(
             settings: keyboardSettings,
@@ -285,6 +286,12 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
                 self?.advanceToNextInputMode()
             },
             ergonomicForm: ergonomicForm,
+            ergonomicRoom: ErgonomicRoom(
+                keyboardWidth: metrics.keyboardWidth,
+                screenSize: metrics.screenSize,
+                straightHeight: layout.totalHeight,
+                rowCount: layout.itemRows.count,
+            ),
             ergonomicShapeSession: ergonomicShapeSession,
             onSelectErgonomicShape: { [weak self] choice in
                 self?.selectErgonomicShape(choice)

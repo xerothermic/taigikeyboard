@@ -67,7 +67,7 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
     private var rows: [[KeyboardAction]] {
         switch context.keyboardType {
         case .numeric: [
-                "-/:;(".map { .character(String($0)) },
+                "-/:'(".map { .character(String($0)) },
                 [.keyboardType(.symbolic), .character("."), .character(","), .character("?"), .backspace],
                 [.keyboardType(.alphabetic), .keyboardType(.emojis), .space, .primary(.return)],
             ]
@@ -123,7 +123,11 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
     }
 
     private func down(_ action: KeyboardAction) -> Finger {
-        let finger = Finger(at: place(of: action))
+        down(at: place(of: action))
+    }
+
+    private func down(at point: CGPoint) -> Finger {
+        let finger = Finger(at: point)
         event.fingers.insert(finger)
         report(
             { recognizer.touchesBegan([finger], with: event) },
@@ -197,6 +201,93 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
             context.keyboardCase = .lowercased
             draw()
             test(isRecognizerFirst ? "recogniser first" : "KeyboardKit first")
+        }
+    }
+
+    // MARK: - Two thumbs
+
+    /// Two fast thumbs: the next letter is down before the space bar is let go. The marks are still drawn there then, and
+    /// `,` stands where `x` will be.
+    func testSpaceBehindAMark_nextLetterBeforeTheSpaceLifts_isTheLetter() {
+        inBothOrders { order in
+            let letter = place(of: .character("x"))
+            touch(.keyboardType(.numeric))
+            touch(.character("?"))
+            let space = down(.space)
+            let next = down(at: letter)
+            up(space)
+            up(next)
+            XCTAssertEqual(proxy.fullDocument, "? x", order)
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+        }
+    }
+
+    /// The same at full speed: until the word is through there is always a finger on the keyboard.
+    func testSpaceBehindAMark_wordOfOverlappingFingers_isLetters() {
+        inBothOrders { order in
+            let letters = ["x", "c", "z", "x"].map { place(of: .character($0)) }
+            touch(.keyboardType(.numeric))
+            touch(.character("?"))
+            var last = down(.space)
+            for letter in letters {
+                let next = down(at: letter)
+                up(last)
+                last = next
+            }
+            up(last)
+            XCTAssertEqual(proxy.fullDocument, "? xczx", order)
+        }
+    }
+
+    /// `I'm` with the `m` down before the apostrophe is let go.
+    func testApostrophe_nextLetterBeforeItLifts_isTheLetter() {
+        inBothOrders { order in
+            let letter = place(of: .character("x"))
+            touch(.keyboardType(.numeric))
+            let apostrophe = down(.character("'"))
+            let next = down(at: letter)
+            up(apostrophe)
+            up(next)
+            XCTAssertEqual(proxy.fullDocument, "'x", order)
+        }
+    }
+
+    /// A thumb rests on its letter while the other one slides from `123` to a mark, and is the last to lift.
+    func testSlideFromPageKey_letterHeldUntilAfterIt_typesNothingMore() {
+        inBothOrders { order in
+            let letter = down(.character("g"))
+            let finger = down(.keyboardType(.numeric))
+            XCTAssertEqual(proxy.fullDocument, "g", order)
+            slide(finger, to: .character("?"))
+            up(finger)
+            up(letter)
+            XCTAssertEqual(proxy.fullDocument, "g?", order)
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+        }
+    }
+
+    /// The other thumb taps `123` while the first one is still on Return.
+    func testPageKeyTapped_whileReturnIsHeld_takesNothingFromReturn() {
+        inBothOrders { order in
+            touch(.character("g"))
+            let enter = down(.primary(.return))
+            touch(.keyboardType(.numeric))
+            up(enter)
+            XCTAssertEqual(proxy.fullDocument, "g\n", order)
+            XCTAssertEqual(context.keyboardType, .numeric, order)
+        }
+    }
+
+    /// A flick from Shift to `z`: the last move that is reported is still beside Shift, the lift is on `z`.
+    func testSlideFromShift_flickedToTheNextKey_typesTheKeyItLiftsOn() {
+        inBothOrders { order in
+            let end = place(of: .character("z"))
+            let finger = down(.shift(.lowercased))
+            move(finger, to: CGPoint(x: end.x - 12, y: end.y))
+            finger.point = end
+            up(finger)
+            XCTAssertEqual(proxy.fullDocument, "Z", order)
+            XCTAssertEqual(context.keyboardCase, .lowercased, order)
         }
     }
 
@@ -332,21 +423,17 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
-    /// Two fast thumbs: the next one is on a mark, or on Return, before the space bar is let go.
-    func testSpaceBehindAMark_anotherFingerOnTheNextKey_hasThatFirst() {
+    /// Return stands where it did, and is pressed while the space bar is still held.
+    func testSpaceBehindAMark_returnBeforeItLifts_comesAfterTheSpace() {
         inBothOrders { order in
-            for (key, text) in [(KeyboardAction.character("?"), ". ?"), (.primary(.return), ". \n")] {
-                proxy.reset()
-                touch(.keyboardType(.numeric))
-                touch(.character("."))
-                let space = down(.space)
-                let other = down(key)
-                up(space)
-                XCTAssertEqual(context.keyboardType, .numeric, "\(order) \(key)")
-                up(other)
-                XCTAssertEqual(context.keyboardType, .alphabetic, "\(order) \(key)")
-                XCTAssertEqual(proxy.fullDocument, text, "\(order) \(key)")
-            }
+            touch(.keyboardType(.numeric))
+            touch(.character("."))
+            let space = down(.space)
+            let enter = down(.primary(.return))
+            up(space)
+            up(enter)
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+            XCTAssertEqual(proxy.fullDocument, ". \n", order)
         }
     }
 
@@ -364,8 +451,8 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
         }
     }
 
-    /// A long press on the space bar types nothing.
-    func testSpaceBarMovesTheCursor_behindAMark_leavesTheMarks() {
+    /// The space bar types on its press then, and held on it moves the cursor as ever.
+    func testSpaceBarMovesTheCursor_behindAMark_hasTypedASpace() {
         inBothOrders { order in
             touch(.keyboardType(.numeric))
             touch(.character("."))
@@ -373,8 +460,8 @@ final class ActionHandlerKeySlideTests: KeyGestureTestCase {
             context.isSpacebarDragGestureActive = true
             up(space)
             context.isSpacebarDragGestureActive = false
-            XCTAssertEqual(context.keyboardType, .numeric, order)
-            XCTAssertEqual(proxy.fullDocument, ".", order)
+            XCTAssertEqual(context.keyboardType, .alphabetic, order)
+            XCTAssertEqual(proxy.fullDocument, ". ", order)
         }
     }
 

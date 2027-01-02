@@ -131,6 +131,30 @@ final class SwipeReaderTests: XCTestCase {
         }
     }
 
+    /// A finger at rest still sends samples, of a fraction of a point.
+    func testFinish_afterARest_takesTheAnswerOnTheStrip() {
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
+        let keyWidth = DrawnSwipe.keySize.width
+        for (name, moved, later, wordBefore, isTaken) in [
+            ("rested", 0.1, 0.4, "say", true),
+            ("lifted at once", 0.1, 0.1, "say", false),
+            ("gone on", 0.3, 0.4, "say", false),
+            ("after another word", 0.1, 0.4, "the", false),
+        ] as [(String, CGFloat, TimeInterval, String, Bool)] {
+            previousWord = "say"
+            time = 10
+            var path = DrawnSwipe.path("hello")
+            reader.follow(path, since: 9)
+            answer("zebra")
+            var point = DrawnSwipe.center(of: "o")
+            point.x += moved * keyWidth
+            time += later
+            path.add(point, at: 1 + later)
+            previousWord = wordBefore
+            XCTAssertEqual(reader.finish(path).first?.word == "zebra", isTaken, name)
+        }
+    }
+
     /// An empty strip is on its way to the words for the swipe.
     func testWords_stayUntilTheStripHasItsOwn() {
         follow("he")

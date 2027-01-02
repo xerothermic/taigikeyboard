@@ -79,6 +79,8 @@ impl LearnedEnglishStore {
     pub const MAX_ENTRIES: usize = 2_000;
     /// Words kept that were typed once; past it the oldest goes.
     pub const MAX_SEEN: usize = 500;
+    /// For how many days they are.
+    const DAYS_SEEN: u32 = 30;
     /// Largest count a word can carry.
     const MAX_COUNT: u32 = 1_000_000;
 
@@ -147,12 +149,13 @@ impl LearnedEnglishStore {
         let words = Arc::clone(&self.words);
         self.database.write(move |connection| {
             immediate_transaction::<_, rusqlite::Error>(connection, |connection| {
+                forget_seen_long_ago(connection)?;
                 // What the keyboard wrote was learned; here it is forgotten since.
                 if word_use.count(connection)? || word_use.finish == WordFinish::Written {
                     return Ok(());
                 }
                 match word_use.take_seen(connection)? {
-                    None if word_use.finish == WordFinish::Typed => {
+                    None if word_use.finish != WordFinish::Chosen => {
                         word_use.note_seen(connection)?;
                         evict_past(SEEN_TABLE_NAME, connection, most_seen)
                     }
@@ -238,18 +241,40 @@ impl WordUse {
 
     /// How the word is written from now on that was written `known` until
     /// now: as it was written last, where that says anything. Capitals
-    /// throughout are shouted as often as they are the spelling: only the
+    /// throughout are shouted as often as they are the spelling, and two
+    /// before small letters are mostly a Shift held for too long: only the
     /// user's own choice puts them over others.
     fn spelling<'a>(&'a self, known: &'a str) -> &'a str {
         let has_small = |text: &str| text.contains(char::is_lowercase);
-        let may_be_shouted =
-            self.finish != WordFinish::Chosen && has_small(known) && !has_small(&self.written);
-        if self.shows_case && !may_be_shouted {
+        let may_be_shouted = has_small(known) && !has_small(&self.written);
+        let is_meant = self.finish == WordFinish::Chosen
+            || !may_be_shouted && !has_shift_held_too_long(&self.written);
+        if self.shows_case && is_meant {
             &self.written
         } else {
             known
         }
     }
+}
+
+/// Whether `text` begins with two capitals and goes on in small letters.
+fn has_shift_held_too_long(text: &str) -> bool {
+    let mut letters = text.chars();
+    let mut has_capital = || letters.next().is_some_and(char::is_uppercase);
+    has_capital() && has_capital() && letters.as_str().starts_with(char::is_lowercase)
+}
+
+/// Drops the words typed once, and not a second time in
+/// [`LearnedEnglishStore::DAYS_SEEN`] days.
+fn forget_seen_long_ago(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute(
+        &format!(
+            "DELETE FROM {SEEN_TABLE_NAME} WHERE last_used < datetime('now', '-{} days');",
+            LearnedEnglishStore::DAYS_SEEN
+        ),
+        [],
+    )?;
+    Ok(())
 }
 
 /// Drops the rows of `table` past the `most` used last.
@@ -302,7 +327,7 @@ mod tests {
     use super::*;
     use crate::{UserDataPaths, UserDataStores, LEARNED_ENGLISH_FILE, TAIGI_APPLICATION_ID};
     use std::path::Path;
-    use WordFinish::{Chosen, Typed, Written};
+    use WordFinish::{Chosen, TakenBack, Typed, Written};
 
     fn file(directory: &tempfile::TempDir) -> PathBuf {
         directory.path().join(LEARNED_ENGLISH_FILE)
@@ -368,6 +393,31 @@ mod tests {
         store.record("kubectl", true, Typed);
         store.record("kubectl", true, Chosen);
         assert_eq!(learned(&store)[2], word("kubectl", 2));
+
+        // One Backspace behind a correction may have been for the space.
+        store.record("teh", true, TakenBack);
+        assert_eq!(learned(&store).len(), 3);
+        store.record("teh", true, TakenBack);
+        assert_eq!(learned(&store)[3], word("teh", 2));
+    }
+
+    #[test]
+    fn a_word_typed_once_is_forgotten_after_a_month() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = store(&directory, JournalMode::Delete);
+        for (seen, days_ago) in [("recent", 29), ("old", 31)] {
+            store.record(seen, true, Typed);
+            store.database.wait_for_queued_writes();
+            last_used(&file(&directory), "seen_english", seen, days_ago);
+        }
+        // Any use of any word.
+        store.record("any", true, Written);
+        store.database.wait_for_queued_writes();
+        for (seen, is_learned) in [("old", false), ("recent", true)] {
+            store.record(seen, true, Typed);
+            let words = learned(&store);
+            assert_eq!(words.contains(&word(seen, 2)), is_learned, "{seen}");
+        }
     }
 
     #[test]
@@ -388,7 +438,7 @@ mod tests {
         // How the word was written at each use, whether that shows its
         // capitals, and how it is spelled then.
         type Use = (&'static str, bool, WordFinish, &'static str);
-        let cases: [&[Use]; 5] = [
+        let cases: [&[Use]; 6] = [
             // At the start of a sentence the keyboard gives the capital.
             &[
                 ("xiulan", false, Chosen, "xiulan"),
@@ -410,6 +460,12 @@ mod tests {
                 ("ZO\u{cb}", true, Typed, "zo\u{eb}"),
                 ("Zo\u{eb}", true, Typed, "Zo\u{eb}"),
             ],
+            // Shift held for too long, and the name that is written so.
+            &[
+                ("Kwame", true, Chosen, "Kwame"),
+                ("KWame", true, Typed, "Kwame"),
+                ("KWame", true, Chosen, "KWame"),
+            ],
         ];
         for uses in cases {
             let directory = tempfile::tempdir().unwrap();
@@ -430,6 +486,7 @@ mod tests {
             (("Xiulan", true), ("xiulan", false), "Xiulan"),
             (("taiuan", false), ("Taiuan", true), "Taiuan"),
             (("yeet", true), ("YEET", true), "yeet"),
+            (("KWame", true), ("Kwame", true), "Kwame"),
         ] {
             store.record(first.0, first.1, Typed);
             store.record(second.0, second.1, Typed);

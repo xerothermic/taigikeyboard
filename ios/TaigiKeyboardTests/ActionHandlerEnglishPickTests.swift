@@ -170,4 +170,17 @@ final class ActionHandlerEnglishPickTests: XCTestCase {
         XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: .yes, keyboardType: .emailAddress))
         XCTAssertFalse(ActionHandler.allowsEnglishAutocorrection(autocorrectionType: nil, keyboardType: .numberPad))
     }
+
+    func testAllowsEnglishAutocorrection_notForWhatOneSignsInWith() {
+        func allows(_ contentType: UITextContentType?) -> Bool {
+            ActionHandler.allowsEnglishAutocorrection(
+                autocorrectionType: .default, keyboardType: .default, contentType: contentType,
+            )
+        }
+        for contentType in [UITextContentType.username, .password, .newPassword, .oneTimeCode, .emailAddress, .URL] {
+            XCTAssertFalse(allows(contentType), contentType.rawValue)
+        }
+        XCTAssertTrue(allows(nil))
+        XCTAssertTrue(allows(.jobTitle))
+    }
 }

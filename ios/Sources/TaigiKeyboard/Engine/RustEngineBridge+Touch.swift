@@ -34,6 +34,12 @@ extension RustEngineBridge {
         let config: Taigi_Engine_AppConfig
         /// That of the composition.
         let generation: UInt64
+
+        /// Whether `other` is the same but for its path.
+        func isAlike(_ other: SwipeQuestion) -> Bool {
+            previousWord == other.previousWord && composition == other.composition && takenBack == other.takenBack
+                && limit == other.limit && config == other.config && generation == other.generation
+        }
     }
 
     /// One word touches may mean.

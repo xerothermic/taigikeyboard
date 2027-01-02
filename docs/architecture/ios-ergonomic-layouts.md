@@ -9,7 +9,7 @@
 
 ## Summary
 
-- The rows of the keyboard can be bent to where thumbs reach: a curve, a half for each hand, or an arc around one thumb. Every page of keys bends, the digits and symbols too (not the emoji page, nor the GoodTaigi grid), and the keyboard keeps its height.
+- The rows of the keyboard can be bent to where thumbs reach: a curve, a half for each hand, or an arc around one thumb. Every page of keys bends, the digits and symbols too (not the emoji page, nor the GoodTaigi grid), and the keyboard keeps its height, except with an arc, which makes it higher.
 - Only the places of the keys change. What a key types, its looks, pop-up, accents, repeating and sounds are those of the normal keyboard; so are swipes, autocorrection and the space bar's caret.
 - Swipes and typed letters are read on the **straight** keyboard of the same rows: a letter tapped at some place of a turned key counts as one at the same place of the straight key, and a swipe is carried over sample by sample. The reader learned from straight keyboards and is not told of the shape.
 
@@ -20,7 +20,7 @@
 | Normal | The straight rows, drawn by KeyboardKit | — |
 | Smile | Every row rises toward both edges, a lower row a little more | 6 to 10 pt at the edges (2 % of the width), times a curvature from 0.5 to 3, 1 by default |
 | Fan split | A half for each thumb, its rows turned toward it, 8 pt between the halves; keys are as wide as the split keyboard would have them. A space bar no later than the middle of its row is there twice, and so is the middle key of a row that has no space bar and an odd number of keys; Bopomofo has its one space bar in the right half | turned by 10°, less where the key area is low for its width (the turn takes a quarter of the height at the most), bowed by a third of the smile's curvature, by two thirds of its usual bow at most |
-| Left arc, Right arc | The keys stand on arcs around the thumb of one hand and take 80 % of the width; the side panel of one-handed mode takes the rest. The space bar stands a little farther in, which leaves it the height of the letters | 22° of arc |
+| Left arc, Right arc | The keys stand on arcs around the thumb of one hand and take 80 % of the width; the side panel of one-handed mode takes the rest. The space bar stands a little farther in, which leaves it the height of the letters. The rows are as high as the straight ones: the keyboard grows by what the bow takes, and the GoodTaigi grid and the emoji page are as high as the arc they cover. On a keyboard 500 pt wide or more the keys end where the thumb does, with the side panel next to them and the candidate bar and its overlays within 320 pt of the same edge | 22° of arc; the key area grows to 45 % of the screen's height at the most (`arcHeight`), e.g. from 235 to 291 pt on a phone 466 pt wide. Reach on a wide keyboard: 320 pt from the screen's edge (`thumbReach`), of which iOS keeps 75 pt beside the keyboard on a phone held sideways, so 245 pt of a foldable's 740; rows of 40 pt at least |
 | Auto (Settings only) | The arc on a large screen held upright (short side of 600 pt or more) whose keyboard is 600 to 700 pt wide, the fan on any other keyboard of 600 pt or more, else the smile | — |
 
 The arc is one-handed mode with bent rows: it has the same side panel, and `oneHandedMode` says which hand.
@@ -39,7 +39,7 @@ The arc is one-handed mode with bent rows: it has the same side panel, and `oneH
 | D alone to the left, J alone to the right | into the arc of that hand; a lift past half the way keeps it |
 | still | nothing changes |
 
-A move of up to 12 pt counts as none. Two fingers that have moved keys type nothing, and neither does a third one, which sees the keys where they are not. Two that only type have their letters written in the order they went down (`Actions/ShapingPair.swift`): at once where they overlap as in fast typing, and where somebody types slowly, with the first lift within 0.25 s of taking hold, or with a third finger.
+A move of up to 12 pt counts as none. Two fingers that have moved keys type nothing, and neither does a third one, which sees the keys where they are not. Two that only type have their letters written in the order they went down (`Actions/ShapingPair.swift`): at once where they overlap as in fast typing, and where somebody types slowly, with the first lift within 0.25 s of taking hold, or with a third finger. That finger types its own letter too, whether KeyboardKit or the trigger hears of it first: as long as no key has moved, each of the two ends the hold.
 
 A shape picked in the keyboard ends a split, one by the Split Keyboard setting too. While a shape is on, the keyboard button offers no split; the Split Keyboard switch in the keyboard's settings ends the shape.
 

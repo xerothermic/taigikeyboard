@@ -59,10 +59,17 @@ final class SwipeReader {
     }
 
     /// The swipe is over, and `path` is all of it: what it means, likeliest first. Read at once, unless the last
-    /// read for the strip was of the very same. Its words stay on the strip until that has its own.
+    /// read for the strip was of the very same, or the finger has rested since where that found it: who looks at
+    /// the strip before they lift means the word it highlights. Its words stay there until the strip has its own.
     func finish(_ path: SwipePath) -> Readings {
         let question = questionAbout(path)
-        let answer = lastAnswer?.question == question ? lastAnswer?.readings : nil
+        if let point = path.samples.last?.point {
+            timing.move(to: point)
+        }
+        let isAtRest = timing.isResting(at: uptime())
+        let answer = lastAnswer.flatMap { last in
+            last.question == question || isAtRest && last.question.isAlike(question) ? last.readings : nil
+        }
         stop()
         wait(Self.longestHandover) { $0.preview.clear() }
         return answer ?? RustEngineBridge.readSwipe(question)

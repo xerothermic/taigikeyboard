@@ -44,8 +44,14 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
         trigger = ErgonomicShapeTrigger(dependencies: ErgonomicShapeTrigger.Dependencies(
             isPairHeld: { [unowned self] in session.canTakeHold && handler.isShapingPairHeld },
             source: { [unowned self] in session.source },
-            begin: { [unowned self] in handler.beginShaping() },
-            follow: { [unowned self] in session.follow($0) },
+            begin: { [unowned self] in
+                handler.beginShaping()
+                session.follow($0)
+            },
+            follow: { [unowned self] in
+                handler.shapingPair.shape()
+                session.follow($0)
+            },
             tick: { [unowned self] in ticks += 1 },
             end: { [unowned self] in
                 ends.append($0)
@@ -68,10 +74,17 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
 
     // MARK: - Fingers
 
-    private func down(at point: CGPoint, on action: KeyboardAction) -> Finger {
+    /// `keyFirst`: KeyboardKit reports the key before the recogniser hears of the finger. Which of the two comes first is
+    /// not documented.
+    private func down(at point: CGPoint, on action: KeyboardAction, keyFirst: Bool = false) -> Finger {
         let finger = Finger(at: point)
+        if keyFirst {
+            press(action)
+        }
         recognizer.touchesBegan([finger], with: UIEvent())
-        press(action)
+        if !keyFirst {
+            press(action)
+        }
         return finger
     }
 
@@ -145,21 +158,23 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
     /// The keys are not where that finger sees them.
     func testKeysMoved_aThirdFingerTypesNothing() {
         for action in [KeyboardAction.character("a"), .character("d"), .space, .backspace, .shift(.lowercased)] {
-            startEnglish(with: "x")
-            ends = []
-            let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
-            rest()
-            move(fingers, by: 0, -40)
-            let third = down(at: CGPoint(x: 30, y: 130), on: action)
-            time += 1
-            handler.handle(.repeatPress, on: action)
-            up(third, from: action)
-            move(fingers, by: 0, -80)
-            up(fingers[0], from: d)
-            up(fingers[1], from: j)
-            XCTAssertEqual(proxy.fullDocument, "x", "\(action)")
-            XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased, "\(action)")
-            XCTAssertEqual(ends.count, 1, "\(action)")
+            for keyFirst in [false, true] {
+                startEnglish(with: "x")
+                ends = []
+                let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
+                rest()
+                move(fingers, by: 0, -40)
+                let third = down(at: CGPoint(x: 30, y: 130), on: action, keyFirst: keyFirst)
+                time += 1
+                handler.handle(.repeatPress, on: action)
+                up(third, from: action)
+                move(fingers, by: 0, -80)
+                up(fingers[0], from: d)
+                up(fingers[1], from: j)
+                XCTAssertEqual(proxy.fullDocument, "x", "\(action)")
+                XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased, "\(action)")
+                XCTAssertEqual(ends.count, 1, "\(action)")
+            }
         }
         type("a")
         XCTAssertEqual(proxy.fullDocument, "xa")
@@ -227,17 +242,21 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
 
     /// The third finger sees every key where it is, and types as well.
     func testTypedSlowly_withAThirdFinger_isText() {
-        let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
-        rest()
-        XCTAssertEqual(session.phase, .held)
         let a = KeyboardAction.character("a")
-        let third = down(at: CGPoint(x: 30, y: 130), on: a)
-        XCTAssertNotEqual(session.phase, .held)
-        XCTAssertEqual(ends, [.untouched])
-        XCTAssertEqual(proxy.fullDocument, "dj")
-        zip([fingers[0], fingers[1], third], [d, j, a]).forEach { up($0, from: $1) }
-        XCTAssertEqual(proxy.fullDocument, "dja")
-        XCTAssertEqual(ends, [.untouched])
+        for keyFirst in [false, true] {
+            startEnglish()
+            ends = []
+            let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
+            rest()
+            XCTAssertEqual(session.phase, .held)
+            let third = down(at: CGPoint(x: 30, y: 130), on: a, keyFirst: keyFirst)
+            XCTAssertNotEqual(session.phase, .held)
+            XCTAssertEqual(ends, [.untouched])
+            XCTAssertEqual(proxy.fullDocument, "dj")
+            zip([fingers[0], fingers[1], third], [d, j, a]).forEach { up($0, from: $1) }
+            XCTAssertEqual(proxy.fullDocument, "dja", "key first: \(keyFirst)")
+            XCTAssertEqual(ends, [.untouched])
+        }
     }
 
     func testOtherKeysHeldTogether_areText() {
