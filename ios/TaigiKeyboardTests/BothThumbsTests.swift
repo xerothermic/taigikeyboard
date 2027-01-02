@@ -323,6 +323,23 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// Two more fingers come down before KeyboardKit reports the key of either, and the first of them ends the swipe.
+    func testTwoFingersAtOnceDuringASwipe_letItsWordBeWritten() {
+        for isSameTurn in [false, true] {
+            startEnglish()
+            time += 1
+            let first = down(on: "a")
+            draw(first, over: "after")
+            hasTurns = !isSameTurn
+            _ = down(at: center(of: "s"), on: nil)
+            _ = down(at: center(of: "l"), on: nil)
+            hasTurns = true
+            settle()
+            XCTAssertEqual(text, "after ", "\(isSameTurn)")
+            swipes.forgetTouch()
+        }
+    }
+
     func testOneThumbAcrossTheGap_writesTheWholeWord() {
         for order in Order.allCases {
             startEnglish()
@@ -392,6 +409,84 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// A finger taps its key however it moves about there.
+    func testTapWithAMoveBeforeTheSwipe_isPartOfTheWord() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let first = down(on: "h", order: order)
+            move(first, to: CGPoint(x: first.point.x - 20, y: first.point.y), at: time + 0.08)
+            up(first, from: "h")
+            XCTAssertEqual(text, "h", "\(order)")
+            time += 0.2
+            swipe("at", order: order)
+            settle()
+            XCTAssertEqual(text, "hat ", "\(order)")
+        }
+    }
+
+    /// What stands gives way to the word of both, so that one comes after the word before it.
+    func testWordBefore_isNotTheOneThatGivesWay() throws {
+        startEnglish(with: "my ")
+        time += 1
+        let first = down(on: "h")
+        time += 0.08
+        first.time = time
+        up(first, from: "h")
+        time += 0.03
+        let second = down(on: "a")
+        draw(second, over: "at")
+        let question = try handler.swipeQuestion(about: XCTUnwrap(handler.swipeTouches.newestPath))
+        XCTAssertEqual(question.previousWord, "my")
+        XCTAssertEqual(question.thumbs?.standingText, "h")
+        XCTAssertEqual(question.thumbs?.touches.count, 2)
+    }
+
+    /// The letters in front of it were typed long before. What stands is the end of a longer word then, and the swipe is
+    /// read by itself.
+    func testTapInsideAWord_staysWithTheLettersBeforeIt() {
+        for (inputMode, typed, tap, swiped, all) in [
+            (InputMode.english, "w", Character("h"), "at", "wh at "), (.tl, "k", "u", "at", "ku at"),
+        ] {
+            if inputMode == .english {
+                startEnglish(with: typed)
+            } else {
+                startTaigi()
+                self.tap(.character(typed))
+            }
+            time += 1
+            let finger = down(on: tap)
+            time += 0.08
+            finger.time = time
+            up(finger, from: tap)
+            XCTAssertEqual(text, typed + String(tap))
+            time += 0.03
+            swipe(swiped)
+            settle()
+            XCTAssertEqual(text, all)
+        }
+    }
+
+    /// KeyboardKit may report the lift of a tap when the word with its letter is written.
+    func testKeyReleasedAfterTheWord_typesItsLetterNoMore() {
+        time += 1
+        let first = down(on: "w")
+        move(first, to: center(of: "e"), at: time + 0.15)
+        swipe("I")
+        time += 0.05
+        move(first, to: center(of: "t"), at: time + 0.15)
+        let second = down(on: "h")
+        time += 0.06
+        (first.time, second.time) = (time, time)
+        recognizer.touchesEnded([first, second], with: UIEvent())
+        endTurn()
+        XCTAssertEqual(text, "with ")
+        lift(.character("h"))
+        handler.handle(.end, on: .character("w"))
+        settle()
+        XCTAssertEqual(text, "with ")
+    }
+
     /// The other thumb is there before the first one has moved, whose key types its letter then. No swipe types the key
     /// it starts on.
     func testLetterTypedBeforeItsFingerSwiped_isTakenBack() {
@@ -425,6 +520,49 @@ final class BothThumbsTests: KeyTouchTestCase {
                 settle()
                 XCTAssertEqual(text, before + word, "\(order)")
             }
+        }
+    }
+
+    /// The swipe is that of the first finger then. The key under the other one still has its letter to type.
+    func testKeyThatRestsWhileTheFirstFingerSwipes_typesItsLetterAtItsLift() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let first = down(on: "w", order: order)
+            time += 0.04
+            let second = down(on: "o", order: order)
+            first.time = time
+            draw(first, over: "was")
+            upFarAway(first, from: .character("w"))
+            settle()
+            XCTAssertEqual(text, "was ", "\(order)")
+            time += 0.1
+            second.time = time
+            up(second, from: "o")
+            settle()
+            XCTAssertEqual(text, "was o", "\(order)")
+        }
+    }
+
+    /// The keys show again what the word begins with, though the host may still report the letter that went.
+    func testLetterTakenBack_bringsTheCapitalsBack() {
+        let context = controller.state.keyboardContext
+        context.settings.isAutocapitalizationEnabled = true
+        for reported in [nil, "W"] {
+            startEnglish()
+            context.keyboardCase = .uppercased
+            time += 1
+            let first = down(on: "w")
+            time += 0.04
+            _ = down(on: "o")
+            XCTAssertEqual(text, "W")
+            XCTAssertEqual(context.keyboardCase, .lowercased)
+            proxy.lateContextBeforeInput = reported
+            move(first, to: center(of: "e"), at: time + 0.2)
+            XCTAssertEqual(text, "")
+            XCTAssertEqual(context.keyboardCase, .uppercased, "\(reported ?? "in time")")
+            proxy.lateContextBeforeInput = nil
+            swipes.forgetTouch()
         }
     }
 
@@ -602,6 +740,24 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// The letter under the thumb that rests is part of the word of the swipe, and goes with it.
+    func testBackspaceWhileOneDrawsAndTheOtherRests_writesNothing() {
+        for order in Order.allCases {
+            startEnglish(with: "say ")
+            time += 1
+            let first = down(on: "w", order: order)
+            draw(first, over: "we")
+            let second = down(on: "o", order: order)
+            let third = down(at: CGPoint(x: 380, y: 200), on: .backspace, order: order)
+            XCTAssertEqual(text, "say ", "\(order)")
+            up(third, from: .backspace)
+            up(second, from: "o")
+            upFarAway(first, from: .character("w"))
+            settle()
+            XCTAssertEqual(text, "say ", "\(order)")
+        }
+    }
+
     func testFingersTakenByTheSystem_writeNothing() {
         let first = down(on: "w")
         draw(first, over: "we")
@@ -620,6 +776,7 @@ final class BothThumbsTests: KeyTouchTestCase {
             startEnglish()
             time += 1
             swipe("wOrK", order: order, lifts: false)
+            time += 0.2
             wait { handler.swipeReader.preview.cells.first == "work" }
             XCTAssertEqual(text, "")
             swipes.forgetTouch()
@@ -647,6 +804,34 @@ final class BothThumbsTests: KeyTouchTestCase {
             settle()
             XCTAssertEqual(text, "with ", "\(order)")
         }
+    }
+
+    /// It shows the word as it will be written: with the capital of the letter that stands.
+    func testStrip_hasTheCapitalOfTheLetterBeforeTheSwipe() {
+        tap(.shift(.lowercased))
+        time += 1
+        let first = down(on: "h")
+        time += 0.08
+        first.time = time
+        up(first, from: "h")
+        XCTAssertEqual(text, "H")
+        time += 0.03
+        swipe("at", lifts: false)
+        time += 0.2
+        wait { handler.swipeReader.preview.cells.first == "Hat" }
+    }
+
+    /// Shift counts for the first of two words.
+    func testStrip_hasTheSecondWordInSmallLetters() {
+        tap(.shift(.lowercased))
+        time += 1
+        let first = down(on: "a")
+        draw(first, over: "after")
+        let second = down(on: "h")
+        draw(second, over: "him")
+        time += 0.2
+        wait { handler.swipeReader.preview.cells.first == "him" }
+        XCTAssertEqual(text, "")
     }
 
     /// The one that lifted has its word, and the strip that of the other one, which need not move for it. Both are read
@@ -687,7 +872,12 @@ final class BothThumbsTests: KeyTouchTestCase {
         XCTAssertEqual(trails().count, 1)
         let second = down(on: "o")
         draw(second, over: "ok")
-        XCTAssertEqual(trails().count, 2)
+        XCTAssertEqual(trails().filter { $0.alpha > 0 }.count, 2)
+        first.time = time
+        upFarAway(first, from: .character("w"))
+        XCTAssertEqual(trails().filter { $0.alpha > 0 }.count, 1, "that of the thumb that still draws")
+        swipes.forgetTouch()
+        XCTAssertEqual(trails().filter { $0.alpha > 0 }.count, 0)
         swipes.uninstall()
         XCTAssertEqual(trails().count, 0)
     }
