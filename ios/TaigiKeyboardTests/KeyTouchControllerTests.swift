@@ -401,6 +401,35 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         return { path }
     }
 
+    /// The one finger stays on its key, the other brushes the next one.
+    func testTap_isNotRead() {
+        let lastPath = answerZebraForTheStrip()
+        for (travel, duration) in [(0.3, 0.2), (1, 0.05)] {
+            time += 1
+            let finger = down(on: "h")
+            finger.point.x += travel * DrawnSwipe.keySize.width
+            finger.time += duration
+            time = finger.time
+            recognizer.touchesMoved([finger], with: UIEvent())
+            up(finger, from: "h")
+            time += 0.1
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+            XCTAssertNil(lastPath(), "\(travel) keys in \(duration) s")
+        }
+        XCTAssertEqual(proxy.fullDocument, "hh")
+    }
+
+    /// The word before counts, and in Taigi the engine takes it from the composition.
+    func testQuestion_hasWhatTheWordBeforeIsTakenFrom() {
+        let path = SwipePath(keys: surface.keys)
+        startEnglish(with: "thank ")
+        XCTAssertEqual(handler.swipeQuestion(about: path).previousWord, "thank")
+        startEnglish()
+        SharedSettings.shared.inputMode = .tl
+        type("gua")
+        XCTAssertEqual(handler.swipeQuestion(about: path).composition, "gua")
+    }
+
     /// The finger has come a bit farther since the strip's last read, or stood there a while longer.
     func testLift_isReadAnew() {
         let lastPath = answerZebraForTheStrip()

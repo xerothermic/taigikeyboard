@@ -192,4 +192,18 @@ final class SwipeReaderTests: XCTestCase {
         XCTAssertEqual(answered?.first?.word, "hello")
         XCTAssertEqual(answered, RustEngineBridge.readSwipe(question))
     }
+
+    /// Those before it take their time, off the main thread.
+    func testReadInBackground_cancelledBeforeItsTurn_isNotDone() {
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
+        follow("hello")
+        guard let question = reads.last?.question else { return XCTFail("not read") }
+        var answered: [Int] = []
+        let works = (0 ..< 40).map { number in
+            TouchReadingData.read(question) { _ in answered.append(number) }
+        }
+        works[38].cancel()
+        wait { answered.last == 39 }
+        XCTAssertEqual(answered, (0 ..< 40).filter { $0 != 38 })
+    }
 }

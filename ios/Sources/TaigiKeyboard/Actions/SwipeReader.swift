@@ -64,13 +64,8 @@ final class SwipeReader {
         let question = questionAbout(path)
         let answer = lastAnswer?.question == question ? lastAnswer?.readings : nil
         stop()
-        let readings = answer ?? RustEngineBridge.readSwipe(question)
-        if readings.isEmpty {
-            preview.clear()
-        } else if !preview.cells.isEmpty {
-            wait(Self.longestHandover) { $0.preview.clear() }
-        }
-        return readings
+        wait(Self.longestHandover) { $0.preview.clear() }
+        return answer ?? RustEngineBridge.readSwipe(question)
     }
 
     /// The swipe is over and means nothing: the strip has its own words back.

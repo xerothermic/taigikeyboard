@@ -72,12 +72,16 @@ final class SwipePreviewTests: XCTestCase {
 
     /// The strip is drawn anew for other words only.
     func testSameWords_changeNothing() {
-        show("he", "her", "hey")
         var changeCount = 0
         withObservationTracking { _ = preview.cells } onChange: { changeCount += 1 }
-        show("he", "hey", "her")
+        preview.clear()
         XCTAssertEqual(changeCount, 0)
-        show("hey", "he", "her")
+        show("he", "her", "hey")
         XCTAssertEqual(changeCount, 1)
+        withObservationTracking { _ = preview.cells } onChange: { changeCount += 1 }
+        show("he", "hey", "her")
+        XCTAssertEqual(changeCount, 1)
+        show("hey", "he", "her")
+        XCTAssertEqual(changeCount, 2)
     }
 }

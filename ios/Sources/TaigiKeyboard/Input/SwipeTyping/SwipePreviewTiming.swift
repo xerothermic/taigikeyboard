@@ -1,5 +1,5 @@
 // Swipe typing: when a swipe that is still under way is read for the strip, and whose answer still counts.
-// Pure value logic — Foundation only, no clock: whoever asks brings the time (`SwipePreviewReader`).
+// Pure value logic — Foundation only, no clock: whoever asks brings the time (`SwipeReader`).
 
 import Foundation
 
