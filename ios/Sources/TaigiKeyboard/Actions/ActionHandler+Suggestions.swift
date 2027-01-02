@@ -116,16 +116,21 @@ extension ActionHandler {
     /// The first candidate of the composition as it stands, as a tap on its cell would pick it; nil
     /// while Space Picks First Candidate is off, in a field for an address, or when there is none. An
     /// English word among Taigi (§70) is what was typed, as Space would leave it, and needs no such setting.
+    /// It is none where a field takes no correction (`paul.smith` to sign in with is no `Paul.smith`), and none
+    /// behind other letters: those go on with a word (`check` and `ed`), and with what Backspace left of an
+    /// English one they are nothing but its end.
     /// Asked of the engine: the strip shows the candidates of a key a moment after it, and Space may be faster.
     private func firstCandidatePick() -> RustEngineBridge.ContinuousPick? {
         guard settings.isSpacePickEnabled || settings.isEnglishAmongTaigi,
-              composingManager.isComposing, !keyboardContext.isAddressField
+              composingManager.isComposing, !keyboardContext.isAddressField,
+              composingManager.front != .restOfLastWord
         else { return nil }
         let candidates = composingManager.fetchContinuousCandidates().prefix(1)
         let pick = TaigiAutocompleteService.buildContinuousSuggestions(from: Array(candidates))
             .first
             .flatMap(Self.continuousPick(for:))
-        return settings.isSpacePickEnabled || pick?.script == .english ? pick : nil
+        guard pick?.script == .english else { return settings.isSpacePickEnabled ? pick : nil }
+        return isEnglishAutocorrectionAllowed && composingManager.front == .nothing ? pick : nil
     }
 
     /// Space while composing writes the first candidate, and the next words follow in the strip, as
@@ -138,6 +143,16 @@ extension ActionHandler {
         case .ignored:
             return false
         case .nailed:
+            return true
+        case let .finalized(_, _, _, appendsTrailingSpace, _) where pick.script == .english:
+            if appendsTrailingSpace {
+                // The space is the one that was pressed, as behind a word typed without a pick: no Hanji that
+                // follows takes it up.
+                disarmAutoSpace()
+                notePlainSpace()
+            } else {
+                writeSpaceBehindCommit()
+            }
             return true
         case let .finalized(earnsAutoSpace, _, _, appendsTrailingSpace, _):
             if appendsTrailingSpace {
@@ -199,13 +214,16 @@ extension ActionHandler {
         return front
     }
 
+    static let apostrophes = ["'", "’"]
+    /// Single letters with which `i'm`, `o'clock` and `c'mon` begin. They are not among the candidates (§70).
+    private static let lettersBeforeApostrophe = ["i", "o", "c"]
+
     /// Whether an apostrophe typed now goes on with an English word being composed (`it's`) and does not end a
-    /// Taigi one: the letters, or a word they begin (`isn't`), are among the candidates. `i` alone is not
-    /// (§70), and begins `i'm`.
+    /// Taigi one: the letters, or a word they begin (`isn't`), are among the candidates.
     var isApostropheOfEnglishWord: Bool {
         guard settings.isEnglishAmongTaigi, composingManager.isComposing else { return false }
         let letters = composingManager.rawInput.lowercased()
-        return letters == "i" || composingManager.fetchContinuousCandidates().contains { candidate in
+        return Self.lettersBeforeApostrophe.contains(letters) || composingManager.fetchContinuousCandidates().contains { candidate in
             let word = candidate.roman.lowercased()
             return candidate.cellScript == .english && (word == letters || word.hasPrefix(letters + "'"))
         }

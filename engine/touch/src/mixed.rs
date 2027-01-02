@@ -335,7 +335,9 @@ fn place_with_signs(
         text: &letters,
         ..*typed
     };
-    let (as_english, _) = costs(&word, true, None, words);
+    // It goes on nowhere, and a word with much wrong about it is none: looking for those as well
+    // would take longer with every key of a long run.
+    let (as_english, _) = costs(&word, false, Some(f32::INFINITY), words);
     let as_english = priced(as_english, &word, words);
     let nearly_taigi = taigi.nearly(&letters, word.touches, &as_english) + capitals(typed.text);
     let is_english = least(&as_english, |_| true) < nearly_taigi + price::SLIPPED;

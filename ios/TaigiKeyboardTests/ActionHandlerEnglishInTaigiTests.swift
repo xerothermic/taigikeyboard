@@ -1,6 +1,7 @@
 import CoreGraphics
 import KeyboardKit
 @testable import TaigiKeyboard
+import UIKit
 import XCTest
 
 // INVARIANT_ENGLISH_IN_TAIGI (behavioral-invariants.md §70)
@@ -125,6 +126,43 @@ final class ActionHandlerEnglishInTaigiTests: KeyGestureTestCase {
         XCTAssertEqual(document(after: "typing in taigi "), "typing in 台語")
     }
 
+    /// The space is the one that was pressed: Auto-Space has none of its own there for Hanji to take up.
+    func testSpace_staysBetweenTheEnglishWordAndHanji() {
+        for (isAutoSpaceEnabled, isHanLoAutoSpaceEnabled) in [(false, false), (true, false), (true, true)] {
+            settings.isAutoSpaceEnabled = isAutoSpaceEnabled
+            settings.isHanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled
+            XCTAssertEqual(document(after: "check taigi "), "check 台語")
+            XCTAssertEqual(document(after: "good- hello "), "good- hello ", "behind a hyphen too")
+        }
+    }
+
+    /// Letters typed right behind others go on with their word.
+    func testLettersBehindLetters_goInAsTyped() {
+        for isSpacePickEnabled in [true, false] {
+            settings.isSpacePickEnabled = isSpacePickEnabled
+            for mode in [InputMode.tl, .poj] {
+                startOver(in: mode)
+                write("check ")
+                tap(.backspace)
+                write("ed ")
+                XCTAssertEqual(proxy.fullDocument, "checked ", "and not the name Ed")
+
+                startOver(in: mode)
+                write("helli ")
+                tap(.backspace)
+                tap(.backspace)
+                write("o ")
+                XCTAssertEqual(proxy.fullDocument, "hello ", "and not 奧")
+            }
+        }
+        settings.isSpacePickEnabled = true
+        startOver()
+        write("hello ")
+        tap(.backspace)
+        write("gua ")
+        XCTAssertEqual(proxy.fullDocument, "hello我", "a Taigi word right behind an English one")
+    }
+
     /// An English word is what was typed, as Space leaves the letters with that setting off.
     func testSpacePicksOff_writesTheEnglishWordAndLeavesTaigiLetters() {
         settings.isSpacePickEnabled = false
@@ -147,6 +185,28 @@ final class ActionHandlerEnglishInTaigiTests: KeyGestureTestCase {
         XCTAssertEqual(document(after: "google "), "google ")
     }
 
+    /// What is typed to sign in with, and in a field that takes no correction, gets no capitals of its own.
+    func testFieldWithoutCorrection_leavesTheLetters() {
+        let field = TraitsProxy()
+        controller.state.controllerContext.textInputProxy = field
+        for (correction, contentType) in [(UITextAutocorrectionType.no, nil), (.default, .username)]
+            as [(UITextAutocorrectionType, UITextContentType?)]
+        {
+            field.autocorrectionType = correction
+            field.textContentType = contentType
+            for isSpacePickEnabled in [true, false] {
+                settings.isSpacePickEnabled = isSpacePickEnabled
+                for text in ["paul.smith", "iphone_15", "monday ", "github/"] {
+                    field.reset()
+                    startOver()
+                    typeOnKeys(text)
+                    handler.hostText.flushDeferredWrite()
+                    XCTAssertEqual(field.fullDocument, text)
+                }
+            }
+        }
+    }
+
     // MARK: - Marks
 
     func testMark_writesTheEnglishWordInFrontOfItself() {
@@ -158,6 +218,23 @@ final class ActionHandlerEnglishInTaigiTests: KeyGestureTestCase {
         }
         settings.isAutoSpaceEnabled = true
         XCTAssertEqual(document(after: "google,"), "Google, ")
+        for text in ["\"hello\"", "“hello”", "hello/", "q&a", "rock&roll", "hello+", "#hello#", "send‧"] {
+            XCTAssertEqual(document(after: text), text, "no space in front of the mark")
+        }
+    }
+
+    func testGridMark_takesThePlaceOfTheWordsOwnSpace() {
+        for isAutoSpaceEnabled in [false, true] {
+            settings.isAutoSpaceEnabled = isAutoSpaceEnabled
+            for (mark, written) in [(",", isAutoSpaceEnabled ? "no, " : "no,"), ("，", "no，")] {
+                startOver()
+                write("no")
+                let cell = strip[0]
+                XCTAssertEqual(CandidateCellScript.marker(for: cell), CandidateCellScript.english)
+                inOneTurn { handler.insertGridMark(mark, committing: cell) }
+                XCTAssertEqual(proxy.fullDocument, written)
+            }
+        }
     }
 
     func testApostrophe_goesOnWithAnEnglishWord() {
@@ -166,6 +243,9 @@ final class ActionHandlerEnglishInTaigiTests: KeyGestureTestCase {
             XCTAssertEqual(document(after: "don't ", in: mode), "don't ")
             XCTAssertEqual(document(after: "isn't ", in: mode), "isn't ")
             XCTAssertEqual(document(after: "i'm ", in: mode), "I'm ")
+            XCTAssertEqual(document(after: "9 o'clock ", in: mode), "9 o'clock ")
+            XCTAssertEqual(document(after: "c'mon ", in: mode), "c'mon ")
+            XCTAssertEqual(document(after: "don’t ", in: mode), "don’t ", "the curly one stays")
         }
         XCTAssertEqual(document(after: "gua'"), "我'", "a mark behind a Taigi word")
         XCTAssertFalse(handler.composingManager.isComposing)

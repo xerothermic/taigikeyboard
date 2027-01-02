@@ -70,3 +70,11 @@ extension KeyGestureTestCase {
         }
     }
 }
+
+/// A field that says how it wants to be typed into.
+final class TraitsProxy: StatefulTextDocumentProxy {
+    @objc var autocorrectionType = UITextAutocorrectionType.default
+    @objc var autocapitalizationType = UITextAutocapitalizationType.sentences
+    @objc var textContentType: UITextContentType!
+    @objc var isSecureTextEntry = false
+}

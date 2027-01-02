@@ -147,7 +147,15 @@ fn the_automatic_spaces_are_those_of_romanization() {
 
 #[test]
 fn a_mark_stands_right_behind_the_word() {
-    for (auto_space, written) in [(false, "hello!"), (true, "hello! ")] {
+    for (auto_space, mark, written) in [
+        (false, "!", "hello!"),
+        (true, "!", "hello! "),
+        (true, "！", "hello！"),
+        (true, "\"", "hello\""),
+        (true, "&", "hello&"),
+        (true, "/", "hello/"),
+        (true, "‧", "hello‧"),
+    ] {
         let config = AppConfig {
             auto_space_enabled: auto_space,
             ..config_tl()
@@ -155,7 +163,7 @@ fn a_mark_stands_right_behind_the_word() {
         let handle = continuous("hello", 1, &config);
         let insert = ConfirmCompositionThenInsert {
             candidate: Some(english("hello")),
-            text: "!".into(),
+            text: mark.into(),
         };
         let method = Method::ConfirmCompositionThenInsert(insert);
         let applied = send(&handle, 1, method, &config);

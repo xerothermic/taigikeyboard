@@ -113,6 +113,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         settingsProvider.current.isEnglishAmongTaigi ? englishInTaigi : nil
     }
 
+    /// What the letters being composed go on with in the document; nothing while none of them may be English.
+    var front: EnglishInTaigi.Front {
+        english?.front ?? .nothing
+    }
+
     func setContextSink(_ sink: ComposingContextSink) {
         contextSink = sink
     }
@@ -162,8 +167,8 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     }
 
     /// Goes on with the word being composed, also with a swiped one: `it` and `'s` are one word.
-    func appendApostrophe() {
-        append("'")
+    func append(apostrophe: String) {
+        append(apostrophe)
     }
 
     /// Adds the likeliest of `readings`, all that a swipe may mean, as a word of its own, or begins a

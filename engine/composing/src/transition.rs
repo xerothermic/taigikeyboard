@@ -1665,6 +1665,9 @@ fn confirm_composition_then_insert(
         return ignored_commit(state, config).into();
     }
     let prev_arm = state.auto_space.composing_arm;
+    // Quotes, `/`, `&` stand right behind an English word, as they were typed (§70).
+    let takes_space = phonetics::api::is_attaching_punctuation(text)
+        || !matches!(&candidate, Some(pick) if pick.script == Some(CommitScript::English));
     let (mut applied, was_bracketed) = if let Some(candidate) = candidate {
         let (applied, is_bracketed) =
             commit_pick(state, candidate, config, frequency, listed, host_cursor);
@@ -1746,6 +1749,7 @@ fn confirm_composition_then_insert(
             } else {
                 (config.effective_auto_space() || config.effective_bracket_spacing())
                     && resolution.earns_auto_space
+                    && takes_space
                     && !joins
             };
             for effect in &mut applied.response.effect {

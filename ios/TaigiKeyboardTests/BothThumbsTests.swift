@@ -230,7 +230,8 @@ final class BothThumbsTests: KeyTouchTestCase {
             upFarAway(finger, from: .character(key))
             settle()
         }
-        for word in ["with", "show", "new", "what", "zero", "next", "quick"] {
+        // `we` goes no farther than to the letter beside the mark.
+        for word in ["with", "show", "new", "what", "zero", "next", "quick", "we"] {
             startTaigi(hasEnglish: true)
             swipe(word)
             XCTAssertEqual(text, word)
@@ -241,6 +242,22 @@ final class BothThumbsTests: KeyTouchTestCase {
         startTaigi()
         swipe("with")
         XCTAssertFalse(text.contains("w"), text)
+    }
+
+    /// A finger that slips a little on its way up still types the mark it came down on.
+    func testMarkInPlaceOfALetter_isTypedByATapThatSlips() {
+        SharedSettings.shared.isSplitKeyboardShown = false
+        (surface.keys, surface.otherKeys) = DrawnSwipe.phahTaigi
+        startTaigi(hasEnglish: true)
+        let place = DrawnSwipe.center(of: "w")
+        let finger = down(at: place, on: .character("?"))
+        let start = time
+        for step in 1 ... 5 {
+            move(finger, to: CGPoint(x: place.x + 5 * Double(step), y: place.y), at: start + 0.02 * Double(step))
+        }
+        up(finger, from: .character("?"))
+        settle()
+        XCTAssertEqual(proxy.fullDocument, "?")
     }
 
     /// The other thumb may join once the one on the mark swipes: until then that one may mean the mark.

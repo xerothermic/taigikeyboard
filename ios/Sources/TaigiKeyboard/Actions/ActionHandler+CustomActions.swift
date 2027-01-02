@@ -65,6 +65,14 @@ extension ActionHandler {
             }
             performInputEvent {
                 handleSuggestionSelection(suggestion)
+                if englishAutoSpaceArmed, RustEngineBridge.isAttachingPunctuation(mark) {
+                    // The English word took the keyboard's own space in this same event.
+                    englishAutoSpaceArmed = false
+                    hostText.replaceHeldTrailingSpace(with: mark)
+                    recordExternalCommitAfterComposition(mark)
+                    nextWordController.clearDisplay()
+                    return
+                }
                 // The grid's candidate is the one picked: letters it leaves over go in as typed.
                 _ = handleCharacterInput(mark, picksFirstCandidate: false)
             }
