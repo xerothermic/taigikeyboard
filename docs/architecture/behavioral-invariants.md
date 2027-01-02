@@ -1561,18 +1561,18 @@ One swipe can spell several words. The client keeps the likeliest in the pending
 
 ### `INVARIANT_REPLACE_PENDING`
 
-A swipe keyboard gives the word just swiped another of its readings. Deleted letter by letter and typed anew, the word would pass through states the host writes, and a composition of that one word would end in between. So the client hands the new pending tail over whole: on its own (`ReplacePending`), or with the pick of a row that reads it (`CommitContinuous.pending_raw`, the entry of §68 the row's `buffer_index` names).
+A swipe keyboard gives the word just swiped another of its readings, or a longer word in its place when the other thumb goes on with it. Deleted letter by letter and typed anew, the word would pass through states the host writes, and a composition of that one word would end in between. So the client hands the new pending tail over whole: on its own (`ReplacePending`), or with the pick of a row that reads it (`CommitContinuous.pending_raw`, the entry of §68 the row's `buffer_index` names).
 
 - **It leaves what typing leaves.** The tail becomes the string, as if it were deleted and the string typed in one key event: the picked segments stay, the caret is at its end, a Hanji conversion walks it from its start, and the answer is a typed key's (`UpdatePreedit`, `RefreshCandidates`). The composition does not end in between, so an automatic space armed in front of it stays armed (§23).
 - **A pick is nailed from the string it brings.** `consumed_bytes` is an offset in it. The pick writes, counts and teaches what it would after a `ReplacePending` of the string, and the host sees one answer. Ignored (`docs/engine/continuous-commit-and-display.md` §10.3), it leaves the old tail. The candidate a `ConfirmCompositionThenInsert` accepts may bring its string too.
 - **Only a tail typing could have made.** 1 to 1024 bytes, every character one the request's input mode types into a composition: a digit, `-` or a space, and under TPS the Bopomofo symbols and tone marks, otherwise Latin letters, toned or not. Any other string fails the request with `FAIL_INVARIANT`, before it touches anything: the composition is what it was. The key settings (`c_types_affricate`, `f_types_hyphen`, the TPS auto-correct) act on keys, not on the string.
 - **Nothing composed, nothing to swap.** When idle, `ReplacePending` does nothing and the pick is ignored: a reading of a word that is gone never starts a composition.
 
-**Scope**: shared Rust engine (`composing`). iOS sends the string with the pick (`ContinuousPick.pendingRaw`) and itself ignores a pick of a reading the text has moved on from (`ComposingManager.isCurrent`); no keyboard sends `ReplacePending` yet.
+**Scope**: shared Rust engine (`composing`). iOS sends the string with the pick (`ContinuousPick.pendingRaw`) and itself ignores a pick of a reading the text has moved on from (`ComposingManager.isCurrent`); it sends `ReplacePending` where a word that both thumbs drew takes the place of what its first touches have written (`ComposingManager.replaceEnd`).
 
 **Engine sites**: `composing/src/transition.rs` (`replace_pending`, `replace_tail`, `commit_pick`), `composing/src/pending.rs` (`check_pending_raw`), `composing/src/requests.rs` (`checked_intent`).
 
-**Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire); iOS `ActionHandlerContinuousPickTests.testCellOfAnotherReading_sendsTheTextItReads`, `ComposingManagerSwipeTests` (`testPickOfAnotherReading_*`).
+**Tests**: `composing/tests/replace_pending.rs`, `composing/tests/proptest_sequences.rs` (after any sequence of keys and picks), `composing/src/pending.rs` (the characters of each mode), `dispatch/tests/user_data_pending_raw.rs` (the open stores, and a refusal on the wire); iOS `ActionHandlerContinuousPickTests.testCellOfAnotherReading_sendsTheTextItReads`, `ComposingManagerSwipeTests` (`testPickOfAnotherReading_*`), `BothThumbsTests` (`testBothThumbs_writeOneWordInTaigi`).
 
 ---
 

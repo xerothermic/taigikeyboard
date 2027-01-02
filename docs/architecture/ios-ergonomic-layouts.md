@@ -73,6 +73,7 @@ KeyboardKit lays keys out in rows only. `TaigiKeyboardView` therefore gives it a
 - A **tap** is read at the same place on the straight key.
 - A **swipe** is carried over sample by sample. On a key the place is that on the key; between keys, and above and below the middle line of a row, it is blended from the keys around it, so the path does not jump. Crossing the fan's gap it goes straight on.
 - A letter drawn twice (on the fan `G` and `V` of QWERTY, `V` alone of the two in Pe̍h-ōe-jī and PhahTaigi, `G` alone in MOE2) is one key on the straight keyboard: a tap on either copy counts there, and a swipe from one copy to the other passes over that key once.
+- On the fan **both thumbs** may swipe one word together, each the letters of its half (ios-swipe-typing.md § Both thumbs). Each of their paths is carried over by itself.
 - A finger that **slides** from Shift or a page key is on the key as it is drawn ([`layout.md`](../ui/layout.md)).
 - The space bar's flick knows a turned bar as eight upright pieces (`ErgonomicLayout.slices`), a touch area being a rectangle in `SpaceFlickSurface`. The caret drag is KeyboardKit's own, on the turned key.
 
@@ -94,7 +95,6 @@ Recorded swipes redrawn on the bent keys of a keyboard of 466 × 260 pt, and rea
 
 ## Known limits
 
-- One finger swipes at a time: a word swiped with both thumbs at once is read as two swipes.
 - The fan reads swipes less well than the other shapes, those across its gap above all.
 - Bopomofo keys bend, but are not swiped (ios-swipe-typing.md).
 - Not tried with VoiceOver.

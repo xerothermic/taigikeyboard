@@ -1,7 +1,7 @@
 # iOS swipe typing — design
 
 > **Type**: Reference
-> **Keywords**: `swipe typing`, `gesture typing`, `SwipeTypingTracker`, `SwipePath`, `SwipedTail`, `SwipeReader`, `SwipePreview`, `TouchReadingData`, `ios-lexicons`, `experimental`
+> **Keywords**: `swipe typing`, `gesture typing`, `both thumbs`, `SwipeTypingTracker`, `SwipeTouches`, `KeyboardHalves`, `SwipePath`, `SwipedTail`, `SwipeReader`, `SwipePreview`, `TouchReadingData`, `ios-lexicons`, `experimental`
 > **Status**: Experimental, off by default (Settings: Swipe Typing). English is the more mature mode; Tâi-lô and Pe̍h-ōe-jī are alpha.
 > **Related**: ../engine/touch.md (how the path is read), ios-english-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow), ../BUILDING.md §4–5
 
@@ -11,6 +11,7 @@
 
 - With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
 - While the finger is on its way, the strip shows the word it would write now.
+- On a keyboard in two halves, the split keyboard and the fan, both thumbs may draw one word together (§ Both thumbs).
 - With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS its gesture recogniser is not installed either; English always notes where a typed letter's finger came down (ios-english-typing.md).
 - iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
@@ -18,13 +19,15 @@
 
 | Piece | File | Role |
 | --- | --- | --- |
-| `KeyTouchRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before. It reports the newest finger |
+| `KeyTouchRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before. It reports every finger |
 | `KeyTouchSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, the digits, marks and room around them, and whether a panel is open. Apart from these, every key of every page, for a finger that slides from Shift or a page key ([`layout.md`](../ui/layout.md)) |
-| `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
+| `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine of one touch: tap or swipe (below) |
+| `SwipeTouches` | same | Pure: which touches may write one word together, what of it stands in the text, and what to write for the engine's answer. On a keyboard in one piece the newest touch alone |
+| `KeyboardHalves` | same | The letter keys on either side of the gap, and which half a finger is on |
 | `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
 | `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |
-| `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; tells `TypedTouches` where each finger came down, and hands a swipe on its way to `SwipeReader` and its end to `ActionHandler.endSwipeTyping(_:)` |
-| `SwipeTypingTrailView` | same | The line that follows the finger |
+| `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser and the trails, brings the fingers to `SwipeTouches` (which `ActionHandler` holds) and tells `TypedTouches` where each came down; hands a swipe on its way to `SwipeReader` and its end to `ActionHandler.endSwipeTyping(_:)` |
+| `SwipeTypingTrailView` | same | The line that follows a finger, one for each half |
 
 Keys are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom layouts are read as drawn; there is no fixed QWERTY table. Bent rows are the exception: they are read on the straight keyboard (ios-ergonomic-layouts.md). A letter the split keyboard draws in both halves is the one the finger came nearer to. `o͘` is a key of its own.
 
@@ -34,13 +37,13 @@ Of 607 recorded English swipes between two neighbouring keys (How We Swipe) the 
 
 - A touch that went down on a letter key is a swipe as soon as the finger is on another letter key, 0.75 key widths or more from where it went down.
 - A finger that aims at a letter at the edge may come down on the digit or the mark beside it. Its swipe begins at the first letter key it comes to and is read from where it went down; a slide that reaches no second letter stays a press of the digit. The room beside a short row (`A` to `L`) counts as the letter next to it (`LayoutConverter`). A key of several letters (`tsh`, in MOE2 and custom layouts) starts no swipe: none is read with it.
-- Right after a letter, a digit or a mark was tapped it has to go 2 key widths, easing back to 0.75 over 0.4 s: in fast typing fingers slide, and nobody swipes that soon.
+- Right after a letter, a digit or a mark was tapped it has to go 2 key widths, easing back to 0.75 over 0.4 s: in fast typing fingers slide, and nobody swipes that soon. On a keyboard in two halves it is 0.2 s: there one thumb taps its letter of a word and the other one draws a short stroke right behind it (`her`).
 - A swipe that stayed within 1.2 key widths and was over in 70 ms was a hurried tap, and types its first key.
 - There is no time limit for the start. In one recorded swipe of twenty the finger takes more than 0.3 s over the first half key, and the long-press callout opens at 0.5 s only under a finger that has moved 10 points at most (`TouchedKey`, KeyboardKit's `longPressMaxDragDistance`). While a callout is open the finger picks in it, and the touch is no swipe.
 
 When a touch becomes a swipe its key preview goes, and until it ends no callout opens (`ActionHandler.beginSwipeTyping(end:)`, `TaigiCallouts.isSwipeTypingActive`).
 
-**Two fingers.** Thumbs take turns, so a swipe ends when another finger goes down, and its word is written before what that finger types; when that finger is on Backspace the swipe is dropped instead. Whether the recogniser or KeyboardKit hears of a finger first is not documented, so both ways lead to the same text (`KeyTouchControllerTests`).
+**Two fingers.** On a keyboard in one piece thumbs take turns, so a swipe ends when another finger goes down, and its word is written before what that finger types; when that finger is on Backspace the swipe is dropped instead. Whether the recogniser or KeyboardKit hears of a finger first is not documented, so both ways lead to the same text (`KeyTouchControllerTests`). In two halves the other thumb may go on with the word instead (§ Both thumbs).
 
 ## Reading
 
@@ -75,6 +78,31 @@ On recorded English swipes (How We Swipe, 607) that is 7.6 reads a second. The w
 - **English.** The word is written to the document under the keyboard's case, with a space before it when it would run into the text there (which ends a typed word as Space does, ios-english-typing.md § What Space writes), and the keyboard's own space after it as after an English pick. The strip shows the word kept, the other readings, and in the cells left the words that may come next; a tap on another word replaces the swiped one.
 - **Backspace** right after a swipe takes the whole swipe back (`SwipedText`, `ActionHandler.takeBackSwipedText`): in English the word with the spaces the swipe wrote, in Taigi the word with the space in front of it. The mark is event-scoped like the auto-space arm, and is checked against the text at the Backspace, so after any other key or a moved caret Backspace deletes one character as always; in the pre-edit the first letter of a word takes the space in front of it along (`ComposingManager.deleteBackward`).
 
+## Both thumbs
+
+On the split keyboard and the fan (ios-ergonomic-layouts.md) each thumb has the letters of its own half, and both may write one word: `something` is `s` `e` `t` `g` for the left thumb and `o` `m` `h` `i` `n` for the right one. Either may tap its letter (`h` of `hat`) or come down more than once (`from`: `f` `r`, then `o` `m`), and a letter of the middle that both halves have (`g`, `v`) may be drawn by either. One finger may still draw a whole word, over the gap and back.
+
+Whether two thumbs draw one word or one each, no clock tells: the second thumb comes as soon either way. Two questions are kept apart.
+
+- **Which touches may be one word** is for `SwipeTouches`. A finger goes on with the word when it comes down on a letter of the half that no finger is on, while the other one is on the keyboard or not more than 0.25 s after it has lifted (`longestPause`), 8 touches at most. Not with a finger that has gone over to the other half, which draws its word alone, and not with one that has been on its key for 0.5 s, which waits for its callout.
+- **Whether they are one** is for the engine, which reads them both ways and answers with the words they wrote (`../engine/touch.md` § Both thumbs). It is one word only where that is likelier than what each finger drew by itself.
+
+**Nothing waits.** No swipe is held back for a thumb that may still come: its word is written as soon as no finger draws any more, and a tap's letter as ever. That text stands. If the other thumb then goes on with it, the engine is asked about all touches, and the longer word takes the place of what stands. So the word of a thumb that lifts early is there for a moment (`no`, then `now`), and so is a letter whose key was overtaken by the other thumb before its finger had moved.
+
+- What stands gives way only while it is the last thing before the caret and begins a word. Otherwise every touch is read by itself, as one finger's.
+- The longer word keeps what the first one began with: the case of its first letter, the space in front of it and the words taken back there. The one that gave way is not learned.
+- A thumb that lifts while the other one is still drawing has the words written that are over for certain: those before the last one.
+- A letter that is tapped while the other thumb draws types nothing by itself: it is read with the swipe.
+- Taps alone are no word. Two thumbs that tap fast type letter by letter, as on any keyboard.
+
+**The end of the turn.** On a keyboard in two halves a word is written at the end of the turn of the main thread in which a finger lifted. When the main thread is late, several touches arrive in one turn; then they are read together. It also keeps every deletion out of the turn that wrote the text: a host may get a deletion ahead of an insertion of the same turn (`HostTextWriter`), so a letter typed in this turn is taken back in the next one.
+
+The strip shows the last of the words that a lift would write now, whichever thumb moves; the other readings of a written word stand there as for one finger. Backspace right behind the word takes all of it back, the tapped letters too. Backspace while a thumb draws drops what is drawn; a letter that stands already stays.
+
+Haptics, callouts and trails are those of one finger: a finger that swipes has no callout and no key preview, and each half has its own trail.
+
+Tests: `SwipeTouchesTests` has the decisions, with a clock of its own; `BothThumbsTests` goes from the touches to the text, in both orders in which the recogniser and KeyboardKit may hear of a finger, and with a main thread that is late; `ErgonomicKeyboardOnScreenTests` and `KeyboardRealTouchTests` do it on the real keyboard.
+
 ## Bundled data
 
 All in `ios/Sources/TaigiKeyboard/Input/SwipeTyping/`, a synchronized group of the app and the keyboard target, so the files are bundled with no project edit. Formats: `../engine/touch.md`.
@@ -108,4 +136,9 @@ To add a word, or to have one win over another, edit `english_vocabulary.txt`; a
 - A letter tapped behind a swiped Taigi word begins the next word, as in English, also where it would complete the syllable: `h` behind `tsia` gives `tsia h`, not `tsiah`, and two taps on `n` behind `sia` give `sia nn`, not the nasal `siann` (`siaⁿ`), whatever Double-tap nn → ⁿ says. The other readings in the strip and a Backspace for the whole word are the way there, and for the nasal mark a long press on `n`.
 - A swiped Taigi word that a pick settled and a Backspace brought back comes without its other readings.
 - The strip's last look at a swipe may be an eighth of a second old when a finger lifts on its way, so the word written can be another one than the strip had highlighted (the shares above).
+- Both thumbs: there are no recorded swipes of two thumbs, and how they do is measured on ones put together (`../engine/touch.md` § Measured).
+  - `form` and `from` are the same two swipes: the order of time tells them apart, or else the commoner one is written and the other one stands in the strip.
+  - Who takes more than 0.25 s from one thumb's lift to the other's next touch gets two words. Backspace takes back the last one only.
+  - A stroke between two neighbouring keys right behind a tapped letter counts as a tap when it is drawn as fast as one types, some 0.07 s a letter (`her`, `sui`).
+  - A word that begins with a tap and follows a typed word directly is not one of both thumbs, since its letter is part of that word. After a Space it is.
 - iOS only. Android can send the same requests.
