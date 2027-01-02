@@ -61,13 +61,16 @@ impl Finished<'_> {
     fn teaches_of(&self, typed: &Typed, words: &Words) -> Option<Use> {
         if typed.learned(words).is_none() {
             WordPath::of_letters(&typed.touches.letters(0..typed.touches.len()))?;
-            let is_known = !typed.known_as.is_empty() || typed.is_word(words);
+            // Most words end here; what they may have been meant for takes a whole reading.
+            if !typed.known_as.is_empty() || typed.is_word(words) {
+                return None;
+            }
             let may_be_learned = match self.finish {
                 WordFinish::Typed => !is_likely_a_slip(typed, words),
                 WordFinish::Chosen => true,
                 WordFinish::Written => false,
             };
-            if is_known || !may_be_learned {
+            if !may_be_learned {
                 return None;
             }
         }
