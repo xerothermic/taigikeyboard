@@ -111,12 +111,11 @@ enum SwipeTypingText {
     static func cased(_ word: String, as letterCase: RustEngineBridge.CaseTransformLetterCase) -> String {
         switch letterCase {
         case .lowercased:
-            return word
+            word
         case .uppercased:
-            guard let first = word.first else { return word }
-            return first.uppercased() + word.dropFirst()
+            EnglishWordEdit.capitalized(word)
         case .capsLocked:
-            return word.uppercased()
+            word.uppercased()
         }
     }
 

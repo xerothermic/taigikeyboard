@@ -60,7 +60,10 @@ final class EnglishNextWordsTests: XCTestCase {
     // MARK: - Case
 
     func testCased_capitalisesTheFirstLetterAtTheStartOfASentence() {
-        XCTAssertEqual(EnglishNextWords.cased(["same", "I", "first"], startsCapitalized: true), ["Same", "I", "First"])
+        XCTAssertEqual(
+            EnglishNextWords.cased(["same", "I", "iPhone"], startsCapitalized: true),
+            ["Same", "I", "iPhone"],
+        )
         XCTAssertEqual(EnglishNextWords.cased(["same", "I"], startsCapitalized: false), ["same", "I"])
     }
 

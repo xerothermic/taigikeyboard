@@ -102,6 +102,7 @@ final class EnglishTypingTests: KeyGestureTestCase {
     func testSpace_keepsTheCase() {
         XCTAssertEqual(document(after: "Tomor "), "Tomorrow ")
         XCTAssertEqual(document(after: "TEH "), "THE ")
+        XCTAssertEqual(document(after: "Ipho "), "iPhone ", "a word with a capital further on gets none in front")
     }
 
     /// A word is never gone on with as it stands, nor are letters that could begin many.

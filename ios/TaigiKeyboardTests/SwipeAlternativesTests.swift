@@ -171,6 +171,7 @@ final class SwipeAlternativesTests: XCTestCase {
 
     func testSwipeTypingText_cased_keepsAWordsOwnCapitalsAndMarks() {
         XCTAssertEqual(SwipeTypingText.cased("I", as: .lowercased), "I")
+        XCTAssertEqual(SwipeTypingText.cased("iPhone", as: .uppercased), "iPhone")
         XCTAssertEqual(SwipeTypingText.cased("don't", as: .uppercased), "Don't")
         XCTAssertEqual(SwipeTypingText.cased("", as: .uppercased), "")
     }
