@@ -196,23 +196,23 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     /// English Words in Taigi: each word is picked before one of the other language follows it.
     func testBothThumbs_writeWordsOfBothLanguages() {
-        for lifts in [Lifts.apart, .inOneTurn] {
+        for late in [Late.never, .fromTheFirstLift, .fromTheStart] {
             startTaigi(hasEnglish: true)
             time += 1
-            swipe("sOMetHINg", lifts: lifts)
+            swipe("sOMetHINg", late: late)
             settle()
             XCTAssertEqual(text, "something")
             XCTAssertEqual(handler.composingManager.fetchContinuousCandidates().first?.cellScript, .english)
             time += 1
-            swipe("gUa", lifts: lifts)
+            swipe("gUa", late: late)
             settle()
             XCTAssertEqual(text, "gua")
-            XCTAssertEqual(proxy.fullDocument, "something gua", "\(lifts)")
+            XCTAssertEqual(proxy.fullDocument, "something gua", "\(late)")
             time += 1
-            swipe("wOrK", lifts: lifts)
+            swipe("wOrK", late: late)
             settle()
             XCTAssertEqual(text, "work")
-            XCTAssertEqual(proxy.fullDocument, "something我work", "\(lifts)")
+            XCTAssertEqual(proxy.fullDocument, "something我work", "\(late)")
         }
     }
 
@@ -681,6 +681,31 @@ final class BothThumbsTests: KeyTouchTestCase {
                 tap(.backspace)
                 XCTAssertEqual(text, before, "\(inputMode) \(drawn)")
             }
+        }
+    }
+
+    /// The space that the first thumb's word wrote in front of itself goes with the longer one.
+    func testBackspaceAfterAWordThatGaveWay_takesAllOfItBack() {
+        for (inputMode, before, drawn, rest, word) in [
+            (InputMode.english, "He is", "fr", "OM", "He is from "), (.tl, "gua", "se", "H", "gua seh"),
+        ] {
+            if inputMode == .english {
+                startEnglish(with: before)
+            } else {
+                startTaigi(); type(before)
+            }
+            time += 1
+            let first = down(on: drawn.first!)
+            draw(first, over: drawn)
+            upFarAway(first, from: .character(String(drawn.first!)))
+            XCTAssertTrue(text.hasPrefix(before + " "), text)
+            time += 0.1
+            swipe(rest)
+            settle()
+            XCTAssertEqual(text, word)
+            time += 0.2
+            tap(.backspace)
+            XCTAssertEqual(text, before)
         }
     }
 

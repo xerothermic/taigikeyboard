@@ -136,6 +136,16 @@ final class SwipeAlternativesTests: XCTestCase {
         )
     }
 
+    /// `hello` + a thumb → `hello no `, + the other one → `hello now `: the space the first one put there goes too.
+    func testSwipedText_inPlaceOfAnother_takesBackWhatThatOneWroteInFront() {
+        XCTAssertEqual(SwipedText.document("now ").replacing(.document(" no ")), .document(" now "))
+        XCTAssertEqual(SwipedText.document("now ").replacing(.document("no ")), .document("now "))
+        XCTAssertEqual(
+            SwipedText.typed(before: "gua ", after: "gua seh")?.replacing(.preedit(rawInput: "gua se", letterCount: 3)),
+            .preedit(rawInput: "gua seh", letterCount: 4),
+        )
+    }
+
     func testSwipedText_preedit_takesNothingBackOnceThePreeditMovedOn() {
         let swiped = SwipedText.typed(before: "gua", after: "guatai")
 
