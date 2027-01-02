@@ -1,22 +1,23 @@
-New in this build: one word swiped with both thumbs, and English words while typing Taigi.
+New in this build: in Taigi, a letter you hit beside the right key is corrected, as in English.
+
+Corrected typing in Taigi (on in this build; Settings, Auto-Correction (Taigi))
+- Just type Taigi fast and do not aim. raigi, Space gives 台語; the letters stay as you typed them until the word is written.
+- It looks at where your finger landed between the keys. Hit the keys in the middle and nothing is ever changed.
+- It works over several words in one go, and on every shape of the keyboard. The narrow one-hand arc should gain most.
+- Return writes your letters as they are.
+- Names and English words should stay what they are, also right behind a Taigi word without a space: try yours.
+- If a word you typed right comes out as another one, tell me which: that is the one thing it must not do.
+
+English words while typing Taigi
+- don't, I'm, it's: the apostrophe on the 123 page now brings the letters back in Taigi too.
 
 One word with both thumbs
-- On the split keyboard and on the fan, each thumb can draw the letters of its own half and together they write one word: something, people, work, with. One thumb may also just tap its letter.
-- To get the fan: two fingers on D and J, hold until a name shows at the top, then move both apart.
-- Nothing waits for the other thumb. If one lifts early its word shows for a moment (no) and grows when the other goes on (now). Two thumbs taking turns still write two words.
-- It works in English and in Taigi. Backspace right after it takes the whole word back.
+- The bar goes on with the word of the thumb that still draws when the other one lifts.
+- A thumb that rests on its key while the other one taps (the t of "with" while you tap the h) no longer breaks the word.
 
-English words while typing Taigi (on in this build; Settings, English Words in Taigi)
-- Stay on the Taigi keyboard and type: taigi, Space, typing in english, Space gives 台語 typing in English.
-- Try send, email, meeting, ok, google, iphone, each with Space. If an English word comes first it is written as it is; otherwise it stands among the first candidates.
-- Taigi stays first where the letters are Taigi. If an English word takes the place of a Taigi word you wanted, tell me which.
-- Swiped English words work too. On the PhahTaigi layout swipe over the marks where Q W Z X would be (? for W, ! for Q), for example with, show, next. A tap there still types the mark.
-
-Coming next: in Taigi, a letter you hit beside the right key is corrected, as in English.
-
-Still worth trying from build 154
-- Search for an emoji by an English or Taigi word: emoji keyboard, Search Emoji at the top.
-- One-hand arcs are taller, and on the unfolded phone they end where the thumb does.
-- Names and words of your own are learned the second time you type them (English, needs Full Access).
+Still worth trying from build 155
+- Both thumbs on one word, on the split keyboard and the fan: something, people, work.
+- On the Taigi keyboard type: taigi, Space, typing in english, Space.
+- On PhahTaigi swipe over ! ? , and the full stop for Q W Z X in English words: with, show, next.
 
 If a word comes out wrong, tell me the word, the keyboard shape, and whether you swiped or tapped.
