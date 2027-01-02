@@ -27,6 +27,14 @@ public enum LearningRecordKind
    * <code>LEARNING_RECORD_KIND_LEARNED_PHRASE = 1;</code>
    */
   LEARNING_RECORD_KIND_LEARNED_PHRASE(1),
+  /**
+   * <pre>
+   * The English words typing taught the keyboard (`OpenUserData.learns_english`).
+   * </pre>
+   *
+   * <code>LEARNING_RECORD_KIND_LEARNED_ENGLISH = 3;</code>
+   */
+  LEARNING_RECORD_KIND_LEARNED_ENGLISH(3),
   UNRECOGNIZED(-1),
   ;
 
@@ -46,6 +54,14 @@ public enum LearningRecordKind
    * <code>LEARNING_RECORD_KIND_LEARNED_PHRASE = 1;</code>
    */
   public static final int LEARNING_RECORD_KIND_LEARNED_PHRASE_VALUE = 1;
+  /**
+   * <pre>
+   * The English words typing taught the keyboard (`OpenUserData.learns_english`).
+   * </pre>
+   *
+   * <code>LEARNING_RECORD_KIND_LEARNED_ENGLISH = 3;</code>
+   */
+  public static final int LEARNING_RECORD_KIND_LEARNED_ENGLISH_VALUE = 3;
 
 
   @java.lang.Override
@@ -70,6 +86,7 @@ public enum LearningRecordKind
     switch (value) {
       case 0: return LEARNING_RECORD_KIND_FREQUENCY;
       case 1: return LEARNING_RECORD_KIND_LEARNED_PHRASE;
+      case 3: return LEARNING_RECORD_KIND_LEARNED_ENGLISH;
       default: return null;
     }
   }

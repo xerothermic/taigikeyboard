@@ -1,7 +1,7 @@
 # iOS English typing — design
 
 > **Type**: Reference
-> **Keywords**: `English`, `auto-correction`, `word completion`, `EnglishAutocompleteService`, `EnglishStrip`, `EnglishWordEdit`, `TypedTouches`, `Space`
+> **Keywords**: `English`, `auto-correction`, `word completion`, `EnglishAutocompleteService`, `EnglishStrip`, `EnglishWordEdit`, `TypedTouches`, `Space`, `learned words`, `FinishedWord`
 > **Status**: Active. The strip always; what the keyboard writes unasked is off by default (Settings: Auto-Correction (English), Space Picks First Candidate).
 > **Related**: ../engine/touch.md (how typed letters are read), ios-swipe-typing.md, ../contributing/cross-platform-alignment.md §3 (iOS only, Android to follow)
 
@@ -12,6 +12,7 @@
 - A word need neither be hit exactly nor spelled out: `teh` + Space writes `the`, `tomor` + Space writes `tomorrow`.
 - Which word it is the engine says, from where the fingers came down, the word before and how common each word is (`taps.rs`). iOS notes the touches, shows the readings, and writes.
 - The strip shows beforehand what Space will write, highlighted, and the letters as typed in quotes beside it. Nothing is written that was not shown, and one tap or one Backspace undoes it.
+- A word nobody knows the keyboard learns from the user, and then treats like a listed one.
 
 ## Touches
 
@@ -59,11 +60,31 @@ Only the letters that differ are deleted and written anew. A lone `i` is a word 
 
 ## Words the list does not have
 
-The engine's list has 86,000 words. A word that it lacks is left alone when the user's contacts have it (`EnglishUserLexicon`, which also tells the engine the names, so that they are read and finished too) or when the system's spelling checker passes it (three letters and more).
+The engine's list has 86,000 words. A word that it lacks is left alone when the user's contacts have it (`EnglishUserLexicon`, which also tells the engine the names, so that they are read and finished too), when the system's spelling checker passes it (three letters and more), or when the user taught it the keyboard.
+
+### Learning
+
+A word that none of them has the keyboard learns from the user. From then on it is read, offered, finished, swiped and left alone like a listed one. Which words are taken, after how many uses, how they are written and how likely they are is the engine's to say (../engine/touch.md § Words the user teaches the keyboard). `ActionHandler+EnglishLearning` tells it which words the user finished and how each came to stand there (`RustEngineBridge.FinishedWord`):
+
+| How it came to stand there | Told as | Counts |
+| --- | --- | --- |
+| Keys typed it from its first letter to its last | typed | when the next event leaves it standing |
+| A tap on the letters in quotes, before or after Space | chosen | at once |
+| Backspace right behind a correction brought the letters back; or behind a word finished too soon, and they end there | chosen | when the next event leaves it standing |
+| A correction, a finished word, a pick, a swipe or another word of the swipe | written: it was used, no more | when the next event leaves it standing |
+
+- Shift and 123 write nothing and leave the question to the next event. Leaving the field or closing the keyboard leaves the word standing. A Backspace or a pick over the word drops it.
+- Nothing is told from a field that takes no auto-correction or wants capitals throughout, from an address (`EnglishWordEdit.wordFinishedBySpace`; also where a letter follows the mark at once, `example.com`), or of a word that stood in the text before, in whole or in part. Nor in Taigi or TPS.
+- With the word go where the fingers came down, the word before it, how the contacts or the system write it (`EnglishAutocompleteService.knownSpelling(atEndOf:)`) and whether its place gives a word a capital anyway. All of it is read when the word ends, so the next key cannot change it. The engine works on it off the main thread (`TouchReadingData.learn`).
+- The words are in a user-data store of the engine, which the keyboard opens only with Full Access: without it nothing is learned.
+- The app lists them (Dictionary, Learning Records, English Words). One deleted there is a stranger again to the keyboard the next time it appears.
 
 ## Known limits
 
 - The word before the caret is read from the host's text. A host that reports it late (three characters at most are noticed) gets no correction for that word.
 - Help stops at a hyphen: in `well-knwon` nothing is read.
 - No word is shown in grey behind the caret as on the system keyboard. A keyboard extension can only mark text, which a host may send as if it had been typed.
-- Whatever the user kept or took back is forgotten when the keyboard closes.
+- What cannot be learned is kept as typed only until the keyboard closes: a listed word (`its` where `it's` would stand) or one with a digit.
+- A word that only the system's spelling checker knows is left alone, but not learned: nothing offers it and no swipe finds it.
+- A word that Space leaves as typed although the reader thinks another one likelier than not (`yaas` beside `yass`) is not learned, and the strip has no cell to tap to teach it.
+- The last word of a message counts only when a key ends it. A Send button of the app tells the keyboard nothing.

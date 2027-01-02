@@ -5,7 +5,7 @@ import XCTest
 ///
 /// Pins `INVARIANT_USER_DATA_EXCLUDED_FROM_OS_BACKUP`
 /// (`docs/architecture/behavioral-invariants.md` §29): every file the engine
-/// keeps for the user — the four stores and the `<file>.pre-engine` copies its
+/// keeps for the user — the five stores and the `<file>.pre-engine` copies its
 /// takeover leaves (user-data-engine-roadmap P7b) — is marked
 /// `isExcludedFromBackup = true`, so learned/authored typing data is kept out
 /// of iCloud automatic backup. Cross-device portability is the manual `.taigi`
@@ -40,7 +40,7 @@ final class BackupExclusionTests: XCTestCase {
     /// file without the attribute (a pre-R7 install) is backfilled.
     func test_INVARIANT_USER_DATA_EXCLUDED_FROM_OS_BACKUP_everyStoreAndCopyIsMarked() throws {
         let names = RustEngineBridge.userDataFileNames.flatMap { [$0, "\($0).pre-engine"] }
-        XCTAssertEqual(names.count, 8, "four stores, each with its takeover copy")
+        XCTAssertEqual(names.count, 10, "five stores, each with its takeover copy")
         for name in names {
             FileManager.default.createFile(atPath: directory.appendingPathComponent(name).path, contents: Data())
             XCTAssertNotEqual(try isExcludedFromBackup(name), true, "precondition: \(name) not yet excluded")

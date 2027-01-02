@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Learning Records subpage — one row per kind (word frequency, learned
-/// phrases), each opening that kind's `LearningRecordsView`, then Delete
-/// Learning Records: it empties every learning store at once (the next-word
-/// association no page lists included); the custom words stay.
+/// phrases, English words), each opening that kind's `LearningRecordsView`,
+/// then Delete Learning Records: it empties every learning store at once (the
+/// next-word association no page lists included); the custom words stay.
 struct LearningRecordsMenuView: View {
     @Environment(DisplayLanguageStore.self) private var lang
 
@@ -24,6 +24,9 @@ struct LearningRecordsMenuView: View {
                 }
                 NavigationLink(destination: LearningRecordsView(kind: .learnedPhrase)) {
                     Text(lang.string(Taigi_Engine_LearningRecordKind.learnedPhrase.titleKey))
+                }
+                NavigationLink(destination: LearningRecordsView(kind: .learnedEnglish)) {
+                    Text(lang.string(Taigi_Engine_LearningRecordKind.learnedEnglish.titleKey))
                 }
             }
             .disabled(isClearing)

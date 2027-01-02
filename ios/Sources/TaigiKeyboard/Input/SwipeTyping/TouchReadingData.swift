@@ -56,6 +56,14 @@ enum TouchReadingData {
         }
     }
 
+    /// Has the engine learn from an English word the user has finished, off the main thread. Only once
+    /// `isEnglishReady`.
+    static func learn(_ word: RustEngineBridge.FinishedWord) {
+        queue.async {
+            RustEngineBridge.learnWord(word)
+        }
+    }
+
     /// The same as `load` at once, for tests.
     static func loadNow(for settings: EngineSettings, from bundle: Bundle = .main) -> Bool {
         guard let files = files(in: bundle, readsSwipes: true) else { return false }

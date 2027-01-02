@@ -76,12 +76,13 @@ Out of scope (still platform-owned): UI layer (KeyboardKit / Jetpack Compose), I
 
 ## 6. User-data SQLite is engine-owned
 
-The engine owns the four user-writable stores; the platform supplies only the directory (iOS App Group container, Android app storage, macOS Application Support, `%APPDATA%` / XDG) and the UI:
+The engine owns the user-writable stores; the platform supplies only the directory (iOS App Group container, Android app storage, macOS Application Support, `%APPDATA%` / XDG) and the UI:
 
 - `user_association.db` (NextWord user-learned bigrams)
 - `user_frequency.db` (per-word selection frequency)
 - `custom_dictionary.db` (user-added entries)
 - `learned_phrases.db` (engine-learned phrases from consecutive picks)
+- `learned_english.db` (English words the user taught the keyboard; only where English key presses are read, `OpenUserData.learns_english`: iOS)
 
 Schema, migrations, pragmas, capacity / eviction, reset, CSV and `.taigi` serialization are written once in Rust. New platform code never opens these files with a native SQLite API. Migration plan and status: `docs/architecture/user-data-engine-roadmap.md`.
 

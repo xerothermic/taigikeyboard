@@ -11,6 +11,7 @@
 - **Decision**: the engine owns the four user-writable SQLite stores (custom dictionary, frequency, association, learned phrases); each platform supplies a directory and the UI, nothing else, so the implementation stays consistent.
 - **Why**: four hand-written implementations (iOS, Android, macOS, `desktop/` Rust for Windows + Linux) had drifted (busy timeouts, unsafe wipes, CSV round-trip, reset scope, journal mode), and every new suggestion feature would otherwise be a schema change written four times. Once the engine reads user frequency itself, the two-call candidate fetch disappears.
 - **Starting point**: `desktop/crates/taigi-desktop-storage` already implemented all four stores in Rust (rusqlite `bundled`); they moved down into `engine/userdata`, and the phones and macOS switched to it.
+- **A fifth store** came after the roadmap: `learned_english.db`, the English words the user taught the keyboard (`engine/userdata/src/learned_english.rs`, `../engine/touch.md` § Words the user teaches the keyboard). It is opened only where the platform asks for it (`OpenUserData.learns_english`: iOS), has no older shape to take over, and is not in the `.taigi` backup. "The four stores" below are those every platform has.
 - **Shape**: extract (behaviour freeze) → engine lifecycle + migration → engine-side reads/writes → admin codec ops → switch one platform at a time (all four stores per platform at once) → cleanup.
 
 ---

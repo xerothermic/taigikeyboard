@@ -207,8 +207,13 @@ enum EnglishWordEdit {
         if letters.count > 1, letters.allSatisfy(\.isUppercase) {
             return suggestion.uppercased()
         }
-        guard let head = suggestion.first, head.isLowercase else { return suggestion }
-        return head.uppercased() + suggestion.dropFirst()
+        return capitalized(suggestion)
+    }
+
+    /// `word` as it begins a sentence: with a capital, unless it has capitals of its own (`I'm`, `iPhone`).
+    static func capitalized(_ word: String) -> String {
+        guard let head = word.first, !word.contains(where: \.isUppercase) else { return word }
+        return head.uppercased() + word.dropFirst()
     }
 
     /// A letter or digit (with its combining marks), an apostrophe or a hyphen. An emoji built

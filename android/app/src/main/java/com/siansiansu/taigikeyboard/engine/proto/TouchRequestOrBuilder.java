@@ -54,5 +54,16 @@ public interface TouchRequestOrBuilder extends
    */
   com.siansiansu.taigikeyboard.engine.proto.SetOwnWords getSetOwnWords();
 
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   * @return Whether the learnWord field is set.
+   */
+  boolean hasLearnWord();
+  /**
+   * <code>.taigi.engine.LearnWord learn_word = 5;</code>
+   * @return The learnWord.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.LearnWord getLearnWord();
+
   public com.siansiansu.taigikeyboard.engine.proto.TouchRequest.MethodCase getMethodCase();
 }

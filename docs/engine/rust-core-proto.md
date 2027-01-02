@@ -53,7 +53,7 @@ Panic catching, the request-size cap, locking, the error channel and the other e
 | 13 | NextWord | `nextword.proto` | `NextWordRequest` | 8 |
 | 14 | Case | `case.proto` | `CaseRequest` (field `case_transform` — `case` is a Swift keyword) | 2 |
 | 15 | User data | `user_data.proto` | `UserDataRequest` | 13 |
-| 16 | Touch | `touch.proto` | `TouchRequest` | 2 |
+| 16 | Touch | `touch.proto` | `TouchRequest` | 5 |
 
 Each slice dispatches on its own `oneof method` and answers through `oneof result` (Composing: a `ComposingResponse`). Removed ops keep their tags and names `reserved`.
 

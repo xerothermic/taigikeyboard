@@ -1,7 +1,7 @@
 # Typing by touch: swipes and key presses
 
 > **Type**: Feature
-> **Keywords**: `swipe typing`, `auto-correction`, `touch crate`, `ReadSwipe`, `ReadTaps`, `PrepareTouch`, `CTC`, `noisy channel`, `swipe_network.kvsw`
+> **Keywords**: `swipe typing`, `auto-correction`, `learned words`, `touch crate`, `ReadSwipe`, `ReadTaps`, `LearnWord`, `PrepareTouch`, `CTC`, `noisy channel`, `swipe_network.kvsw`
 > **Related**: rust-core-proto.md §4, ../architecture/ios-swipe-typing.md and ../architecture/ios-english-typing.md (the iOS side), ../architecture/bigram-lm-roadmap.md D6, binary-format.md
 > **Status**: Active. iOS is the only caller; the request is platform-neutral.
 
@@ -12,7 +12,8 @@
 - A finger drawn across the letter keys writes a word. `engine/touch` reads the path and answers the words it may mean, each with a probability.
 - A small neural network says for each stretch of the path which key was meant; an exact search finds the words that spell it; the words' keys, frequency and the word before rank them. The network knows key positions, not letters or words, so one network serves English, TL, POJ and every layout.
 - English letter keys pressed one by one are read from where each finger came down (`taps.rs`): which word was meant, what Space should write in its place, and how an unfinished one goes on. No network here: a noisy channel over the same words and word pairs.
-- Everything runs on the device. No path and no touch is stored or sent, and nothing learns from the user.
+- An English word that no list has is learned from who types it (`learning.rs`), and read from then on like a listed one.
+- Everything runs on the device. No path and no touch is stored or sent; of what is typed, only the words learned are kept.
 
 ## Request
 
@@ -20,10 +21,11 @@
 
 | Op | What it does |
 |---|---|
-| `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
+| `PrepareTouch` | Names the data files and loads what the input mode needs and is not loaded yet; in English the learned words are read from their file again, for what another process has changed. Idempotent; sent off the main thread before the first swipe, and again when the input mode, the dictionary switches or the dictionary change |
 | `ReadSwipe` | Keys as laid out, samples with time, and for English the word before the cursor → `SwipeReadings`, those worth showing, likeliest first. A reading is a word as written (English) or the letters of a toneless reading (`taiuan`, TL / POJ) |
 | `ReadTaps` | An English word as it stands, where the finger came down for each of its characters, and the word before → `TapReadings`: what it may be (finished) or become (unfinished), what Space should write in its place (the rest of the word too with `may_finish`), and whether it is a word as it stands |
 | `SetOwnWords` | The user's own English words (names of contacts), which swipes and key presses may mean too |
+| `LearnWord` | An English word the user has finished and left standing, and how it came there: typed, chosen by the user as it was typed, or written by the keyboard. § Words the user teaches the keyboard |
 
 Each loaded part sits behind its own lock (`touch::EngineHandle`): a swipe that comes while the background still loads waits for it and never starts a second load. A read takes a reference to each part and holds none of these locks while it works, so two reads on two threads do not wait for each other: iOS has a swipe that is still being drawn read in the background, and the finished one on the main thread. Both are the same request, for a path need not be finished to be read.
 
@@ -46,12 +48,12 @@ One read takes about 4 ms on one core of a server, whether a quarter of the word
 
 - **Touches** — how likely the word comes out as these touches: a normal distribution around the middle of each key meant (spread 0.38 of its width, 0.24 of its height), plus the slips a hand makes, each with its own cost: a letter left out, doubled, halved, hit by mistake, two in the wrong order, another letter altogether. A letter with no known touch counts as hit anywhere in its key.
 - **Word** — its −ln p, less what the word before adds (`english_bigrams.bin`).
-- **The letters as typed** — a reading of their own, which costs what letters in that order cost as an English word nobody listed (a letter trigram of the word list), less when they begin with a capital inside a sentence, or when the platform's spelling checker knows the word (`known_as`). A letter three times in a row or more may be drawn out on purpose: `sooo` costs 7 nats more than `so`.
-- **Two words** — a space left out (`ofthe`), or hit as the letter above the space bar (`thisbis`). **A possessive** is read by its owner (`taiwna's`).
+- **The letters as typed** — a reading of their own, which costs what letters in that order cost as an English word nobody listed (a letter trigram of the word list), less when they begin with a capital inside a sentence, or when the platform's spelling checker knows the word (`known_as`). A letter three times in a row or more may be drawn out on purpose: `sooo` costs 7 nats more than `so`. In capitals among words that are not, they may be an abbreviation, in which any letter follows any: `HDR` costs 4 nats and ln 26 for each letter, so that it is no slip for `her`, while `TEH` is one for `the`.
+- **Two words** — a space left out (`ofthe`), or hit as the letter above the space bar (`thisbis`). **A possessive** is read by its owner (`taiwna's`). **An `s` more** than a contact or a learned word has is no slip (`bobas` stays where only `boba` is known), nor is one less than a learned word has. The word list has both of its own words.
 
 One exact branch-and-bound search of the word tree finds the words that cost least, those the touches may be all of and those they may be the beginning of; the softmax over them is a probability. Words that cost 7 nats more than the best one, and touches with more than about three slips, are not followed up.
 
-`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word, drawn out or not. Words on the same keys count together there, since either of `its` and `it's` is better than `itd`. Never for what was written on purpose (digits, capitals inside it, a word in capitals, an apostrophe in front or behind, one letter again and again) and never for a single letter but `i`. Where every key is right and only the writing is in question, the readings on the same keys count alone: a capital (`monday`) is written at 0.7 of them, an apostrophe that makes another word of it (`its`, `were`) at 0.9. Which of those it is the word before tells, so `of its` and `think we're` both come out right.
+`correction` is the likeliest reading when it is likely enough to be written unasked: 0.7 for letters that are no word, 0.95 for a word, drawn out or not. Words on the same keys count together there, since either of `its` and `it's` is better than `itd`. Never for what was written on purpose (digits, capitals inside it, a word in capitals, an apostrophe in front or behind, one letter again and again) and never for a single letter but `i`. Where every key is right and only the writing is in question, the readings on the same keys count alone: a capital (`monday`) is written at 0.7 of them, an apostrophe that makes another word of it (`its`, `were`) at 0.9. Which of those it is the word before tells, so `of its` and `think we're` both come out right. A learned word is never given up for another, however likely that one is; at most it gets its capitals (`hdr`, and `Hdr` at the start of a sentence, for `HDR`).
 
 With `may_finish` a space also writes the rest of a word (`tomor` → `tomorrow`). To stop early costs 3 nats, and the word must come out at 0.6 among everything the letters may be, or may be the beginning of. A word as it stands is never gone on with (`he` stays), and letters that are likelier the beginning of a word than all of it are not corrected to another (`tomor` is no `tumor`).
 
@@ -71,12 +73,41 @@ About 0.3 ms a word, 2–3 ms for letters that are no word, 30 ms at worst, on o
 
 | Mode | Words | Word before |
 |---|---|---|
-| English | `english_words.txt` (86,000 words: SymSpell's list, with the words, capitals and counts of a phone; `text<TAB>count`) and the user's own (`SetOwnWords`) | `previous_word` of the request, by `english_bigrams.bin`. The pairs hold no contraction; one leads on like its last word (`don't` like `not`) and stands where its verb does (`don't`: `do`) or, if it begins a clause, where `they` does (`it's`: not after `of`) |
+| English | `english_words.txt` (86,000 words: SymSpell's list, with the words, capitals and counts of a phone; `text<TAB>count`), the user's own (`SetOwnWords`) and those they have taught the keyboard (`LearnWord`) | `previous_word` of the request, by `english_bigrams.bin`. The pairs hold no contraction; one leads on like its last word (`don't` like `not`) and stands where its verb does (`don't`: `do`) or, if it begins a clause, where `they` does (`it's`: not after `of`) |
 | TL / POJ | `lexicon::for_each_reading`: every toneless reading of the words a sentence may use under the user's dictionary switches (the switched-on dictionaries and `SENTENCE_SOURCES`), and every syllable | `composing::Engine::preceding`: the last pending word, else the last nailed or committed one; `lexicon::gains_after` by the walker's bigram |
 
 A reading's probability is that of all its words together. An open previous reading counts as the words it may be, by their share. A hyphen at the end of the pending text means the swipe goes on with that word: no word before.
 
 `english_bigrams.bin` — little-endian: `TKBG`, version `1` u32, count u32, `count` ascending u32 keys, `count` i16 gains in thousandths of a nat. A pair's key is FNV-1a-32 of `previous next` in lower case; the key of `previous ` holds the gain of every word never seen after it. `ios/tools/build_swipe_lexicons.py` writes both English files (`../architecture/ios-swipe-typing.md` § English word data).
+
+## Words the user teaches the keyboard
+
+Slang, a product, a friend's nickname: a word in no list costs a lot as typed, is offered by nobody and cannot be swiped. The platform says of every English word how it was finished (`LearnWord`); the rest is the engine's.
+
+- **Which words** (`touch/src/learning.rs`) — those that the word list, the contacts and the platform's spelling checker do not have. Only what the reader could find again: letters alone, on two keys or more, none three times in a row (so no `mp3`, no `sooo`, nothing with a hyphen). Quotes around it and an `'s` behind it are no part of it; an accent is, over the plain key of its letter.
+- **No slips** — a word that was merely typed teaches nothing when the reader thinks another one 50 % likely for its touches. What the user chose needs no such test.
+- **When** (`userdata/src/learned_english.rs`) — at once when they chose it, else the second time it was typed. What was typed once waits in a table of its own (`seen_english`, 500 words). 2,000 words are kept; the one unused for longest goes first.
+- **How it is written** — as they wrote it last. A capital in a place that has one anyway (`capital_is_given`) says nothing, nor do capitals among other words in capitals; capitals throughout do not replace a spelling with small letters unless they were chosen.
+- **How likely it is** (`english::learned_words`) — its uses among 100,000 words typed, half of that after 30 days without one, a third after 60, and never likelier than `people`, one word in 1,100.
+
+The words are in `learned_english.db`, which only a platform that reads English key presses has (`OpenUserData.learns_english`: iOS), beside the other user-data stores (`../architecture/user-data-engine-roadmap.md`). They are learning records of a kind of their own, listed, counted and deleted like the others, and emptied with them. **They are not part of the `.taigi` backup.** Nothing is recorded while learning is paused.
+
+The key path never touches the file: the store's worker reads it after each change and keeps the words in memory. The first key press or swipe after a change makes the vocabulary of them: 0.2 ms for 300 words, 1 ms for 2,000, on one core of a server.
+
+What 300 learned words do (names, firms, abbreviations and made-up words; the most used one 600 times, the next 300, the third 200 and so on):
+
+| | Without them | With them |
+|---|---|---|
+| Ordinary typing / sloppy typing, words right | 96.8 / 93.9 % | 96.6 / 93.7 % |
+| Swipes, sentences / FUTO, right word first | 93.8 / 91.1 % | 93.7 / 91.1 % |
+| The learned words themselves, typed the ordinary way | 39 % | 97 % |
+| Letters of them that Space saves | 0 % | 28 % |
+| The same words with an `s` more or less, which nobody knows either | 35 % | 44 %, all that were typed right |
+| Rare words taken out of the list and learned with two uses, swiped (472 recorded swipes) | 0 % | 93 % |
+
+The few ordinary words lost are slips that spell a learned word exactly (`wr`, `os` for `we`, `is`), which then stands.
+
+Passive learning, simulated: in 36,420 words typed without any correction, 14,627 of them wrong, 9 wrong ones are learned; by mere repetition 1,817 would be. Of 592 unlisted words of e-mails, half are learned after two uses and three quarters after ten, or after two where they have a capital inside a sentence. Common misspellings, typed the same way each time: 6 % after two uses, 13 % after twenty.
 
 ## The network
 

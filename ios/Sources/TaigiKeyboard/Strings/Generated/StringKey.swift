@@ -113,6 +113,7 @@ enum StringKey: String {
     case dictionaryLearningRecords = "i18n_dictionary_learningRecords"
     case dictionaryLearningRecordsFrequency = "i18n_dictionary_learningRecordsFrequency"
     case dictionaryLearningRecordsPhrases = "i18n_dictionary_learningRecordsPhrases"
+    case dictionaryLearningRecordsEnglishWords = "i18n_dictionary_learningRecordsEnglishWords"
     case dictionaryLearningRecordsCount = "i18n_dictionary_learningRecordsCount"
     case dictionaryLearningRecordsLastUsed = "i18n_dictionary_learningRecordsLastUsed"
     case dictionaryLearningRecordsOrder = "i18n_dictionary_learningRecordsOrder"

@@ -1,6 +1,7 @@
 //! The user's own data on disk: the learning databases
-//! (`user_frequency.db`, `user_association.db`, `learned_phrases.db`) and the
-//! user's `custom_dictionary.db`, in the directory the platform hands in.
+//! (`user_frequency.db`, `user_association.db`, `learned_phrases.db` and, where
+//! the platform asks for it, `learned_english.db`) and the user's
+//! `custom_dictionary.db`, in the directory the platform hands in.
 //!
 //! Engine-owned per `docs/contributing/rust-migration-policy.md` §6; migration
 //! plan and status in `docs/architecture/user-data-engine-roadmap.md`.
@@ -26,6 +27,7 @@ mod custom_dictionary;
 mod database;
 mod frequency;
 mod handle;
+mod learned_english;
 mod learned_phrases;
 mod learning_records;
 mod paging;
@@ -49,10 +51,11 @@ pub use database::{
 };
 pub use frequency::{FrequencyImportRow, FrequencyRow, UserFrequencyStore};
 pub use handle::UserDataHandle;
+pub use learned_english::{LearnedEnglish, LearnedEnglishStore, LearnedEnglishWord};
 pub use learned_phrases::{LearnedPhraseRow, LearnedPhraseStore};
 pub use paths::{
-    UserDataPaths, ASSOCIATION_FILE, CUSTOM_DICTIONARY_FILE, FREQUENCY_FILE, LEARNED_PHRASES_FILE,
-    USER_DATA_FILES,
+    UserDataPaths, ASSOCIATION_FILE, CUSTOM_DICTIONARY_FILE, FREQUENCY_FILE, LEARNED_ENGLISH_FILE,
+    LEARNED_PHRASES_FILE, USER_DATA_FILES,
 };
 pub use requests::RequestError;
 pub use stores::{derive_custom_search_keys, UserDataStores};

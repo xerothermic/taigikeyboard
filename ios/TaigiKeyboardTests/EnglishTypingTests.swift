@@ -4,70 +4,10 @@ import KeyboardKit
 import UIKit
 import XCTest
 
-/// English typed key by key on an iPhone's letter page and read with what the app bundles: what the strip
-/// offers, and what Space, marks, Return and Backspace do to the word before the caret.
+/// What the strip offers for English typed key by key, and what Space, marks, Return and Backspace do to the
+/// word before the caret.
 @MainActor
-final class EnglishTypingTests: KeyGestureTestCase {
-    private var service: EnglishAutocompleteService!
-
-    override func setUp() async throws {
-        try await super.setUp()
-        let settings = StubEngineSettings(inputMode: .english)
-        XCTAssertTrue(TouchReadingData.loadNow(for: settings))
-        SharedSettings.shared.isEnglishAutocorrectEnabled = true
-        SharedSettings.shared.isSpacePickEnabled = true
-        startEnglish()
-        // The keyboard makes a service of its own a moment after the input mode changed.
-        try await Task.sleep(nanoseconds: 20_000_000)
-        service = EnglishAutocompleteService(settings: StubEngineSettingsProvider(settings))
-        service.typing = handler
-        service.swipeAlternatives = handler.swipeAlternatives
-        handler.englishService = service
-    }
-
-    override func tearDown() async throws {
-        service.setUserLexicon(.empty)
-        controller.state.keyboardContext.textInputType = .text
-        service = nil
-        try await super.tearDown()
-    }
-
-    /// Types `text` with the finger in the middle of each letter key, or `offset` points right of it, and
-    /// with Shift before each capital.
-    private func typeOnKeys(_ text: String, right offset: CGFloat = 0) {
-        for character in text {
-            if character.isUppercase {
-                controller.state.keyboardContext.keyboardCase = .uppercased
-            }
-            if let key = DrawnSwipe.qwerty.first(where: { $0.letter == character.lowercased() }) {
-                let center = DrawnSwipe.center(of: Character(key.letter))
-                let point = CGPoint(x: center.x + offset, y: center.y)
-                handler.typedTouches.fingerCameDown(on: key, at: point, of: DrawnSwipe.qwerty)
-            }
-            tap(action(for: character))
-        }
-    }
-
-    private func action(for character: Character) -> KeyboardAction {
-        switch character {
-        case " ": .space
-        case "\n": .primary(.return)
-        default: .character(String(character))
-        }
-    }
-
-    /// The document after `text` is typed into an empty field.
-    private func document(after text: String) -> String {
-        startEnglish()
-        typeOnKeys(text)
-        return proxy.fullDocument
-    }
-
-    private func strip() async throws -> [AutocompleteSuggestion] {
-        let text = proxy.documentContextBeforeInput ?? ""
-        return try await service.autocomplete(text: text, in: Locale(identifier: "en")).suggestions
-    }
-
+final class EnglishTypingTests: EnglishTypingTestCase {
     private func titles() async throws -> [String] {
         try await strip().map(\.title)
     }
@@ -102,6 +42,7 @@ final class EnglishTypingTests: KeyGestureTestCase {
     func testSpace_keepsTheCase() {
         XCTAssertEqual(document(after: "Tomor "), "Tomorrow ")
         XCTAssertEqual(document(after: "TEH "), "THE ")
+        XCTAssertEqual(document(after: "Ipho "), "iPhone ", "a word with a capital further on gets none in front")
     }
 
     /// A word is never gone on with as it stands, nor are letters that could begin many.

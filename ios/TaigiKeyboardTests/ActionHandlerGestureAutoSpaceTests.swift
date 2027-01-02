@@ -458,7 +458,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
 }
 
 /// A document in memory. `deleteBackward()` takes one user-perceived character, as a text view does.
-final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
+class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
     private var beforeMarked = ""
     private var markedText = ""
     private var markedCaretUTF16 = 0

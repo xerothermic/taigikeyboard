@@ -16,6 +16,7 @@ message TouchRequest {
     ReadSwipe read_swipe = 2;
     ReadTaps read_taps = 3;
     SetOwnWords set_own_words = 4;
+    LearnWord learn_word = 5;
   }
 }
 
@@ -25,13 +26,16 @@ message TouchResponse {
     SwipeReadings swipe_readings = 2;
     TapReadings tap_readings = 3;
     SetOwnWordsResult set_own_words_result = 4;
+    LearnWordResult learn_word_result = 5;
   }
 }
 
 // Loads what the request's input mode needs and is not loaded yet: the
 // network, and the mode's words. Sent before the first swipe or key press and
 // again when the input mode or the dictionary switches change, always off the
-// main thread: the words take tenths of a second.
+// main thread: the words take tenths of a second. Under English the words the
+// keyboard has learned are read from their file again too: another process may
+// have changed it.
 message PrepareTouch {
   // Absolute paths of the bundled data files. An empty network path: no swipe
   // will come.
@@ -135,3 +139,32 @@ message SetOwnWords {
 }
 
 message SetOwnWordsResult {}
+
+// An English word the user has finished and left standing, for the keyboard to
+// learn from: which words it takes, and after how many uses, is the engine's to
+// say (`docs/engine/touch.md`). Nothing is kept where no learned words are
+// (`OpenUserData.learns_english`) or learning is paused. Answered before the
+// word is written down.
+message LearnWord {
+  // The word as it stands in the text, and the one before it, as `ReadTaps` has
+  // them; where it was typed (`WORD_FINISH_TYPED`), with its keys and touches.
+  // `is_finished`, `limit` and `may_finish` say nothing here.
+  ReadTaps word = 1;
+  WordFinish finish = 2;
+  // Whether a word has a capital in this place anyway, as at the start of a
+  // sentence: it says nothing about the spelling there.
+  bool capital_is_given = 3;
+}
+
+// How a word came to stand in the text.
+enum WordFinish {
+  // Typed key by key, and nothing was made of it.
+  WORD_FINISH_TYPED = 0;
+  // The user insisted on its letters: they took the word as typed where others
+  // were offered, or took back what was written in its place.
+  WORD_FINISH_CHOSEN = 1;
+  // Written by the keyboard: swiped, picked, corrected to or finished.
+  WORD_FINISH_WRITTEN = 2;
+}
+
+message LearnWordResult {}

@@ -8,6 +8,8 @@
 //! `docs/architecture/user-data-engine-roadmap.md`.
 
 #[cfg(feature = "user-data")]
+pub(crate) mod learned_english;
+#[cfg(feature = "user-data")]
 mod learning;
 #[cfg(feature = "user-data")]
 mod with_stores;
@@ -32,6 +34,25 @@ pub(crate) fn respond(
 ) -> protos::engine::Response {
     log::warn!("user-data request on a build without the user-data feature (id={id})");
     crate::error_response(id, protos::engine::ErrorCode::FailInvariant)
+}
+
+/// A build without the stores learns no English words.
+#[cfg(not(feature = "user-data"))]
+pub(crate) mod learned_english {
+    use std::sync::Arc;
+
+    use protos::engine::WordFinish;
+    use touch::learning::Use;
+    use touch::vocabulary::Vocabulary;
+    use touch::TouchError;
+
+    pub(crate) fn words(touch: &touch::EngineHandle) -> Result<Arc<Vocabulary>, TouchError> {
+        touch.learned_words(0, Vocabulary::default)
+    }
+
+    pub(crate) fn record(_used: &Use, _finish: WordFinish) {}
+
+    pub(crate) fn refresh() {}
 }
 
 /// The open composition's cut and candidate order, or `None` when nothing

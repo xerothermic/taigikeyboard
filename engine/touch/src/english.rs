@@ -3,11 +3,9 @@
 use std::path::Path;
 
 use mmap_host::MmapHandle;
-use unicode_normalization::char::is_combining_mark;
-use unicode_normalization::UnicodeNormalization;
 
 use crate::error::TouchError;
-use crate::keyboard::unit_of_letter;
+use crate::keyboard::{plain_letter, unit_of_letter};
 use crate::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 
 /// The English words a swipe can write and what is known of their order.
@@ -57,18 +55,47 @@ pub fn own_words<'a>(texts: impl Iterator<Item = &'a str>) -> Vocabulary {
     let cost = (100.0 * words.len().max(1) as f32).ln();
     words
         .into_iter()
+        .filter_map(|word| entry(word, cost))
+        .collect()
+}
+
+/// A word the keyboard has learned from the one who types on it.
+#[derive(Clone, Copy, Debug)]
+pub struct Learned<'a> {
+    /// The word the way they write it.
+    pub written: &'a str,
+    /// How often they used it.
+    pub uses: u32,
+    /// Whole days since they last did.
+    pub days_unused: u32,
+}
+
+/// A vocabulary of learned words: each as likely as its uses make it among the words typed
+/// lately, less so the longer ago the last one was.
+pub fn learned_words<'a>(words: impl Iterator<Item = Learned<'a>>) -> Vocabulary {
+    /// The words typed while the uses came together: some months of messages.
+    const TYPED_MEANWHILE: f32 = 100_000.0;
+    /// Days without a use that halve what the uses say.
+    const HALVED_AFTER: f32 = 30.0;
+    /// The least such a word costs, however often it is used: about what `people` does.
+    const LEAST: f32 = 7.0;
+    words
         .filter_map(|word| {
-            let plain: String = word
-                .nfd()
-                .filter(|&mark| !is_combining_mark(mark))
-                .collect();
-            Some(Entry {
-                path: WordPath::of_letters(&plain)?,
-                cost,
-                written: Some(word.into()),
-            })
+            let seldom = TYPED_MEANWHILE / word.uses.max(1) as f32;
+            let faded = 1.0 + word.days_unused as f32 / HALVED_AFTER;
+            entry(word.written, (seldom * faded).ln().max(LEAST))
         })
         .collect()
+}
+
+/// A word of the user's, typed on the plain keys of its letters. None where it has others.
+fn entry(word: &str, cost: f32) -> Option<Entry> {
+    let letters: String = word.chars().filter_map(plain_letter).collect();
+    Some(Entry {
+        path: WordPath::of_letters(&letters)?,
+        cost,
+        written: Some(word.into()),
+    })
 }
 
 /// The word a contraction ends with, as the pair list spells it: `don't`
@@ -334,6 +361,35 @@ pub(crate) mod tests {
             assert!((cost - 400f32.ln()).abs() < 1e-2, "{cost}");
         }
         assert!(own_words(std::iter::empty()).is_empty());
+    }
+
+    #[test]
+    fn a_learned_word_is_as_likely_as_its_uses_make_it() {
+        let cost = |uses, days_unused| {
+            let word = Learned {
+                written: "Zo\u{eb}",
+                uses,
+                days_unused,
+            };
+            let learned = learned_words([word].into_iter());
+            let (text, cost) = learned.spelled("zoe").next().unwrap();
+            assert_eq!(text, "Zo\u{eb}");
+            cost
+        };
+        for (uses, days_unused, share) in [
+            (1, 0, 1e-5),
+            (10, 0, 1e-4),
+            // A month without a use halves it, three months leave a quarter.
+            (1, 30, 0.5e-5),
+            (10, 90, 0.25e-4),
+        ] {
+            let likely = (-cost(uses, days_unused)).exp();
+            assert!((likely / share - 1.0).abs() < 1e-2, "{uses}: {likely}");
+        }
+        // However often it is used, the commonest words of the language stay ahead of it.
+        assert_eq!(cost(100_000, 0), cost(1_000_000, 0));
+        assert!(cost(1_000_000, 0) > 6.9);
+        assert!(learned_words(std::iter::empty()).is_empty());
     }
 
     #[test]

@@ -92,8 +92,8 @@ protocol UserDataClient: Sendable {
     func exportCSV() async throws -> Data
     /// A `roman,hanji` CSV file the user picked; a refusal throws `CustomDictionaryError`.
     func importCSV(url: URL) async throws -> (imported: Int, skipped: Int)
-    /// Empties what the keyboard learned — counts, bigrams, learned phrases —
-    /// and leaves the custom dictionary alone.
+    /// Empties what the keyboard learned — counts, bigrams, learned phrases,
+    /// English words — and leaves the custom dictionary alone.
     func clearLearningRecords() async throws
     func exportBackup(appVersion: String) async throws -> Data
     /// A `.taigi` file the user picked; a refusal throws `BackupError`.
@@ -202,6 +202,7 @@ struct EngineUserDataClient: UserDataClient {
         reset.frequency = true
         reset.association = true
         reset.learnedPhrases = true
+        reset.learnedEnglish = true
         try await self.reset(reset)
     }
 

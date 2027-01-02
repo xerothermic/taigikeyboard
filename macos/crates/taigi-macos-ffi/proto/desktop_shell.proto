@@ -765,6 +765,8 @@ enum CustomDictionaryRefusal {
 enum LearningRecordKind {
   LEARNING_RECORD_KIND_FREQUENCY = 0;
   LEARNING_RECORD_KIND_LEARNED_PHRASE = 1;
+  // Never listed here: macOS keeps no learned English words.
+  LEARNING_RECORD_KIND_LEARNED_ENGLISH = 2;
 }
 
 enum LearningRecordOrder {

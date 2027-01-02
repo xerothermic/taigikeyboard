@@ -60,11 +60,7 @@ struct EnglishNextWords {
     /// `next` in the case the next letter takes: a capital first letter when it starts a
     /// capitalised word (`the` → `The`); a word's own capitals are kept (`I`).
     static func cased(_ words: [String], startsCapitalized: Bool) -> [String] {
-        guard startsCapitalized else { return words }
-        return words.map { word in
-            guard let head = word.first, head.isLowercase else { return word }
-            return head.uppercased() + word.dropFirst()
-        }
+        startsCapitalized ? words.map(EnglishWordEdit.capitalized) : words
     }
 
     private static func key(_ word: String) -> String {

@@ -1,4 +1,4 @@
-// User-data slice of the engine bridge: the engine owns the four stores
+// User-data slice of the engine bridge: the engine owns the five stores
 // (`docs/architecture/user-data-engine-roadmap.md` P7b); this side names the
 // App Group directory, reports the picks, and drives the Dictionary pages.
 // Mirrors macOS `RustEngineBridge+UserData.swift`.
@@ -6,13 +6,14 @@
 import Foundation
 
 extension RustEngineBridge {
-    /// The four files the engine keeps in the directory `userDataOpen` names
+    /// The five files the engine keeps in the directory `userDataOpen` names
     /// — for the backup exclusion, which is this side's (§29).
     static let userDataFileNames = [
         "user_frequency.db",
         "user_association.db",
         "custom_dictionary.db",
         "learned_phrases.db",
+        "learned_english.db",
     ]
 
     /// Opens the engine's stores over `directory`, once per process — the app
@@ -33,6 +34,7 @@ extension RustEngineBridge {
         open.directory = directory.path
         open.journal = .delete
         open.inBackground = inBackground
+        open.learnsEnglish = true
         guard case .opened? = userDataResult(.open(open), op: "userDataOpen") else { return false }
         return true
     }

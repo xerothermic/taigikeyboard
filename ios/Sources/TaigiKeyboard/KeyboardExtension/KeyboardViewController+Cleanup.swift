@@ -63,6 +63,7 @@ extension KeyboardViewController {
     /// Ensure clean state for next keyboard activation
     func cleanupInputState() {
         if let handler = actionHandler {
+            handler.learnFinishedEnglishWords()
             handler.heldKeys = HeldKeys()
             handler.shapingPair = ShapingPair()
             handler.cancelKeySlide()

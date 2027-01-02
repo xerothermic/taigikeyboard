@@ -6,7 +6,7 @@ import SwiftProtobuf
 /// What touches on the letter keys mean (`engine/touch`, `docs/engine/touch.md`): which words a finger
 /// drawn across them may write, and which English word was meant by keys pressed one by one. The
 /// language is the input mode of the settings; the engine refuses TPS, which no swipe writes, and reads
-/// key presses in English only.
+/// key presses in English only. The English words that nobody else knows it learns from the user.
 extension RustEngineBridge {
     // MARK: - Synthesized value types
 
@@ -56,6 +56,30 @@ extension RustEngineBridge {
         let correction: String?
         /// Whether it is a word as it stands, whatever its capitals.
         let isWord: Bool
+    }
+
+    /// An English word the user has finished and left standing.
+    struct FinishedWord: Equatable {
+        let word: TypedTouches.Word
+        /// The word before it, as for `readTaps`.
+        let previousWord: String
+        /// How the system or the user writes it, where they know it.
+        let knownAs: String?
+        /// How it came to stand there.
+        let finish: Taigi_Engine_WordFinish
+        /// Whether a word has a capital in this place anyway, as at the start of a sentence.
+        let isCapitalGiven: Bool
+
+        /// One that the keyboard wrote: a correction, a pick, a swipe. All it says is that it was used.
+        static func written(_ text: String) -> FinishedWord {
+            FinishedWord(
+                word: .untouched(text),
+                previousWord: "",
+                knownAs: nil,
+                finish: .written,
+                isCapitalGiven: false,
+            )
+        }
     }
 
     // MARK: - Methods
@@ -120,15 +144,9 @@ extension RustEngineBridge {
         limit: Int,
         settings: EngineSettings,
     ) -> TapReadings {
-        var payload = Taigi_Engine_ReadTaps()
-        payload.keys = word.keys.map(letterKey)
-        payload.typed = word.text
-        payload.x = word.points.map { point in point.map { Float($0.x) } ?? .nan }
-        payload.y = word.points.map { point in point.map { Float($0.y) } ?? .nan }
-        payload.previousWord = previousWord
+        var payload = taps(of: word, previousWord: previousWord, knownAs: knownAs)
         payload.isFinished = isFinished
         payload.mayFinish = mayFinish
-        payload.knownAs = knownAs ?? ""
         payload.limit = UInt32(clamping: limit)
         guard let response = touchDispatch(
             method: .readTaps(payload),
@@ -153,6 +171,36 @@ extension RustEngineBridge {
         var payload = Taigi_Engine_SetOwnWords()
         payload.words = words
         _ = touchDispatch(method: .setOwnWords(payload), op: "setOwnWords", generation: 0, config: .init())
+    }
+
+    /// Has the engine learn from `finished`: which words it takes, and after how many uses, is the engine's to
+    /// say. Call it off the main thread, once `prepareTouch` has loaded English.
+    static func learnWord(_ finished: FinishedWord) {
+        var payload = Taigi_Engine_LearnWord()
+        payload.word = taps(of: finished.word, previousWord: finished.previousWord, knownAs: finished.knownAs)
+        payload.finish = finished.finish
+        payload.capitalIsGiven = finished.isCapitalGiven
+        _ = touchDispatch(
+            method: .learnWord(payload),
+            op: "learnWord",
+            generation: 0,
+            config: appConfig(mode: .english),
+        )
+    }
+
+    private static func taps(
+        of word: TypedTouches.Word,
+        previousWord: String,
+        knownAs: String?,
+    ) -> Taigi_Engine_ReadTaps {
+        var proto = Taigi_Engine_ReadTaps()
+        proto.keys = word.keys.map(letterKey)
+        proto.typed = word.text
+        proto.x = word.points.map { point in point.map { Float($0.x) } ?? .nan }
+        proto.y = word.points.map { point in point.map { Float($0.y) } ?? .nan }
+        proto.previousWord = previousWord
+        proto.knownAs = knownAs ?? ""
+        return proto
     }
 
     private static func letterKey(_ key: SwipePath.Key) -> Taigi_Engine_LetterKey {
