@@ -5,16 +5,36 @@ import Foundation
 import KeyboardKit
 
 extension ActionHandler {
-    /// D and J are both down and neither is typed.
-    var isShapingPairHeld: Bool {
-        shapingPair.postponedKey != nil && shapingPair.keys.contains(where: heldKeys.isWaiting)
+    /// The keys of the pair that are down and not typed, oldest first. The first one is postponed for the second one,
+    /// or waits like it: a finger that rested for long is not typed for another (`HeldKeys.silenceLimit`).
+    private var untypedPairKeys: [KeyboardAction] {
+        [shapingPair.postponedKey].compactMap(\.self) + heldKeys.waitingKeys.filter(shapingPair.keys.contains)
     }
 
-    /// The two fingers on D and J shape the keyboard from now on: their keys type nothing, and no callout stays open.
+    /// D and J are both down and neither is typed, nor picks from its callout.
+    var isShapingPairHeld: Bool {
+        let keys = untypedPairKeys
+        return keys.count == 2 && Set(keys) == shapingPair.keys && !isCalloutOpen
+    }
+
+    /// The two fingers on D and J have hold of the keyboard from now on: their keys type nothing before they let go of
+    /// it (`endShaping`), and no callout opens.
     func beginShaping() {
-        _ = shapingPair.takePostponedKey()
+        shapingPair.takeHold(with: untypedPairKeys, at: uptime())
         shapingPair.keys.forEach { heldKeys.settle($0) }
         closeCallouts()
+    }
+
+    /// The fingers let go of the keyboard. `hasShaped`: they had moved its keys, or the system took them away.
+    func endShaping(hasShaped: Bool) {
+        shapingPair.letGo(havingShaped: hasShaped, at: uptime()).forEach { performRelease(of: $0) }
+    }
+
+    /// A finger went down on `key` while two others shape the keyboard. It sees the keys where they are not
+    /// (`ErgonomicShapeHold`): it does nothing until it lifts.
+    func pressWhileShaping(_ key: KeyboardAction) {
+        _ = heldKeys.press(key, isText: true, hasTwin: true, on: keyPage, at: uptime())
+        heldKeys.settle(key)
     }
 
     /// The first key of the pair is a letter like any other after all: its text goes in ahead of what comes next.

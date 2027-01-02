@@ -45,6 +45,8 @@ extension KeyboardViewController {
         )
         if isBent {
             split.geometry = nil
+            // Nor would a tap on Split split them: Normal ends the shape first.
+            split.canOfferSplit = false
         }
         return split
     }

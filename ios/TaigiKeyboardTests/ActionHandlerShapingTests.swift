@@ -116,16 +116,94 @@ final class ActionHandlerShapingTests: KeyGestureTestCase {
         XCTAssertFalse(handler.isShapingPairHeld)
     }
 
+    /// The finger on the first key may have rested there for any time: it is not typed for the second one then
+    /// (`HeldKeys.silenceLimit`), and both wait.
+    func testPair_secondKeyLongAfterTheFirst_isHeld() {
+        for (first, second) in [(d, j), (j, d)] {
+            startEnglish()
+            press(first)
+            time += 3
+            press(second)
+            XCTAssertTrue(handler.isShapingPairHeld)
+            XCTAssertEqual(proxy.fullDocument, "")
+            handler.beginShaping()
+            handler.endShaping(hasShaped: false)
+            [first, second].forEach(lift)
+            XCTAssertEqual(proxy.fullDocument, first == d ? "dj" : "jd")
+        }
+    }
+
+    /// Some layouts have a letter with accents there, and a finger that picks one holds no keyboard.
+    func testPair_withACalloutOpen_isNotHeld() {
+        let n = KeyboardAction.character("n")
+        handler.shapingPair.keys = [n, j]
+        press(n)
+        longPress(n)
+        press(j)
+        XCTAssertFalse(handler.isShapingPairHeld)
+    }
+
     func testShaping_bothKeysTypeNothing() {
         for (first, second) in [(d, j), (j, d)] {
             startEnglish(with: "x")
             press(first)
             press(second)
             handler.beginShaping()
-            time += 1
-            [second, first].forEach(lift)
+            time += 0.1
+            lift(second)
+            // The trigger hears of the last lift before KeyboardKit does.
+            handler.endShaping(hasShaped: true)
+            lift(first)
             XCTAssertEqual(proxy.fullDocument, "x")
         }
+    }
+
+    func testShaping_nothingShaped_typesBothKeysInTouchDownOrder() {
+        for (first, second) in [(d, j), (j, d)] {
+            for lifts in [[first, second], [second, first]] {
+                startEnglish()
+                press(first)
+                press(second)
+                handler.beginShaping()
+                time += ShapingPair.slowTypingLimit
+                handler.endShaping(hasShaped: false)
+                lifts.forEach(lift)
+                XCTAssertEqual(proxy.fullDocument, first == d ? "dj" : "jd", "lifted \(lifts)")
+            }
+        }
+    }
+
+    /// Somebody looked at what the two fingers would do, and let go.
+    func testShaping_nothingShapedForLong_typesNothing() {
+        press(d)
+        press(j)
+        handler.beginShaping()
+        time += ShapingPair.slowTypingLimit + 0.01
+        handler.endShaping(hasShaped: false)
+        [d, j].forEach(lift)
+        XCTAssertEqual(proxy.fullDocument, "")
+    }
+
+    /// The keys are not where a third finger sees them.
+    func testShaping_otherKeysDoNothing() {
+        startEnglish(with: "x")
+        press(d)
+        press(j)
+        handler.beginShaping()
+        type("ab d")
+        tap(.shift(.lowercased))
+        press(.backspace)
+        hold(.backspace, since: time, until: time + 2)
+        lift(.backspace)
+        tap(.keyboardType(.numeric))
+        press(k)
+        handler.endShaping(hasShaped: true)
+        [d, j, k].forEach(lift)
+        XCTAssertEqual(proxy.fullDocument, "x")
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
+        XCTAssertEqual(controller.state.keyboardContext.keyboardType, .alphabetic)
+        type("dj")
+        XCTAssertEqual(proxy.fullDocument, "xdj")
     }
 
     func testShaping_takenAwayByTheSystem_typesNothing() {
@@ -140,6 +218,7 @@ final class ActionHandlerShapingTests: KeyGestureTestCase {
         press(d)
         press(j)
         handler.beginShaping()
+        handler.endShaping(hasShaped: true)
         [d, j].forEach(lift)
         type("dj")
         XCTAssertEqual(proxy.fullDocument, "dj")
@@ -151,6 +230,7 @@ final class ActionHandlerShapingTests: KeyGestureTestCase {
         press(j)
         handler.beginShaping()
         XCTAssertEqual(Set(TaigiCallouts.typedHeldKeys), [d, j])
+        handler.endShaping(hasShaped: true)
         [d, j].forEach(lift)
         XCTAssertTrue(TaigiCallouts.typedHeldKeys.isEmpty)
     }

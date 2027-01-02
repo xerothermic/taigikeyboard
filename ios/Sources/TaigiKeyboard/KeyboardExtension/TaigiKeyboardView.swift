@@ -394,6 +394,7 @@ struct TaigiKeyboardView: View {
             isSplitActive: canSplitCurrentPage && isSplit,
             // The grid does not bend, and docks to either hand whatever shape the letter keys have.
             ergonomicShape: isGoodTaigiGridUp ? nil : ergonomicForm?.shape,
+            offersErgonomicShapes: !isGoodTaigiGridUp,
             effectiveOneHandedMode: effectiveOneHandedMode,
             oneHandedCalloutStyle: calloutStyle.themed(by: p.settings.colorSettings),
             onSelectOneHandedMode: { [keyboardContext] mode in
@@ -734,12 +735,19 @@ struct TaigiKeyboardView: View {
         )
     }
 
+    /// The letter keys stand on an arc, whether they show or something else covers them, which docks to the arc's hand.
+    private var isArcChosen: Bool {
+        ergonomicForm?.arcSide != nil
+    }
+
     /// A tap on the toolbar's keyboard button (`KeyboardContext.performKeyboardToolbarAction()`). Where it docks the keys
     /// to a hand, an arc goes over to that hand; out of any other shape, and off the hand that the arc is on already, it
     /// brings the normal keyboard.
     private func performToolbarButtonAction() {
-        if showsErgonomicKeys, let side = keyboardContext.keyboardToolbarAction.tapResult(current: dockedSide) {
-            if side == .off || dockedSide == .off {
+        if showsErgonomicKeys || isArcChosen,
+           let side = keyboardContext.keyboardToolbarAction.tapResult(current: dockedSide)
+        {
+            if side == .off || showsErgonomicKeys && dockedSide == .off {
                 SharedSettings.shared.selectErgonomicShape(.normal)
             }
             keyboardContext.selectOneHandedMode(side)
@@ -754,9 +762,17 @@ struct TaigiKeyboardView: View {
         GeometryReader { geo in
             OneHandedSidePanel(
                 mode: mode,
-                onSwapSide: { keyboardContext.selectOneHandedMode(mode.flipped) },
-                onRestore: {
+                onSwapSide: {
                     if showsErgonomicKeys {
+                        // The arc goes over, and the toolbar's button keeps its action, as with the callout's arcs.
+                        SharedSettings.shared.oneHandedMode = mode.flipped
+                        keyboardContext.notifyDisplayChange()
+                    } else {
+                        keyboardContext.selectOneHandedMode(mode.flipped)
+                    }
+                },
+                onRestore: {
+                    if isArcChosen {
                         SharedSettings.shared.selectErgonomicShape(.normal)
                     }
                     keyboardContext.selectOneHandedMode(.off)

@@ -40,7 +40,7 @@ final class TypedTouches {
     /// How many characters a host may be behind.
     private static let mostUnreported = 3
 
-    /// The letter keys as they were drawn when the last finger came down.
+    /// The letter keys on which the touches are read, as they were when the last finger came down.
     private var drawnKeys: [SwipePath.Key] = []
     /// The same with each letter once.
     private var keys: [SwipePath.Key] = []

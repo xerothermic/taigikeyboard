@@ -62,6 +62,46 @@ final class ErgonomicShapeSettingsTests: XCTestCase {
         assertStored(.off, .off)
     }
 
+    /// Earlier builds stored what was left of a smile that was pulled almost flat.
+    func testSmile_storedAlmostFlat_isReadAsTheFlattestThatIsKept() {
+        for (stored, read) in [(0.05, 0.5), (0.5, 0.5), (0.6, 0.6), (3, 3)] as [(CGFloat, CGFloat)] {
+            settings.ergonomicSmileCurvature = stored
+            XCTAssertEqual(settings.ergonomicSmileCurvature, read)
+        }
+    }
+
+    func testChoice_isTheOnePicked() {
+        for choice in ErgonomicShapeChoice.allCases {
+            settings.selectErgonomicShape(choice)
+            XCTAssertEqual(settings.ergonomicShapeChoice, choice)
+        }
+    }
+
+    // MARK: - Beside the split keyboard
+
+    func testSplitKeyboard_turnedOn_endsTheShape() {
+        for choice in [ErgonomicShapeChoice.smile, .leftArc, .auto] {
+            settings.selectErgonomicShape(choice)
+            settings.selectSplitKeyboard(true)
+            XCTAssertTrue(settings.isSplitKeyboardEnabled)
+            XCTAssertEqual(settings.ergonomicShapeChoice, .normal)
+            settings.selectSplitKeyboard(false)
+            XCTAssertFalse(settings.isSplitKeyboardEnabled)
+            XCTAssertEqual(settings.ergonomicShapeChoice, .normal)
+        }
+    }
+
+    func testSplitKeyboard_turnedOffOrLeftAsItIs_keepsTheShape() {
+        for isOn in [false, true] {
+            settings.isSplitKeyboardEnabled = isOn
+            settings.selectErgonomicShape(.smile)
+            settings.selectSplitKeyboard(isOn)
+            XCTAssertEqual(settings.ergonomicShapeChoice, .smile)
+            settings.selectSplitKeyboard(false)
+            XCTAssertEqual(settings.ergonomicShapeChoice, .smile)
+        }
+    }
+
     // MARK: - Kept by two fingers
 
     private typealias Outcome = ErgonomicShapeGesture.Outcome

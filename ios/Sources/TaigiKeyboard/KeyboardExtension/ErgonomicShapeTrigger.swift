@@ -14,14 +14,14 @@ final class ErgonomicShapeTrigger {
         let isPairHeld: () -> Bool
         /// How the keys are now.
         let source: () -> ErgonomicShapeGesture.Source
-        /// The two fingers take hold of the keys: they type nothing any more.
+        /// The two fingers take hold of the keys.
         let begin: () -> Void
         /// They have the keys like this.
         let follow: (ErgonomicShapeTracker) -> Void
         /// Another shape is kept now if they let go.
         let tick: () -> Void
-        /// They let go; nil when the system took them away, which keeps nothing.
-        let end: (ErgonomicShapeGesture.Outcome?) -> Void
+        /// They let go, or type after all.
+        let end: (ErgonomicShapeEnd) -> Void
     }
 
     private let dependencies: Dependencies
@@ -49,7 +49,9 @@ final class ErgonomicShapeTrigger {
 
     fileprivate func fingersCameDown(_ touches: Set<UITouch>) {
         for touch in touches {
-            hold.cameDown(ObjectIdentifier(touch), at: touch.location(in: recognizer.view))
+            if let end = hold.cameDown(ObjectIdentifier(touch), at: touch.location(in: recognizer.view)) {
+                dependencies.end(end)
+            }
         }
         wait?.cancel()
         guard hold.isResting else { return }
@@ -72,10 +74,8 @@ final class ErgonomicShapeTrigger {
 
     fileprivate func fingersLeft(_ touches: Set<UITouch>, isCancelled: Bool) {
         for touch in touches {
-            switch hold.left(ObjectIdentifier(touch), isCancelled: isCancelled) {
-            case let .keeps(outcome): dependencies.end(outcome)
-            case .cancelled: dependencies.end(nil)
-            case nil: break
+            if let end = hold.left(ObjectIdentifier(touch), isCancelled: isCancelled) {
+                dependencies.end(end)
             }
         }
     }
@@ -85,7 +85,7 @@ final class ErgonomicShapeTrigger {
         let wereHolding = hold.tracker != nil
         hold = ErgonomicShapeHold()
         if wereHolding {
-            dependencies.end(nil)
+            dependencies.end(.cancelled)
         }
     }
 

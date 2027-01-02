@@ -2,77 +2,78 @@
 
 > **Type**: Reference
 > **Keywords**: `ergonomic layout`, `smile`, `fan split`, `one-hand arc`, `D + J`, `ErgonomicLayout`, `ErgonomicKeyboardView`, `BentKeys`, `experimental`
-> **Status**: Experiment, iOS only, not for upstream; off by default (Settings: Ergonomic layout). Names are English only.
+> **Status**: Experiment, iOS only, not for upstream; off by default (Settings: Ergonomic layout (experiment)). Names are English only.
 > **Related**: ios-swipe-typing.md, ios-english-typing.md, ../engine/touch.md (how touches are read), ../contributing/ios-guidelines.md
 
 ---
 
 ## Summary
 
-- The rows of the keyboard can be bent to where thumbs reach: a curve, a half for each hand, or an arc around one thumb. Every page bends, the digits and symbols too, and the keyboard keeps its height.
+- The rows of the keyboard can be bent to where thumbs reach: a curve, a half for each hand, or an arc around one thumb. Every page of keys bends, the digits and symbols too (not the emoji page, nor the GoodTaigi grid), and the keyboard keeps its height.
 - Only the places of the keys change. What a key types, its looks, pop-up, accents, repeating and sounds are those of the normal keyboard; so are swipes, autocorrection and the space bar's caret.
-- Swipes and typed letters are read on the **straight** keyboard of the same rows: a finger at some place of a turned key counts as one at the same place of the straight key. The reader learned from straight keyboards and is not told of the shape.
+- Swipes and typed letters are read on the **straight** keyboard of the same rows: a letter tapped at some place of a turned key counts as one at the same place of the straight key, and a swipe is carried over sample by sample. The reader learned from straight keyboards and is not told of the shape.
 
 ## Shapes
 
 | Name | What it does | Measures (`ErgonomicLayout`) |
 | --- | --- | --- |
 | Normal | The straight rows, drawn by KeyboardKit | — |
-| Smile | Every row rises toward both edges, a lower row a little more | 6 to 10 pt at the edges (2 % of the width), times a curvature from 0 to 3, 1 by default |
-| Fan split | A half for each thumb, its rows turned toward it, 8 pt between the halves. The space bar and, where a row has an odd number of keys, the middle key are there twice | turned by 10°, bowed by a third of the smile's curvature, by two thirds of its usual bow at most |
-| Left arc, Right arc | The keys stand on arcs around the thumb of one hand and take 80 % of the width; the side panel of one-handed mode takes the rest | 22° of arc |
-| Auto (Settings only) | The arc on a large screen held upright (short side of 600 pt or more, keyboard under 700 pt), the fan on any other keyboard of 600 pt or more, else the smile | — |
+| Smile | Every row rises toward both edges, a lower row a little more | 6 to 10 pt at the edges (2 % of the width), times a curvature from 0.5 to 3, 1 by default |
+| Fan split | A half for each thumb, its rows turned toward it, 8 pt between the halves; keys are as wide as the split keyboard would have them. A space bar no later than the middle of its row is there twice, and so is the middle key of a row that has no space bar and an odd number of keys; Bopomofo has its one space bar in the right half | turned by 10°, less where the key area is low for its width (the turn takes a quarter of the height at the most), bowed by a third of the smile's curvature, by two thirds of its usual bow at most |
+| Left arc, Right arc | The keys stand on arcs around the thumb of one hand and take 80 % of the width; the side panel of one-handed mode takes the rest. The space bar stands a little farther in, which leaves it the height of the letters | 22° of arc |
+| Auto (Settings only) | The arc on a large screen held upright (short side of 600 pt or more) whose keyboard is 600 to 700 pt wide, the fan on any other keyboard of 600 pt or more, else the smile | — |
 
 The arc is one-handed mode with bent rows: it has the same side panel, and `oneHandedMode` says which hand.
 
 ## Choosing one
 
-- **Settings**, **Ergonomic layout**.
+- **Settings**, **Ergonomic layout (experiment)**. It leaves the Split Keyboard setting as it is.
 - **Long press on the keyboard button**: a grid of equal cells with Hide Keyboard, the split or one-handed choices where they apply, and the five shapes, the present one marked.
-- **Hold D and J** for 0.25 s on a letter page, or whatever keys have their places in the row (`ErgonomicShaping.triggerRoles`). Neither types. The keys then follow both fingers, a badge names what a lift keeps, and a tick is felt when that changes:
+- **Hold D and J** for 0.25 s on a letter page, or whatever keys have their places in the row (`ErgonomicShaping.triggerRoles`). The keys then follow both fingers, a badge names what a lift keeps, and a tick is felt when that changes:
 
 | Fingers | Keys |
 | --- | --- |
-| both up, both down | a deeper curve, a flatter one; flat is Normal |
-| apart | into the fan |
-| together | back, and 32 pt further into Normal |
+| both up, both down | a deeper curve, a flatter one; less than half as deep as usual is Normal (the fan stays a fan, and the arcs have no depth) |
+| apart | into the fan, also where one thumb starts well before the other |
+| together | after 32 pt into Normal; from the fan first back into the curve, and only after three tenths of the width more into Normal |
 | D alone to the left, J alone to the right | into the arc of that hand; a lift past half the way keeps it |
 | still | nothing changes |
 
-A move of up to 12 pt counts as none. Two fingers that only overlap in fast typing type their letters: the first key waits for the other finger's verdict (`Actions/ShapingPair.swift`) and is written in its turn.
+A move of up to 12 pt counts as none. Two fingers that have moved keys type nothing, and neither does a third one, which sees the keys where they are not. Two that only type have their letters written in the order they went down (`Actions/ShapingPair.swift`): at once where they overlap as in fast typing, and where somebody types slowly, with the first lift within 0.25 s of taking hold, or with a third finger.
 
-A picked shape ends a split chosen by hand, and the other way round.
+A shape picked in the keyboard ends a split, one by the Split Keyboard setting too. While a shape is on, the keyboard button offers no split; the Split Keyboard switch in the keyboard's settings ends the shape.
 
 ## Parts
 
 | Piece | File (`ios/Sources/TaigiKeyboard/`) | Role |
 | --- | --- | --- |
-| `ErgonomicLayout`, `ErgonomicShaping`, `ErgonomicShapeGesture` | `Layout/ErgonomicLayout.swift` | Pure geometry: each key's middle, size and turn for a shape; what two fingers do to it |
+| `ErgonomicLayout`, `ErgonomicShaping`, `ErgonomicShapeGesture`, `ErgonomicShapeTracker` | `Layout/ErgonomicLayout.swift` | Pure geometry: each key's middle, size and turn for a shape; what two fingers do to it |
 | `ErgonomicForm`, `ErgonomicPage` | `Layout/` | What the keys stand in now, between two shapes as well; the rows of a KeyboardKit layout as that geometry takes them |
-| `ErgonomicShapeTracker` | `Layout/ErgonomicShapeHold.swift` | The two fingers from touch-down to lift |
+| `ErgonomicShapeHold` | `Layout/` | The two fingers from touch-down to lift |
 | `ErgonomicShapeTrigger` | `KeyboardExtension/` | A gesture recogniser that only watches, like those of swipes and the space bar |
 | `ErgonomicShapeSession` | `KeyboardExtension/` | What the view draws: still, held, or settling in the kept shape |
 | `ErgonomicKeyboardView` | `KeyboardExtension/` | Draws the page (below) |
+| `TurnedKeyActionHandler` | `Actions/` | The gestures and the callouts of a turned key |
 | `BentKeys` | `Input/SwipeTyping/` | From a bent page to the straight one |
 
 ## Drawing
 
 KeyboardKit lays keys out in rows only. `TaigiKeyboardView` therefore gives it a layout of one empty cell as high as the whole keyboard, and `ErgonomicKeyboardView` fills that cell with the same finished keys (`View.keyboardButton(for:…)`, KeyboardKit 11.3.2), each at its place and turned about its middle. KeyboardKit's own container stays around it, so the toolbar, pop-ups, accents and emoji panel are the same.
 
-- A key's pop-up is drawn upright: KeyboardKit takes the frame of a key for it, and for a turned key gets the upright one around the same middle (`ErgonomicKey.fitCallout`).
+- Pop-ups and rows of accents are drawn upright, over an upright rectangle as large as the key on the key's middle. KeyboardKit would take the larger one around the turned key for it, and a row of accents would leave the screen. So it is given no callout context for a turned key, and `TurnedKeyActionHandler` shows the callouts at the gestures at which KeyboardKit does.
 - KeyboardKit reports a finger's way in the coordinates of its key. `TurnedKeyActionHandler` hands it on as it is on the screen, for the cells of a long press, the slide from Backspace and the caret.
-- The gaps that open between bent rows belong to the nearest key, up to 12 pt (`ErgonomicLayout.reaches`).
-- While two fingers shape the keys and until these have settled, no swipe starts and nothing is measured.
+- The gaps that open between bent rows belong to the nearest key, up to 12 pt (`ErgonomicLayout.reaches`). Small wedges stay that type nothing: above the inner ends of the fan's space bars, and at the ends of the arcs' rows.
+- While two fingers hold the keys no swipe starts and no touch is noted. Once they let go, the keys that take the touches stand in their new places at once; only the drawing is still on its way.
 - With no shape set, KeyboardKit draws the keyboard as before and none of this runs. Only the recogniser watches on, and it takes hold of nothing unless two fingers rest on the two keys of a letter page.
 
 ## Reading touches
 
 `BentKeys` holds every key of the page twice: where it is drawn and where the straight keyboard has it.
 
-- A **tap** is read at its place on the straight key.
-- A **swipe** is carried over sample by sample. On a key the place is that on the key; between keys it is blended from the keys around it, so the path does not jump. Crossing the fan's gap it goes straight on.
-- A letter drawn twice (`G` or `V` of the fan, depending on the layout) is one key on the straight keyboard: a tap on either copy counts there, and a swipe from one copy to the other passes over that key once.
-- The space bar's caret drag and flick know a turned bar as eight upright pieces (`ErgonomicLayout.slices`), a touch area being a rectangle in `SpaceFlickSurface`.
+- A **tap** is read at the same place on the straight key.
+- A **swipe** is carried over sample by sample. On a key the place is that on the key; between keys, and above and below the middle line of a row, it is blended from the keys around it, so the path does not jump. Crossing the fan's gap it goes straight on.
+- A letter drawn twice (on the fan `G` and `V` of QWERTY, `V` alone of the two in Pe̍h-ōe-jī and PhahTaigi, `G` alone in MOE2) is one key on the straight keyboard: a tap on either copy counts there, and a swipe from one copy to the other passes over that key once.
+- The space bar's flick knows a turned bar as eight upright pieces (`ErgonomicLayout.slices`), a touch area being a rectangle in `SpaceFlickSurface`. The caret drag is KeyboardKit's own, on the turned key.
 
 ### Measured
 

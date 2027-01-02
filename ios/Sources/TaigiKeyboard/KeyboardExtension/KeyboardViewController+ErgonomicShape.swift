@@ -57,7 +57,7 @@ extension KeyboardViewController {
                 else { return }
                 handler.triggerHapticFeedback(.selectionChanged)
             },
-            end: { [weak self] outcome in self?.letGoOfKeys(keeping: outcome) },
+            end: { [weak self] in self?.letGoOfKeys($0) },
         ))
         trigger.install(in: view)
         ergonomicShapeTrigger = trigger
@@ -69,9 +69,10 @@ extension KeyboardViewController {
         ergonomicShapeTrigger = nil
     }
 
-    /// The two fingers let go of the keys; `outcome` is what they had them in, nil when the system took them away.
-    private func letGoOfKeys(keeping outcome: ErgonomicShapeGesture.Outcome?) {
-        if let outcome {
+    /// The two fingers let go of the keys.
+    private func letGoOfKeys(_ end: ErgonomicShapeEnd) {
+        actionHandler?.endShaping(hasShaped: end != .untouched)
+        if case let .keeps(outcome) = end {
             if outcome.choice == .normal {
                 endSplitKeyboard()
             }

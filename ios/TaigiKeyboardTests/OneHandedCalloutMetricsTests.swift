@@ -10,6 +10,8 @@ final class OneHandedCalloutMetricsTests: XCTestCase {
 
     private let narrowestSplitKeyboard: CGFloat = 424
     private let smallestPhone: CGFloat = 375
+    /// A 375 pt phone with its display zoomed, and an iPad's floating keyboard.
+    private let narrowestKeyboard: CGFloat = 320
     private let labelKeys: [StringKey] = [
         .keyboardDismissKeyboard, .keyboardSplitKeyboard, .keyboardOneHandedLeft, .keyboardOneHandedRight,
     ]
@@ -36,6 +38,7 @@ final class OneHandedCalloutMetricsTests: XCTestCase {
         // With Split and without it; over an arc's keys the callout has the shapes and Dismiss alone.
         for (cellCount, keyboardWidth) in [
             (9, narrowestSplitKeyboard), (8, smallestPhone), (6, narrowestSplitKeyboard), (6, smallestPhone),
+            (8, narrowestKeyboard), (6, narrowestKeyboard),
         ] {
             let room = labelRoom(cellCount: cellCount, keyboardWidth: keyboardWidth)
             for language in DisplayLanguage.productionLanguages {

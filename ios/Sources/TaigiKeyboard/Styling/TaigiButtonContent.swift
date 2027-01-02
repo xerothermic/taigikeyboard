@@ -20,8 +20,8 @@ private enum ButtonContentLayout {
     static let hintReferenceLabelFontSize: CGFloat = 23
     static let hintOpacity: Double = 0.5
 
-    /// Text-only key
-    static let minimumScaleFactor: CGFloat = 0.7
+    /// Text-only key. `chh` of the MOE2 layout needs 0.43 on a one-hand arc of a 320 pt keyboard.
+    static let minimumScaleFactor: CGFloat = 0.4
 
     // Space bar mode label
     static let modeLabelFontSize: CGFloat = 12

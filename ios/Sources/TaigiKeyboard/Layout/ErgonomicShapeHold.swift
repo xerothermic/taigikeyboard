@@ -4,22 +4,25 @@
 import CoreGraphics
 import Foundation
 
-/// Two fingers that rest on the keyboard, and no third one, may take hold of the keys; they have them until both of
-/// them are gone.
-struct ErgonomicShapeHold<Finger: Hashable> {
-    /// What the last one of the two fingers leaves behind.
-    enum End: Equatable {
-        case keeps(ErgonomicShapeGesture.Outcome)
-        /// The system took a touch away.
-        case cancelled
-    }
+/// What two fingers leave behind that had hold of the keys.
+enum ErgonomicShapeEnd: Equatable {
+    case keeps(ErgonomicShapeGesture.Outcome)
+    /// One of them lifted, or a third one came down, before they had moved any: they type.
+    case untouched
+    /// The system took a touch away.
+    case cancelled
+}
 
+/// Two fingers that rest on the keyboard, and no third one, may take hold of the keys. They have them until both of
+/// them are gone; as long as they have moved none, until one of them is or a third one comes.
+struct ErgonomicShapeHold<Finger: Hashable> {
     private struct Grip {
         /// On D's key and on J's.
         let pair: [Finger]
         var tracker: ErgonomicShapeTracker
         /// The fingers that lifted. From the first one on the keys stay as they are.
         var lifted: Set<Finger> = []
+        var hasMovedKeys = false
         var isCancelled = false
     }
 
@@ -44,9 +47,13 @@ struct ErgonomicShapeHold<Finger: Hashable> {
         grip?.tracker
     }
 
-    mutating func cameDown(_ finger: Finger, at point: CGPoint) {
+    /// What ends with it, nil as long as the keys are held, and where they were not.
+    mutating func cameDown(_ finger: Finger, at point: CGPoint) -> ErgonomicShapeEnd? {
         fingers[finger] = point
         rest = fingers.count == 2 && grip == nil ? fingers : [:]
+        guard let grip, !grip.hasMovedKeys else { return nil }
+        self.grip = nil
+        return .untouched
     }
 
     /// The fingers that moved are at `points`. Whether that moved the keys, and whether another shape is kept now.
@@ -60,6 +67,9 @@ struct ErgonomicShapeHold<Finger: Hashable> {
         guard var grip, grip.lifted.isEmpty, let d = fingers[grip.pair[0]], let j = fingers[grip.pair[1]]
         else { return (false, false) }
         let change = grip.tracker.move(d: d, j: j)
+        if change.changed {
+            grip.hasMovedKeys = true
+        }
         self.grip = grip
         return (change.changed, change.outcomeChanged)
     }
@@ -73,18 +83,20 @@ struct ErgonomicShapeHold<Finger: Hashable> {
     }
 
     /// Nil as long as the keys are held, and where they were not.
-    mutating func left(_ finger: Finger, isCancelled: Bool) -> End? {
+    mutating func left(_ finger: Finger, isCancelled: Bool) -> ErgonomicShapeEnd? {
         fingers[finger] = nil
         if rest[finger] != nil {
             rest = [:]
         }
-        guard grip?.pair.contains(finger) == true else { return nil }
-        grip?.lifted.insert(finger)
-        if isCancelled {
-            grip?.isCancelled = true
+        guard var grip, grip.pair.contains(finger) else { return nil }
+        grip.lifted.insert(finger)
+        grip.isCancelled = grip.isCancelled || isCancelled
+        let isOver = !grip.hasMovedKeys || grip.lifted.count == grip.pair.count
+        self.grip = isOver ? nil : grip
+        guard isOver else { return nil }
+        if grip.isCancelled {
+            return .cancelled
         }
-        guard let grip, grip.lifted.count == grip.pair.count else { return nil }
-        self.grip = nil
-        return grip.isCancelled ? .cancelled : .keeps(grip.tracker.outcome)
+        return grip.hasMovedKeys ? .keeps(grip.tracker.outcome) : .untouched
     }
 }

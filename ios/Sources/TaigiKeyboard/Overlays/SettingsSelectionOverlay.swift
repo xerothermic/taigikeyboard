@@ -169,7 +169,7 @@ struct SettingsSelectionOverlay: View {
                         // The write posts `UserDefaults.didChangeNotification` in this process too, so
                         // `syncSettings()` re-renders split / whole rows (`refreshSplitKeyboardIfNeeded()`).
                         settingsToggle(lang.string(.settingsSplitKeyboard), isOn: $isSplitKeyboardEnabled) {
-                            SharedSettings.shared.isSplitKeyboardEnabled = $0
+                            SharedSettings.shared.selectSplitKeyboard($0)
                         }
                     }
                     settingsToggle(lang.string(.settingsToolbarAutoCollapse), isOn: $toolbarAutoCollapse) {

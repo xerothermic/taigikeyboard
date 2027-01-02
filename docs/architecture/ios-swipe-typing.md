@@ -25,7 +25,7 @@
 | `KeyTouchController` | `KeyboardExtension/` | Owns the recogniser, the path and the trail; tells `TypedTouches` where each finger came down, and hands the end of a swipe to `ActionHandler.endSwipeTyping(_:)` |
 | `SwipeTypingTrailView` | same | The line that follows the finger |
 
-Keys are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom layouts are read as drawn; there is no fixed QWERTY table. A letter the split keyboard draws in both halves is the one the finger came nearer to. `o͘` is a key of its own.
+Keys are measured from the keyboard on screen, so one-handed mode, the split keyboard and custom layouts are read as drawn; there is no fixed QWERTY table. Bent rows are the exception: they are read on the straight keyboard (ios-ergonomic-layouts.md). A letter the split keyboard draws in both halves is the one the finger came nearer to. `o͘` is a key of its own.
 
 ## Tap or swipe
 

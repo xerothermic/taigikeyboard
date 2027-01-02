@@ -19,6 +19,7 @@ final class ErgonomicLayoutTests: XCTestCase {
         CGSize(width: 626, height: 300),
         CGSize(width: 890, height: 320),
     ]
+    private static let sidewaysPhones = [568, 667, 852, 956].map { CGSize(width: $0, height: 174) }
     private static let shapes: [Layout.Shape] = [.flat, .smile, .fanSplit, .oneHandArc]
 
     /// Digits, three letter rows (Shift and Backspace 13% of a row) and a bottom row with a space bar.
@@ -44,7 +45,7 @@ final class ErgonomicLayoutTests: XCTestCase {
     // MARK: - Every shape
 
     func testEveryShape_keepsEveryKeyInsideTheKeyArea() {
-        for size in Self.sizes {
+        for size in Self.sizes + Self.sidewaysPhones {
             for shape in Self.shapes {
                 for dockSide in [Layout.DockSide.left, .right] {
                     let result = Layout.layout(rows: Self.page, size: size, shape: shape, dockSide: dockSide)
@@ -76,7 +77,7 @@ final class ErgonomicLayoutTests: XCTestCase {
     }
 
     func testEveryShape_keysDoNotOverlap() {
-        for size in Self.sizes {
+        for size in Self.sizes + Self.sidewaysPhones {
             for shape in Self.shapes {
                 let placements = Layout.layout(rows: Self.page, size: size, shape: shape).placements
                 for (index, first) in placements.enumerated() {
@@ -255,6 +256,52 @@ final class ErgonomicLayoutTests: XCTestCase {
             // The turned rows cost some height: at least 70% of the normal keys'.
             XCTAssertGreaterThan(fanQ.size.height, flatQ.size.height * 0.7, "at \(size)")
         }
+    }
+
+    /// The halves are long there, and the key area is low: the turn by itself would take half of the height.
+    func testFanSplit_onAPhoneHeldSideways_keepsMostOfTheHeight() {
+        for size in Self.sidewaysPhones {
+            func height(_ shape: Layout.Shape) -> CGFloat {
+                Layout.layout(rows: Self.page, size: size, shape: shape).placements.first { $0.id == "q" }!.size.height
+            }
+            XCTAssertGreaterThan(height(.fanSplit), height(.flat) * 0.7, "at \(size)")
+        }
+    }
+
+    private static func fraction(_ id: String, _ share: CGFloat) -> Key {
+        Key(id: id, width: .fraction(share))
+    }
+
+    private static func letters(_ keys: String) -> [Key] {
+        keys.map { Key(id: String($0), width: .letters(1)) }
+    }
+
+    /// As many keys as a bottom row ever has.
+    private static let fullBottomRow: [Key] = [fraction("123", 0.13), fraction("globe", 0.13), fraction("emoji", 0.13)]
+        + letters(",") + [Key(id: "space", width: .flexible)] + letters("-")
+        + [Key(id: "translate", width: .letters(1.3)), fraction("return", 0.15)]
+
+    /// The function keys of a full half give way, as on the split keyboard, and not the letters of the page.
+    func testFanSplit_aFullHalfOfTheBottomRow_leavesTheLettersTheirWidth() {
+        for size in Self.sizes {
+            func q(_ rows: [[Key]]) -> CGFloat {
+                Layout.layout(rows: rows, size: size, shape: .fanSplit).placements.first { $0.id == "q" }!.size.width
+            }
+            XCTAssertEqual(q(Self.page.dropLast() + [Self.fullBottomRow]), q(Self.page), accuracy: 0.5, "at \(size)")
+        }
+    }
+
+    /// A full bottom row leaves its space bar little more than a letter, and a row with a wide key its letters less.
+    func testFlat_lettersAreAsWideAsOnTheNormalKeyboard() {
+        let size = CGSize(width: 393, height: 235)
+        func q(_ rows: [[Key]]) -> CGFloat {
+            Layout.layout(rows: rows, size: size, shape: .flat).placements.first { $0.id == "q" }!.size.width
+        }
+        let top = Self.letters("qwertyuiop")
+        XCTAssertEqual(q([top, Self.fullBottomRow]), 39.3 - Layout.keyGap, accuracy: 0.01)
+        // Ten keys share the 87% that Backspace leaves.
+        let withBackspace = Self.letters("asdfghjkl;") + [Self.fraction("backspace", 0.13)]
+        XCTAssertEqual(q([top, withBackspace]), 34.191 - Layout.keyGap, accuracy: 0.01)
     }
 
     func testFanSplit_splitsRowsByTheSplitKeyboardRule() {
@@ -502,17 +549,29 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertEqual(tracker.badge, "Left arc")
         change = tracker.move(d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: j)
         XCTAssertFalse(change.changed)
-        // Locked: J moving afterwards does not turn the arc into a spread.
-        _ = tracker.move(d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: CGPoint(x: j.x + 60, y: j.y))
-        XCTAssertEqual(tracker.kind, .leftArc)
+        // J's finger gives way: still the arc. It goes outward, as the later one of two thumbs that go apart does: the fan.
+        for give in [Self.move(19, 0), Self.move(-60, 0), Self.move(0, -60), Self.move(0, 60)] {
+            _ = tracker.move(
+                d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: CGPoint(x: j.x + give.dx, y: j.y + give.dy),
+            )
+            XCTAssertEqual(tracker.badge, "Left arc", "\(give)")
+        }
+        change = tracker.move(d: CGPoint(x: d.x - Gesture.arcThreshold - span, y: d.y), j: CGPoint(x: j.x + 60, y: j.y))
+        XCTAssertTrue(change.outcomeChanged)
+        XCTAssertEqual(tracker.kind, .symmetric)
+        XCTAssertEqual(tracker.badge, "Fan split")
         // Back where they started: nothing kept, and undecided again.
         change = tracker.move(d: d, j: j)
         XCTAssertTrue(change.outcomeChanged)
         XCTAssertEqual(tracker.kind, .still)
         XCTAssertEqual(tracker.badge, "Normal")
-        // Now J alone to the right: the right arc.
+        // Now J alone to the right: the right arc, until D follows.
         _ = tracker.move(d: d, j: CGPoint(x: j.x + Gesture.arcThreshold + span, y: j.y))
         XCTAssertEqual(tracker.badge, "Right arc")
+        _ = tracker.move(d: CGPoint(x: d.x - 19, y: d.y), j: CGPoint(x: j.x + Gesture.arcThreshold + span, y: j.y))
+        XCTAssertEqual(tracker.badge, "Right arc")
+        _ = tracker.move(d: CGPoint(x: d.x - 20, y: d.y), j: CGPoint(x: j.x + Gesture.arcThreshold + span, y: j.y))
+        XCTAssertEqual(tracker.badge, "Fan split")
     }
 
     func testShapeGesture_verticalSetsTheCurveAndSpreadTheFanCombined() {
@@ -609,6 +668,18 @@ final class ErgonomicLayoutTests: XCTestCase {
         XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(curve: 1.0 / 3, fan: 0.4)).choice, .smile)
         // A flat fan leaves the stored curvature alone.
         XCTAssertEqual(Gesture.outcome(source: flat, preview: Preview(curve: 0, fan: 1)), Gesture.Outcome(choice: .fanSplit, curvature: nil))
+        // So little of a curve looks straight, and is straight: the smile as designed is a third of the range.
+        for (curve, isKept) in [(0.16, false), (0.17, true)] as [(CGFloat, Bool)] {
+            let curvature = isKept ? 3 * curve : nil
+            XCTAssertEqual(
+                Gesture.outcome(source: flat, preview: Preview(curve: curve, fan: 0)),
+                Gesture.Outcome(choice: isKept ? .smile : .normal, curvature: curvature),
+            )
+            XCTAssertEqual(
+                Gesture.outcome(source: flat, preview: Preview(curve: curve, fan: 1)),
+                Gesture.Outcome(choice: .fanSplit, curvature: curvature),
+            )
+        }
         // An arc more than halfway: that arc, whatever the source.
         XCTAssertEqual(Gesture.outcome(source: smile, preview: Preview(curve: 1.0 / 3, fan: 0, arc: .left, arcFraction: 0.5)).choice, .leftArc)
         XCTAssertEqual(Gesture.outcome(source: .arc(.left), preview: Preview(curve: 0, fan: 0, arc: .right, arcFraction: 0.9)).choice, .rightArc)
@@ -706,7 +777,12 @@ final class ErgonomicLayoutTests: XCTestCase {
                 XCTAssertEqual(result.rowRadii.count, Self.page.count)
                 for placement in result.placements {
                     let distance = hypot(placement.center.x - pivot.x, placement.center.y - pivot.y)
-                    XCTAssertEqual(distance, result.rowRadii[placement.row], accuracy: 0.01, "\(placement.id)")
+                    if placement.id == "space" {
+                        // Farther in, for its height (`testOneHandArc_keepsTheSpaceBarAsHighAsTheLetters`).
+                        XCTAssertLessThan(distance, result.rowRadii[placement.row] + 0.01)
+                    } else {
+                        XCTAssertEqual(distance, result.rowRadii[placement.row], accuracy: 0.01, "\(placement.id)")
+                    }
                     // Turned to face the pivot: the key's up direction points away from it.
                     let up = CGPoint(x: sin(placement.angle), y: -cos(placement.angle))
                     let outward = CGPoint(
@@ -716,6 +792,15 @@ final class ErgonomicLayoutTests: XCTestCase {
                     XCTAssertEqual(up.x * outward.x + up.y * outward.y, 1, accuracy: 0.0001, "\(placement.id)")
                 }
             }
+        }
+    }
+
+    func testOneHandArc_keepsTheSpaceBarAsHighAsTheLetters() {
+        for size in Self.sizes + Self.sidewaysPhones {
+            let keys = Layout.layout(rows: Self.page, size: size, shape: .oneHandArc).placements
+            let space = keys.first { $0.id == "space" }!
+            let letter = keys.first { $0.id == "g" }!
+            XCTAssertGreaterThan(space.size.height, letter.size.height * 0.95, "at \(size)")
         }
     }
 
@@ -860,6 +945,8 @@ final class ErgonomicLayoutTests: XCTestCase {
             Layout.shape(for: .auto, keyboardWidth: 768, screenSize: CGSize(width: 768, height: 1024)),
             .fanSplit,
         )
+        // An iPad's floating keyboard is a phone's.
+        XCTAssertEqual(Layout.shape(for: .auto, keyboardWidth: 320, screenSize: CGSize(width: 820, height: 1180)), .smile)
     }
 
     func testShape_explicitModesIgnoreTheSize() {

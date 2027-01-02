@@ -6,7 +6,8 @@ import SwiftUI
 
 /// Long-press callout of the toolbar keyboard button: Dismiss / Split / Left / Right (Dismiss /
 /// Left / Right where Split is hidden) and after them, iOS only and not for upstream, the ergonomic layouts
-/// (`cells(showsSplit:isSplitActive:currentMode:ergonomicShape:)`), all in one even grid (`OneHandedCalloutGrid`).
+/// (`cells(showsSplit:isSplitActive:currentMode:ergonomicShape:offersShapes:)`), all in one even grid
+/// (`OneHandedCalloutGrid`).
 /// What the keys are now is highlighted; Dismiss never is. Mirrors Android `OneHandedMenuContent`, except that
 /// Split also shows where the keys do not split by themselves: there it forces a split for this
 /// screen size (`SplitKeyboardTrigger.ManualSplit`). It is hidden on a keyboard too narrow for two
@@ -21,6 +22,8 @@ struct OneHandedModeCallout: View {
     let isSplitActive: Bool
     /// Ergonomic layout experiment: the shape the keys are drawn in now; nil while it is off.
     var ergonomicShape: ErgonomicLayout.Shape?
+    /// Ergonomic layout experiment: the keys that show now are ones that bend.
+    var offersShapes = true
     /// The key long-press callout style (theme key fill + key text), so both callouts look alike.
     let style: KeyboardCalloutStyle
     let onSelectMode: (OneHandedMode) -> Void
@@ -52,14 +55,15 @@ struct OneHandedModeCallout: View {
     /// active choice is highlighted. Cells that could change nothing are hidden: Split where the
     /// caller does not offer it (too narrow, a page that does not split) and, like the hands,
     /// while an ergonomic shape is drawn (it takes the whole key area and ignores both; the arc's
-    /// hands are the Left arc / Right arc cells). The shapes always show, the active one
-    /// highlighted. Normal is the full-width keyboard: active with the experiment off, no hand
-    /// docked and no split.
+    /// hands are the Left arc / Right arc cells), and the shapes over keys that do not bend, which
+    /// `offersShapes` says. Else the shapes always show, the active one highlighted. Normal is the
+    /// full-width keyboard: active with the experiment off, no hand docked and no split.
     static func cells(
         showsSplit: Bool,
         isSplitActive: Bool,
         currentMode: OneHandedMode,
         ergonomicShape: ErgonomicLayout.Shape?,
+        offersShapes: Bool = true,
     ) -> [CellState] {
         var top = [CellState(cell: .dismiss, isSelected: false)]
         let activeShape: ErgonomicShapeChoice?
@@ -78,10 +82,10 @@ struct OneHandedModeCallout: View {
         case .oneHandArc:
             activeShape = currentMode == .left ? .leftArc : .rightArc
         }
-        let shapes = ErgonomicShapeChoice.keyboardChoices.map {
+        guard offersShapes else { return top }
+        return top + ErgonomicShapeChoice.keyboardChoices.map {
             CellState(cell: .shape($0), isSelected: $0 == activeShape)
         }
-        return top + shapes
     }
 
     /// Rows and columns of the callout's grid.
@@ -95,8 +99,13 @@ struct OneHandedModeCallout: View {
 
     /// The grid `cellCount` cells fill, `availableWidth` wide: one row of up to 2; 4 in 2 × 2;
     /// 3, 5 and 6 in 3 columns (2 under `narrowGridWidth`, a docked arc or a phone); 7 and more
-    /// in 3 columns (7–9: 3 × 3). Filled in reading order, a short last row centred.
-    static func gridShape(cellCount: Int, availableWidth: CGFloat) -> GridShape {
+    /// in 3 columns (7–9: 3 × 3). Two rows where `availableHeight` has no room for three: on a phone held
+    /// sideways, or with low keys. Filled in reading order, a short last row centred.
+    static func gridShape(
+        cellCount: Int,
+        availableWidth: CGFloat,
+        availableHeight: CGFloat = .infinity,
+    ) -> GridShape {
         guard cellCount > 0 else { return GridShape(rows: 0, columns: 0) }
         let columns: Int = if cellCount <= 2 {
             cellCount
@@ -107,7 +116,13 @@ struct OneHandedModeCallout: View {
         } else {
             3
         }
-        return GridShape(rows: (cellCount + columns - 1) / columns, columns: columns)
+        let rows = (cellCount + columns - 1) / columns
+        let height = CGFloat(rows) * (Metrics.cellMinHeight + Metrics.cellSpacing) - Metrics.cellSpacing
+        // The callout's padding under the last row may be cut.
+        if rows > 2, height > availableHeight + Metrics.calloutPadding {
+            return GridShape(rows: 2, columns: (cellCount + 1) / 2)
+        }
+        return GridShape(rows: rows, columns: columns)
     }
 
     var body: some View {
@@ -116,6 +131,7 @@ struct OneHandedModeCallout: View {
             isSplitActive: isSplitActive,
             currentMode: currentMode,
             ergonomicShape: ergonomicShape,
+            offersShapes: offersShapes,
         )
         OneHandedCalloutGrid(spacing: Metrics.cellSpacing, minimumCellWidth: Metrics.minimumCellWidth) {
             ForEach(cells, id: \.cell) { state in
@@ -197,7 +213,7 @@ struct OneHandedModeCallout: View {
     enum Metrics {
         static let labelFontSize: CGFloat = 12
         /// The smallest a label shrinks to before it is truncated.
-        static let minimumLabelScale: CGFloat = 0.7
+        static let minimumLabelScale: CGFloat = 0.55
         static let cellMinHeight: CGFloat = 56
         /// With `cellHorizontalPadding` on both sides of the label.
         static let minimumCellWidth: CGFloat = 68
@@ -223,7 +239,11 @@ struct OneHandedCalloutGrid: Layout {
 
     private func metrics(proposal: ProposedViewSize, subviews: Subviews) -> Metrics {
         let available = proposal.width ?? .infinity
-        let shape = OneHandedModeCallout.gridShape(cellCount: subviews.count, availableWidth: available)
+        let shape = OneHandedModeCallout.gridShape(
+            cellCount: subviews.count,
+            availableWidth: available,
+            availableHeight: proposal.height ?? .infinity,
+        )
         guard shape.columns > 0 else {
             return Metrics(shape: shape, cellSize: .zero, size: .zero)
         }

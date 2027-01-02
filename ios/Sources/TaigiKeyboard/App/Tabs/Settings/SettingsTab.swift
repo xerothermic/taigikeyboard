@@ -84,10 +84,7 @@ struct SettingsTab: View {
         _isSplitKeyboardEnabled = State(initialValue: settings.isSplitKeyboardEnabled)
         _isEnglishAutocorrectEnabled = State(initialValue: settings.isEnglishAutocorrectEnabled)
         _isEnglishNextWordEnabled = State(initialValue: settings.isEnglishNextWordEnabled)
-        _ergonomicShapeChoice = State(initialValue: ErgonomicShapeChoice.current(
-            mode: settings.ergonomicLayoutMode,
-            oneHandedMode: settings.oneHandedMode,
-        ))
+        _ergonomicShapeChoice = State(initialValue: settings.ergonomicShapeChoice)
     }
 
     var body: some View {
@@ -306,10 +303,7 @@ struct SettingsTab: View {
                     }
                     .pickerStyle(.navigationLink)
                     .onChange(of: ergonomicShapeChoice) { _, newValue in
-                        guard newValue != ErgonomicShapeChoice.current(
-                            mode: settings.ergonomicLayoutMode,
-                            oneHandedMode: settings.oneHandedMode,
-                        ) else { return }
+                        guard newValue != settings.ergonomicShapeChoice else { return }
                         settings.selectErgonomicShape(newValue)
                     }
 
@@ -500,6 +494,9 @@ struct SettingsTab: View {
                 selectedFontType = settings.fontType
                 diagnosticText = DiagnosticService.gather().formatted()
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                readKeyShape()
+            }
         }
     }
 
@@ -512,6 +509,12 @@ struct SettingsTab: View {
     }
 
     // MARK: - Actions
+
+    /// The keyboard has changed these since, in another app: a shape picked there ends the split.
+    private func readKeyShape() {
+        isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
+        ergonomicShapeChoice = settings.ergonomicShapeChoice
+    }
 
     private func resetAllSettings() {
         SettingsResetCoordinator.resetAll()
@@ -540,13 +543,9 @@ struct SettingsTab: View {
         isGlobeKeyEnabled = settings.isGlobeKeyEnabled
         isSpaceFlickEnabled = settings.isSpaceFlickEnabled
         isSwipeTypingEnabled = settings.isSwipeTypingEnabled
-        isSplitKeyboardEnabled = settings.isSplitKeyboardEnabled
         isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
         isEnglishNextWordEnabled = settings.isEnglishNextWordEnabled
-        ergonomicShapeChoice = ErgonomicShapeChoice.current(
-            mode: settings.ergonomicLayoutMode,
-            oneHandedMode: settings.oneHandedMode,
-        )
+        readKeyShape()
         // Reset persists displayLanguage back to system (Automatic), but the live store is injected — sync it
         // back so the UI language reverts immediately.
         lang.syncFromSettings()

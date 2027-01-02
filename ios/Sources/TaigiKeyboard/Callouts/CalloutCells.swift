@@ -21,7 +21,7 @@ struct CalloutCells {
     /// How far a finger wanders that rests (`UILongPressGestureRecognizer.allowableMovement`).
     private static let restingDistance: CGFloat = 10
 
-    /// The key with the gap around its cap. Of a turned key: the upright rectangle around it.
+    /// The key with the gap around its cap (`KeyboardCalloutContext.buttonFrame`).
     let keyWidth: CGFloat
     /// The gap beside the cap.
     let inset: CGFloat

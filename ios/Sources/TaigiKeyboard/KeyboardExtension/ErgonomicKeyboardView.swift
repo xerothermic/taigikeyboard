@@ -33,6 +33,7 @@ struct ErgonomicKeyboardView<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let keys = places.keys(of: page, in: form, size: proxy.size)
+            let calloutOrigin = calloutContext.map { proxy.frame(in: .named($0.coordinateSpace)).origin } ?? .zero
             ZStack(alignment: .topLeading) {
                 ForEach(keys.placements, id: \.id) { placement in
                     if let item = page.item(of: placement.keyID) {
@@ -43,6 +44,7 @@ struct ErgonomicKeyboardView<Content: View>: View {
                             isSwiped: watchers.contains(.swipes) && Self.typesCharacter(item.action),
                             services: services,
                             calloutContext: calloutContext,
+                            calloutOrigin: calloutOrigin,
                             outline: outline,
                             content: content(item.action),
                             keyboardContext: keyboardContext,
@@ -138,12 +140,15 @@ private struct ErgonomicKey<Content: View>: View {
     let isSwiped: Bool
     let services: KeyboardServices
     let calloutContext: KeyboardCalloutContext?
+    /// Where the keys' corner is in the coordinates of the callouts.
+    let calloutOrigin: CGPoint
     let outline: ErgonomicKeyOutline?
     let content: Content
     @ObservedObject var keyboardContext: KeyboardContext
 
     @Environment(\.keyboardButtonStyleBuilder) private var style
     @State private var isPressed = false
+    @State private var touch = TurnedKeyActionHandler.Touch()
 
     /// How far the cap is within the touch area. A key's place leaves `keyGap` to the next one, a cell of
     /// KeyboardKit's rows, whose insets these are, leaves none.
@@ -174,6 +179,24 @@ private struct ErgonomicKey<Content: View>: View {
         )
     }
 
+    private var place: TurnedKeyActionHandler.Place {
+        // As wide as the cell that a straight key has in its row, with the gap around the cap.
+        let size = CGSize(
+            width: placement.size.width + ErgonomicLayout.keyGap,
+            height: placement.size.height + ErgonomicLayout.keyGap,
+        )
+        let corner = CGPoint(x: placement.center.x - size.width / 2, y: placement.center.y - size.height / 2)
+        return TurnedKeyActionHandler.Place(
+            angle: placement.angle,
+            middle: CGPoint(x: calloutOrigin.x + middle.x, y: calloutOrigin.y + middle.y),
+            touchArea: touchArea,
+            frame: CGRect(
+                origin: CGPoint(x: calloutOrigin.x + corner.x, y: calloutOrigin.y + corner.y),
+                size: size,
+            ),
+        )
+    }
+
     var body: some View {
         Group {
             if isSwiped {
@@ -185,11 +208,6 @@ private struct ErgonomicKey<Content: View>: View {
         .frame(width: touchArea.width, height: touchArea.height)
         .rotationEffect(.radians(placement.angle))
         .position(middle)
-        .onChange(of: isPressed) { _, isPressed in
-            if isPressed {
-                fitCallout()
-            }
-        }
     }
 
     private var key: some View {
@@ -203,13 +221,21 @@ private struct ErgonomicKey<Content: View>: View {
                 style: item.action.isSpacer
                     ? .spacer
                     : style(.init(action: item.action, context: keyboardContext, isPressed: isPressed)),
-                actionHandler: TurnedKeyActionHandler(services.actionHandler, angle: placement.angle, size: touchArea),
+                actionHandler: TurnedKeyActionHandler(
+                    services.actionHandler,
+                    place: place,
+                    touch: touch,
+                    keyboardContext: keyboardContext,
+                    calloutContext: calloutContext,
+                ),
                 repeatTimer: services.repeatGestureTimer,
                 keyboardContext: keyboardContext,
-                calloutContext: calloutContext,
+                // The handler shows them.
+                calloutContext: nil,
                 edgeInsets: insets,
                 isPressed: $isPressed,
                 isGestureAutoCancellable: placement.row == 0,
+                releaseOutsideTolerance: TurnedKeyActionHandler.releaseTolerance,
             )
             .overlay {
                 if let outline, !item.action.isCharacterMarginAction {
@@ -219,25 +245,6 @@ private struct ErgonomicKey<Content: View>: View {
                         .allowsHitTesting(false)
                 }
             }
-    }
-
-    /// The pop-up of a key stands upright on the rectangle that KeyboardKit takes the key for. Around a turned key with
-    /// its touch area that is a much larger one than the key: its middle is that of the touch area.
-    private func fitCallout() {
-        guard let calloutContext, calloutContext.inputAction == item.action else { return }
-        let size = CGSize(
-            width: placement.size.width + ErgonomicLayout.keyGap,
-            height: placement.size.height + ErgonomicLayout.keyGap,
-        )
-        let around = calloutContext.buttonFrame
-        let origin = CGPoint(
-            x: around.midX + placement.center.x - middle.x - size.width / 2,
-            y: around.midY + placement.center.y - middle.y - size.height / 2,
-        )
-        calloutContext.updateInputAction(
-            item.action,
-            in: GestureButtonGeometry(size: size, frame: CGRect(origin: origin, size: size)),
-        )
     }
 }
 

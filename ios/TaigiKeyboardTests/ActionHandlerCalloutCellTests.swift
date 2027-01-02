@@ -19,6 +19,8 @@ final class ActionHandlerCalloutCellTests: KeyGestureTestCase {
 
     private func open(_ key: KeyboardAction = .character("e"), at x: CGFloat = 88) {
         press(key)
+        // A touch-down has feedback of its own.
+        feedback.events = []
         time += 0.5
         let frame = CGRect(x: x, y: 54, width: 44, height: 54)
         callout.updateSecondaryActions(Self.accents, for: key, in: GestureButtonGeometry(size: frame.size, frame: frame))

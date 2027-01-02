@@ -123,6 +123,36 @@ final class ErgonomicKeyboardTests: XCTestCase {
         }
     }
 
+    /// The GoodTaigi grid docks to a hand, and does not bend.
+    func testCallout_overKeysThatDoNotBend_offersNoShape() {
+        let cells = Callout.cells(
+            showsSplit: false, isSplitActive: false, currentMode: .left, ergonomicShape: nil, offersShapes: false,
+        )
+        XCTAssertEqual(cells.map(\.cell), [.dismiss, .hand(.left), .hand(.right)])
+        XCTAssertEqual(selected(cells), [.hand(.left)])
+    }
+
+    /// The five rows of keys of a phone held sideways are 174 points high, 148 with the lowest Key Height. The callout is
+    /// over them, and nothing is drawn below the keyboard.
+    func testCallout_overLowKeys_hasTwoRows() {
+        typealias Grid = Callout.GridShape
+        let padding = 2 * Callout.Metrics.calloutPadding
+        for height in [174, 148] as [CGFloat] {
+            for (count, columns) in [(6, 3), (7, 4), (8, 4), (9, 5)] {
+                let grid = Callout.gridShape(cellCount: count, availableWidth: 300, availableHeight: height - padding)
+                XCTAssertEqual(grid, Grid(rows: 2, columns: columns), "\(count) cells over \(height) pt")
+                let rows = CGFloat(grid.rows)
+                let cells = rows * Callout.Metrics.cellMinHeight + (rows - 1) * Callout.Metrics.cellSpacing
+                XCTAssertLessThanOrEqual(cells + padding, height)
+            }
+        }
+        // The three rows of an upright phone.
+        XCTAssertEqual(
+            Callout.gridShape(cellCount: 8, availableWidth: 300, availableHeight: 3 * 56 + 2 * 4),
+            Grid(rows: 3, columns: 3),
+        )
+    }
+
     func testCallout_gridHoldsEveryCellAndLeavesNoRowEmpty() {
         typealias Grid = Callout.GridShape
         let (narrow, wide): (CGFloat, CGFloat) = (300, 600)

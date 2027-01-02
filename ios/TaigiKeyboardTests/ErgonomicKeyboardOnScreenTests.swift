@@ -16,7 +16,9 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         let settings = SharedSettings.shared
         let ergonomicLayoutMode = settings.ergonomicLayoutMode
         let ergonomicSmileCurvature = settings.ergonomicSmileCurvature
+        let keyboardToolbarAction = settings.keyboardToolbarAction
         restoreShape = {
+            settings.keyboardToolbarAction = keyboardToolbarAction
             settings.ergonomicLayoutMode = ergonomicLayoutMode
             settings.ergonomicSmileCurvature = ergonomicSmileCurvature
         }
@@ -272,17 +274,84 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         }
     }
 
+    // MARK: - Beside the split keyboard and one-handed mode
+
+    /// A shape takes the place of a split: none is offered beside it.
+    func testSplit_isNotOfferedBesideAShape() throws {
+        func isOffered() -> Bool {
+            controller.resolveSplitKeyboardState().canOfferSplit
+        }
+        try XCTSkipUnless(isOffered(), "the screen is too narrow for a split")
+        for choice in Self.choices + [.auto] {
+            choose(choice)
+            XCTAssertFalse(isOffered(), "\(choice)")
+        }
+        choose(.normal)
+        XCTAssertTrue(isOffered())
+    }
+
+    /// Where the panel beside the keys of an arc has its button, in the window: the arrow above its middle, and below it
+    /// the one for the whole width.
+    private func panelButton(isArrow: Bool) throws -> CGPoint {
+        let keys = try XCTUnwrap(surface.bend?.rows).joined().map(\.straight).reduce(CGRect.null) { $0.union($1) }
+        let width = try XCTUnwrap(surface.anchorView).bounds.width
+        return inWindow(CGPoint(
+            x: width * (SharedSettings.shared.oneHandedMode == .left ? 0.9 : 0.1),
+            y: keys.midY + (isArrow ? -36 : 36),
+        ))
+    }
+
+    /// The button of the toolbar goes on hiding the keyboard, where it did.
+    func testArrowBesideAnArc_takesTheArcToTheOtherHand() throws {
+        let settings = SharedSettings.shared
+        settings.keyboardToolbarAction = .dismiss
+        for (choice, hand) in [(ErgonomicShapeChoice.rightArc, OneHandedMode.left), (.leftArc, .right)] {
+            choose(choice)
+            try fingers.tap(panelButton(isArrow: true))
+            wait { settings.oneHandedMode == hand }
+            XCTAssertEqual(settings.oneHandedMode, hand)
+            XCTAssertEqual(settings.ergonomicLayoutMode, .oneHandArc)
+            XCTAssertEqual(settings.keyboardToolbarAction, .dismiss)
+        }
+    }
+
+    /// The GoodTaigi grid does not bend, but docks to the arc's hand.
+    func testWholeWidth_overTheGoodTaigiGridToo_endsTheArc() throws {
+        let settings = SharedSettings.shared
+        let isGridOn = settings.isGoodTaigiGridOn
+        defer { SharedSettings.sharedUserDefaults.set(isGridOn, forKey: "goodTaigi") }
+        for isGrid in [false, true] {
+            for choice in [ErgonomicShapeChoice.leftArc, .rightArc] {
+                write(in: .english)
+                choose(choice)
+                let button = try panelButton(isArrow: false)
+                if isGrid {
+                    SharedSettings.sharedUserDefaults.set(true, forKey: "goodTaigi")
+                    write(in: .tl)
+                    wait { surface.keys.isEmpty }
+                    XCTAssertTrue(surface.keys.isEmpty, "the grid is there")
+                }
+                _ = try picture("\(choice)-panel\(isGrid ? "-grid" : "")")
+                try fingers.tap(button)
+                wait { settings.oneHandedMode == .off }
+                XCTAssertEqual(settings.ergonomicLayoutMode, .off, "\(choice)")
+                XCTAssertEqual(settings.oneHandedMode, .off, "\(choice)")
+            }
+        }
+    }
+
     // MARK: - Two fingers that shape the keys
 
-    private func fingersOnThePair() throws -> [CGPoint] {
-        try ["d", "j"].map { letter in
-            let frame = try XCTUnwrap(surface.keys.first { $0.letter == letter }).frame
+    /// The middles of the keys of the normal keyboard that type `letters`.
+    private func places(of letters: String = "dj") throws -> [CGPoint] {
+        try letters.map { letter in
+            let frame = try XCTUnwrap(surface.keys.first { $0.letter == String(letter) }).frame
             return inWindow(CGPoint(x: frame.midX, y: frame.midY))
         }
     }
 
     func testTwoFingers_bowTheNormalKeyboard() throws {
-        let places = try fingersOnThePair()
+        let places = try places()
         try fingers.down(1, at: places[0])
         try fingers.down(2, at: places[1], then: 0.4)
         XCTAssertEqual(session.phase, .held)
@@ -309,9 +378,35 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         XCTAssertEqual(proxy.fullDocument, "", "neither letter is typed")
     }
 
+    /// Whoever types slowly has both fingers down for long enough to take hold of the keys.
+    func testTwoFingers_slowOnTheirLetters_typeThem() throws {
+        let places = try places()
+        try fingers.down(1, at: places[0])
+        try fingers.down(2, at: places[1], then: 0.35)
+        XCTAssertEqual(session.phase, .held)
+        try fingers.up(1)
+        XCTAssertEqual(proxy.fullDocument, "dj")
+        try fingers.up(2)
+        XCTAssertEqual(proxy.fullDocument, "dj")
+        XCTAssertEqual(SharedSettings.shared.ergonomicLayoutMode, .off)
+    }
+
+    func testTwoFingers_slowWithAThirdOneAfterThem_typeAllThree() throws {
+        let places = try places(of: "djk")
+        try fingers.down(1, at: places[0])
+        try fingers.down(2, at: places[1], then: 0.35)
+        XCTAssertEqual(session.phase, .held)
+        try fingers.down(3, at: places[2])
+        for finger in 1 ... 3 {
+            try fingers.up(finger)
+        }
+        XCTAssertEqual(proxy.fullDocument, "djk")
+        XCTAssertEqual(SharedSettings.shared.ergonomicLayoutMode, .off)
+    }
+
     /// Both thumbs are on D and J in fast typing too, one after the other.
     func testTwoFingers_thatOnlyOverlap_typeTheirLetters() throws {
-        let places = try fingersOnThePair()
+        let places = try places()
         for _ in 0 ..< 3 {
             try fingers.down(1, at: places[0])
             try fingers.down(2, at: places[1])

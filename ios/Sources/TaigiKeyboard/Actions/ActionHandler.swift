@@ -495,6 +495,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         switch gesture {
         case .press:
             fingerWentDown()
+            if shapingPair.isHeld {
+                pressWhileShaping(action)
+                return
+            }
         case .longPress, .repeatPress:
             // KeyboardKit's timers run on for a finger that is gone.
             guard untouched == nil else { return }
@@ -687,7 +691,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         )
     }
 
-    private var keyPage: KeyPage {
+    var keyPage: KeyPage {
         KeyPage(
             type: keyboardContext.keyboardType,
             inputMode: settings.inputMode,
@@ -695,10 +699,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
         )
     }
 
+    /// Whether a long-press callout is open.
+    var isCalloutOpen: Bool {
+        keyboardController?.state.calloutContext.secondaryActions.isEmpty == false
+    }
+
     /// The key whose long-press callout is open, or nil.
     private var openCalloutKey: KeyboardAction? {
-        guard keyboardController?.state.calloutContext.secondaryActions.isEmpty == false else { return nil }
-        return lastCalloutKey
+        isCalloutOpen ? lastCalloutKey : nil
     }
 
     /// The key from whose open callout `action` is picked, or nil for a key's own release.
@@ -715,9 +723,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// The finger on `key` moved. KeyboardKit has picked a cell of the open callout for that by now, whosever key it is,
-    /// and often not the one above the finger (`CalloutCells`): picks that one.
+    /// and often not the one above the finger (`CalloutCells`): picks that one. Of a turned key KeyboardKit knows no
+    /// callout (`TurnedKeyActionHandler`).
     private func pickCalloutCell(after key: KeyboardAction, from start: CGPoint, to point: CGPoint) {
         guard let openCalloutKey, let callout = keyboardController?.state.calloutContext else { return }
+        if key == openCalloutKey, point.y - start.y > callout.buttonFrame.height {
+            // Away from the cells, where KeyboardKit closes them too.
+            callout.resetSecondaryActions()
+            return
+        }
         let cells = CalloutCells(
             keyWidth: callout.buttonFrame.width,
             inset: KeyboardLayoutConfiguration.standard(for: keyboardContext).buttonInsets.leading,

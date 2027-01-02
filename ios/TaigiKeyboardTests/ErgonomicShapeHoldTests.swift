@@ -15,8 +15,8 @@ final class ErgonomicShapeHoldTests: XCTestCase {
     /// D's finger is 1, J's is 2.
     private func resting(from source: ErgonomicShapeGesture.Source? = nil) -> Hold {
         var hold = Hold()
-        hold.cameDown(1, at: d)
-        hold.cameDown(2, at: j)
+        _ = hold.cameDown(1, at: d)
+        _ = hold.cameDown(2, at: j)
         if let source {
             hold.takeHold(from: source, width: width)
         }
@@ -32,11 +32,11 @@ final class ErgonomicShapeHoldTests: XCTestCase {
     func testRest_isTwoFingersAndNoMore() {
         var hold = Hold()
         XCTAssertFalse(hold.isResting)
-        hold.cameDown(1, at: d)
+        XCTAssertNil(hold.cameDown(1, at: d))
         XCTAssertFalse(hold.isResting)
-        hold.cameDown(2, at: j)
+        XCTAssertNil(hold.cameDown(2, at: j))
         XCTAssertTrue(hold.isResting)
-        hold.cameDown(3, at: CGPoint(x: 200, y: 200))
+        XCTAssertNil(hold.cameDown(3, at: CGPoint(x: 200, y: 200)))
         XCTAssertFalse(hold.isResting)
         XCTAssertNil(hold.left(3, isCancelled: false))
         XCTAssertFalse(hold.isResting, "two fingers that were three do not rest")
@@ -80,8 +80,8 @@ final class ErgonomicShapeHoldTests: XCTestCase {
 
     func testHold_theLeftFingerIsDs() {
         var hold = Hold()
-        hold.cameDown(1, at: j)
-        hold.cameDown(2, at: d)
+        _ = hold.cameDown(1, at: j)
+        _ = hold.cameDown(2, at: d)
         hold.takeHold(from: straight, width: width)
         XCTAssertEqual(hold.tracker?.dStart, d)
         XCTAssertEqual(hold.tracker?.jStart, j)
@@ -119,21 +119,56 @@ final class ErgonomicShapeHoldTests: XCTestCase {
         XCTAssertEqual(outcome.choice, .smile)
     }
 
-    func testHold_fingersThatDidNotMove_keepTheShape() {
+    func testHold_keysMovedAndBack_keepTheShape() {
         for (source, choice) in [
-            (straight, ErgonomicShapeChoice.normal), (.arc(.left), .leftArc), (.arc(.right), .rightArc),
-            (.shaped(curve: 0.5, fan: 0), .smile), (.shaped(curve: 0.5, fan: 1), .fanSplit),
+            (straight, ErgonomicShapeChoice.normal), (.shaped(curve: 0.5, fan: 0), .smile),
+            (.shaped(curve: 0.5, fan: 1), .fanSplit),
         ] {
             var hold = resting(from: source)
+            XCTAssertTrue(hold.moved(to: [1: moved(d, 0, -50), 2: moved(j, 0, -50)]).keys)
+            XCTAssertTrue(hold.moved(to: [1: d, 2: j]).keys)
             XCTAssertNil(hold.left(1, isCancelled: false))
             guard case let .keeps(outcome) = hold.left(2, isCancelled: false) else { return XCTFail("nothing is kept") }
             XCTAssertEqual(outcome.choice, choice)
         }
     }
 
-    func testHold_aThirdFingerChangesNothing() {
+    /// The second finger has nothing to end: whoever types slowly lifts one finger soon and the other one whenever.
+    func testHold_fingersThatMovedNoKeys_letGoWithTheFirstLift() {
+        for source in [straight, .arc(.left), .arc(.right), .shaped(curve: 0.5, fan: 0), .shaped(curve: 0.5, fan: 1)] {
+            for first in [1, 2] {
+                var hold = resting(from: source)
+                XCTAssertFalse(hold.moved(to: [1: moved(d, 3, -3)]).keys)
+                XCTAssertEqual(hold.left(first, isCancelled: false), .untouched)
+                XCTAssertNil(hold.tracker)
+                XCTAssertFalse(hold.isResting)
+                XCTAssertNil(hold.left(3 - first, isCancelled: false))
+            }
+        }
+    }
+
+    func testHold_fingersThatMovedNoKeys_takenAwayByTheSystem_areCancelled() {
         var hold = resting(from: straight)
-        hold.cameDown(3, at: CGPoint(x: 200, y: 200))
+        XCTAssertEqual(hold.left(1, isCancelled: true), .cancelled)
+        XCTAssertNil(hold.left(2, isCancelled: true))
+    }
+
+    /// It types, and so do the two, whose keys are all where they were.
+    func testHold_aThirdFingerBeforeAnyKeyMoved_endsIt() {
+        var hold = resting(from: straight)
+        XCTAssertEqual(hold.cameDown(3, at: CGPoint(x: 200, y: 200)), .untouched)
+        XCTAssertNil(hold.tracker)
+        XCTAssertFalse(hold.isResting)
+        XCTAssertFalse(hold.moved(to: [1: moved(d, 0, -80), 2: moved(j, 0, -80)]).keys)
+        for finger in 1 ... 3 {
+            XCTAssertNil(hold.left(finger, isCancelled: false))
+        }
+    }
+
+    func testHold_aThirdFingerOnMovedKeys_changesNothing() {
+        var hold = resting(from: straight)
+        XCTAssertTrue(hold.moved(to: [1: moved(d, 0, -60), 2: moved(j, 0, -60)]).keys)
+        XCTAssertNil(hold.cameDown(3, at: CGPoint(x: 200, y: 200)))
         XCTAssertFalse(hold.isResting)
         XCTAssertFalse(hold.moved(to: [3: CGPoint(x: 200, y: 20)]).keys)
         XCTAssertTrue(hold.moved(to: [1: moved(d, 0, -80), 2: moved(j, 0, -80)]).keys)

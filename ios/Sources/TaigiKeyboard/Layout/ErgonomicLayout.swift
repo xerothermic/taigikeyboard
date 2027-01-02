@@ -1,4 +1,4 @@
-// Ergonomic layout EXPERIMENT (iOS only, not for upstream): where each key of the letter page
+// Ergonomic layout EXPERIMENT (iOS only, not for upstream): where each key of a page
 // sits when the rows are bent for the thumbs, aimed at a book-style foldable iPhone (outer
 // screen ~466 × 678 pt, inner screen ~626 × 890 pt). Pure geometry, no UI: given the
 // rows (key ids and widths), the key area's size, the shape and the docked side, it returns each
@@ -171,8 +171,9 @@ enum ErgonomicLayout {
     /// Room kept between neighbouring key slots and to the key area's edges.
     static let keyGap: CGFloat = 1
     static let edgeMargin: CGFloat = 1
-    /// Least room a space bar keeps, in letter keys.
-    static let minimumFlexibleLetters: CGFloat = 1.5
+    /// Least room a space bar keeps, in letter keys. KeyboardKit never leaves it less, and the straight keys are to stand
+    /// where KeyboardKit has them.
+    static let minimumFlexibleLetters: CGFloat = 1
 
     /// Smile: how far the top row's edges rise (clamped to 6–10 pt, 2% of the width in between),
     /// and how much more each lower row's edges rise.
@@ -183,8 +184,10 @@ enum ErgonomicLayout {
     /// Room kept at the sides for the turned edge keys' corners.
     static let smileSideMargin: CGFloat = 3
 
-    /// Fan split: each half's rows run at this angle toward its thumb.
+    /// Fan split: each half's rows run at this angle toward its thumb, or at the lower one that costs the keys
+    /// `fanHeightCost` of the height: on a phone held sideways the halves are long and low.
     static let fanAngle: CGFloat = 10 * .pi / 180
+    static let fanHeightCost: CGFloat = 0.25
     /// Fan split: the room left between the two halves' inner keys. The halves reach in to it on
     /// every row (their rows stack straight down, so the inner edges stand upright), and the keys
     /// take the width that gives them.
@@ -209,10 +212,10 @@ enum ErgonomicLayout {
     // MARK: - Resolving the setting
 
     /// The shape for `mode` on a key area `keyboardWidth` wide on a screen of `screenSize`; nil
-    /// when the experiment is off. Auto: the one-hand arc on a large screen in portrait (smaller
-    /// side at least 600 pt, the inner screen) while the keyboard is under 700 pt wide; the fan
-    /// split on any other keyboard at least 600 pt wide; the smile on narrower ones (phones in
-    /// portrait, the outer screen in portrait).
+    /// when the experiment is off. Auto: the smile on a keyboard under 600 pt wide (phones in
+    /// portrait, the outer screen in portrait, an iPad's floating keyboard); on wider ones the
+    /// one-hand arc under 700 pt on a large screen in portrait (smaller side at least 600 pt, the
+    /// inner screen), else the fan split.
     static func shape(
         for mode: ErgonomicLayoutMode,
         keyboardWidth: CGFloat,
@@ -224,15 +227,10 @@ enum ErgonomicLayout {
         case .fanSplit: return .fanSplit
         case .oneHandArc: return .oneHandArc
         case .auto:
+            guard keyboardWidth >= 600 else { return .smile }
             let shortSide = min(screenSize.width, screenSize.height)
             let isPortrait = screenSize.height >= screenSize.width
-            if isPortrait, shortSide >= 600, keyboardWidth < 700 {
-                return .oneHandArc
-            }
-            if keyboardWidth >= 600 {
-                return .fanSplit
-            }
-            return .smile
+            return isPortrait && shortSide >= 600 && keyboardWidth < 700 ? .oneHandArc : .fanSplit
         }
     }
 
@@ -266,17 +264,22 @@ enum ErgonomicLayout {
 
     // MARK: - Widths
 
-    /// Letter keys a fraction key's share is counted against: the most letter keys on any row.
+    /// The width of a whole row in letter keys, which a fraction key is a share of. The fullest row decides it: its
+    /// letter keys share what its fraction keys leave, as KeyboardKit has it.
     static func baseLetters(of rows: [[Key]]) -> CGFloat {
-        let letters = rows.map { row in
-            row.reduce(CGFloat(0)) { sum, key in
-                if case let .letters(count) = key.width {
-                    return sum + count
+        let rowLetters = rows.map { row in
+            var letters: CGFloat = 0
+            var fractions: CGFloat = 0
+            for key in row {
+                switch key.width {
+                case let .letters(count): letters += count
+                case let .fraction(share): fractions += share
+                case .flexible, .room: break
                 }
-                return sum
             }
+            return letters / max(0.1, 1 - fractions)
         }
-        return max(1, letters.max() ?? 1)
+        return max(1, rowLetters.max() ?? 1)
     }
 
     /// The width of every key of `row` in letter keys. Flexible keys share what the row leaves
@@ -306,21 +309,32 @@ enum ErgonomicLayout {
     }
 
     /// Every row's key widths in letter keys, sized together: a row with a space bar fills up to
-    /// the widest row without one (and never less than `minimumRowLetters`). Fraction keys count
-    /// against `fractionBase` when given (a fan half's Shift is still 13% of a whole row), else
-    /// against these rows' own most letter keys.
-    static func rowLetterWidths(
-        _ rows: [[Key]],
-        minimumRowLetters: CGFloat = 0,
-        fractionBase: CGFloat? = nil,
-    ) -> [[CGFloat]] {
-        let ownBase = baseLetters(of: rows)
-        let base = fractionBase ?? ownBase
+    /// the widest row without one.
+    static func rowLetterWidths(_ rows: [[Key]]) -> [[CGFloat]] {
+        let base = baseLetters(of: rows)
         let fixedTotals = rows.map { row in
             letterWidths(of: row, baseLetters: base, targetLetters: 0).reduce(0, +)
         }
-        let target = max(minimumRowLetters, ownBase, fixedTotals.max() ?? 0)
+        let target = max(base, fixedTotals.max() ?? 0)
         return rows.map { letterWidths(of: $0, baseLetters: base, targetLetters: target) }
+    }
+
+    /// The key widths of a fan split's `halves` in letter keys, by the rules of the split keyboard: the function keys of a
+    /// full half shrink, down to a letter key, so that they make no letter of the page narrower. A fraction key's share
+    /// counts against the whole row's `base` letters.
+    private static func halfLetterWidths(_ halves: [[Key]], base: CGFloat) -> [[CGFloat]] {
+        let sizes = halves.map { half in
+            half.map { key -> SplitKeyboardLayout.KeySize in
+                switch key.width {
+                case let .letters(count) where count > 1: .fixed(min(count, SplitKeyboardLayout.translateLetters))
+                case .letters, .room: .letters(1)
+                case let .fraction(share): .fixed(min(share * base, SplitKeyboardLayout.returnLetters))
+                case .flexible: .flexible
+                }
+            }
+        }
+        let letters = 1 / SplitKeyboardLayout.letterWidth(halves: sizes, halfWidth: 1)
+        return sizes.map { SplitKeyboardLayout.widths(of: $0, letterWidth: 1, halfWidth: letters).widths }
     }
 
     // MARK: - Smile (and the flat keyboard)
@@ -410,6 +424,7 @@ enum ErgonomicLayout {
         // Each half's room: from its outer edge in to the middle gap, and the full height.
         let availableWidth: CGFloat = max(1, (width - fanInnerGap) / 2 - edgeMargin)
         let availableHeight: CGFloat = max(1, height - 2 * edgeMargin)
+        let fanAngle = min(Self.fanAngle, asin(min(1, fanHeightCost * availableHeight / availableWidth)))
         let cosine: CGFloat = cos(fanAngle)
         let sine: CGFloat = sin(fanAngle)
 
@@ -426,11 +441,7 @@ enum ErgonomicLayout {
             }
             rightRows.append(Array(right.reversed()))
         }
-        let halves = rowLetterWidths(
-            leftRows + rightRows,
-            minimumRowLetters: SplitKeyboardLayout.minimumLettersPerHalf,
-            fractionBase: baseLetters(of: rows),
-        )
+        let halves = halfLetterWidths(leftRows + rightRows, base: baseLetters(of: rows))
         let leftWidths = Array(halves[..<rows.count])
         let rightWidths = Array(halves[rows.count...])
         // Each half's gentle smile (`fanCurveFraction`), like `bowed` within the half: every row's
@@ -564,14 +575,19 @@ enum ErgonomicLayout {
                     // The key fits its wedge (half-width from the row band's inner radius) and its
                     // outer corners stay inside the band, so no two keys overlap.
                     let halfWidth = max(0.5, (radius - rowStep / 2) * angle / 2 - keyGap / 2)
-                    let outer = radius + rowStep / 2 - keyGap / 2
+                    let innerRoom = (rowStep - keyGap) / 2
+                    let outer = radius + innerRoom
                     let cornerRoom = max(0, outer * outer - halfWidth * halfWidth).squareRoot() - radius
-                    let halfHeight = max(0.5, min((rowStep - keyGap) / 2, cornerRoom))
+                    // No key is below the space bar of the last row: what the corners of so wide a key
+                    // would take from its height moves it farther in instead.
+                    let isLowSpaceBar = key.width == .flexible && rowIndex == rows.count - 1
+                    let halfHeight = isLowSpaceBar ? innerRoom : max(0.5, min(innerRoom, cornerRoom))
+                    let distance = radius + min(0, cornerRoom - halfHeight)
                     placements.append(Placement(
                         id: key.id,
                         keyID: key.id,
                         row: rowIndex,
-                        center: CGPoint(x: -radius * sin(center), y: -radius * cos(center)),
+                        center: CGPoint(x: -distance * sin(center), y: -distance * cos(center)),
                         size: CGSize(width: 2 * halfWidth, height: 2 * halfHeight),
                         angle: -center,
                     ))
@@ -882,10 +898,13 @@ enum ErgonomicShaping {
     /// The smile's curvature range (multiples of its designed lift, 1 the default, 0 flat).
     static let minimumCurvature: CGFloat = 0
     static let maximumCurvature: CGFloat = 3
+    /// The flattest curve that is kept, half as deep as the designed one: a flatter one looks straight.
+    static let leastKeptCurvature: CGFloat = 0.5
     /// A move up to this (per axis, or per finger) counts as none: lifting then changes nothing.
     static let deadZone: CGFloat = 12
     /// How far a finger (or the fingers' horizontal distance) moves before the gesture's kind
-    /// (both fingers, or one for an arc) is decided; it stays decided until both fingers are back within `deadZone` of their start.
+    /// (both fingers, or one for an arc) is decided. It stays decided until both are back within `deadZone`
+    /// of their start, but for an arc whose other finger goes outward by this much too: the two go apart.
     static let lockDistance: CGFloat = 20
     /// The common upward move beyond `deadZone` that takes the curve over its whole range (flat
     /// to the deepest): the default smile (a third of the range) is 40 pt up from flat.
@@ -1081,7 +1100,8 @@ enum ErgonomicShapeGesture {
     }
 
     /// What a lift at `preview` stores. The fan keeps the curve as the smile's curvature when it
-    /// has one (a flat fan leaves the stored curvature, so the smile is never stored flat).
+    /// has one. A curve under `leastKeptCurvature` is none: a smile is then Normal, and a fan leaves the
+    /// stored curvature, so the smile is never stored flat.
     static func outcome(source: Source, preview: Preview) -> Outcome {
         if let side = chosenArc(preview) {
             return Outcome(choice: arcChoice(side))
@@ -1090,13 +1110,14 @@ enum ErgonomicShapeGesture {
             return Outcome(choice: .normal)
         }
         let curvature = ErgonomicShaping.curvature(forCurveProgress: preview.curve)
+        let isCurved = curvature >= ErgonomicShaping.leastKeptCurvature
         if preview.fan >= ErgonomicShaping.fanThreshold {
-            return Outcome(choice: .fanSplit, curvature: preview.curve > 0 ? curvature : nil)
+            return Outcome(choice: .fanSplit, curvature: isCurved ? curvature : nil)
         }
         if case let .arc(side) = source {
             return Outcome(choice: arcChoice(side))
         }
-        if preview.curve <= 0 {
+        if !isCurved {
             return Outcome(choice: .normal)
         }
         return Outcome(choice: .smile, curvature: curvature)
@@ -1116,7 +1137,7 @@ struct ErgonomicShapeTracker {
     let jStart: CGPoint
     let width: CGFloat
     /// `.still` until decided (`ErgonomicShapeGesture.classify`), then kept until both fingers
-    /// are back within the dead zone of where they started.
+    /// are back within the dead zone of where they started; an arc also until both went outward.
     private(set) var kind: ErgonomicShapeGesture.Kind = .still
     private(set) var preview: ErgonomicShapeGesture.Preview
 
@@ -1147,6 +1168,9 @@ struct ErgonomicShapeTracker {
             kind = .still
         } else if kind == .still {
             kind = ErgonomicShapeGesture.classify(dMove: dMove, jMove: jMove)
+        } else if min(-dMove.dx, jMove.dx) >= ErgonomicShaping.lockDistance {
+            // No arc after all: one thumb was ahead of the other, as it always is, and the two go apart.
+            kind = .symmetric
         }
         let next = ErgonomicShapeGesture.preview(source: source, kind: kind, dMove: dMove, jMove: jMove, width: width)
         guard next != preview else { return (false, false) }

@@ -1,38 +1,125 @@
-// Ergonomic layouts (iOS only, not for upstream): the gestures of a turned key.
+// Ergonomic layouts (iOS only, not for upstream): the gestures and the callouts of a turned key.
 
 import CoreGraphics
 import KeyboardKit
 
-/// Hands the gestures of one turned key on, with the finger's way as it is on the screen.
+/// Hands the gestures of one turned key on, with the finger's way as it is on the screen, and shows the key's callouts.
 ///
 /// KeyboardKit reports that way in the key's own coordinates, which are turned with the key. What it stands for is not:
 /// the cells of a callout stand in an upright row, and words go, and the caret moves, with a finger that slides across
 /// the screen.
+///
+/// KeyboardKit's own callouts would suit no turned key. They would stand on the upright rectangle around the key and its
+/// touch area, much larger than the key, from where a long row of cells leaves the screen, and a finger that goes level
+/// along that row would seem to go down, which closes it. So KeyboardKit is given no callout context for the key, and its
+/// callouts are shown from here, at the gestures at which it shows them itself (9.9, `Keyboard.ButtonGestures`).
 @MainActor
 final class TurnedKeyActionHandler: KeyboardActionHandler {
-    private let handler: any KeyboardActionHandler
-    private let angle: CGFloat
-    private let size: CGSize
-
-    /// `angle` in radians, clockwise, about the middle of the key's touch area, which is of `size`.
-    init(_ handler: any KeyboardActionHandler, angle: CGFloat, size: CGSize) {
-        self.handler = handler
-        self.angle = angle
-        self.size = size
+    /// Where the key is, in the coordinates of the callouts.
+    struct Place {
+        /// In radians, clockwise, about `middle`.
+        let angle: CGFloat
+        /// The middle of the touch area.
+        let middle: CGPoint
+        let touchArea: CGSize
+        /// What the callouts take the key for: an upright rectangle of its size on its middle.
+        let frame: CGRect
     }
 
-    /// Where `point` of the key is, from the corner of the upright rectangle around it.
-    func upright(_ point: CGPoint) -> CGPoint {
-        let (cosine, sine) = (cos(angle), sin(angle))
-        let (x, y) = (point.x - size.width / 2, point.y - size.height / 2)
-        return CGPoint(
-            x: (size.width * abs(cosine) + size.height * abs(sine)) / 2 + x * cosine - y * sine,
-            y: (size.width * abs(sine) + size.height * abs(cosine)) / 2 + x * sine + y * cosine,
-        )
+    /// The finger on the key. The view keeps it: the handler is made anew whenever the key is drawn.
+    final class Touch {
+        /// Where it moved last, in the key's coordinates.
+        fileprivate var point: CGPoint?
+    }
+
+    /// For KeyboardKit's `releaseOutsideTolerance`: every lift is a release, however far from the key. A callout is picked
+    /// from wherever the finger is, and up to where the key itself is typed is decided here (`isFingerNear`).
+    static let releaseTolerance: Double = 1000
+
+    private let handler: any KeyboardActionHandler
+    private let place: Place
+    private let touch: Touch
+    private let keyboardContext: KeyboardContext
+    private let calloutContext: KeyboardCalloutContext?
+
+    init(
+        _ handler: any KeyboardActionHandler,
+        place: Place,
+        touch: Touch,
+        keyboardContext: KeyboardContext,
+        calloutContext: KeyboardCalloutContext?,
+    ) {
+        self.handler = handler
+        self.place = place
+        self.touch = touch
+        self.keyboardContext = keyboardContext
+        self.calloutContext = calloutContext
+    }
+
+    func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
+        switch gesture {
+        case .press:
+            touch.point = nil
+            handler.handle(gesture, on: action)
+            // A callout has one place, whosever it is: an open row of cells keeps it.
+            if calloutContext?.secondaryActions.isEmpty == true {
+                calloutContext?.updateInputAction(action, in: geometry)
+            }
+        case .longPress:
+            openCells(of: action)
+            handler.handle(gesture, on: action)
+        case .release:
+            // The lift of any finger picks.
+            if calloutContext?.handleSelectedSecondaryAction() == true {
+                return
+            }
+            if isFingerNear {
+                handler.handle(gesture, on: action)
+            }
+        case .end:
+            calloutContext?.resetInputActionWithDelay()
+            calloutContext?.resetSecondaryActions()
+            handler.handle(gesture, on: action)
+        default:
+            handler.handle(gesture, on: action)
+        }
     }
 
     func handleDrag(on action: KeyboardAction, from startLocation: CGPoint, to currentLocation: CGPoint) {
+        touch.point = currentLocation
         handler.handleDrag(on: action, from: upright(startLocation), to: upright(currentLocation))
+    }
+
+    /// Where `point` of the key's coordinates is on the screen, from the corner of the key's `frame`.
+    private func upright(_ point: CGPoint) -> CGPoint {
+        let (cosine, sine) = (cos(place.angle), sin(place.angle))
+        let (x, y) = (point.x - place.touchArea.width / 2, point.y - place.touchArea.height / 2)
+        return CGPoint(
+            x: place.middle.x + x * cosine - y * sine - place.frame.minX,
+            y: place.middle.y + x * sine + y * cosine - place.frame.minY,
+        )
+    }
+
+    /// Whether the finger is on the key or no farther beside it than the key is large, where KeyboardKit still takes a
+    /// lift for the key's.
+    private var isFingerNear: Bool {
+        guard let point = touch.point else { return true }
+        let area = CGRect(origin: .zero, size: place.touchArea)
+        return area.insetBy(dx: -area.width, dy: -area.height).contains(point)
+    }
+
+    // MARK: - Callouts
+
+    private var geometry: GestureButtonGeometry {
+        GestureButtonGeometry(size: place.frame.size, frame: place.frame)
+    }
+
+    /// The row of cells that a long press of `action` opens, if it has one.
+    private func openCells(of action: KeyboardAction) {
+        let params = KeyboardCalloutActions.BuilderParams(action: action, context: keyboardContext)
+        guard let calloutContext, let cells = TaigiCallouts.taigiCalloutActions(params), !cells.isEmpty else { return }
+        calloutContext.updateSecondaryActions(cells, for: action, in: geometry)
+        calloutContext.resetInputAction()
     }
 
     // MARK: - As they come
@@ -43,10 +130,6 @@ final class TurnedKeyActionHandler: KeyboardActionHandler {
 
     func handle(_ action: KeyboardAction) {
         handler.handle(action)
-    }
-
-    func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
-        handler.handle(gesture, on: action)
     }
 
     func handle(_ suggestion: AutocompleteSuggestion) {

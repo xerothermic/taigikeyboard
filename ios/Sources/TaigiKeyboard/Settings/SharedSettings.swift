@@ -907,18 +907,21 @@ final class SharedSettings {
 
     // MARK: - Ergonomic layout (experiment)
 
-    /// Ergonomic layout experiment (iOS only, not for upstream): the letter page's keys bent into a
-    /// smile, a fan split or a one-hand arc (`ErgonomicLayout`). While on it takes precedence over
-    /// the split keyboard and one-handed mode on the letter page, without clearing either.
+    /// Ergonomic layout experiment (iOS only, not for upstream): the key rows of the letter, digit and
+    /// symbol pages bent into a smile, a fan split or a one-hand arc (`ErgonomicLayout`), which takes the
+    /// place of the split keyboard. Picking one also sets `oneHandedMode` (the arc's hand, off for the
+    /// others: `selectErgonomicShape(_:)`) and, on the keyboard, ends a split, this setting included
+    /// (`KeyboardViewController.endSplitKeyboard()`); turning Split Keyboard on there ends the shape
+    /// (`selectSplitKeyboard(_:)`).
     var ergonomicLayoutMode: ErgonomicLayoutMode {
         get { userDefaults.value(for: Self.ergonomicLayoutModeKey) }
         set { userDefaults.set(newValue, for: Self.ergonomicLayoutModeKey) }
     }
 
     /// Ergonomic layout experiment: the smile's depth, a multiple of its designed lift
-    /// (`ErgonomicShaping.minimumCurvature` … `maximumCurvature`).
+    /// (`ErgonomicShaping.leastKeptCurvature` … `maximumCurvature`; earlier builds stored flatter ones).
     var ergonomicSmileCurvature: CGFloat {
-        get { userDefaults.value(for: Self.ergonomicSmileCurvatureKey) }
+        get { max(userDefaults.value(for: Self.ergonomicSmileCurvatureKey), ErgonomicShaping.leastKeptCurvature) }
         set { userDefaults.set(newValue, for: Self.ergonomicSmileCurvatureKey) }
     }
 

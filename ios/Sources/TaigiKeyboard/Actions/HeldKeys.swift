@@ -63,9 +63,14 @@ struct HeldKeys<Key: Equatable, Page: Equatable>: Equatable {
         keys.filter { $0.state == .typed }.map(\.key)
     }
 
+    /// The keys whose text is still to come.
+    var waitingKeys: [Key] {
+        keys.filter { $0.state == .waiting }.map(\.key)
+    }
+
     /// Whether `key` went down and its text is still to come.
     func isWaiting(_ key: Key) -> Bool {
-        keys.contains { $0.key == key && $0.state == .waiting }
+        waitingKeys.contains(key)
     }
 
     /// `key` went down. Returns the keys to type now, oldest first: the text keys held from before

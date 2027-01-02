@@ -78,7 +78,7 @@ So `layout → symbol → POJ/TL tone`. TPS/MOE punctuation overrides symbols; s
 
 The cell above the finger is picked. A finger that only rested on its key has the first one, one past the last cell keeps the last, and each cell that it comes to ticks (with haptics on).
 
-**iOS** — KeyboardKit counts the cells in other steps than it draws them (0.8 of the key's width against the width of its cap), so that its pick runs ahead of the finger, and goes back to the first cell past the end of the row. `ActionHandler.pickCalloutCell` therefore picks anew after each move (`Callouts/CalloutCells.swift`).
+**iOS** — KeyboardKit counts the cells in other steps than it draws them (0.8 of the key's width against the width of its cap), so that its pick runs ahead of the finger, and goes back to the first cell past the end of the row. `ActionHandler.pickCalloutCell` therefore picks anew after each move (`Callouts/CalloutCells.swift`). A turned key of an ergonomic layout shows its callouts itself (`TurnedKeyActionHandler`, `../architecture/ios-ergonomic-layouts.md` § Drawing).
 
 **Android** — `KeyPopupManager.propagateMotionEvent` counts in the cells' own width.
 

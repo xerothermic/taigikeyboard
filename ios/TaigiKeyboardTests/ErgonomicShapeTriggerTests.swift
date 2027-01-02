@@ -30,7 +30,7 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
     private var recognizer: ErgonomicShapeRecognizer!
     private var session: ErgonomicShapeSession!
     private var ticks = 0
-    private var ends: [ErgonomicShapeGesture.Outcome?] = []
+    private var ends: [ErgonomicShapeEnd] = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -49,6 +49,7 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
             tick: { [unowned self] in ticks += 1 },
             end: { [unowned self] in
                 ends.append($0)
+                handler.endShaping(hasShaped: $0 != .untouched)
                 session.letGo(settlingIn: .straight)
             },
         ))
@@ -111,7 +112,9 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
         XCTAssertEqual(session.phase, .held)
         XCTAssertTrue(ends.isEmpty)
         up(fingers[1], from: j)
-        XCTAssertEqual(ends.map { $0?.choice }, [.smile])
+        XCTAssertEqual(ends.count, 1)
+        guard case let .keeps(outcome) = ends.first else { return XCTFail("nothing is kept") }
+        XCTAssertEqual(outcome.choice, .smile)
         XCTAssertNotEqual(session.phase, .held)
         XCTAssertEqual(proxy.fullDocument, "")
 
@@ -126,7 +129,7 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
         move(fingers, by: 0, -80)
         recognizer.touchesCancelled(Set(fingers), with: UIEvent())
         handler.lastFingerLeft(isCancelled: true)
-        XCTAssertEqual(ends, [nil])
+        XCTAssertEqual(ends, [.cancelled])
         XCTAssertNotEqual(session.phase, .held)
         XCTAssertEqual(proxy.fullDocument, "")
     }
@@ -136,7 +139,56 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
         rest()
         move(fingers, by: 0, -80)
         trigger.uninstall()
-        XCTAssertEqual(ends, [nil])
+        XCTAssertEqual(ends, [.cancelled])
+    }
+
+    /// The keys are not where that finger sees them.
+    func testKeysMoved_aThirdFingerTypesNothing() {
+        for action in [KeyboardAction.character("a"), .character("d"), .space, .backspace, .shift(.lowercased)] {
+            startEnglish(with: "x")
+            ends = []
+            let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
+            rest()
+            move(fingers, by: 0, -40)
+            let third = down(at: CGPoint(x: 30, y: 130), on: action)
+            time += 1
+            handler.handle(.repeatPress, on: action)
+            up(third, from: action)
+            move(fingers, by: 0, -80)
+            up(fingers[0], from: d)
+            up(fingers[1], from: j)
+            XCTAssertEqual(proxy.fullDocument, "x", "\(action)")
+            XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased, "\(action)")
+            XCTAssertEqual(ends.count, 1, "\(action)")
+        }
+        type("a")
+        XCTAssertEqual(proxy.fullDocument, "xa")
+    }
+
+    /// The finger on D may have rested there for any time.
+    func testHeldTogether_secondFingerLongAfterTheFirst() {
+        let first = down(at: dPoint, on: d)
+        time += 3
+        let second = down(at: jPoint, on: j)
+        rest()
+        XCTAssertEqual(session.phase, .held)
+        move([first, second], by: 0, -80)
+        up(second, from: j)
+        up(first, from: d)
+        XCTAssertEqual(ends.count, 1)
+        XCTAssertEqual(proxy.fullDocument, "")
+    }
+
+    func testHeldTogether_forLongWithoutAMove_typesNothing() {
+        let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
+        rest()
+        time += ShapingPair.slowTypingLimit + 0.01
+        up(fingers[0], from: d)
+        XCTAssertEqual(ends, [.untouched])
+        XCTAssertNotEqual(session.phase, .held)
+        up(fingers[1], from: j)
+        XCTAssertEqual(ends, [.untouched])
+        XCTAssertEqual(proxy.fullDocument, "")
     }
 
     // MARK: - Typed
@@ -153,6 +205,39 @@ final class ErgonomicShapeTriggerTests: KeyGestureTestCase {
         up(fingers[1], from: j)
         rest()
         assertTyped("dj", "nobody rests on the keys")
+    }
+
+    /// Whoever types `dj` slowly has both fingers down for longer than it takes to take hold of the keys.
+    func testTypedSlowly_isTextWithTheFirstLift() {
+        for order in [[0, 1], [1, 0]] {
+            startEnglish()
+            ends = []
+            let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
+            rest()
+            XCTAssertEqual(session.phase, .held)
+            time += ShapingPair.slowTypingLimit - 0.01
+            up(fingers[order[0]], from: [d, j][order[0]])
+            XCTAssertEqual(proxy.fullDocument, "dj")
+            XCTAssertNotEqual(session.phase, .held)
+            up(fingers[order[1]], from: [d, j][order[1]])
+            XCTAssertEqual(proxy.fullDocument, "dj", "once")
+            XCTAssertEqual(ends, [.untouched])
+        }
+    }
+
+    /// The third finger sees every key where it is, and types as well.
+    func testTypedSlowly_withAThirdFinger_isText() {
+        let fingers = [down(at: dPoint, on: d), down(at: jPoint, on: j)]
+        rest()
+        XCTAssertEqual(session.phase, .held)
+        let a = KeyboardAction.character("a")
+        let third = down(at: CGPoint(x: 30, y: 130), on: a)
+        XCTAssertNotEqual(session.phase, .held)
+        XCTAssertEqual(ends, [.untouched])
+        XCTAssertEqual(proxy.fullDocument, "dj")
+        zip([fingers[0], fingers[1], third], [d, j, a]).forEach { up($0, from: $1) }
+        XCTAssertEqual(proxy.fullDocument, "dja")
+        XCTAssertEqual(ends, [.untouched])
     }
 
     func testOtherKeysHeldTogether_areText() {
