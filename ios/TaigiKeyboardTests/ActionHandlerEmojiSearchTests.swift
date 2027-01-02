@@ -72,6 +72,17 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         }
     }
 
+    /// iTaigi, which has 韓國, is off by default.
+    func testWords_areFoundInADictionaryThatIsSwitchedOff() {
+        let settings = SharedSettings.shared
+        let before = (settings.isITaigiDictEnabled, settings.isTaiHuaDictEnabled, settings.isTaiwanJapanDictEnabled)
+        defer {
+            (settings.isITaigiDictEnabled, settings.isTaiHuaDictEnabled, settings.isTaiwanJapanDictEnabled) = before
+        }
+        (settings.isITaigiDictEnabled, settings.isTaiHuaDictEnabled, settings.isTaiwanJapanDictEnabled) = (false, false, false)
+        XCTAssertEqual(find("hân-kok", in: .tl).first, "🇰🇷")
+    }
+
     /// A thief is no police officer, and 支那 no name for a country.
     func testWords_insultNobody() {
         XCTAssertFalse(find("tsha̍t", in: .tl).contains("👮"))

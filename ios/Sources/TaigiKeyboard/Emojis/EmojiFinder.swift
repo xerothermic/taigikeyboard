@@ -13,6 +13,9 @@ enum EmojiFinder {
     /// Looks for the emoji that `query` means under the settings as they are now, and hands them to `then` on the main
     /// thread. Cancelled before its turn has come, nothing is looked for.
     ///
+    /// Every dictionary is asked, also those that the user has switched off: their words would be in the way where one types.
+    /// By default 韓國 and 食飯 are in none of the others.
+    ///
     /// Nothing stays in memory in between: the file of the words is opened for each search.
     static func find(_ query: String, then: @escaping ([FoundEmoji]) -> Void) -> DispatchWorkItem {
         let settings = SharedSettings.shared
@@ -20,13 +23,12 @@ enum EmojiFinder {
         // There are no Bopomofo keys in English mode, so Taigi typed there is Latin letters whatever the mode before.
         let isTpsBefore = isEnglishMode && settings.lastTaigiInputMode == .tps
         let taigiMode = isEnglishMode ? (isTpsBefore ? .tl : settings.lastTaigiInputMode) : settings.inputMode
-        let toggles = RustEngineBridge.DictionaryToggles(from: settings)
         let isCustomDictionaryEnabled = settings.isCustomDictEnabled
         let work = DispatchWorkItem {
             let rows = RustEngineBridge.dictionarySearch(
                 query: query,
                 inputMode: taigiMode.rawValue,
-                toggles: toggles,
+                toggles: .all,
                 customDictionaryEnabled: isCustomDictionaryEnabled,
                 limit: mostRows,
             ) ?? []
