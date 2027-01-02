@@ -627,6 +627,28 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// Nobody tells of a finger that does not move, but it is down all the same. What the strip says while it rests is what
+    /// is written when it lifts.
+    func testStripAndWord_haveTheLetterTappedWhileTheOtherThumbRests() {
+        for order in Order.allCases {
+            startEnglish()
+            time += 1
+            let first = down(on: "w", order: order)
+            move(first, to: center(of: "e"), at: time + 0.15)
+            swipe("I", order: order)
+            time += 0.05
+            move(first, to: center(of: "t"), at: time + 0.15)
+            time += 0.2
+            swipe("H", order: order)
+            time += 0.2
+            wait { handler.swipeReader.preview.cells.first == "with" }
+            first.time = time
+            upFarAway(first, from: .character("w"))
+            settle()
+            XCTAssertEqual(text, "with ", "\(order)")
+        }
+    }
+
     func testAlternatives_areThoseOfTheWordOfBoth() {
         swipe("wOrK")
         settle()

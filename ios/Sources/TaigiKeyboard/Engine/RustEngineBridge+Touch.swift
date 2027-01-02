@@ -278,16 +278,20 @@ extension RustEngineBridge {
         return proto
     }
 
-    /// `touch` with its times counted from `start`. One that stayed on its key is a tap there, which lasts until the
-    /// finger has lifted, or until `now`.
+    /// `touch` with its times counted from `start`. It lasts until its finger has lifted, or until `now`: nobody tells of
+    /// one that rests. One that stayed on its key is a tap there.
     private static func thumbTouch(
         _ touch: SwipeTouches.Touch,
         since start: TimeInterval,
         until now: TimeInterval,
     ) -> Taigi_Engine_ThumbTouch {
         var samples = touch.path.straightened.samples
-        if !touch.isDrawn, let landing = samples.first {
-            samples = [landing, SwipePath.Sample(point: landing.point, time: (touch.lifted ?? now) - touch.landed)]
+        if !touch.isDrawn {
+            samples = Array(samples.prefix(1))
+        }
+        let end = (touch.lifted ?? now) - touch.landed
+        if let last = samples.last, last.time < end {
+            samples.append(SwipePath.Sample(point: last.point, time: end))
         }
         var proto = Taigi_Engine_ThumbTouch()
         proto.isRight = touch.half == .right

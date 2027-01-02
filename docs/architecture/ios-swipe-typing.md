@@ -97,7 +97,7 @@ Whether two thumbs draw one word or one each, no clock tells: the second thumb c
 
 **The end of the turn.** On a keyboard in two halves a word is written at the end of the turn of the main thread in which a finger lifted. When the main thread is late, several touches arrive in one turn; then they are read together. It also keeps every deletion out of the turn that wrote the text: a host may get a deletion ahead of an insertion of the same turn (`HostTextWriter`), so a letter typed in this turn is taken back in the next one.
 
-The strip shows the last of the words that a lift would write now, whichever thumb moves; the other readings of a written word stand there as for one finger. Backspace right behind the word takes all of it back, the tapped letters too. Backspace while a thumb draws drops what is drawn; a letter that stands already stays.
+The strip shows the last of the words that a lift would write now, whichever thumb moves, taps or lifts; the other readings of a written word stand there as for one finger. iOS reports nothing of a thumb that rests, so the engine is told that it is down until the newest time of the other one: else the rest would count as time without a finger. Backspace right behind the word takes all of it back, the tapped letters too. Backspace while a thumb draws drops what is drawn; a letter that stands already stays.
 
 Haptics, callouts and trails are those of one finger: a finger that swipes has no callout and no key preview, and each half has its own trail.
 
