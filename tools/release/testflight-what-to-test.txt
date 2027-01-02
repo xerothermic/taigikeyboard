@@ -1,35 +1,31 @@
-New in this build: the curved keyboards are back, now with the new swipe and tap reading. English no longer needs the whole word. Swiped Taigi words stay apart.
+New in this build: taller one-hand arcs, the word shows while your finger is still swiping, the keyboard learns your own English words, and you can slide from Shift or 123 to a key.
 
-Curved keyboards
-- Put two fingers on D and J at the same time (n and u on MOE layout 2, ㄎ and ㄠ on TPS) and hold until a name shows at the top, then move both. Up: a curve, down: flatter again. Apart: a half for each thumb. Together: back to normal, from the halves in two goes. Only the left finger to the left, or only the right one to the right: an arc for that hand. Lift to keep it. Neither key types.
-- You can also hold the keyboard button, or go to Settings > Ergonomic layout (experiment).
-- Swiping, corrections, accents, Backspace and moving the cursor from the space bar work on them too. Please try them there.
-- Not in this build: one word swiped with both thumbs at once.
+One-hand arcs
+- Their rows are now as tall as on the normal keyboard. The keyboard itself gets higher while an arc is on, and goes back with the next shape.
+- Is the height right for your thumb, or too much?
+- On the unfolded phone an arc now ends where the thumb does, about 320 pt from the edge, with taller rows when you hold the phone sideways. Its keys are narrower for that. Do you reach p and Backspace now, and are the keys still wide enough?
 
-English typing
-- Type the first letters and press Space: tomor gives tomorrow, bec gives because, goi gives going. Space writes the highlighted word of the bar, and only a word it is sure of is highlighted.
-- The cell in quotes is what you typed. Tap it to keep the letters. Backspace right after Space takes the change back too, and the word is then left alone.
-- American spelling comes first: swipe analyzer. A British spelling that you tap out stays.
-- i becomes I, also before a full stop.
-- Hold a letter for its accents (é, ñ, ü). A word with an accent is never changed.
-- A key you hit beside the right one counts for its neighbor: hwllo, tgank and thinbg come out right more often than before. Missed spaces (thankyou) too.
-- The word before tells its from it's and were from we're. Drawn-out words such as sooo and hahaha stay as you type them.
-- The word list is new and three times as long. It learns no word yet. Names from your contacts and your text replacements are kept: omw still writes On my way!
+See the word while you swipe
+- The bar shows the likeliest word as your finger moves, in English and in Taigi. If you rest on the last key and then lift, you get the highlighted word.
+- A pause in the middle of a swipe should no longer change the word.
+- Please watch for a bar that flickers or lags, and for a key that answers late.
 
-Taigi swiping
-- Each word you swipe stays a word of its own. Swipe tshi, phah, taigi and press Space. If you get 飼 for tshi, pick 試 once: it comes first from then on.
-- The list also has the words for what else your swipe may have meant, so tshi and tsi both show up.
-- A letter you tap after a swiped word starts the next word.
+Words of your own (English, needs Full Access)
+- Type a name or a word the keyboard does not know. It is learned the second time you type it and leave it standing, or at once when you tap it in quotes.
+- From then on it is no longer changed, slips in it are corrected, its first letters and Space finish it, and you can swipe it.
+- Forget one under Settings > Learning Records > English Words.
+- Nothing is learned in fields for user names, passwords, codes and addresses.
 
-Fixed since the last build
-- Space after a pause wrote another Hanji than the first one shown.
-- Addresses in mail and web fields turned into Hanji (name@).
-- A half-typed foreign word with a mark after it became half Hanji.
-- Holding a letter for its accents or tone marks highlighted another one than the one above your finger.
-- With Auto-Capitalization off, Shift right after the keyboard came up gave HI for Hi, and the letters were capitals after the symbols page.
+Slide to a key
+- Finger down on Shift, slide to a letter, lift: one capital. From 123 or #+=: the key you lift on is typed and the letters come back. ABC works the same way on those pages.
+- Hold Shift with one finger and type with another: capitals until you let go of Shift.
+- Space after a mark on the 123 page brings the letters back. So does an apostrophe in English.
 
-Two thumbs and Backspace
-- Letters come in the order your fingers went down, even when one is still on its key as the next lands.
-- Hold Backspace, then pull down Control Center or take a call: deleting must stop, and the next tap must delete one letter.
+Swiping Taigi
+- The swipe reader was trained further, also on Taigi: the h of phah, thak, khuann and tshi should be there more often.
 
-Please watch for: a word Space changed or finished when you wanted it as typed, a swipe that reads worse on a curved keyboard than on the normal one, and letters that come out while you shape the keys. Tell me the word and the shape.
+Still worth trying from build 152
+- Curved keyboards: two fingers on D and J, hold until a name shows at the top, then move both up, apart or together, or only the outer one outward for a one-hand arc.
+- First letters and Space: tomor gives tomorrow, bec gives because.
+
+If a word comes out wrong, tell me the word and which keyboard shape you were using.
