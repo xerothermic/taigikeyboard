@@ -181,6 +181,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
         // Guard keyboardCase against KeyboardKit 10 internal path overriding state
         setupKeyboardCaseProtection()
+
+        setupSwipePreviewHandover()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -231,12 +233,14 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
             return AnyView(createKeyboardView(
                 composingManager: handler.composingManager,
+                swipePreview: handler.swipeReader.preview,
             ))
         }
     }
 
     private func createKeyboardView(
         composingManager: ComposingManager,
+        swipePreview: SwipePreview,
     ) -> some View {
         let layoutService = CustomLayoutService()
         // Read live, not from the last refresh: a one-handed pick re-renders through the context
@@ -278,6 +282,7 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
             },
             spaceFlickSurface: spaceFlickSurface,
             keyTouchSurface: keyTouchSurface,
+            swipePreview: swipePreview,
             isSplitEligible: split.isEligible,
             canOfferSplit: split.canOfferSplit,
             isSplit: split.geometry != nil,
@@ -478,6 +483,18 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
 
                 // Clear the flag regardless of whether we blocked
                 justSwitchedToAlphabetic = false
+            }
+            .store(in: &cancellables)
+    }
+
+    // MARK: - Swipe Typing
+
+    /// The words of a swipe that is over stay on the strip until its own have come.
+    private func setupSwipePreviewHandover() {
+        state.autocompleteContext.$suggestionsFromService
+            .dropFirst()
+            .sink { [weak self] suggestions in
+                self?.actionHandler?.swipeReader.stripChanged(isEmpty: suggestions.isEmpty)
             }
             .store(in: &cancellables)
     }

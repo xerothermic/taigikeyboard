@@ -29,6 +29,8 @@ struct TaigiKeyboardView: View {
     /// Where the keys of the letter page report their frames to the touch watcher; nil where nobody
     /// watches (the theme preview). Used only while it is needed (`KeyTouchSurface.isNeeded`).
     var keyTouchSurface: KeyTouchSurface?
+    /// The words of the swipe under way, which the strip shows; nil where nobody swipes (the theme preview).
+    var swipePreview: SwipePreview?
     /// The window splits by itself (`SplitKeyboardTrigger.State.isEligible`): the in-keyboard
     /// settings panel offers the Split Keyboard toggle only then.
     var isSplitEligible: Bool
@@ -82,6 +84,7 @@ struct TaigiKeyboardView: View {
         showsGoodTaigi: Bool? = nil,
         spaceFlickSurface: SpaceFlickSurface? = nil,
         keyTouchSurface: KeyTouchSurface? = nil,
+        swipePreview: SwipePreview? = nil,
         isSplitEligible: Bool = false,
         canOfferSplit: Bool = false,
         isSplit: Bool = false,
@@ -108,6 +111,7 @@ struct TaigiKeyboardView: View {
         self.showsGoodTaigi = showsGoodTaigi
         self.spaceFlickSurface = spaceFlickSurface
         self.keyTouchSurface = keyTouchSurface
+        self.swipePreview = swipePreview
         self.isSplitEligible = isSplitEligible
         self.canOfferSplit = canOfferSplit
         self.isSplit = isSplit
@@ -581,6 +585,7 @@ struct TaigiKeyboardView: View {
                         isTPSLayout: isTPSLayout,
                     )
                     .environmentObject(expandState)
+                    .environment(swipePreview)
                     .candidateViewStyle(candidateStyle)
                 }
             },

@@ -3,13 +3,15 @@
 import KeyboardKit
 import SwiftUI
 
-/// The strip of English mode. Which words it shows and what a cell stands for is `EnglishStrip`'s and
-/// `EnglishAutocompleteService`'s; this draws them and passes a tap on.
+/// The strip of English mode, and in every mode that of a swipe under way (`SwipePreviewOverlay`). Which words
+/// it shows and what a cell stands for is `EnglishStrip`'s and `EnglishAutocompleteService`'s; this draws them
+/// and passes a tap on.
 ///
 /// The row is divided in three even for fewer words, so that a word stays where it is while the next
 /// letters are typed.
 struct EnglishCandidateRow: View {
-    let suggestions: [AutocompleteSuggestion]
+    /// What the cells show, nil for an empty one.
+    let suggestions: [AutocompleteSuggestion?]
     let onSuggestionTap: (AutocompleteSuggestion) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -22,14 +24,18 @@ struct EnglishCandidateRow: View {
                 if index > 0 {
                     divider.opacity(isDividerShown(before: index) ? 1 : 0)
                 }
-                if suggestions.indices.contains(index) {
-                    cell(suggestions[index])
+                if let suggestion = suggestion(at: index) {
+                    cell(suggestion)
                 } else {
                     Color.clear
                 }
             }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    private func suggestion(at index: Int) -> AutocompleteSuggestion? {
+        suggestions.indices.contains(index) ? suggestions[index] : nil
     }
 
     private func cell(_ suggestion: AutocompleteSuggestion) -> some View {
@@ -58,9 +64,8 @@ struct EnglishCandidateRow: View {
 
     /// A line parts two words. A highlight has none beside it.
     private func isDividerShown(before index: Int) -> Bool {
-        suggestions.indices.contains(index)
-            && !Self.isHighlighted(suggestions[index - 1])
-            && !Self.isHighlighted(suggestions[index])
+        guard let left = suggestion(at: index - 1), let right = suggestion(at: index) else { return false }
+        return !Self.isHighlighted(left) && !Self.isHighlighted(right)
     }
 
     /// Word dividers follow the candidate text like the Taigi grid lines.
