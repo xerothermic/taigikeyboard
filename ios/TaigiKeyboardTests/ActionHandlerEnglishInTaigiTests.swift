@@ -163,6 +163,24 @@ final class ActionHandlerEnglishInTaigiTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "hello我", "a Taigi word right behind an English one")
     }
 
+    /// Behind a word picked from the strip the letters go on with that one, and no longer with what is in front of it.
+    func testLettersBehindAPick_beginAWord() throws {
+        for (front, deletions) in [("helli ", 2), ("check ", 1)] {
+            for (letters, written) in [("gua ", "我"), ("google ", "Google ")] {
+                startOver()
+                write(front)
+                (0 ..< deletions).forEach { _ in tap(.backspace) }
+                let word = proxy.fullDocument
+                write("taigi" + letters.dropLast())
+                let cell = try XCTUnwrap(strip.first { $0.additionalInfo["hanji"] == "台語" })
+                inOneTurn { handler.handle(cell) }
+                XCTAssertEqual(handler.composingManager.rawInput + " ", letters)
+                write(" ")
+                XCTAssertEqual(proxy.fullDocument, word + "台語" + written)
+            }
+        }
+    }
+
     /// An English word is what was typed, as Space leaves the letters with that setting off.
     func testSpacePicksOff_writesTheEnglishWordAndLeavesTaigiLetters() {
         settings.isSpacePickEnabled = false

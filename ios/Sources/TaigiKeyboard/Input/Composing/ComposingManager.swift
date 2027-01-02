@@ -403,6 +403,9 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
             swipedTails: tailsLeft,
             englishWord: pick.script == .english ? pick.roman : nil,
         )
+        if result.outcome == .nailed {
+            pendingLetters?.wordPicked()
+        }
         return result.outcome
     }
 

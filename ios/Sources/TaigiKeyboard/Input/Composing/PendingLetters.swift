@@ -7,7 +7,7 @@ import Foundation
 /// fingers came down for them, and which English word stands right before them in the document, it learns from
 /// here. Main thread only.
 final class PendingLetters {
-    /// What letters being composed go on with in the document.
+    /// What letters being composed go on with in the document, where no word has been picked in front of them.
     enum Front: Equatable {
         /// Nothing: they begin a word.
         case nothing
@@ -61,6 +61,11 @@ final class PendingLetters {
         } else {
             .letters
         }
+    }
+
+    /// A word has been picked, and the letters behind it are being composed still: they go on with that one.
+    func wordPicked() {
+        front = .nothing
     }
 
     /// The letters being composed were `before` and are `after` now.
