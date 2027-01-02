@@ -79,6 +79,8 @@ SymSpell's lists were counted on books and web pages from before smartphones, in
 - **Words on one path.** `its` and `it's`, `of` and `off` or `met` and `meet` are the same swipe, and `its` and `it's` the same taps, so only the rate and the word before tell them apart, and after many words the pairs do not: they hold no contraction and nothing rare on the web. `ios/tools/english_pairs_by_hand.txt` names the words after which one of them is meant (`of its`) or is not (`or it's`); `told_apart` moves its gain as far as that takes at the weights of swipes and of taps. It does the same for a plural, which loses to the possessive where the pairs know the noun (`good girl's` for `good girls`).
 - **Next words.** The likeliest of these pairs. `ios/tools/english_next_words_by_hand.txt` gives those after a contraction and after the commonest words, and lists the pairs of adult pages and shops that are not offered; after a person or a place the same few words follow (`SECTION_NEXT_WORDS`).
 
+A word in no list can be swiped once the user has taught it the keyboard (`ios-english-typing.md` § Learning).
+
 To add a word, or to have one win over another, edit `english_vocabulary.txt`; a word with a British spelling also goes into `english_spellings.txt`; to have it win after certain words only, `english_pairs_by_hand.txt`; never a count in the script or the source.
 
 ## Known limits
