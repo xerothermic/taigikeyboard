@@ -213,7 +213,7 @@ final class EmojiSearchOnScreenTests: KeyboardOnScreenTestCase {
         try type("hello you")
         assertText("hello you")
         try openSearch()
-        let (backspace, space) = try (place(of: .backspace), place(of: .space))
+        let (backspace, space) = try (place(of: .backspace), place(of: KeyboardAction.space))
         // Without a query there is nothing for them.
         for key in try [backspace, space, backspace, place(of: .primary(.return))] {
             try fingers.tap(key)
