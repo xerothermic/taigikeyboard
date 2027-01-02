@@ -63,12 +63,16 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     }
 
     /// The point of the window that is `share` of the key's sides off its middle.
-    private func place(_ share: CGPoint = .zero, of key: BentKeys.Key) -> CGPoint {
+    private func place(_ share: CGPoint, of key: KeyShape) -> CGPoint {
         let (x, y) = (share.x * key.size.width, share.y * key.size.height)
         return inWindow(CGPoint(
             x: key.center.x + x * cos(key.angle) - y * sin(key.angle),
             y: key.center.y + x * sin(key.angle) + y * cos(key.angle),
         ))
+    }
+
+    private func place(_ share: CGPoint = .zero, of key: BentKeys.Key) -> CGPoint {
+        place(share, of: KeyShape(center: key.center, size: key.size, angle: key.angle))
     }
 
     private func key(_ letter: String) throws -> BentKeys.Key {
@@ -337,6 +341,56 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 XCTAssertEqual(settings.ergonomicLayoutMode, .off, "\(choice)")
                 XCTAssertEqual(settings.oneHandedMode, .off, "\(choice)")
             }
+        }
+    }
+
+    // MARK: - Slides from Shift and the page keys
+
+    /// From Shift to a letter, from `123` to a mark, and Shift held for two letters.
+    func testSlides_overTurnedKeys_typeWhatTheyEndOn() throws {
+        for choice in Self.choices {
+            choose(choice)
+            try fingers.down(at: place(of: .shift(.lowercased)))
+            try fingers.slide(to: place(of: key("g")), in: 0.25)
+            try fingers.up()
+            try fingers.down(at: place(of: .keyboardType(.numeric)))
+            try fingers.slide(to: place(of: .character("#")), in: 0.25)
+            try fingers.up()
+
+            try fingers.down(1, at: place(of: .shift(.lowercased)))
+            for letter in ["h", "i"] {
+                try fingers.down(2, at: place(of: key(letter)))
+                try fingers.up(2)
+            }
+            try fingers.up(1)
+            try fingers.tap(place(of: key("g")))
+            XCTAssertEqual(proxy.fullDocument, "G#HIg", "\(choice)")
+        }
+    }
+
+    /// A slide looks its key up where `KeyTouchSurface.map` has the keys. A finger that comes down there is on the same key.
+    func testKeys_areWhereASlideLooksForThem() throws {
+        for choice in [ErgonomicShapeChoice.normal] + Self.choices {
+            choose(choice)
+            controller.state.keyboardContext.keyboardType = .symbolic
+            _ = try place(of: .character("€"))
+            var marks = ""
+            for (index, key) in surface.map.keys.enumerated() {
+                guard case let .character(mark) = key.action else { continue }
+                marks += mark
+                // Near one of its four corners, where the next key is close.
+                let (x, y) = (index.isMultiple(of: 2) ? 0.35 : -0.35, (index / 2).isMultiple(of: 2) ? 0.35 : -0.35)
+                try fingers.tap(place(CGPoint(x: x, y: y), of: key.shape))
+            }
+            XCTAssertEqual(proxy.fullDocument, marks, "\(choice)")
+            controller.state.keyboardContext.keyboardType = .alphabetic
+        }
+    }
+
+    func testKeyUnderASlide_looksPressed() throws {
+        for choice in Self.choices {
+            choose(choice)
+            try assertKeyLooksPressed(.character("g"), underASlideFrom: .shift(.lowercased))
         }
     }
 

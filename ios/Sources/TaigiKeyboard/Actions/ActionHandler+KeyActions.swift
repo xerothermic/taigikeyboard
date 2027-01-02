@@ -57,10 +57,7 @@ extension ActionHandler {
             typedTouches.typing(processedChar) {
                 insertNonComposingCharacter(processedChar)
             }
-            // Reset single-shift (preserve Caps Lock)
-            if keyboardContext.keyboardCase == .uppercased {
-                keyboardContext.keyboardCase = .lowercased
-            }
+            spendSingleShift()
             return true
         }
 
@@ -142,9 +139,8 @@ extension ActionHandler {
             return true
         }
 
-        // Reset single-shift (preserve Caps Lock) — only a cased letter spends it.
-        if keyboardContext.keyboardCase == .uppercased, Self.consumesSingleShift(processedChar) {
-            keyboardContext.keyboardCase = .lowercased
+        if Self.consumesSingleShift(processedChar) {
+            spendSingleShift()
         }
 
         return true
@@ -156,6 +152,13 @@ extension ActionHandler {
     static func isAsciiDigit(_ text: String) -> Bool {
         guard let scalar = text.unicodeScalars.first else { return false }
         return scalar.value >= 0x30 && scalar.value <= 0x39
+    }
+
+    /// What was typed or swiped spends a one-shot Shift. Caps Lock stays, and so does a Shift under a finger.
+    func spendSingleShift() {
+        if keyboardContext.keyboardCase == .uppercased, !isShiftPressed {
+            keyboardContext.keyboardCase = .lowercased
+        }
     }
 
     /// Whether typing `char` spends a one-shot Shift: only a cased letter does.

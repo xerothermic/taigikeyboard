@@ -95,6 +95,16 @@ class KeyboardOnScreenTestCase: XCTestCase {
         controller.keyTouchSurface
     }
 
+    /// The middle of a key in the window, once its page is there.
+    func place(of action: KeyboardAction) throws -> CGPoint {
+        func key() -> KeyMap.Key? {
+            surface.map.keys.first { $0.action.pressedKey == action }
+        }
+        wait { key() != nil }
+        let middle = try XCTUnwrap(key(), "no key for \(action)").shape.center
+        return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
+    }
+
     /// Goes on with `inputMode`, as the key for it does.
     func write(in inputMode: InputMode) {
         SharedSettings.shared.inputMode = inputMode
@@ -157,6 +167,40 @@ class KeyboardOnScreenTestCase: XCTestCase {
             try XCTUnwrap(image.pngData()).write(to: url)
         }
         return try RenderedPixels(XCTUnwrap(image.cgImage))
+    }
+
+    /// A key that a finger has slid to from `start` is to look as one that a finger came down on, pop-up and all, and as
+    /// before once the finger has left it. The finger on `start` stays down throughout.
+    func assertKeyLooksPressed(_ action: KeyboardAction, underASlideFrom start: KeyboardAction) throws {
+        let start = try place(of: start)
+        try fingers.down(1, at: start)
+        let key = try place(of: action)
+        /// The key and what is over it, without the ends of its row: `start` is there.
+        func look(_ name: String) throws -> [UInt8] {
+            fingers.wait(0.25)
+            let picture = try picture("\(name)-\(Int(key.x))-\(Int(key.y))")
+            let area = CGRect(x: key.x - 50, y: key.y - 110, width: 100, height: 130).intersection(window.bounds)
+            var colors: [UInt8] = []
+            for y in stride(from: area.minY, to: area.maxY, by: 1) {
+                for x in stride(from: area.minX, to: area.maxX, by: 1) {
+                    let (red, green, blue) = picture.rgb(x: Int(x * Self.pictureScale), y: Int(y * Self.pictureScale))
+                    colors += [red, green, blue]
+                }
+            }
+            return colors
+        }
+        let untouched = try look("untouched")
+        try fingers.slide(1, to: key, in: 0.2)
+        let underSlide = try look("slid-to")
+        try fingers.slide(1, to: start, in: 0.2)
+        let left = try look("left")
+        try fingers.down(2, at: key)
+        let pressed = try look("pressed")
+        try fingers.up(2)
+        try fingers.up(1)
+        XCTAssertTrue(underSlide != untouched, "\(action) does not change")
+        XCTAssertTrue(underSlide == pressed, "\(action) is not as under a finger that came down on it")
+        XCTAssertTrue(left == untouched, "\(action) stays pressed")
     }
 
     /// Whether `point` of the window is on the cap of a key.

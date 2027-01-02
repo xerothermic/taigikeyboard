@@ -15,7 +15,7 @@
 
 ## Touches
 
-`TypedTouches` (`ios/Sources/TaigiKeyboard/Input/`) brings a finger and its letter together: the finger comes down on a key (`KeyTouchRecognizer`, ios-swipe-typing.md § Capture), and the key types when it lifts or when the next finger comes down. `HostTextWriter` tells it every character the keyboard writes and deletes, so it can go back from the caret letter by letter. For text it did not see written it knows no touch, and the engine then counts the letter as hit anywhere in its key.
+`TypedTouches` (`ios/Sources/TaigiKeyboard/Input/`) brings a finger and its letter together: the finger comes down on a key (`KeyTouchRecognizer`, ios-swipe-typing.md § Capture), and the key types when it lifts or when the next finger comes down. `HostTextWriter` tells it every character the keyboard writes and deletes, so it can go back from the caret letter by letter. For text it did not see written it knows no touch, nor for a capital that a finger slid to from Shift, and the engine then counts the letter as hit anywhere in its key.
 
 The touches are kept in memory for the last 64 characters and never stored. Nothing is noted in Taigi or TPS unless swipe typing is on.
 

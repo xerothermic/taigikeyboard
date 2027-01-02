@@ -1,6 +1,7 @@
-// Tells the action handler whether a finger is on the keyboard. KeyboardKit reports no lift for a touch that
-// the system cancels, for Control Center or an alert, nor for one whose key goes from under the finger: the
-// key stays pressed for it, and Backspace goes on repeating.
+// Tells the action handler whether a finger is on the keyboard, and which key one has slid to that came down on Shift
+// or a page key. KeyboardKit reports no lift for a touch that the system cancels, for Control Center or an alert, nor
+// for one whose key goes from under the finger: the key stays pressed for it, and Backspace goes on repeating. A finger
+// that leaves its key stays with that key for KeyboardKit.
 
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -13,6 +14,12 @@ final class TouchPresenceRecognizer: UIGestureRecognizer {
     /// Owns this recogniser, and rebuilds its action handler when the keyboard is shown again.
     weak var controller: KeyboardViewController?
 
+    /// Where the keys are.
+    var surface: KeyTouchSurface?
+
+    /// The finger that came down last on a key that a slide starts on (`KeySlide`), and that key.
+    private var slide: (touch: UITouch, start: KeyMap.Key)?
+
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
         cancelsTouchesInView = false
@@ -20,16 +27,36 @@ final class TouchPresenceRecognizer: UIGestureRecognizer {
         delaysTouchesEnded = false
     }
 
-    override func touchesBegan(_: Set<UITouch>, with _: UIEvent) {
+    override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
         controller?.actionHandler?.fingerWentDown()
+        guard let surface, !surface.isPanelOpen else { return }
+        for touch in touches {
+            if let key = surface.map.key(at: touch.location(in: surface.anchorView)), KeySlide.starts(on: key.action) {
+                slide = (touch, key)
+            }
+        }
     }
 
-    override func touchesEnded(_: Set<UITouch>, with event: UIEvent) {
+    override func touchesMoved(_ touches: Set<UITouch>, with _: UIEvent) {
+        followSlide(of: touches, isLifted: false)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        followSlide(of: touches, isLifted: true)
         finish(with: event, isCancelled: false)
     }
 
-    override func touchesCancelled(_: Set<UITouch>, with event: UIEvent) {
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let slide, touches.contains(slide.touch) {
+            self.slide = nil
+            controller?.actionHandler?.cancelKeySlide()
+        }
         finish(with: event, isCancelled: true)
+    }
+
+    override func reset() {
+        super.reset()
+        slide = nil
     }
 
     // Never part of another recogniser's outcome, in either direction.
@@ -40,6 +67,19 @@ final class TouchPresenceRecognizer: UIGestureRecognizer {
 
     override func canBePrevented(by _: UIGestureRecognizer) -> Bool {
         false
+    }
+
+    private func followSlide(of touches: Set<UITouch>, isLifted: Bool) {
+        guard let surface, let (touch, start) = slide, touches.contains(touch) else { return }
+        controller?.actionHandler?.followKeySlide(
+            from: start,
+            to: touch.location(in: surface.anchorView),
+            on: surface.map,
+            isLifted: isLifted,
+        )
+        if isLifted {
+            slide = nil
+        }
     }
 
     /// A finger left. Another one may still be there, or have come in the same event.

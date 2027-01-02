@@ -18,16 +18,8 @@ struct BentKeys: Equatable {
         /// It types a letter, so a swipe may mean it.
         let isLetter: Bool
 
-        /// `point` as seen from the middle of the key, along its own sides.
-        fileprivate func offset(of point: CGPoint) -> CGPoint {
-            let (x, y) = (point.x - center.x, point.y - center.y)
-            return CGPoint(x: x * cos(angle) + y * sin(angle), y: y * cos(angle) - x * sin(angle))
-        }
-
-        /// How far `offset` is off the key; on it, how far from its edge, below 0.
-        fileprivate func distance(to offset: CGPoint) -> CGFloat {
-            let (x, y) = (abs(offset.x) - size.width / 2, abs(offset.y) - size.height / 2)
-            return max(x, y) <= 0 ? max(x, y) : hypot(max(x, 0), max(y, 0))
+        fileprivate var shape: KeyShape {
+            KeyShape(center: center, size: size, angle: angle)
         }
 
         /// The place of `share` of the key's sides, from -0.5 to 0.5, on the straight key.
@@ -50,7 +42,7 @@ struct BentKeys: Equatable {
     /// The key under `point`, or the nearest one within `reach`.
     func key(at point: CGPoint) -> Key? {
         let nearest = rows.joined()
-            .map { (key: $0, distance: $0.distance(to: $0.offset(of: point))) }
+            .map { (key: $0, distance: $0.shape.distance(to: point)) }
             .min { $0.distance < $1.distance }
         guard let nearest, nearest.distance <= Self.reach else { return nil }
         return nearest.key
@@ -59,7 +51,7 @@ struct BentKeys: Equatable {
     /// Where a finger at `point` is on the straight keyboard: at the same place on the same key. Nil off the keys.
     func place(of point: CGPoint) -> CGPoint? {
         guard let key = key(at: point) else { return nil }
-        let offset = key.offset(of: point)
+        let offset = key.shape.offset(of: point)
         func share(_ offset: CGFloat, of side: CGFloat) -> CGFloat {
             min(max(offset / side, -Self.farthestShare), Self.farthestShare)
         }
@@ -124,7 +116,7 @@ struct BentKeys: Equatable {
             }
             /// Of the key's width, from -0.5 to 0.5; past its edge only where the row ends.
             let shares = zip(points, nearest).map { point, index in
-                let share = row[index].offset(of: point).x / row[index].size.width
+                let share = row[index].shape.offset(of: point).x / row[index].size.width
                 let least = index == row.startIndex ? share : -0.5
                 let most = index == row.endIndex - 1 ? share : 0.5
                 return min(max(share, least), most)
@@ -132,7 +124,7 @@ struct BentKeys: Equatable {
             middle = row.first.map { $0.straight.origin.y + $0.straight.size.height / 2 } ?? 0
             across = zip(shares, nearest).map { row[$1].place(of: CGPoint(x: $0, y: 0)).x }
             depths = zip(points, nearest).map { point, index in
-                row[index].offset(of: point).y * row[index].straight.size.height / row[index].size.height
+                row[index].shape.offset(of: point).y * row[index].straight.size.height / row[index].size.height
             }
             guard let copy = row.indices.dropLast().first(where: { row[$0].id == row[$0 + 1].id }) else { return }
             let isOnCopy = nearest.map { $0 == copy || $0 == copy + 1 }
@@ -176,6 +168,6 @@ struct BentKeys: Equatable {
 private extension BentKeys.Key {
     /// How far along the row `point` is off the key.
     func detour(to point: CGPoint) -> CGFloat {
-        max(abs(offset(of: point).x) - size.width / 2, 0)
+        max(abs(shape.offset(of: point).x) - size.width / 2, 0)
     }
 }

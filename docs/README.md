@@ -83,7 +83,7 @@ Status: **Active** = living contract, kept in sync with the code · **Reference*
 | File | Description | Status |
 |------|-------------|--------|
 | `ui/app-ui.md` | App tabs, Home content, Dictionary screens | Active |
-| `ui/layout.md` | Keyboard layouts per platform, device size classes | Active |
+| `ui/layout.md` | Keyboard layouts per platform, Shift and the page keys under a finger (iOS), device size classes | Active |
 | `ui/case.md` | Shift, Caps Lock, case transform | Active |
 | `ui/theme.md` | Themes, fonts, custom theme editor | Active |
 | `ui/emoji.md` | Emoji keyboard (iOS / Android) over `emoji/` data | Active |

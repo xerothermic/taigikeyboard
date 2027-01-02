@@ -65,6 +65,7 @@ extension KeyboardViewController {
         if let handler = actionHandler {
             handler.heldKeys = HeldKeys()
             handler.shapingPair = ShapingPair()
+            handler.cancelKeySlide()
             // The touch goes with the keyboard, but KeyboardKit can go on repeating the key.
             handler.backspaceHold = BackspaceHold()
             handler.composingManager.reset()

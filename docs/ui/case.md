@@ -40,6 +40,8 @@ iOS stores the setting in KeyboardKit's own `KeyboardSettings` (`isAutocapitaliz
 
 Caps lock on iOS: two taps of Shift within half a second, with no other key between them. `ActionHandler.tryChangeKeyboardCase` counts them itself, because KeyboardKit takes its own start for a tap: the first one of a keyboard that has just come up would lock the capitals.
 
+On iOS the capitals come when the finger goes down on Shift and stay until it lifts, whatever is typed meanwhile and whatever auto-capitalization asks for (`ActionHandler.isShiftPressed`); what one and two taps make of them is KeyboardKit's. A finger may also slide from Shift to a letter: [`layout.md`](layout.md) § Shift and the page keys under a finger. Android's Shift acts when the finger lifts or the next one comes down.
+
 ---
 
 ## Core Components

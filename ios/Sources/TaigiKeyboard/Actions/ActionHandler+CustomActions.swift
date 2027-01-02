@@ -17,12 +17,22 @@ extension KeyboardAction {
         self == .goodTaigi || self == .goodTaigiEnglish
     }
 
-    /// The key a touch counts for: in the room beside a short row (`LayoutConverter`) the letter next to it.
+    /// The key a touch counts for: in the room beside a short row (`LayoutConverter`) the letter next to it. Shift, which
+    /// has the case it shows in its action, is one key.
     var pressedKey: KeyboardAction {
-        if case let .characterMargin(character) = self {
-            return .character(character)
+        switch self {
+        case let .characterMargin(character): .character(character)
+        case .shift: .shift(.lowercased)
+        default: self
         }
-        return self
+    }
+
+    /// Whether the release of the key writes text at once: these type in the order they go down.
+    var isTextKey: Bool {
+        switch self {
+        case .character, .space: true
+        default: false
+        }
     }
 }
 

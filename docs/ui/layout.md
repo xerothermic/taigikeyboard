@@ -1,7 +1,7 @@
 # Keyboard Layout
 
 > **Type**: Feature
-> **Keywords**: `Layout`, `KeyDef`, `LayoutConverter`, `CustomLayoutService`, `LayoutManager`
+> **Keywords**: `Layout`, `KeyDef`, `LayoutConverter`, `CustomLayoutService`, `LayoutManager`, `KeySlide`, `PageReturn`
 > **Related**: ../architecture/system-overview.md, ../contributing/cross-platform-alignment.md §2
 
 ---
@@ -34,6 +34,38 @@ A user rearranges a romanization layout in the Layout tab's editor — swaps key
 The create card asks which kind to make: a regular keyboard, as above, or a GoodTaigi one, whose editor moves keys and assigns the flick slots of the keys that take any ([`good-taigi.md`](../architecture/good-taigi.md) § Custom layouts). Both editors share their callout bubble (`LayoutCalloutStrip.swift` / `.kt`), chips, action row and tray (`LayoutEditorControls.swift` / `.kt`).
 
 Non-alphabetic pages: **Numeric** (common punctuation, quotes, CJK brackets) and **Symbolic** (programming brackets, arrows, currency, math); they do not overlap.
+
+## Shift and the page keys under a finger (iOS)
+
+Shift and the page keys (`123`, `#+=`, `ABC`) act when the finger comes down, a key that types when it lifts. So one finger can do both:
+
+| The finger | What comes of it |
+|---|---|
+| comes down on Shift and lifts on a letter | the letter as a capital, then lower case again |
+| comes down on a page key and lifts on a key of the page that opened | what that key types, then the page before |
+| lifts on the key where it came down, beside all keys, or on one that types nothing (Return, Backspace, 文/A, another page key) | as after a tap: the page stays, Shift stays on for one letter, and two taps are Caps Lock |
+| stays on Shift while other fingers type or swipe | capitals, then lower case once it has lifted |
+
+The key that a lift would type looks as under a finger that came down on it, pop-up included. It clicks when it is typed, not while the finger passes over it.
+
+The letters also come back by themselves, in every input mode: with a Space behind a mark, and in English with an apostrophe, behind which the word goes on. A Space ahead of any mark changes nothing, for it parts a word from the mark to come, and a field that opened on the marks itself keeps them.
+
+| Piece | File (`ios/Sources/TaigiKeyboard/`) | Role |
+|---|---|---|
+| `KeySlide` | `Actions/` | Pure: one finger on Shift or a page key from touch-down to lift, and what the lift means |
+| `KeyMap` | `Actions/` | Every key on screen where it is drawn, turned ones too, and the one under a point: a finger up to 12 pt beside a key is on it, as on the ergonomic layouts |
+| `PageReturn` | `Actions/` | Pure: which page the keyboard goes back to |
+| `ActionHandler+KeySlide` | `Actions/` | Turns the keyboard to capitals on touch-down and does what `KeySlide` says |
+| `TouchPresenceRecognizer` | `KeyboardExtension/` | Only watches: looks up where the finger is |
+| `KeyPlace` | `KeyboardExtension/` | Behind each key: says where that is, and has it look pressed |
+
+KeyboardKit is a binary, and what it does with a touch is known from its last open-source version (9.9) only, so as little as possible rests on it:
+
+- It keeps a touch with the key where it came down, also once `123` has put another key in its place. Which key the finger is on is read from the touch itself and the keys on screen (`KeyTouchSurface.map`).
+- Whether it or the recogniser hears of a finger first is not documented. `ActionHandlerKeySlideTests` plays both orders.
+- A key that goes from under a finger may take the lift of that finger with it. So the page goes back only when no finger is on the keyboard.
+
+No slide starts on the emoji key or on the GoodTaigi grid, which reads its own strokes ([`good-taigi.md`](../architecture/good-taigi.md)).
 
 ## Globe key (iOS)
 

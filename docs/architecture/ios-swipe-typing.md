@@ -11,7 +11,7 @@
 
 - With the setting on, a finger slid across the letter keys of the Tâi-lô, Pe̍h-ōe-jī or English keyboard writes the word it means. TPS (Bopomofo keys) has no swipe.
 - While the finger is on its way, the strip shows the word it would write now.
-- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS no gesture recogniser is installed and no key is measured either; English always notes where a typed letter's finger came down (ios-english-typing.md).
+- With the setting off no swipe starts and nothing of it is loaded. In Tâi-lô, Pe̍h-ōe-jī and TPS its gesture recogniser is not installed either; English always notes where a typed letter's finger came down (ios-english-typing.md).
 - iOS captures the path and writes the word. Which word it is, the engine says (`engine/touch`); nothing leaves the device and no swipe is stored.
 
 ## Capture
@@ -19,7 +19,7 @@
 | Piece | File | Role |
 | --- | --- | --- |
 | `KeyTouchRecognizer` | `ios/Sources/TaigiKeyboard/KeyboardExtension/` | A gesture recogniser that only watches: it never recognises, cancels or delays a touch, so taps, long presses and the space drag reach KeyboardKit as before. It reports the newest finger |
-| `KeyTouchSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, the digits, marks and room around them, and whether a panel is open |
+| `KeyTouchSurface` | same | What the SwiftUI keyboard reports to UIKit: every letter key with its touch area as drawn, the digits, marks and room around them, and whether a panel is open. Apart from these, every key of every page, for a finger that slides from Shift or a page key ([`layout.md`](../ui/layout.md)) |
 | `SwipeTypingTracker` | `ios/Sources/TaigiKeyboard/Input/SwipeTyping/` | Pure state machine: tap or swipe (below) |
 | `SwipePath` | same | The keys as they were when the finger went down and every sample with its time, coalesced ones included |
 | `SwipeTypingReleaseGate` | same | Swallows a character release during a swipe that no key claims; the start key's own types nothing because `Actions/HeldKeys.swift` knows the key for a swipe's |

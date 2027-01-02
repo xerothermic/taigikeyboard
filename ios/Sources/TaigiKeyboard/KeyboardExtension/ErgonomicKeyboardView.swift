@@ -22,6 +22,8 @@ struct ErgonomicKeyboardView<Content: View>: View {
     let page: ErgonomicPage
     let form: ErgonomicForm
     let watchers: ErgonomicKeyWatchers
+    /// Nil where nobody touches the keys.
+    let slideTarget: KeySlideTarget?
     let services: KeyboardServices
     let keyboardContext: KeyboardContext
     let calloutContext: KeyboardCalloutContext?
@@ -34,6 +36,7 @@ struct ErgonomicKeyboardView<Content: View>: View {
         GeometryReader { proxy in
             let keys = places.keys(of: page, in: form, size: proxy.size)
             let calloutOrigin = calloutContext.map { proxy.frame(in: .named($0.coordinateSpace)).origin } ?? .zero
+            let touched = touchedKeys(keys, at: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)).origin)
             ZStack(alignment: .topLeading) {
                 ForEach(keys.placements, id: \.id) { placement in
                     if let item = page.item(of: placement.keyID) {
@@ -42,6 +45,7 @@ struct ErgonomicKeyboardView<Content: View>: View {
                             placement: placement,
                             reach: keys.reaches[placement.id] ?? ErgonomicLayout.Reach(),
                             isSwiped: watchers.contains(.swipes) && Self.typesCharacter(item.action),
+                            slideTarget: slideTarget,
                             services: services,
                             calloutContext: calloutContext,
                             calloutOrigin: calloutOrigin,
@@ -52,10 +56,10 @@ struct ErgonomicKeyboardView<Content: View>: View {
                     }
                 }
             }
-            .preference(
-                key: TouchedKeyFrames.self,
-                value: touchedKeys(keys, at: proxy.frame(in: .named(KeyTouchSurface.coordinateSpaceName)).origin),
-            )
+            // Where it is drawn, each key says itself (`KeyPlace`).
+            .transformPreference(TouchedKeyFrames.self) { value in
+                TouchedKeyFrames.reduce(value: &value) { touched }
+            }
             .preference(
                 key: SpaceBarFrames.self,
                 value: spaceBars(keys, at: proxy.frame(in: .named(SpaceFlickSurface.coordinateSpaceName)).origin),
@@ -138,6 +142,7 @@ private struct ErgonomicKey<Content: View>: View {
     /// How far beside the key a touch counts for it.
     let reach: ErgonomicLayout.Reach
     let isSwiped: Bool
+    let slideTarget: KeySlideTarget?
     let services: KeyboardServices
     let calloutContext: KeyboardCalloutContext?
     /// Where the keys' corner is in the coordinates of the callouts.
@@ -149,6 +154,7 @@ private struct ErgonomicKey<Content: View>: View {
     @Environment(\.keyboardButtonStyleBuilder) private var style
     @State private var isPressed = false
     @State private var touch = TurnedKeyActionHandler.Touch()
+    @State private var isUnderSlide = false
 
     /// How far the cap is within the touch area. A key's place leaves `keyGap` to the next one, a cell of
     /// KeyboardKit's rows, whose insets these are, leaves none.
@@ -180,20 +186,12 @@ private struct ErgonomicKey<Content: View>: View {
     }
 
     private var place: TurnedKeyActionHandler.Place {
-        // As wide as the cell that a straight key has in its row, with the gap around the cap.
-        let size = CGSize(
-            width: placement.size.width + ErgonomicLayout.keyGap,
-            height: placement.size.height + ErgonomicLayout.keyGap,
-        )
-        let corner = CGPoint(x: placement.center.x - size.width / 2, y: placement.center.y - size.height / 2)
-        return TurnedKeyActionHandler.Place(
+        TurnedKeyActionHandler.Place(
             angle: placement.angle,
             middle: CGPoint(x: calloutOrigin.x + middle.x, y: calloutOrigin.y + middle.y),
             touchArea: touchArea,
-            frame: CGRect(
-                origin: CGPoint(x: calloutOrigin.x + corner.x, y: calloutOrigin.y + corner.y),
-                size: size,
-            ),
+            // As wide as the cell that a straight key has in its row, with the gap around the cap.
+            frame: placement.shape(at: calloutOrigin).upright,
         )
     }
 
@@ -207,6 +205,17 @@ private struct ErgonomicKey<Content: View>: View {
         }
         .frame(width: touchArea.width, height: touchArea.height)
         .rotationEffect(.radians(placement.angle))
+        .background {
+            if let slideTarget {
+                KeyPlace(
+                    action: item.action,
+                    shape: { shape(in: $0) },
+                    slideTarget: slideTarget,
+                    calloutContext: calloutContext,
+                    isUnderSlide: $isUnderSlide,
+                )
+            }
+        }
         .position(middle)
     }
 
@@ -220,7 +229,7 @@ private struct ErgonomicKey<Content: View>: View {
                 for: item.action,
                 style: item.action.isSpacer
                     ? .spacer
-                    : style(.init(action: item.action, context: keyboardContext, isPressed: isPressed)),
+                    : style(.init(action: item.action, context: keyboardContext, isPressed: isPressed || isUnderSlide)),
                 actionHandler: TurnedKeyActionHandler(
                     services.actionHandler,
                     place: place,
@@ -245,6 +254,12 @@ private struct ErgonomicKey<Content: View>: View {
                         .allowsHitTesting(false)
                 }
             }
+    }
+
+    /// The key as it is drawn, where `around` is a rectangle around its touch area, upright or turned: both have the
+    /// same middle.
+    private func shape(in around: CGRect) -> KeyShape {
+        placement.shape(at: CGPoint(x: around.midX - middle.x, y: around.midY - middle.y))
     }
 }
 

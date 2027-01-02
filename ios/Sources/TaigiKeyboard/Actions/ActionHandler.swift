@@ -97,6 +97,21 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// The two keys that shape the keyboard when they are held together (ergonomic layouts).
     var shapingPair = ShapingPair()
 
+    /// The finger on Shift or on a page key, which may slide on to another key (`ActionHandler+KeySlide`).
+    var keySlide: KeySlide? {
+        didSet {
+            if keySlide?.target != oldValue?.target {
+                showSlideTarget?(keySlide?.target)
+            }
+        }
+    }
+
+    /// Has the key that the finger has slid to look pressed, and no other one any more.
+    var showSlideTarget: ((KeyMap.Key?) -> Void)?
+
+    /// The page that the keyboard goes back to by itself, which it does as soon as no finger is on it.
+    var pageReturn = PageReturn()
+
     /// The page draws some of its keys twice, like the split keyboard: the fan of the ergonomic layouts does.
     var hasTwinKeys = false
 
@@ -497,6 +512,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             isHandlingShift = false
             if gesture == .end {
                 pickedKey = nil
+                endLiftedKeySlide()
             }
         }
         switch gesture {
@@ -546,7 +562,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             let hasCallout = opensCallout(action)
             // A key typed for another one has had its say: no callout, no cursor drag. So has the one that a
             // new page put under the finger.
-            if Self.isTextKey(action), !heldKeys.isWaiting(action) {
+            if action.isTextKey, !heldKeys.isWaiting(action) {
                 if hasCallout {
                     keyboardController?.state.calloutContext.resetSecondaryActions()
                 }
@@ -577,7 +593,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !heldKeys.isSwipeKeyMissing {
             endOpenSwipe?(true)
         }
-        let isText = Self.isTextKey(action)
+        let isSlideOver = keySlide?.press(action) == true
+        let isText = action.isTextKey
         let overtakenKeys = pressKey(action, isText: isText)
         if isText {
             super.handle(.press, on: action)
@@ -586,7 +603,14 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !shapingPair.postpones(overtakenKeys, for: action) {
             overtakenKeys.forEach { performRelease(of: $0) }
         }
+        if isSlideOver {
+            endKeySlide()
+        }
         guard !isText else { return }
+        beginKeySlide(on: action)
+        if case let .keyboardType(page) = action {
+            pageReturn.turn(from: keyboardContext.keyboardType, to: page)
+        }
         super.handle(.press, on: action)
         // On press, as KeyboardKit's own page keys: `123` turns the page on press and leaves `ABC` under the
         // finger, so a release on `ABC` may belong to `123`.
@@ -609,9 +633,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
             performUnclaimedRelease(of: action)
             return
         }
-        switch heldKeys.release(action, isText: Self.isTextKey(action), on: keyPage, at: uptime()) {
+        switch heldKeys.release(action, isText: action.isTextKey, on: keyPage, at: uptime()) {
         case let .types(key):
             if holdsReleaseForSpaceFlick(of: key) {
+                return
+            }
+            if case .shift = key {
+                // On which key a finger lifts that has slid to one, only its touch says (`TouchPresenceRecognizer`).
+                if keySlide?.key == key, keySlide?.target == nil {
+                    liftKeySlide()
+                }
                 return
             }
             performRelease(of: key)
@@ -652,7 +683,16 @@ public class ActionHandler: StandardKeyboardActionHandler {
         untouched = (uptime(), isCancelled)
         if isCancelled {
             forgetHeldKeys()
+        } else {
+            liftKeySlide()
         }
+        turnPageBack()
+    }
+
+    /// Not while a finger is on the keyboard: its key would go from under it, and KeyboardKit might report no lift.
+    private func turnPageBack() {
+        guard untouched != nil, let page = pageReturn.take() else { return }
+        keyboardContext.keyboardType = page
     }
 
     private func isLiftOverdue(since time: TimeInterval) -> Bool {
@@ -667,6 +707,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         }
         // Typed when the key after it went down, so no longer held.
         typePostponedKey()
+        cancelKeySlide()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
         closeCallouts()
@@ -696,6 +737,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
             at: uptime(),
             leaving: unsettledKeys,
         )
+    }
+
+    /// A letter or a space is still under a finger, or a swipe.
+    var isTextPending: Bool {
+        heldKeys.isAnyWaiting || endOpenSwipe != nil
     }
 
     var keyPage: KeyPage {
@@ -769,9 +815,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return TaigiCallouts.taigiCalloutActions(params)?.isEmpty == false
     }
 
-    /// Backspace went down while another finger still holds a letter or a space, or is swiping. Returns whether
-    /// it takes that one back, which is not in the text yet: it is left out. To write and delete it in one event
-    /// is no option: a host may get the writes of one main-thread turn merged, text first (`HostTextWriter`).
+    /// Backspace went down while another finger still holds a letter or a space, is swiping, or has slid to a key.
+    /// Returns whether it takes that one back, which is not in the text yet: it is left out. To write and delete it
+    /// in one event is no option: a host may get the writes of one main-thread turn merged, text first
+    /// (`HostTextWriter`).
     func takeBackHeldKey() -> Bool {
         var overtakenKeys = pressKey(.backspace, isText: false)
         let takesBack: Bool
@@ -779,21 +826,13 @@ public class ActionHandler: StandardKeyboardActionHandler {
             endOpenSwipe(false)
             takesBack = true
         } else {
-            takesBack = overtakenKeys.popLast() != nil
+            takesBack = takeBackKeySlide() || overtakenKeys.popLast() != nil
         }
         typePostponedKey()
         for key in overtakenKeys {
             performRelease(of: key)
         }
         return takesBack
-    }
-
-    /// Whether `action` is a key whose release writes text at once: these type in the order they go down.
-    private static func isTextKey(_ action: KeyboardAction) -> Bool {
-        switch action {
-        case .character, .space: true
-        default: false
-        }
     }
 
     /// The finger that went down on `action`'s key at `startLocation` is at `currentLocation`, both from the key's upper
@@ -829,6 +868,12 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if !Self.keepsAutoSpaceArm(action) {
             swipeAlternatives.current = nil
         }
+        if action.isTextKey {
+            // A letter that Shift slid to had no gesture of its own.
+            lastShiftTap = nil
+            keySlide?.noteText()
+            pageReturn.type(action, on: keyboardContext.keyboardType, in: settings.inputMode)
+        }
         TraceContext.with(TraceId.next()) {
             logger.debug("[INPUT] fn=handle gesture=release action=\(String(describing: action))")
             // Every release gets exactly one chance at the swap: the arm is
@@ -843,6 +888,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                     retainAutoSpaceArm()
                 }
             }
+            turnPageBack()
             if handled {
                 syncEnglishKeyboardCase()
             }
@@ -934,7 +980,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
             performRelease(of: .character(character))
         case let .path(path):
             writeSwipe(path)
+            keySlide?.noteText()
         }
+        endLiftedKeySlide()
     }
 
     /// A new touch went down: a release that arrives from here on is its own.
@@ -1346,7 +1394,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// sentence with a capital and nothing else does. These events never reach
     /// KeyboardKit's `tryChangeKeyboardCase`, and the host's text-change callback, the only
     /// other thing that sets the case, comes after the next key of a fast typist, or not at
-    /// all. Auto-capitalisation off and Caps Lock are left alone.
+    /// all. Auto-capitalisation off, Caps Lock and a Shift under a finger are left alone.
     /// The English service is told the same, for the next words it offers
     /// (`EnglishAutocompleteService.setNextWordStartsCapitalized`): it knows
     /// neither the field nor the keyboard case.
@@ -1372,7 +1420,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             autocapitalizationType: proxy.autocapitalizationType,
         )
         let wanted: Keyboard.KeyboardCase = startsCapitalized ? .uppercased : .lowercased
-        if keyboardContext.keyboardCase != wanted {
+        if keyboardContext.keyboardCase != wanted, !isShiftPressed {
             keyboardContext.keyboardCase = wanted
             logger.debug("[AUTOCAP][SYNC] english keyboardCase=\(String(describing: wanted))")
         }
@@ -1466,7 +1514,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// - Shift: two taps in a row lock the capitals, counted here. KeyboardKit takes its own start for a tap
     ///   (`StandardKeyboardBehavior.lastShiftCheck`), so the first one of a keyboard that has just come up would lock
     ///   them, and a letter between two taps makes no difference to it.
-    /// - Other actions: only call super when auto-cap is on
+    /// - Other actions: only call super when auto-cap is on, and never while a finger is on Shift
     override public func tryChangeKeyboardCase(
         after gesture: Keyboard.Gesture,
         on action: KeyboardAction,
@@ -1484,12 +1532,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
             return
         }
 
-        // Other actions: only call super when auto-cap is on
-        if isAutoCap {
+        if isAutoCap, !isShiftPressed {
             super.tryChangeKeyboardCase(after: gesture, on: action)
             logger.debug("[CASE][tryChange] after autoCap: \(String(describing: keyboardContext.keyboardCase))")
         } else {
-            logger.debug("[CASE][tryChange] skipped (autoCap=false)")
+            logger.debug("[CASE][tryChange] skipped")
         }
     }
 
