@@ -1,8 +1,8 @@
 name: iOS tests (personal Mac)
 
 # PERSONAL, NOT FOR UPSTREAM: builds this branch and runs the iOS unit tests on the fork owner's
-# own Mac, without signing or uploading anything. Drop it together with the branch's push
-# triggers in ios.yml and android.yml.
+# own Mac and on GitHub's, whichever is there, without signing or uploading anything. Drop it
+# together with the branch's push triggers in ios.yml and android.yml.
 
 on:
   push:
@@ -25,8 +25,17 @@ concurrency:
 
 jobs:
   test:
-    name: TaigiKeyboardTests on the owner's Mac
-    runs-on: [self-hosted, macOS, ARM64]
+    name: TaigiKeyboardTests on ${{ matrix.machine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machine: the owner's Mac
+            runner: [self-hosted, macOS, ARM64]
+          # Xcode 27, free for a public repository, but often there is none to be had.
+          - machine: GitHub's Mac
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       # As in ios.yml: the simulator slice alone, linked quickly.
