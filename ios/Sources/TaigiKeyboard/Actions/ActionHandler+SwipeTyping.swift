@@ -122,13 +122,12 @@ extension ActionHandler {
         over standingText: String,
     ) -> String {
         let front = String(composingManager.rawInput.dropLast(standingText.count))
-        // A word whose touches wrote something began there, and what is in front of it was picked then. Only a Taigi
-        // word may still wait in front of a Taigi one.
-        if !standingText.isEmpty, !isEnglish || front.isEmpty {
-            composingManager.replaceEnd(standingText, withSwipedWord: readings)
-            return front
-        }
         if !standingText.isEmpty {
+            if front.isEmpty {
+                composingManager.replaceEnd(standingText, withSwipedWord: readings)
+                return front
+            }
+            // What waits in front of the word ends with it.
             composingManager.dropEnd(standingText)
         }
         return beginWord(isEnglish: isEnglish) {

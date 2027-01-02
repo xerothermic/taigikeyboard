@@ -141,11 +141,12 @@ final class BothThumbsTests: KeyTouchTestCase {
     }
 
     /// `hasEnglish`: with English Words in Taigi and Space Picks First Candidate on, and Hanji first.
-    private func startTaigi(_ inputMode: InputMode = .tl, hasEnglish: Bool = false) {
+    private func startTaigi(_ inputMode: InputMode = .tl, hasEnglish: Bool = false, isCorrected: Bool = false) {
         handler.composingManager.bumpGeneration()
         proxy.reset()
         SharedSettings.shared.inputMode = inputMode
         SharedSettings.shared.isEnglishInTaigiEnabled = hasEnglish
+        SharedSettings.shared.isTaigiAutocorrectEnabled = isCorrected
         SharedSettings.shared.storedIsHanjiFirst = hasEnglish
         SharedSettings.shared.isSpacePickEnabled = hasEnglish
         XCTAssertTrue(TouchReadingData.loadNow(for: SharedSettings.shared))
@@ -322,6 +323,34 @@ final class BothThumbsTests: KeyTouchTestCase {
             tap(.backspace)
             settle()
             XCTAssertEqual(proxy.fullDocument, "我", "\(order)")
+        }
+    }
+
+    /// What was hit beside the key meant is put right in front of a word of both too, whether that one begins with a
+    /// swipe or with a tap, whose letter stands already (Auto-Correction (Taigi), §71).
+    func testLettersInFrontOfAWord_areWrittenAsMeant() {
+        for (drawn, word) in [("UaN", "uan"), ("tIOH", "tioh")] {
+            startTaigi(isCorrected: true)
+            time += 1
+            for letter in "rai" {
+                let center = place(of: letter, isRight: letter == "i")
+                // Almost on the line between R and T.
+                let finger = down(
+                    at: CGPoint(x: center.x + (letter == "r" ? 17.7 : 0), y: center.y),
+                    on: .character(String(letter)),
+                )
+                time += 0.05
+                finger.time = time
+                up(finger, from: letter)
+                time += 0.15
+            }
+            tap(.character("-"))
+            endTurn()
+            XCTAssertEqual(text, "rai-")
+            time += 0.5
+            swipe(drawn)
+            settle()
+            XCTAssertEqual(text, "tai-" + word)
         }
     }
 

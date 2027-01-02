@@ -107,17 +107,17 @@ final class TypedTouches {
     }
 
     /// The letters of a composition, which end the text, were `before` and are `after` now: some were typed or
-    /// deleted at their end, or a pick took those at their front. Where something else became of them, no
-    /// touch is known any more.
+    /// deleted at their end, or a pick took those at their front. Where something else became of them, or
+    /// the letters do not tell which of the two it was (`tsuahtsuah`), no touch is known any more.
     func composed(_ after: String, after before: String) {
         if after.isEmpty {
             forgetText()
         } else if after.hasPrefix(before) {
             wrote(String(after.dropFirst(before.count)))
+        } else if before.hasPrefix(after) == before.hasSuffix(after) {
+            forgetText()
         } else if before.hasPrefix(after) {
             written.removeLast(min(before.count - after.count, written.count))
-        } else if !before.hasSuffix(after) {
-            forgetText()
         }
     }
 

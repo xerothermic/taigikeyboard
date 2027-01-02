@@ -128,4 +128,5 @@ Auto-Correction (Taigi) (Settings, off by default, without effect in TPS): in TL
 - A word that only the system's spelling checker knows is left alone, but not learned: nothing offers it and no swipe finds it.
 - A word that Space leaves as typed although the reader thinks another one likelier than not (`yaas` beside `yass`) is not learned, and the strip has no cell to tap to teach it.
 - The last word of a message counts only when a key ends it. A Send button of the app tells the keyboard nothing.
+- Taigi put right with Space Picks First Candidate off: of a word that is not finished yet (`kinggiamr`, 經驗 with a letter behind it) the slip stays where the first candidate takes only the letters in front of it (`takeUpLeadingSpelling`).
 - English words in Taigi: no next words follow a pick, and when the word right before the caret is deleted, the one in front of it is not known for an English one. In single quotes a word that is both (`'in'`) goes on with the closing one. In POJ the letters being composed show its spelling until they are picked (`go͘gle`).

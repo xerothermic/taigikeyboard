@@ -146,6 +146,28 @@ final class ActionHandlerTaigiAutocorrectTests: KeyGestureTestCase {
         XCTAssertNotEqual(read[1], "台語")
     }
 
+    /// `john` has no candidate, and 講 is not that much likelier to have been meant: the letters stay in front of it.
+    func testLettersWithoutACandidate_areWrittenAsTyped() {
+        for hasEnglish in [false, true] {
+            settings.isEnglishInTaigiEnabled = hasEnglish
+            XCTAssertTrue(TouchReadingData.loadNow(for: settings))
+            for isSpacePickEnabled in [true, false] {
+                settings.isSpacePickEnabled = isSpacePickEnabled
+                startOver()
+                write("jo")
+                inOneTurn { typeOnKeys("h", right: -12) }
+                write("n")
+                // English gives the name its capital.
+                let word = hasEnglish ? "John" : "john"
+                XCTAssertEqual(strip.first?.text, word)
+                XCTAssertTrue(strip.contains { $0.additionalInfo["hanji"] == "講" })
+                write(" ")
+                XCTAssertEqual(proxy.fullDocument, word + " ")
+                XCTAssertFalse(handler.composingManager.isComposing)
+            }
+        }
+    }
+
     /// As in English: a field that takes no corrections, for code or a name to sign in with.
     func testFieldWithoutCorrections_leavesTheLetters() {
         let field = FieldTakingNoCorrections()
@@ -171,6 +193,35 @@ final class ActionHandlerTaigiAutocorrectTests: KeyGestureTestCase {
         controller.state.keyboardContext.textInputType = .text
         settings.isTaigiAutocorrectEnabled = false
         XCTAssertEqual(documentAfterSlip(and: " "), "raigi ")
+    }
+
+    /// The symbol and the emoji panel write the same as a key.
+    func testMarkOfAPanel_writesTheLettersAsMeant() {
+        settings.isSpacePickEnabled = false
+        for mark in ["，", ",", "😀"] {
+            startOver()
+            writeTaigiBesideT()
+            inOneTurn { handler.insertExternalText(mark) }
+            XCTAssertEqual(proxy.fullDocument, "taigi" + mark)
+        }
+    }
+
+    /// The `o͘` has a key of its own in POJ; `oo` would show in place of it with Double-tap oo → o͘ off.
+    func testODot_staysOne() {
+        settings.isSpacePickEnabled = false
+        let isDoubleTapOOEnabled = settings.isDoubleTapOOEnabled
+        defer { settings.isDoubleTapOOEnabled = isDoubleTapOOEnabled }
+        settings.isDoubleTapOOEnabled = false
+        settings.inputMode = .poj
+        XCTAssertTrue(TouchReadingData.loadNow(for: settings))
+        for (offset, text) in [(0, "rho\u{0358} "), (nearT, "tho\u{0358} ")] {
+            startOver()
+            inOneTurn { typeOnKeys("r", right: offset) }
+            write("h")
+            inOneTurn { tap(.character("o\u{0358}")) }
+            write(" ")
+            XCTAssertEqual(proxy.fullDocument, text)
+        }
     }
 
     // MARK: - A tap on the cell
@@ -208,6 +259,23 @@ final class ActionHandlerTaigiAutocorrectTests: KeyGestureTestCase {
         XCTAssertEqual(rawInput, "gua")
         write(" ")
         XCTAssertEqual(proxy.fullDocument, "台語我")
+    }
+
+    /// The letters that stay are the same as those that went, but not their touches.
+    func testTap_onTheFirstOfTwoEqualWords_leavesTheOtherAsTyped() throws {
+        let word = document(after: "tsuah ")
+        startOver()
+        write("ts")
+        inOneTurn { typeOnKeys("u", right: nearT) }
+        write("ahtsuah")
+        let words = handler.composingManager.fetchContinuousCandidates().filter {
+            $0.consumedSpanEnd == "tsuah".count && $0.pendingRaw == nil
+        }
+        let cell = try XCTUnwrap(TaigiAutocompleteService.buildContinuousSuggestions(from: words).first)
+        inOneTurn { handler.handle(cell) }
+        XCTAssertEqual(rawInput, "tsuah")
+        write(" ")
+        XCTAssertEqual(proxy.fullDocument, try XCTUnwrap(cell.additionalInfo["hanji"]) + word)
     }
 
     // MARK: - A word behind the letters

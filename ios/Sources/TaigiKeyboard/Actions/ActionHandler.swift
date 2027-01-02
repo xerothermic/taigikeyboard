@@ -351,6 +351,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 nextWordController.clearDisplay()
                 return
             }
+            takeUpLeadingSpelling(before: text)
             let hostCursor = composingManager.isComposing
                 ? hostText.cursorContext(caretMatchesArm: compositionCaretMatchesArm)
                 : nil

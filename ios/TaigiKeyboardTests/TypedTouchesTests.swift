@@ -153,6 +153,13 @@ final class TypedTouchesTests: XCTestCase {
         XCTAssertEqual(touches.word("u").points, [points[1]], "a pick took the front")
     }
 
+    /// The first of two equal words was picked, or the last one deleted.
+    func testComposed_ofEqualFrontAndEnd_knowsNoTouch() {
+        type("guagua")
+        touches.composed("gua", after: "guagua")
+        XCTAssertEqual(touches.word("gua").points, [nil, nil, nil])
+    }
+
     func testComposed_withOtherLettersOrNone_knowsNoTouch() {
         type("gu")
         touches.composed("kui", after: "gu")
