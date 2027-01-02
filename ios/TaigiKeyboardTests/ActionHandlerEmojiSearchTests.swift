@@ -107,6 +107,25 @@ final class ActionHandlerEmojiSearchTests: KeyGestureTestCase {
         }
     }
 
+    /// A finger that slides from Shift or 123 types where it lifts.
+    func testSlide_goesIntoTheSearch() {
+        handler.openEmojiSearch()
+        for (start, target) in [(KeyboardAction.shift(.lowercased), "D"), (.keyboardType(.numeric), "1")] {
+            let key = KeyMap.Key(action: start, shape: KeyShape(CGRect(x: 0, y: 0, width: 40, height: 50)))
+            let targets = KeyMap(keys: [
+                KeyMap.Key(action: .character(target), shape: KeyShape(CGRect(x: 200, y: 0, width: 40, height: 50))),
+            ])
+            press(start)
+            handler.followKeySlide(from: key, to: CGPoint(x: 220, y: 25), on: targets, isLifted: true)
+            lift(start)
+            handler.lastFingerLeft(isCancelled: false)
+            XCTAssertEqual(context.keyboardCase, .lowercased)
+            XCTAssertEqual(context.keyboardType, .alphabetic)
+        }
+        XCTAssertEqual(search.query, "d1")
+        XCTAssertEqual(proxy.fullDocument, "")
+    }
+
     // MARK: - Shift
 
     func testShift_makesNoCapitalsInTheQuery_andIsSpentAsAlways() {
