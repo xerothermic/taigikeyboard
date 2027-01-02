@@ -57,7 +57,11 @@ impl Touch {
     }
 
     fn ended(&self) -> f32 {
-        self.samples[self.samples.len() - 1].time
+        self.last().time
+    }
+
+    fn last(&self) -> Sample {
+        self.samples[self.samples.len() - 1]
     }
 }
 
@@ -243,12 +247,7 @@ impl<'a> Thumbs<'a> {
         let mut cost = 0.0;
         for touch in &self.drawn.touches[touches.clone()] {
             let keyboard = &self.drawn.halves[touch.half];
-            let at = touch.samples[0].at;
-            let hit = keyboard
-                .keys()
-                .map(|(unit, centre)| (miss(keyboard, at, centre), unit))
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((miss, unit)) = hit {
+            if let Some((miss, unit)) = hit(keyboard, touch.samples[0].at) {
                 cost += miss + weight::KEY;
                 letters.push(unit);
             }
@@ -274,15 +273,33 @@ impl<'a> Thumbs<'a> {
             let keyboard = self.drawn.keyboard.with_those_of(&halves[drawn[0].half]);
             return swipe.candidates(&keyboard, self.words.vocabularies, limit);
         }
+        let strokes: Vec<Stroke> = drawn
+            .iter()
+            .zip(swipes)
+            .map(|(touch, swipe)| Stroke {
+                touch,
+                swipe: swipe.as_ref(),
+                again: None,
+            })
+            .collect();
+        let mut candidates = self.candidates_of_both(&strokes, limit);
+        if let Some(strokes) = with_letters_tapped_twice(strokes, halves) {
+            candidates.extend(self.candidates_of_both(&strokes, limit));
+        }
+        best(candidates, limit)
+    }
+
+    fn candidates_of_both(&self, strokes: &[Stroke], limit: usize) -> Vec<Candidate> {
+        let halves = &self.drawn.halves;
         let of_half = |half: usize| {
-            let both = drawn.iter().zip(swipes);
-            both.filter(move |(touch, _)| touch.half == half)
+            let both = strokes.iter();
+            both.filter(move |stroke| stroke.touch.half == half)
         };
         let read = [0, 1].map(|half| {
             of_half(half)
-                .map(|(touch, swipe)| match swipe {
+                .map(|stroke| match stroke.swipe {
                     Some(swipe) => swipe.emissions(&halves[half]),
-                    None => tapped(&halves[half], touch.samples[0].at),
+                    None => tapped(&halves[half], stroke.touch.samples[0].at),
                 })
                 .reduce(|before, next| before.then(&next))
         });
@@ -293,14 +310,15 @@ impl<'a> Thumbs<'a> {
         let mut fitter = Fitter {
             thumbs: [0, 1].map(|half| Thumb {
                 touches: of_half(half)
-                    .map(|(touch, swipe)| Fitted::new(&halves[half], touch, swipe.is_none()))
+                    .map(|stroke| Fitted::new(&halves[half], stroke))
                     .collect(),
             }),
         };
         let mut candidates = Vec::with_capacity(limit);
         for vocabulary in self.words.vocabularies {
             for found in search_together(vocabulary, &read, SEARCH_COST_WEIGHT, limit) {
-                let Some((together, times)) = fitter.fit(&found.path, &found.shares) else {
+                let path = vocabulary.path(found.word, &found.path);
+                let Some((together, times)) = fitter.fit(&path, &found.shares) else {
                     continue;
                 };
                 let held = (0..found.path.len()).filter(|&key| found.shares.is_held(key));
@@ -316,8 +334,51 @@ impl<'a> Thumbs<'a> {
                 });
             }
         }
-        best(candidates, limit)
+        candidates
     }
+}
+
+/// A touch as it is compared with words.
+struct Stroke<'a> {
+    touch: &'a Touch,
+    /// None for a tap.
+    swipe: Option<&'a Swipe>,
+    /// Where the same thumb tapped its last letter once more.
+    again: Option<Point>,
+}
+
+/// `strokes` where a tap on the key on which the touch before it of its thumb ended is part of that
+/// one: it means a letter that the word has twice. None when there is no such tap.
+fn with_letters_tapped_twice<'a>(
+    strokes: Vec<Stroke<'a>>,
+    halves: &[Keyboard; MOST_FINGERS],
+) -> Option<Vec<Stroke<'a>>> {
+    let count = strokes.len();
+    let mut kept: Vec<Stroke> = Vec::with_capacity(count);
+    for stroke in strokes {
+        let half = stroke.touch.half;
+        let key = |at: Point| hit(&halves[half], at).map(|(_, unit)| unit);
+        let at = stroke.touch.samples[0].at;
+        match kept.iter_mut().rfind(|other| other.touch.half == half) {
+            Some(before)
+                if stroke.swipe.is_none()
+                    && before.again.is_none()
+                    && key(before.touch.last().at) == key(at) =>
+            {
+                before.again = Some(at);
+            }
+            _ => kept.push(stroke),
+        }
+    }
+    (kept.len() < count).then_some(kept)
+}
+
+/// The key that a tap at `at` hit, and what it costs that it was meant.
+fn hit(keyboard: &Keyboard, at: Point) -> Option<(f32, u8)> {
+    keyboard
+        .keys()
+        .map(|(unit, centre)| (miss(keyboard, at, centre), unit))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
 }
 
 /// The one frame of a tap at `at`: a key for certain, the likelier the nearer.
@@ -388,10 +449,19 @@ struct Thumb<'a> {
     touches: Vec<Fitted<'a>>,
 }
 
-enum Fitted<'a> {
-    Tap(&'a Keyboard, Point, (f32, f32)),
-    /// With when it began and ended.
-    Swipe(Box<Aligner<'a>>, (f32, f32)),
+/// A touch to lay keys over.
+struct Fitted<'a> {
+    keyboard: &'a Keyboard,
+    /// When it began and ended.
+    time: (f32, f32),
+    way: Way<'a>,
+    /// [`Stroke::again`].
+    again: Option<Point>,
+}
+
+enum Way<'a> {
+    Tap(Point),
+    Swipe(Box<Aligner<'a>>),
 }
 
 /// How touches fit a word, added up.
@@ -428,12 +498,12 @@ impl Fitter<'_> {
         let mut stays = vec![Stay::default(); path.len()];
         for (index, thumb) in self.thumbs.iter_mut().enumerate() {
             let own = (0..path.len()).filter(|&key| shares.finger(key) == index);
-            let stops: Vec<u8> = own
+            let (stops, are_doubled): (Vec<u8>, Vec<bool>) = own
                 .clone()
                 .filter(|&key| !shares.is_held(key))
-                .map(|key| path.unit(key))
-                .collect();
-            let (part, of_stops) = thumb.fit(&stops)?;
+                .map(|key| (path.unit(key), path.is_doubled(key)))
+                .unzip();
+            let (part, of_stops) = thumb.fit(&stops, &are_doubled)?;
             together = together.plus(part);
             let mut stop = 0;
             for key in own {
@@ -447,14 +517,17 @@ impl Fitter<'_> {
 
 impl Thumb<'_> {
     /// The best way to lay `stops` over the touches, each touch at least one of them, and when
-    /// each was reached and left.
-    fn fit(&mut self, stops: &[u8]) -> Option<(Together, Vec<Stay>)> {
+    /// each was reached and left. `are_doubled`: which of them the word has twice in a row.
+    fn fit(&mut self, stops: &[u8], are_doubled: &[bool]) -> Option<(Together, Vec<Stay>)> {
         // best[i]: the touches so far draw the first `i` stops, the last one those from `.1` on.
         let mut best = vec![vec![None; stops.len() + 1]];
         best[0][0] = Some((Together::default(), 0));
         for (index, touch) in self.touches.iter_mut().enumerate() {
             let mut next: Vec<Option<(Together, usize)>> = vec![None; stops.len() + 1];
             for to in 1..=stops.len() {
+                if touch.again.is_some() && !are_doubled[to - 1] {
+                    continue;
+                }
                 for from in 0..to {
                     let Some((before, _)) = best[index][from] else {
                         continue;
@@ -483,40 +556,45 @@ impl Thumb<'_> {
 }
 
 impl<'a> Fitted<'a> {
-    fn new(keyboard: &'a Keyboard, touch: &Touch, is_tap: bool) -> Self {
-        let time = (touch.began(), touch.ended());
-        if is_tap {
-            Self::Tap(keyboard, touch.samples[0].at, time)
-        } else {
-            Self::Swipe(Box::new(Aligner::new(keyboard, &touch.samples)), time)
+    fn new(keyboard: &'a Keyboard, stroke: &Stroke) -> Self {
+        let touch = stroke.touch;
+        Self {
+            keyboard,
+            time: (touch.began(), touch.ended()),
+            way: match stroke.swipe {
+                Some(_) => Way::Swipe(Box::new(Aligner::new(keyboard, &touch.samples))),
+                None => Way::Tap(touch.samples[0].at),
+            },
+            again: stroke.again,
         }
     }
 
     fn fit(&mut self, stops: &[u8]) -> Option<Together> {
-        match self {
-            Self::Tap(keyboard, at, _) => {
+        let keyboard = self.keyboard;
+        let tap = |at: Point, unit: u8| Some(miss(keyboard, at, keyboard.centre(unit)?));
+        let mut together = Together::default();
+        match &mut self.way {
+            Way::Tap(at) => {
                 let &[unit] = stops else { return None };
-                Some(Together {
-                    fit: Fit::default(),
-                    taps: miss(keyboard, *at, keyboard.centre(unit)?),
-                })
+                together.taps += tap(*at, unit)?;
             }
-            Self::Swipe(aligner, _) => Some(Together {
-                fit: aligner.fit(&WordPath::of_units(stops))?,
-                taps: 0.0,
-            }),
+            Way::Swipe(aligner) => together.fit = aligner.fit(&WordPath::of_units(stops))?,
         }
+        if let Some(at) = self.again {
+            together.taps += tap(at, *stops.last()?)? + weight::KEY;
+        }
+        Some(together)
     }
 
     fn stays(&mut self, stops: &[u8]) -> Option<Vec<Stay>> {
-        let (times, touch) = match self {
-            Self::Tap(_, _, time) => (vec![*time], *time),
-            Self::Swipe(aligner, time) => (aligner.times(&WordPath::of_units(stops))?, *time),
+        let times = match &mut self.way {
+            Way::Tap(_) => vec![self.time],
+            Way::Swipe(aligner) => aligner.times(&WordPath::of_units(stops))?,
         };
         let stay = |(reached, left)| Stay {
             reached,
             left,
-            touch,
+            touch: self.time,
         };
         Some(times.into_iter().map(stay).collect())
     }
@@ -673,6 +751,21 @@ mod tests {
         let network = shipped();
         let found = Thumbs::new(&network, &drawn, words).candidates(0..2, 10);
         assert!(found.iter().any(|word| word.text == "papa"));
+    }
+
+    #[test]
+    fn a_letter_that_the_word_has_twice_may_be_tapped_twice() {
+        let list = [("good", 7.0), ("god", 7.0), ("will", 7.0), ("wil", 7.0)];
+        let good = [(LEFT, 0.0, "gd"), (RIGHT, 0.06, "o"), (RIGHT, 0.16, "o")];
+        assert_eq!(read(&drawn(&good, 0), &list), one(3, "good"));
+        let will = [(LEFT, 0.0, "w"), (RIGHT, 0.1, "il"), (RIGHT, 0.4, "l")];
+        for standing in [0, 2] {
+            assert_eq!(read(&drawn(&will, standing), &list), one(3, "will"));
+        }
+        // Once is enough, and where the word has it once the other tap is none of it.
+        assert_eq!(read(&drawn(&good[..2], 0), &[list[0]]), one(2, "good"));
+        let read = read(&drawn(&good, 0), &[list[1]]);
+        assert_eq!(read, [one(2, "god"), one(1, "")].concat());
     }
 
     #[test]
