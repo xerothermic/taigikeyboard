@@ -63,7 +63,7 @@ final class ButtonTextProvider {
         let layoutType = settings.keyboardLayoutType
         guard case let .character(char) = action else { return nil }
         // English has no layout callouts, so no hint may advertise one
-        // (mirrors `TaigiCallouts.taigiCalloutActions`).
+        // (mirrors `TaigiCallouts.taigiCalloutActions`); its accents go without.
         guard settings.inputMode != .english else { return nil }
 
         // A custom layout's own long-press list replaces the built-in one, so no built-in hint

@@ -99,6 +99,28 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         XCTAssertEqual(controller.actionHandler?.composingManager.isComposing, true)
     }
 
+    /// The letter itself is first in its list: a finger that only rested on the key types it. The accents lie beside
+    /// it, away from the screen's nearer edge.
+    func testLongPress_inEnglish_offersTheAccentsOfALetter() throws {
+        for letter: Character in ["e", "o"] {
+            proxy.reset()
+            try fingers.down(at: place(letter), then: 0.8)
+            XCTAssertTrue(isCalloutOpen, "\(letter)")
+            _ = try picture("english-accents-\(letter)")
+            try fingers.up()
+            XCTAssertFalse(isCalloutOpen, "\(letter)")
+            XCTAssertEqual(proxy.fullDocument, String(letter))
+        }
+        proxy.reset()
+        let start = try place("e")
+        let width = try XCTUnwrap(normalKeys["e"]).width
+        try fingers.down(at: start, then: 0.8)
+        try fingers.slide(to: CGPoint(x: start.x + width, y: start.y), in: 0.2)
+        try fingers.up()
+        let accents = try XCTUnwrap(TaigiCallouts.EnglishCallouts.accents["e"])
+        XCTAssertTrue(accents.contains(proxy.fullDocument), proxy.fullDocument)
+    }
+
     /// The first repeat comes after half a second, then ten a second.
     func testBackspaceHeld_deletesOnAndOn() throws {
         try type("hello you")

@@ -3,8 +3,8 @@ import KeyboardKit
 import XCTest
 
 /// Pins `TaigiCallouts.calloutChars` lookup order: layout-specific → symbol →
-/// tone, and English mode = symbol callouts only (Android English loads no
-/// Taigi popups — mobile parity R3b).
+/// tone, and English mode = the accents of its letters and symbol callouts, no
+/// Taigi ones (Android English loads none — mobile parity R3b).
 final class CalloutCharsTests: XCTestCase {
     private func chars(_ char: String, _ inputMode: InputMode, _ layoutType: KeyboardLayoutType) -> [String]? {
         TaigiCallouts.calloutChars(for: char, inputMode: inputMode, layoutType: layoutType)
@@ -51,10 +51,24 @@ final class CalloutCharsTests: XCTestCase {
         }
     }
 
+    /// Each list begins with the letter itself, which a finger that only rested on the key types.
+    func testEnglishMode_lettersOfferTheirAccents() {
+        XCTAssertEqual(chars("e", .english, .qwerty), ["e", "é", "è", "ê", "ë", "ē", "ė", "ę"])
+        XCTAssertEqual(chars("N", .english, .qwerty), ["N", "Ñ", "Ń"])
+        XCTAssertEqual(chars("s", .english, .qwerty), ["s", "ß", "ś", "š"])
+        XCTAssertEqual(chars("S", .english, .qwerty), ["S", "Ś", "Š"], "ß is two letters in capitals")
+        for letter in "abcdefghijklmnopqrstuvwxyz" {
+            let letters = chars(String(letter), .english, .qwerty) ?? []
+            XCTAssertLessThan(letters.count, 10, "\(letter): no more cells than keys in a row")
+            XCTAssertEqual(Set(letters).count, letters.count, "\(letter)")
+        }
+    }
+
+    /// The accents of TL and POJ are tones: `a̍` (TL) and `o͘` (POJ) are no letters of English.
     func testEnglishMode_lettersHaveNoToneCallouts() {
-        XCTAssertNotNil(chars("a", .tl, .qwerty), "TL tone callouts exist for the control")
-        XCTAssertNotNil(chars("o", .poj, .qwerty), "POJ tone callouts exist for the control")
-        for letter in ["a", "e", "i", "o", "u", "m", "n"] {
+        XCTAssertEqual(chars("a", .tl, .qwerty)?.contains("a̍"), true, "TL tone callouts exist for the control")
+        XCTAssertEqual(chars("a", .english, .qwerty)?.contains("a̍"), false)
+        for letter in ["m", "b", "g", "k", "t"] {
             XCTAssertNil(chars(letter, .english, .qwerty), letter)
         }
     }

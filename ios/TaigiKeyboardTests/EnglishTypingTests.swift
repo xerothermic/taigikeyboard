@@ -144,6 +144,19 @@ final class EnglishTypingTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "say teh ")
     }
 
+    /// An accent takes a long press, so a word with one is meant as it is, `cafe` or not.
+    func testSpace_leavesAWordWithAnAccent() async throws {
+        typeOnKeys("my caf")
+        let key = KeyboardAction.character("e")
+        press(key)
+        longPress(key)
+        lift(key, picking: .character("é"))
+        let highlighted = try await highlighted()
+        XCTAssertEqual(highlighted, [])
+        typeOnKeys(" ")
+        XCTAssertEqual(proxy.fullDocument, "my café ")
+    }
+
     /// Inside a word the caret ends none.
     func testSpace_leavesTheLettersInsideAWord() {
         startEnglish(with: "rrow")
