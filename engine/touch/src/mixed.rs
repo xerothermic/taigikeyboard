@@ -9,7 +9,7 @@
 use crate::reading::{joined, ranked, ranked_beside, Reading};
 use crate::swipe::worth_showing;
 use crate::taps::{
-    correction, costs, near, same_keys, slip, Costs, Typed, Words, MOST_TAPS, UNLISTED,
+    correction, costs, near, same_keys, slip, Costs, Typed, Words, APOSTROPHES, MOST_TAPS, UNLISTED,
 };
 use crate::vocabulary::Vocabulary;
 
@@ -166,25 +166,28 @@ pub struct Offer {
 /// for English, where it is the likelier of the two, and it is never mended.
 pub fn offers(pending: &Pending, taigi: &TaigiWords, words: &Words) -> Vec<Offer> {
     let typed = pending.typed;
-    let letters = typed.text.to_ascii_lowercase();
-    let as_typed = || Offer {
-        text: typed.text.to_owned(),
-        place: 0,
-    };
+    let letters = typed.text.to_ascii_lowercase().replace(APOSTROPHES, "");
     if letters.is_empty() || letters.len() > MOST_TAPS {
         return Vec::new();
     }
-    // The rest of a word with an apostrophe in it: the `t` of `don't`.
-    if typed.previous.ends_with(['\'', '\u{2019}']) {
-        return vec![as_typed()];
-    }
+    // No Taigi has an apostrophe in it (`it's`).
+    let no_taigi = TaigiWords::default();
+    let (taigi, has_taigi) = if typed.text.contains(APOSTROPHES) {
+        (&no_taigi, false)
+    } else {
+        (taigi, pending.has_taigi)
+    };
     if !letters.bytes().all(|letter| letter.is_ascii_lowercase()) {
-        let is_english = is_english_with_signs(&letters, pending.has_taigi, taigi, words);
+        let as_typed = || Offer {
+            text: typed.text.to_owned(),
+            place: 0,
+        };
+        let is_english = is_english_with_signs(&letters, has_taigi, taigi, words);
         return is_english.then(as_typed).into_iter().collect();
     }
     let cut = taigi.cut(&letters);
     let as_taigi = |stopping: f32| match cut.all(stopping) {
-        cost if cost.is_infinite() && pending.has_taigi => price::UNSPELLED,
+        cost if cost.is_infinite() && has_taigi => price::UNSPELLED,
         cost => cost,
     };
     let may_be_taigi = as_taigi(0.0).is_finite();
@@ -779,17 +782,24 @@ mod tests {
         }
     }
 
+    /// Whatever Taigi the letters would be without it.
     #[test]
-    fn letters_behind_an_apostrophe_go_on_with_its_word() {
-        for previous in ["it'", "it\u{2019}"] {
-            let case = Case {
-                of_one_key: &[("s", 1.0)],
-                previous,
-                has_taigi: true,
-                ..NO_TAIGI
-            };
-            assert_eq!(case.offers("s"), [owned(("s", 0))]);
+    fn a_word_with_an_apostrophe_is_english() {
+        let case = Case {
+            taigi: &[("dont", 1.0), ("its", 1.0), ("it", 1.0)],
+            of_one_key: &[("i", 1.0)],
+            has_taigi: true,
+            ..NO_TAIGI
+        };
+        for typed in ["it'", "i'", "it's", "don't", "don\u{2019}t", "xk'd"] {
+            assert_eq!(case.first(typed).as_deref(), Some(typed));
         }
+        let own = Case {
+            own: &["I'm"],
+            ..case
+        };
+        assert_eq!(own.first("i'm").as_deref(), Some("I'm"));
+        assert_eq!(case.offers("'"), []);
     }
 
     fn costs_of(list: &[(f32, &str)]) -> Costs {

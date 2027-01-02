@@ -255,6 +255,9 @@ fn letters_that_are_no_taigi_lead_as_the_english_word_they_are() {
             // Beside the sign stands no syllable of Taigi.
             ("mp3", "mp3"),
             ("t-shirt", "t-shirt"),
+            // 一's.
+            ("it's", "it's"),
+            ("i'm", "I'm"),
         ] {
             let rows = mixed(mode, letters, typed(letters, ""));
             assert_eq!(leading(&rows), Some(word), "{mode} {letters}");
