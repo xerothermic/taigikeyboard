@@ -167,6 +167,24 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         }
     }
 
+    /// The halves of the split keyboard are for a thumb each.
+    func testBothThumbs_onTheSplitKeyboard_writeOneWord() throws {
+        try XCTSkipUnless(
+            controller.resolveSplitKeyboardState().canOfferSplit, "the screen is too narrow for a split",
+        )
+        readEnglish()
+        controller.toggleSplitKeyboard()
+        defer { controller.toggleSplitKeyboard() }
+        // `g` is on both halves.
+        assertSoon(surface.keys.count { $0.letter == "g" }, 2)
+        fingers.wait(0.1)
+        for (drawn, text) in [("wOrK", "work "), ("sOMetHINg", "work something ")] {
+            try drawWithBothThumbs(drawn)
+            assertText(text, drawn)
+            fingers.wait(0.4)
+        }
+    }
+
     /// The strip follows the finger, and the document waits for it to lift.
     func testSwipeUnderWay_hasItsWordsOnTheStrip() throws {
         readEnglish()

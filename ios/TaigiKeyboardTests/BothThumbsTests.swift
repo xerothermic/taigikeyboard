@@ -25,15 +25,6 @@ final class BothThumbsTests: KeyTouchTestCase {
 
     // MARK: - Thumbs
 
-    /// How long a thumb takes from one letter to the next, in seconds.
-    private static let pace: TimeInterval = 0.13
-
-    private struct Step {
-        let time: TimeInterval
-        var isLift = false
-        let run: () -> Void
-    }
-
     private enum Lifts {
         /// Each thumb at its time.
         case apart
@@ -43,33 +34,26 @@ final class BothThumbsTests: KeyTouchTestCase {
         case none
     }
 
-    /// Writes `word`, a letter every `pace`: the small letters with the left thumb, the capitals with the right one. Each
-    /// comes down on its first letter and lifts a little after its last one; with only one it taps it. A letter that comes
-    /// twice in a row for a thumb is one of a second touch.
+    /// Draws `word` as `ThumbedWord` has it.
     private func swipe(_ word: String, order: Order = .touchFirst, lifts: Lifts = .apart) {
-        var steps: [Step] = []
-        for isRight in [false, true] {
-            var touch: [(letter: Character, time: TimeInterval)] = []
-            for (index, letter) in word.enumerated() where letter.isUppercase == isRight {
-                let letter = Character(letter.lowercased())
-                if touch.last?.letter == letter {
-                    steps += stroke(touch, isRight: isRight, order: order)
-                    touch = []
-                }
-                touch.append((letter, time + Double(index) * Self.pace))
-            }
-            if !touch.isEmpty {
-                steps += stroke(touch, isRight: isRight, order: order)
-            }
-        }
-        let end = time + Double(word.count - 1) * Self.pace + 0.01
-        for step in steps.sorted(by: { $0.time < $1.time }) where lifts != .none || step.time < end {
-            time = step.time
-            if step.isLift, lifts == .inOneTurn {
+        let steps = ThumbedWord(word, place: place(of:isRight:)).steps
+        let start = time
+        var thumbs: [Bool: (finger: Finger, start: CGPoint)] = [:]
+        for step in steps where step.event != .up || lifts != .none {
+            time = start + step.time
+            if step.event == .up, lifts == .inOneTurn {
                 hasTurns = false
                 proxy.mergesTurn = true
             }
-            step.run()
+            switch step.event {
+            case .down:
+                thumbs[step.isRight] = (down(at: step.point, on: .character(String(step.key)), order: order), step.point)
+            case .move:
+                move(thumbs[step.isRight]!.finger, to: step.point, at: time)
+            case .up:
+                let (finger, start) = thumbs[step.isRight]!
+                lift(finger, from: step.key, isNear: step.point == start, order: order)
+            }
         }
         if lifts == .inOneTurn {
             proxy.endTurn()
@@ -77,48 +61,19 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
-    private func stroke(
-        _ letters: [(letter: Character, time: TimeInterval)],
-        isRight: Bool,
-        order: Order,
-    ) -> [Step] {
-        let key = letters[0].letter
-        let points = letters.map { place(of: $0.letter, isRight: isRight) }
-        var finger: Finger!
-        var steps = [Step(time: letters[0].time) { [unowned self] in
-            finger = down(at: points[0], on: .character(String(key)), order: order)
-        }]
-        for index in letters.indices.dropLast() {
-            let (start, end) = (letters[index].time, letters[index + 1].time)
-            let count = Int(((end - start) * 120).rounded())
-            for step in 1 ... count {
-                let share = CGFloat(step) / CGFloat(count)
-                let eased = share * share * (3 - 2 * share)
-                let point = CGPoint(
-                    x: points[index].x + (points[index + 1].x - points[index].x) * eased,
-                    y: points[index].y + (points[index + 1].y - points[index].y) * eased,
-                )
-                steps.append(Step(time: start + (end - start) * Double(share)) { [unowned self] in
-                    move(finger, to: point, at: time)
-                })
-            }
+    private func lift(_ finger: Finger, from key: Character, isNear: Bool, order: Order) {
+        finger.time = time
+        if order == .touchFirst {
+            recognizer.touchesEnded([finger], with: UIEvent())
         }
-        steps.append(Step(time: letters[letters.count - 1].time + 0.06, isLift: true) { [unowned self] in
-            finger.time = time
-            let isNear = points.last == points.first
-            if order == .touchFirst {
-                recognizer.touchesEnded([finger], with: UIEvent())
-            }
-            if isNear {
-                handler.handle(.release, on: .character(String(key)))
-            }
-            handler.handle(.end, on: .character(String(key)))
-            if order == .keyFirst {
-                recognizer.touchesEnded([finger], with: UIEvent())
-            }
-            endTurn()
-        })
-        return steps
+        if isNear {
+            handler.handle(.release, on: .character(String(key)))
+        }
+        handler.handle(.end, on: .character(String(key)))
+        if order == .keyFirst {
+            recognizer.touchesEnded([finger], with: UIEvent())
+        }
+        endTurn()
     }
 
     /// The thumbs tap the letters of `text` in turns, so fast that each comes down before the other has lifted, and slide

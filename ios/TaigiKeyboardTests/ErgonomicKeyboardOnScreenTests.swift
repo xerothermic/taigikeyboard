@@ -265,6 +265,100 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         }
     }
 
+    // MARK: - Both thumbs
+
+    /// The fan with the words of English.
+    private func chooseTheFan() {
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .english)))
+        choose(.fanSplit)
+    }
+
+    func testBothThumbs_writeOneWord() throws {
+        chooseTheFan()
+        var text = ""
+        for (drawn, word) in [
+            ("wOrK", "work"), ("sOMetHINg", "something"), ("aNd", "and"), ("Hat", "hat"), ("frOM", "from"),
+        ] {
+            try drawWithBothThumbs(drawn)
+            text += "\(word) "
+            assertText(text, drawn)
+            // The next one is a word of its own.
+            fingers.wait(0.4)
+        }
+    }
+
+    func testBothThumbs_writeOneWordInTaigi() throws {
+        write(in: .tl)
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .tl)))
+        choose(.fanSplit)
+        try drawWithBothThumbs("gUa")
+        assertSoon(controller.actionHandler?.composingManager.rawInput, "gua")
+    }
+
+    /// The keyboard hears of both thumbs in one go, once they are through.
+    func testBothThumbs_whileTheKeyboardHangs_writeOneWord() throws {
+        chooseTheFan()
+        for (drawn, text) in [("wOrK", "work "), ("Hat", "work hat ")] {
+            try fingers.whileTheKeyboardIsBusy {
+                try drawWithBothThumbs(drawn)
+            }
+            assertText(text, drawn)
+            fingers.wait(0.4)
+        }
+    }
+
+    /// A line follows each thumb, the strip has the word of both, and the document waits for them to lift.
+    func testBothThumbsUnderWay_haveTheirLinesAndOneWordOnTheStrip() throws {
+        chooseTheFan()
+        let preview = try XCTUnwrap(controller.actionHandler).swipeReader.preview
+        // Between two keys on the way of each thumb.
+        let ways: [(from: Character, to: Character, isRight: Bool)] = [("e", "r", false), ("o", "k", true)]
+        let gaps = try ways.map { way in
+            let start = try place(of: way.from, isRight: way.isRight)
+            let end = try place(of: way.to, isRight: way.isRight)
+            return CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+        }
+        func colors(in picture: RenderedPixels) -> [[UInt8]] {
+            gaps.map { gap in
+                let (red, green, blue) = picture.rgb(x: Int(gap.x * Self.pictureScale), y: Int(gap.y * Self.pictureScale))
+                return [red, green, blue]
+            }
+        }
+        let before = try colors(in: picture())
+        try drawWithBothThumbs("wOrK", lifts: false)
+        assertSoon(preview.cells.first, "work")
+        let underWay = try colors(in: picture("both-thumbs-under-way"))
+        XCTAssertNotEqual(underWay[0], before[0], "the line of the left thumb")
+        XCTAssertNotEqual(underWay[1], before[1], "the line of the right thumb")
+        XCTAssertEqual(proxy.fullDocument, "")
+        try fingers.up(1)
+        try fingers.up(2)
+        assertText("work ")
+        assertSoon(preview.cells, [], "the strip has its own words again")
+    }
+
+    /// Whoever taps with both thumbs has the next one down before the last one has lifted, and slides a little.
+    func testBothThumbs_tappingFast_typeLetterByLetter() throws {
+        chooseTheFan()
+        let letters = "tHeNwItHrUsH"
+        var last: (finger: Int, place: CGPoint)?
+        func lift() throws {
+            guard let (finger, place) = last else { return }
+            try fingers.move(finger, to: CGPoint(x: place.x + 8, y: place.y - 4), then: 0.01)
+            try fingers.up(finger, then: 0.03)
+        }
+        for letter in letters {
+            let isRight = letter.isUppercase
+            let place = try place(of: Character(letter.lowercased()), isRight: isRight)
+            let finger = isRight ? 2 : 1
+            try fingers.down(finger, at: place, then: 0.02)
+            try lift()
+            last = (finger, place)
+        }
+        try lift()
+        assertText(letters.lowercased())
+    }
+
     func testLongPress_onATurnedKey_writesAnAccent() throws {
         write(in: .tl)
         for choice in Self.choices {
