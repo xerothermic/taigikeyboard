@@ -52,6 +52,27 @@ final class SpaceFlickBehindMarkTests: KeyGestureTestCase {
         }
     }
 
+    /// Of a lift KeyboardKit reports the release and the end in one go (`GestureButton.tryHandleRelease` in 9.9), for the key
+    /// that is there on the page of letters.
+    func testSpaceFlick_behindAMark_whenKeyboardKitIsDoneFirst_typesNoSpace() {
+        typeAMark()
+        handler.fingerWentDown()
+        press(.space)
+        handler.beginSpaceFlick()
+        lift(.character("."))
+        handler.endSpaceFlick(isFlick: true)
+        handler.lastFingerLeft(isCancelled: false)
+        XCTAssertEqual(proxy.fullDocument, "say,")
+        typeOnNextTouch("s")
+        XCTAssertEqual(proxy.fullDocument, "say,s", "the next key is its own")
+    }
+
+    private func typeOnNextTouch(_ letter: String) {
+        handler.fingerWentDown()
+        tap(.character(letter))
+        handler.lastFingerLeft(isCancelled: false)
+    }
+
     /// A tap that wandered is a space, and one only.
     func testSpaceBehindAMark_movedButNoFlick_typesOneSpace() {
         typeAMark()

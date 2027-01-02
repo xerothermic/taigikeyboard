@@ -6,105 +6,7 @@ import XCTest
 
 /// Taps of which KeyboardKit reports nothing, or late: each key is typed once, in the order the fingers came down.
 @MainActor
-final class UnheardTapsTests: KeyGestureTestCase {
-    private final class Finger: UITouch {
-        let point: CGPoint
-        var currentPhase = UITouch.Phase.began
-
-        init(at point: CGPoint) {
-            self.point = point
-            super.init()
-        }
-
-        override var phase: UITouch.Phase {
-            currentPhase
-        }
-
-        override func location(in _: UIView?) -> CGPoint {
-            point
-        }
-    }
-
-    private final class Touches: UIEvent {
-        var fingers: Set<UITouch> = []
-
-        override var allTouches: Set<UITouch>? {
-            fingers
-        }
-    }
-
-    private static let letters = "asdfghjkl"
-    private static let keySize = CGSize(width: 40, height: 50)
-    private static let space = KeyMap.Key(
-        action: .space,
-        shape: KeyShape(CGRect(x: 0, y: keySize.height, width: 200, height: keySize.height)),
-    )
-    private static let backspace = KeyMap.Key(
-        action: .backspace,
-        shape: KeyShape(CGRect(x: 200, y: keySize.height, width: 80, height: keySize.height)),
-    )
-
-    private let surface = KeyTouchSurface()
-    private let recognizer = TouchPresenceRecognizer(target: nil, action: nil)
-    private let event = Touches()
-
-    private var context: KeyboardContext {
-        controller.state.keyboardContext
-    }
-
-    override func setUp() async throws {
-        try await super.setUp()
-        recognizer.controller = controller
-        recognizer.surface = surface
-        surface.anchorView = controller.view
-        surface.map.keys = Self.letters.enumerated().map { column, letter in
-            let origin = CGPoint(x: CGFloat(column) * Self.keySize.width, y: 0)
-            return KeyMap.Key(
-                action: .character(String(letter)),
-                shape: KeyShape(CGRect(origin: origin, size: Self.keySize)),
-            )
-        } + [Self.space, Self.backspace]
-        startEnglish()
-    }
-
-    override func tearDown() async throws {
-        context.keyboardType = .alphabetic
-        try await super.tearDown()
-    }
-
-    // MARK: - Fingers
-
-    private func down(_ key: KeyboardAction) -> Finger {
-        let shape = surface.map.keys.first { $0.action == key }!.shape
-        let finger = Finger(at: shape.center)
-        event.fingers.insert(finger)
-        recognizer.touchesBegan([finger], with: event)
-        return finger
-    }
-
-    private func up(_ finger: Finger, isCancelled: Bool = false) {
-        finger.currentPhase = isCancelled ? .cancelled : .ended
-        if isCancelled {
-            recognizer.touchesCancelled([finger], with: event)
-        } else {
-            recognizer.touchesEnded([finger], with: event)
-        }
-        event.fingers.remove(finger)
-    }
-
-    /// A tap that only UIKit knows of.
-    private func tapUnheard(_ key: KeyboardAction) {
-        let finger = down(key)
-        time += 0.03
-        up(finger)
-    }
-
-    /// KeyboardKit has had its time.
-    private func waitOut(_ duration: TimeInterval = 0.06) {
-        time += duration
-        handler.typeMissedTaps()
-    }
-
+final class UnheardTapsTests: ReportedFingersTestCase {
     // MARK: - No press at all
 
     func testTapWithoutAPress_isTyped() {
@@ -169,6 +71,18 @@ final class UnheardTapsTests: KeyGestureTestCase {
     }
 
     /// The press comes after the lift, and in time.
+    /// The keyboard hangs between our timer and the press.
+    func testPressLongBehindTheLift_typesNothingMore() {
+        tapUnheard(.character("a"))
+        waitOut()
+        time += 0.6
+        handler.fingerWentDown()
+        press(.character("a"))
+        lift(.character("a"))
+        waitOut()
+        XCTAssertEqual(proxy.fullDocument, "a")
+    }
+
     func testPressBehindTheLift_isTheTap() {
         tapUnheard(.character("a"))
         time += 0.02
@@ -189,11 +103,145 @@ final class UnheardTapsTests: KeyGestureTestCase {
         XCTAssertEqual(proxy.fullDocument, "asd")
     }
 
+    /// The keyboard hangs right behind the lift: the next finger comes ahead of our timer.
+    func testTapWithoutAPress_thenAHang_isTyped() {
+        tapUnheard(.character("a"))
+        time += 0.4
+        let finger = down(.character("s"))
+        press(.character("s"))
+        XCTAssertEqual(proxy.fullDocument, "a")
+        up(finger)
+        lift(.character("s"))
+        waitOut()
+        XCTAssertEqual(proxy.fullDocument, "as")
+    }
+
+    /// Thumbs that overlap, and KeyboardKit has said nothing of the first one.
+    func testFingerWithoutAPress_thatRestsWhileTheNextOneTaps_isAheadOfIt() {
+        let first = down(.character("a"))
+        time += 0.06
+        let second = down(.character("s"))
+        press(.character("s"))
+        time += 0.02
+        up(first)
+        time += 0.03
+        up(second)
+        lift(.character("s"))
+        waitOut()
+        XCTAssertEqual(proxy.fullDocument, "as")
+    }
+
+    func testTapWithoutAPress_thenASwipe_isTypedAndLeavesTheSwipe() {
+        tapUnheard(.character("a"))
+        time += 0.01
+        let finger = down(.character("s"))
+        time += 0.03
+        var ends: [Bool] = []
+        handler.beginSwipeTyping { ends.append($0) }
+        XCTAssertEqual(proxy.fullDocument, "a")
+        waitOut(0.03)
+        press(.character("s"))
+        XCTAssertEqual(ends, [], "the late press is that of the swipe")
+        time += 0.2
+        up(finger)
+        handler.endSwipeTyping(.abandoned)
+        lift(.character("s"))
+        waitOut()
+        XCTAssertEqual(proxy.fullDocument, "a")
+    }
+
+    // MARK: - A press ahead of its touch
+
+    func testPressesAheadOfTwoTouchesInOneEvent_areTyped_once() {
+        press(.character("s"))
+        press(.character("d"))
+        let fingers = down([.character("s"), .character("d")].map { key in
+            surface.map.keys.first { $0.action == key }!.shape.center
+        })
+        time += 0.06
+        lift(.character("s"))
+        up(fingers[0])
+        time += 0.01
+        lift(.character("d"))
+        up(fingers[1])
+        waitOut()
+        XCTAssertEqual(proxy.fullDocument, "sd")
+    }
+
+    /// What the press of a key does may take its time.
+    func testPressLongAheadOfItsTouch_isTyped_once() {
+        press(.character("a"))
+        time += 0.08
+        let finger = down(.character("a"))
+        time += 0.06
+        lift(.character("a"))
+        up(finger)
+        waitOut()
+        XCTAssertEqual(proxy.fullDocument, "a")
+    }
+
+    /// On the edge of two keys our map has the left one, and KeyboardKit the right one.
+    func testFingerOnTheEdgeOfTwoKeys_typesTheOneKeyboardKitHas() {
+        let edge = CGPoint(x: Self.keySize.width, y: Self.keySize.height / 2)
+        XCTAssertEqual(surface.map.key(at: edge)?.action, .character("a"))
+        for isPressFirst in [false, true] {
+            time += 10
+            startEnglish()
+            if isPressFirst {
+                press(.character("s"))
+            }
+            let finger = down(at: edge)
+            if !isPressFirst {
+                press(.character("s"))
+            }
+            time += 0.06
+            up(finger)
+            lift(.character("s"))
+            waitOut()
+            XCTAssertEqual(proxy.fullDocument, "s", "press first: \(isPressFirst)")
+        }
+    }
+
     // MARK: - No tap
 
     func testCancelledTouch_typesNothing() {
         up(down(.character("a")), isCancelled: true)
         waitOut()
+        XCTAssertEqual(proxy.fullDocument, "")
+    }
+
+    /// KeyboardKit has the key of a touch that the system cancelled pressed still, and reports no press of the next touch on
+    /// it, only the lift (`ActionHandler.isBackspaceTouchDownMissing`).
+    func testTapOnAKeyThatACancelledTouchLeftPressed_isTyped_once() {
+        for isLiftHeardFirst in [true, false] {
+            time += 10
+            startEnglish()
+            let cancelled = down(.character("a"))
+            press(.character("a"))
+            time += 0.2
+            up(cancelled, isCancelled: true)
+            time += 2
+            let finger = down(.character("a"))
+            drag(.character("a"), left: 0)
+            time += 0.06
+            if isLiftHeardFirst {
+                up(finger)
+                lift(.character("a"))
+            } else {
+                lift(.character("a"))
+                up(finger)
+            }
+            waitOut()
+            XCTAssertEqual(proxy.fullDocument, "a", "our recogniser hears of the lift first: \(isLiftHeardFirst)")
+        }
+    }
+
+    func testKeyboardThatGoes_typesNothingMore() throws {
+        let handler = try XCTUnwrap(handler)
+        tapUnheard(.character("a"))
+        controller.viewWillDisappear(false)
+        time += 0.06
+        handler.typeMissedTaps()
         XCTAssertEqual(proxy.fullDocument, "")
     }
 
@@ -214,9 +262,7 @@ final class UnheardTapsTests: KeyGestureTestCase {
 
     /// Above the keys, where the strip is, and nearer to them than `BentKeys.reach`.
     func testTapBesideTheKeys_typesNoLetter() {
-        let finger = Finger(at: CGPoint(x: 20, y: -2))
-        event.fingers.insert(finger)
-        recognizer.touchesBegan([finger], with: event)
+        let finger = down(at: CGPoint(x: 20, y: -2))
         XCTAssertNotNil(surface.map.key(at: finger.point))
         up(finger)
         waitOut()

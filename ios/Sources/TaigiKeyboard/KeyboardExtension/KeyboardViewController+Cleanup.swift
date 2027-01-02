@@ -66,6 +66,7 @@ extension KeyboardViewController {
             handler.closeEmojiSearch()
             handler.learnFinishedEnglishWords()
             handler.heldKeys = HeldKeys()
+            handler.forgetUnheardTaps()
             handler.shapingPair = ShapingPair()
             handler.cancelKeySlide()
             // The touch goes with the keyboard, but KeyboardKit can go on repeating the key.

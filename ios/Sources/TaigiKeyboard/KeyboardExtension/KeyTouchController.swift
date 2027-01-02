@@ -34,6 +34,8 @@ final class KeyTouchController: KeyTouchObserver {
     /// went down.
     private var path = SwipePath(keys: [])
     private var touchDownTime: TimeInterval = 0
+    /// `ActionHandler.settleCount` when it went down.
+    private var settleCountBefore = 0
     /// `ActionHandler.beginSwipeTyping(end:)` was called and its end is still owed.
     private var isSwipeOpen = false
     /// The open swipe's end when another finger went down, until the key under that one is known.
@@ -90,6 +92,7 @@ final class KeyTouchController: KeyTouchObserver {
         guard dependencies.isSwipeAllowed() else { return }
         tracker.begin(on: touched.key, width: touched.drawnWidth, at: point, time: touch.timestamp)
         touchDownTime = touch.timestamp
+        settleCountBefore = dependencies.actionHandler()?.settleCount ?? 0
         path = SwipePath(keys: surface.keys, bend: surface.bend)
         path.add(point, at: 0)
     }
@@ -136,7 +139,7 @@ final class KeyTouchController: KeyTouchObserver {
 
     /// The touch just became a swipe: tell the action handler, and draw the path so far.
     private func openSwipe(in anchor: UIView) {
-        guard let handler = dependencies.actionHandler() else {
+        guard let handler = dependencies.actionHandler(), handler.settleCount == settleCountBefore else {
             tracker.cancel()
             return
         }

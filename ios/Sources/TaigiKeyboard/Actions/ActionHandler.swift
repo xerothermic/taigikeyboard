@@ -542,9 +542,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
         defer {
             isHandlingShift = false
             if gesture == .end {
-                if action == keyTypedOnPress {
+                // A flick that is not over yet takes the space back (`endSpaceFlick`).
+                if action == keyTypedOnPress, !spaceFlickGate.isArmed {
                     keyTypedOnPress = nil
                 }
+                unheardTaps.ended(action)
                 pickedKey = nil
                 endLiftedKeySlide()
             }
@@ -561,6 +563,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         case .release:
             // A touch that the system cancelled does nothing, should KeyboardKit take it for a lift.
             if let untouched, untouched.isCancelled, !isLiftOverdue(since: untouched.since) {
+                return
+            }
+            if !heldKeys.isTouched(action), unheardTaps.heardLift(of: action, at: uptime()) {
                 return
             }
         default:
@@ -627,7 +632,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// KeyboardKit has a finger for on the place where it came down. The one that brought the letters back is on a letter
     /// there now, and stays with its own key: the space bar goes on to move the cursor, and nothing more is typed.
     private func keyOfFinger(on action: KeyboardAction) -> KeyboardAction {
-        guard let keyTypedOnPress, action != .backspace, !heldKeys.isTouched(action) else { return action }
+        guard let keyTypedOnPress, action != .backspace, !heldKeys.isTouched(action),
+              calloutKey(offering: action) == nil,
+              // The first lift is that of the finger with the mark, unless the cursor moves: any lift ends that.
+              keyboardContext.isSpacebarDragGestureActive || !heldKeys.isTurnedUnderAnother(than: keyTypedOnPress)
+        else { return action }
         return keyTypedOnPress
     }
 
@@ -733,6 +742,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         guard let untouched else { return }
         backspaceHold.interrupt()
         if isLiftOverdue(since: untouched.since) {
+            // The keyboard has hung: no timer has come yet.
+            typeMissedTaps()
             forgetHeldKeys()
         }
         self.untouched = nil
@@ -749,6 +760,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         if keyTypedOnPress != nil {
             // KeyboardKit may not have seen the lift: the key is gone.
             closeCallouts()
+        }
+        if isCancelled {
+            keyTypedOnPress = nil
         }
         turnPageBack()
     }
@@ -777,6 +791,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
 
     /// A little behind `UnheardTaps.patience`, in seconds.
     private static let unheardTapCheck: TimeInterval = 0.06
+
+    /// The keyboard goes: no finger on it has tapped.
+    func forgetUnheardTaps() {
+        unheardTaps = UnheardTaps()
+    }
 
     func typeMissedTaps() {
         unheardTaps.missed(at: uptime()).forEach(typeMissedTap(of:))
@@ -827,11 +846,15 @@ public class ActionHandler: StandardKeyboardActionHandler {
         // Typed when the key after it went down, so no longer held.
         typePostponedKey()
         cancelKeySlide()
-        unheardTaps = UnheardTaps()
+        unheardTaps.forgetFingers()
         guard heldKeys != HeldKeys() else { return }
         heldKeys = HeldKeys()
         closeCallouts()
     }
+
+    /// How often the fingers on the keys were told to write nothing. One that came down before the last time makes no
+    /// swipe any more (`KeyTouchController`).
+    private(set) var settleCount = 0
 
     /// What the fingers on the keys have still to write is not written, though they lift later.
     func settleHeldKeys() {
@@ -840,8 +863,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
         endOpenSwipe?(false)
         typePostponedKey()
         cancelKeySlide()
-        unheardTaps = UnheardTaps()
+        unheardTaps.settle(at: uptime())
         heldKeys.waitingKeys.forEach { heldKeys.settle($0) }
+        settleCount += 1
         closeCallouts()
     }
 
@@ -1065,6 +1089,9 @@ public class ActionHandler: StandardKeyboardActionHandler {
                 hostText.deleteBackward()
             }
         }
+        if !heldKeys.isTouched(.space) {
+            keyTypedOnPress = nil
+        }
     }
 
     /// The watcher is going away mid-touch, or missed its end: nothing is held back or typed any more.
@@ -1106,6 +1133,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// finger is on its way to. KeyboardKit shows a preview on touch-down only, so none comes back.
     func beginSwipeTyping(end: @escaping (_ writes: Bool) -> Void) {
         typePostponedKey()
+        unheardTaps.allMissed(at: uptime()).forEach(typeMissedTap(of:))
         endOpenSwipe = end
         swipeReleaseGate.begin()
         unheardTaps.forgetNewest()

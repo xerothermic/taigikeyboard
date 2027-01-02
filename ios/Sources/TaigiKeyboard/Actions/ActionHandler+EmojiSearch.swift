@@ -34,6 +34,7 @@ extension ActionHandler {
     func closeEmojiSearch() {
         guard emojiSearch.isOpen else { return }
         settleHeldKeys()
+        pageReturn = PageReturn()
         emojiSearch.close()
         // Shift and Caps Lock were for the search. The case the text asks for comes with the letter page.
         keyboardContext.keyboardCase = .lowercased

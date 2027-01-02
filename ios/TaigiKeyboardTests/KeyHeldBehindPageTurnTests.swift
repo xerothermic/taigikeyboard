@@ -82,4 +82,56 @@ final class KeyHeldBehindPageTurnTests: KeyGestureTestCase {
         }
         XCTAssertFalse(context.isSpacebarDragGestureActive)
     }
+
+    /// The space bar that brought the letters back is held for the caret, and another finger picks an accent.
+    func testAccentPicked_whileTheSpaceBarIsHeld_isTyped() throws {
+        touch(.keyboardType(.numeric), liftingFrom: .keyboardType(.alphabetic))
+        touch(.character("!"))
+        handler.fingerWentDown()
+        press(.space)
+        time += 0.5
+        handler.handle(.longPress, on: .space)
+        XCTAssertTrue(context.isSpacebarDragGestureActive)
+        press(.character("a"))
+        longPress(.character("a"))
+        let accent = try XCTUnwrap(controller.state.calloutContext.secondaryActions.first { $0 != .character("a") })
+        lift(.character("a"), picking: accent)
+        guard case let .character(picked) = accent else { return XCTFail("\(accent)") }
+        XCTAssertEqual(proxy.fullDocument, "! " + picked)
+    }
+
+    /// The system takes the finger from that space bar. KeyboardKit has the key that is there now pressed still, and
+    /// reports the next touch on it without a press.
+    func testSpaceBarCancelled_behindAMark_leavesTheNextKeyItsOwn() {
+        touch(.keyboardType(.numeric), liftingFrom: .keyboardType(.alphabetic))
+        touch(.character("!"))
+        handler.fingerWentDown()
+        press(.space)
+        time += 0.2
+        handler.lastFingerLeft(isCancelled: true)
+        time += 2
+        handler.fingerWentDown()
+        time += 0.06
+        lift(.character("a"))
+        handler.lastFingerLeft(isCancelled: false)
+        XCTAssertEqual(proxy.fullDocument, "! a")
+    }
+
+    /// The thumb with the mark lifts when the other one is on the space bar already, which then moves the caret.
+    func testMarkThatLiftsBehindTheSpaceBar_leavesTheSpaceBarHeld() {
+        touch(.keyboardType(.numeric), liftingFrom: .keyboardType(.alphabetic))
+        handler.fingerWentDown()
+        press(.character("!"))
+        time += 0.05
+        press(.space)
+        time += 0.03
+        lift(.character("d"))
+        time += 0.47
+        handler.handle(.longPress, on: .space)
+        XCTAssertTrue(context.isSpacebarDragGestureActive)
+        lift(.character(","))
+        handler.lastFingerLeft(isCancelled: false)
+        XCTAssertFalse(context.isSpacebarDragGestureActive, "until it lifts")
+        XCTAssertEqual(proxy.fullDocument, "! ")
+    }
 }
