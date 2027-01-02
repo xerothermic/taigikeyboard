@@ -45,7 +45,11 @@ final class ComposingManagerSwipeTests: XCTestCase {
     }
 
     private func swipe(_ word: String, or otherWords: String...) {
-        manager.appendSwipedWord(([word] + otherWords).map { RustEngineBridge.TouchReading(word: $0, probability: 0) })
+        manager.appendSwipedWord(readings([word] + otherWords))
+    }
+
+    private func readings(_ words: [String]) -> [RustEngineBridge.TouchReading] {
+        words.map { RustEngineBridge.TouchReading(word: $0, probability: 0) }
     }
 
     private func type(_ letters: String) {
@@ -228,7 +232,7 @@ final class ComposingManagerSwipeTests: XCTestCase {
     /// The other thumb has gone on with the word.
     func testWordInPlaceOfAnother_bringsItsOtherReadings() {
         swipe("ta", or: "tsa")
-        manager.replaceEnd("ta", withSwipedWord: "tai", otherWords: ["tau"])
+        manager.replaceEnd("ta", withSwipedWord: readings(["tai", "tau"]))
         XCTAssertEqual(manager.rawInput, "tai")
         guard case .finalized = manager.commitContinuous(pickOfTau(in: "tau")) else {
             return XCTFail("`tau` is what both thumbs may mean as well")
@@ -239,7 +243,7 @@ final class ComposingManagerSwipeTests: XCTestCase {
     func testWordInPlaceOfAnother_leavesTheWordInFrontOfItItsOtherReadings() {
         swipe("tai", or: "tau")
         swipe("se", or: "tse")
-        manager.replaceEnd("se", withSwipedWord: "seh", otherWords: ["tseh"])
+        manager.replaceEnd("se", withSwipedWord: readings(["seh", "tseh"]))
         XCTAssertEqual(manager.rawInput, "tai seh")
         for _ in 0 ..< 3 {
             manager.deleteBackward()
@@ -254,7 +258,7 @@ final class ComposingManagerSwipeTests: XCTestCase {
     /// What is left of the longer word is not the shorter one.
     func testWordThatGaveWay_takesItsOtherReadingsAlong() {
         swipe("ta", or: "tau")
-        manager.replaceEnd("ta", withSwipedWord: "tai", otherWords: [])
+        manager.replaceEnd("ta", withSwipedWord: readings(["tai"]))
         manager.deleteBackward()
         XCTAssertEqual(manager.rawInput, "ta")
         XCTAssertEqual(manager.commitContinuous(pickOfTau(in: "tau")), .ignored)
