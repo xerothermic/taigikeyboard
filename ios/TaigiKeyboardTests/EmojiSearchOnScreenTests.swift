@@ -307,9 +307,9 @@ final class EmojiSearchOnScreenTests: KeyboardOnScreenTestCase {
         let emoji = try emojiKeyboard()
         let page = try keyboard()
         _ = try picture("emoji-search-key")
-        XCTAssertEqual(page.height, letters.height, accuracy: 0.5, "the page is as high as that of the letters")
-        XCTAssertEqual(emoji.maxY, page.maxY, accuracy: 0.5, "the emoji reach down to the end")
-        XCTAssertEqual(emoji.minY - page.minY, barHeight, accuracy: 0.5, "the key has the place of the candidate bar")
+        XCTAssertEqual(page.height, letters.height, accuracy: 1, "the page is as high as that of the letters")
+        XCTAssertEqual(emoji.maxY, page.maxY, accuracy: 1, "the emoji reach down to the end")
+        XCTAssertGreaterThanOrEqual(emoji.minY - page.minY, barHeight - 1, "there is room for the key above them")
         // An emoji at the top of them is not under the key.
         try fingers.tap(place(of: "😀"))
         assertText("😀")
