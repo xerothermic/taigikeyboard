@@ -603,6 +603,15 @@ final class LearningRecordsViewModelTests: XCTestCase {
 
     // MARK: - Edit field and labels
 
+    func testTitle_isTheKindsOwn() {
+        let kinds: [Taigi_Engine_LearningRecordKind] = [.frequency, .learnedPhrase, .learnedEnglish]
+        XCTAssertEqual(kinds.map(\.titleKey), [
+            .dictionaryLearningRecordsFrequency,
+            .dictionaryLearningRecordsPhrases,
+            .dictionaryLearningRecordsEnglishWords,
+        ])
+    }
+
     func testCountFromText_isAWholeNumberOfAtLeastOne() {
         let cases: [(String, Int64?)] = [
             // Above the engine's 1 000 000 is still a count: the engine clamps it.

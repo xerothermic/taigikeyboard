@@ -1542,7 +1542,7 @@
       }
     },
     "clearLearningRecords": {
-      "comment": "Destructive row at the bottom of the Learning Records page (desktop) / subpage (mobile), and the developer page: deletes every learning record (word frequency, next-word association, learned phrases) in one go; custom words are kept. Runs on the press, no confirmation.",
+      "comment": "Destructive row at the bottom of the Learning Records page (desktop) / subpage (mobile), and the developer page: deletes every learning record (word frequency, next-word association, learned phrases, on iOS learned English words) in one go; custom words are kept. Runs on the press, no confirmation.",
       "scope": {
         "platforms": [
           "android",
@@ -1650,6 +1650,24 @@
         "poj": "Sû-kù kì-lio̍k",
         "en": "Phrases",
         "ja": "フレーズ"
+      }
+    },
+    "learningRecordsEnglishWords": {
+      "comment": "Page listing what the keyboard learned from the user's picks (Learning Records). English words the user taught the keyboard by typing them (the learned_english store; only iOS has it): row on the Learning Records subpage and list page title. TL/POJ: 英文 Ing-bûn and 詞 sû as in settings.englishNextWord; Taigi wording pending maintainer review.",
+      "scope": {
+        "platforms": [
+          "ios"
+        ],
+        "surfaces": [
+          "host"
+        ]
+      },
+      "values": {
+        "hanji": "英文詞紀錄",
+        "tailo": "Ing-bûn sû kì-lio̍k",
+        "poj": "Eng-bûn sû kì-lio̍k",
+        "en": "English Words",
+        "ja": "英単語"
       }
     },
     "learningRecordsCount": {

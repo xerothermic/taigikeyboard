@@ -704,7 +704,7 @@
       }
     },
     "i18n_dictionary_clearLearningRecords": {
-      "comment": "Destructive row at the bottom of the Learning Records page (desktop) / subpage (mobile), and the developer page: deletes every learning record (word frequency, next-word association, learned phrases) in one go; custom words are kept. Runs on the press, no confirmation.",
+      "comment": "Destructive row at the bottom of the Learning Records page (desktop) / subpage (mobile), and the developer page: deletes every learning record (word frequency, next-word association, learned phrases, on iOS learned English words) in one go; custom words are kept. Runs on the press, no confirmation.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1617,6 +1617,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "学習記録はまだありません"
+          }
+        }
+      }
+    },
+    "i18n_dictionary_learningRecordsEnglishWords": {
+      "comment": "Page listing what the keyboard learned from the user's picks (Learning Records). English words the user taught the keyboard by typing them (the learned_english store; only iOS has it): row on the Learning Records subpage and list page title. TL/POJ: 英文 Ing-bûn and 詞 sû as in settings.englishNextWord; Taigi wording pending maintainer review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English Words"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英単語"
           }
         }
       }
@@ -4232,19 +4250,19 @@
       }
     },
     "i18n_settings_englishAutocorrectInfo": {
-      "comment": "Help text for the English auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 空白 khang-pe̍h, 拍 phah, 標點符號 piau-tiám-hû-hō, 若隨刣一字 as in swipeTypingInfo) plus 毋著 m̄-tio̍h, 頭前 thâu-tsîng, 引號 ín-hō, 原本 guân-pún; pending maintainer review.",
+      "comment": "Help text for the English auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 空白 khang-pe̍h, 拍 phah, 標點符號 piau-tiám-hû-hō, 若隨刣一字 as in swipeTypingInfo) plus 毋著 m̄-tio̍h, 頭前 thâu-tsîng, 引號 ín-hō, 原本 guân-pún, and the bundled dictionary's 毋捌 m̄ bat, 幾若擺 kuí-nā-pái, 後擺 āu-pái; 學習紀錄 as in dictionary.learningRecords. Pending maintainer review.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In English, Space, a punctuation mark or Return corrects a mistyped word in front of it (teh → the), going by where your fingers came down and by the word before. The suggestion bar highlights the word that will be written; tap your own letters, in quotes, to keep them, or press Backspace right after the correction to get them back. That word is then left alone until the keyboard is closed. Fields that turn auto-correction off, such as user names and web addresses, are never corrected."
+            "value": "In English, Space, a punctuation mark or Return corrects a mistyped word in front of it (teh → the), going by where your fingers came down and by the word before. The suggestion bar highlights the word that will be written; tap your own letters, in quotes, to keep them, or press Backspace right after the correction to get them back. A word the keyboard does not know is learned when you keep it this way, or once you have typed it a few times: from then on it is suggested instead of corrected, and Learning Records lists it. Fields that turn auto-correction off, such as user names and web addresses, are never corrected, and nothing is learned there."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "英語入力で、スペース・句読点・Enter を入力すると、その前の打ち間違いを自動で修正します（teh → the）。指が触れた位置と前の単語を手がかりにします。書き込まれる単語は候補バーに強調表示されます。引用符付きの、入力したとおりの文字をタップするとそのまま残り、修正の直後にバックスペースを押すと元に戻ります。その単語はキーボードを閉じるまで修正されません。ユーザー名や URL など自動修正がオフの入力欄では修正しません。"
+            "value": "英語入力で、スペース・句読点・Enter を入力すると、その前の打ち間違いを自動で修正します（teh → the）。指が触れた位置と前の単語を手がかりにします。書き込まれる単語は候補バーに強調表示されます。引用符付きの、入力したとおりの文字をタップするとそのまま残り、修正の直後にバックスペースを押すと元に戻ります。キーボードの知らない単語は、こうして残したときや何度か入力したときに学習します。以後は修正されずに候補に表示され、「学習記録」で確認できます。ユーザー名や URL など自動修正がオフの入力欄では、修正も学習もしません。"
           }
         }
       }
@@ -4292,13 +4310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In English, after you finish a word with Space, the suggestion bar shows the words most likely to come next (best → of, to, in). Tap one to type it with a space. The words come from a list of common English word pairs; nothing is learned from your typing."
+            "value": "In English, after you finish a word with Space, the suggestion bar shows the words most likely to come next (best → of, to, in). Tap one to type it with a space. The words come from a list of common English word pairs, not from what you type."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "英語入力で、単語のあとにスペースを押すと、次に続きそうな単語を候補バーに表示します（best → of, to, in）。タップするとスペース付きで入力します。よく使われる英単語の組み合わせの一覧によるもので、入力内容から学習はしません。"
+            "value": "英語入力で、単語のあとにスペースを押すと、次に続きそうな単語を候補バーに表示します（best → of, to, in）。タップするとスペース付きで入力します。よく使われる英単語の組み合わせの一覧によるもので、入力内容は使いません。"
           }
         }
       }

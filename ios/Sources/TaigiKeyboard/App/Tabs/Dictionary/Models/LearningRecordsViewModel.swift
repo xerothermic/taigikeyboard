@@ -41,7 +41,7 @@ final class LearningRecordsViewModel: ObservableObject {
     private var isLoadingNextPage = false
     private var settleTask: Task<LearningRecordsNotice?, Never>?
 
-    /// Frequency or learned phrases; fixed for the page's life.
+    /// Fixed for the page's life.
     let kind: Taigi_Engine_LearningRecordKind
     private let userData: any UserDataClient
     private let filterSettle: Duration
