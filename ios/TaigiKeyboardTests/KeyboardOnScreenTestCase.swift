@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import KeyboardKit
 @testable import TaigiKeyboard
@@ -21,6 +22,9 @@ class KeyboardOnScreenTestCase: XCTestCase {
     /// The letter keys of the normal keyboard, in the window.
     private(set) var normalKeys: [String: CGRect] = [:]
     private var restoreSettings: () -> Void = {}
+    /// What has set the keyboard case since the controller was made, and when.
+    private var caseChanges: [String] = []
+    private var caseObservation: AnyCancellable?
 
     override func setUp() async throws {
         let settings = SharedSettings.shared
@@ -55,6 +59,18 @@ class KeyboardOnScreenTestCase: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
         controller = KeyboardViewController()
+        let start = Date()
+        func note(_ event: String) {
+            caseChanges.append(String(format: "%.3f s ", Date().timeIntervalSince(start)) + event)
+        }
+        caseChanges = []
+        caseObservation = controller.state.keyboardContext.$keyboardCase.sink { keyboardCase in
+            let callers = Thread.callStackSymbols.dropFirst(2).prefix(24).map { line in
+                line.split(separator: " ", omittingEmptySubsequences: true).enumerated()
+                    .filter { $0.offset == 1 || $0.offset > 2 }.map(\.element).joined(separator: " ")
+            }
+            note("case \(keyboardCase)\n      " + callers.joined(separator: "\n      "))
+        }
         window.rootViewController = controller
         window.isHidden = false
         // Asleep and not in the run loop: an `async` function runs in the main queue, and what else waits in the queue
@@ -64,17 +80,27 @@ class KeyboardOnScreenTestCase: XCTestCase {
         }
         XCTAssertNotNil(controller.keyTouches)
         XCTAssertEqual(surface.keys.count, 26)
+        note("keys are there")
+        if name.contains("RealTouch") {
+            try await Task.sleep(for: .milliseconds(500))
+            note("half a second later")
+        }
         normalKeys = Dictionary(uniqueKeysWithValues: surface.keys.map { ($0.letter, $0.frame) })
 
         proxy = StatefulTextDocumentProxy()
         controller.state.controllerContext.originalTextDocumentProxy = proxy
         controller.state.controllerContext.textInputProxy = proxy
         XCTAssertFalse(controller.state.keyboardContext.settings.isAutocapitalizationEnabled)
+        note("document is there")
         controller.state.keyboardContext.keyboardCase = .lowercased
         fingers = try RealFingers(in: window)
         // A key types what it was drawn with when the finger came down.
         try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
+        note("end")
+        let log = caseChanges.joined(separator: "\nCASE ")
+        print("CASE \(name)\nCASE \(log)")
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased, log)
+        caseObservation = nil
     }
 
     override func tearDown() async throws {
