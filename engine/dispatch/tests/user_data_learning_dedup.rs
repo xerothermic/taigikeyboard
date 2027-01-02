@@ -133,6 +133,7 @@ fn reset_all_stores(stores: &UserDataStores) {
         association: true,
         custom_dictionary: true,
         learned_phrases: true,
+        ..ResetUserData::default()
     }));
     match resp.payload {
         Some(response::Payload::UserData(_)) => {}

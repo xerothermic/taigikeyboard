@@ -147,6 +147,7 @@ pub fn reset_all_persistent_state() {
                 association: true,
                 learned_phrases: true,
                 custom_dictionary: true,
+                ..ResetUserData::default()
             })),
         })),
     };

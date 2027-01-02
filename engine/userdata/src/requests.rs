@@ -18,8 +18,8 @@ use protos::engine::{
 use crate::paging::{last_page_offset, saturated_u32};
 use crate::{
     learning_records, BackupError, CustomDictionaryCSV, CustomDictionaryCSVError,
-    CustomDictionaryError, CustomDictionaryRow, CustomDictionaryStore, UserDataHandle,
-    UserDataStores,
+    CustomDictionaryError, CustomDictionaryRow, CustomDictionaryStore, LearnedEnglishStore,
+    UserDataHandle, UserDataStores,
 };
 
 /// Why a user-data request did nothing.
@@ -342,7 +342,8 @@ impl UserDataHandle {
         if !(reset.frequency
             || reset.association
             || reset.custom_dictionary
-            || reset.learned_phrases)
+            || reset.learned_phrases
+            || reset.learned_english)
         {
             return Err(RequestError::Invalid("reset selects no store"));
         }
@@ -372,6 +373,15 @@ impl UserDataHandle {
             emptied(
                 "learned_phrases",
                 stores.learned_phrases.delete_all(),
+                &mut failures,
+            );
+        }
+        if reset.learned_english {
+            emptied(
+                "learned_english",
+                stores
+                    .kept_learned_english()
+                    .and_then(LearnedEnglishStore::delete_all),
                 &mut failures,
             );
         }
@@ -457,7 +467,8 @@ mod tests {
     use super::*;
     use crate::handle::tests::{open_request, opened};
     use protos::engine::{
-        DeleteCustomEntry, ExportCustomCsv, OpenUserData, UserDataJournal, UserDataRequest,
+        DeleteCustomEntry, DeleteLearningRecord, ExportCustomCsv, OpenUserData,
+        SetLearningRecordCount, UserDataJournal, UserDataRequest, WordFinish,
     };
 
     #[test]
@@ -1237,6 +1248,109 @@ mod tests {
             restore(br#"{"version": 0}"#.to_vec()).refusal(),
             BackupRefusal::UnsupportedVersion
         );
+    }
+
+    /// An open handle that learns English, with `words` learned.
+    fn handle_with_learned_english(
+        directory: &tempfile::TempDir,
+        words: &[&str],
+    ) -> UserDataHandle {
+        let handle = UserDataHandle::new();
+        let mut request = open_request(directory.path());
+        if let Some(user_data_request::Method::Open(open)) = request.method.as_mut() {
+            open.learns_english = true;
+        }
+        handle.handle(&request).unwrap();
+        let store = learned_english(&handle);
+        for word in words {
+            store.record(word, true, WordFinish::Chosen);
+        }
+        handle
+    }
+
+    fn learned_english(handle: &UserDataHandle) -> &LearnedEnglishStore {
+        let stores = handle.stores().unwrap();
+        stores.learned_english.as_ref().unwrap()
+    }
+
+    /// The words the keyboard reads touches with, and how often each was used.
+    fn offered(handle: &UserDataHandle) -> Vec<(String, u32)> {
+        let store = learned_english(handle);
+        store.database.wait_for_queued_writes();
+        let words = &store.words().words;
+        words
+            .iter()
+            .map(|word| (word.written.clone(), word.count))
+            .collect()
+    }
+
+    #[test]
+    fn learned_english_words_are_listed_corrected_and_forgotten_one_by_one() {
+        const ENGLISH: LearningRecordKind = LearningRecordKind::LearnedEnglish;
+        let directory = tempfile::tempdir().unwrap();
+        let handle = handle_with_learned_english(&directory, &["Xiulan", "yeet"]);
+        let [name, slang] = learning_records(&handle, ENGLISH).try_into().unwrap();
+        assert_eq!(
+            (name.text.as_str(), name.tl.as_str(), name.count),
+            ("Xiulan", "", 1)
+        );
+        assert!(name.last_used_ms > 0);
+        assert!(!name.can_add_to_custom_dictionary);
+
+        let set = user_data_request::Method::SetLearningRecordCount(SetLearningRecordCount {
+            record: Some(name),
+            count: 7,
+        });
+        match call(&handle, set) {
+            user_data_response::Result::LearningRecordSaved(saved) => {
+                assert_eq!(saved.record.unwrap().count, 7);
+            }
+            other => panic!("expected a saved row, got {other:?}"),
+        }
+        let word = |written: &str, count| (written.to_owned(), count);
+        assert_eq!(offered(&handle), [word("Xiulan", 7), word("yeet", 1)]);
+
+        let delete = user_data_request::Method::DeleteLearningRecord(DeleteLearningRecord {
+            record: Some(slang),
+        });
+        match call(&handle, delete) {
+            user_data_response::Result::LearningRecordDeleted(deleted) => assert!(deleted.removed),
+            other => panic!("expected a delete, got {other:?}"),
+        }
+        assert_eq!(offered(&handle), [word("Xiulan", 7)]);
+    }
+
+    #[test]
+    fn learned_english_words_are_cleared_alone_and_only_where_they_are_kept() {
+        let clear = |handle: &UserDataHandle| {
+            let reset = user_data_request::Method::Reset(ResetUserData {
+                learned_english: true,
+                ..ResetUserData::default()
+            });
+            match call(handle, reset) {
+                user_data_response::Result::Reset(reset) => reset.failures,
+                other => panic!("expected Reset, got {other:?}"),
+            }
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let handle = handle_with_learned_english(&directory, &["yeet"]);
+        assert!(directory.path().join("learned_english.db").exists());
+        let stores = handle.stores().unwrap();
+        stores.learned_phrases.learn_phrase("食飯", "tsia̍h-pn̄g");
+        assert!(clear(&handle).is_empty());
+        assert!(offered(&handle).is_empty());
+        assert_eq!(learned_phrases(&handle).len(), 1, "not selected, kept");
+
+        let directory = tempfile::tempdir().unwrap();
+        let handle = handle_with_a_learned_phrase(&directory);
+        assert_eq!(clear(&handle).len(), 1);
+        let list = user_data_request::Method::ListLearningRecords(ListLearningRecords {
+            kind: LearningRecordKind::LearnedEnglish as i32,
+            limit: 50,
+            ..ListLearningRecords::default()
+        });
+        let answer = handle.handle(&UserDataRequest { method: Some(list) });
+        assert!(matches!(answer, Err(RequestError::Store(_))), "{answer:?}");
     }
 
     #[test]

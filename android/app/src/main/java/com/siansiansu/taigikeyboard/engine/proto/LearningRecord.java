@@ -96,7 +96,7 @@ public  final class LearningRecord extends
   private java.lang.String text_;
   /**
    * <pre>
-   * The word / the phrase's Hanji.
+   * The word / the phrase's Hanji / the English word as it is written.
    * </pre>
    *
    * <code>string text = 3;</code>
@@ -108,7 +108,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * The word / the phrase's Hanji.
+   * The word / the phrase's Hanji / the English word as it is written.
    * </pre>
    *
    * <code>string text = 3;</code>
@@ -121,7 +121,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * The word / the phrase's Hanji.
+   * The word / the phrase's Hanji / the English word as it is written.
    * </pre>
    *
    * <code>string text = 3;</code>
@@ -135,7 +135,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * The word / the phrase's Hanji.
+   * The word / the phrase's Hanji / the English word as it is written.
    * </pre>
    *
    * <code>string text = 3;</code>
@@ -146,7 +146,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * The word / the phrase's Hanji.
+   * The word / the phrase's Hanji / the English word as it is written.
    * </pre>
    *
    * <code>string text = 3;</code>
@@ -163,7 +163,7 @@ public  final class LearningRecord extends
   private java.lang.String tl_;
   /**
    * <pre>
-   * Canonical TL of `text`; may be empty.
+   * Canonical TL of `text`; may be empty, and always is for an English word.
    * </pre>
    *
    * <code>string tl = 4;</code>
@@ -175,7 +175,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * Canonical TL of `text`; may be empty.
+   * Canonical TL of `text`; may be empty, and always is for an English word.
    * </pre>
    *
    * <code>string tl = 4;</code>
@@ -188,7 +188,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * Canonical TL of `text`; may be empty.
+   * Canonical TL of `text`; may be empty, and always is for an English word.
    * </pre>
    *
    * <code>string tl = 4;</code>
@@ -202,7 +202,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * Canonical TL of `text`; may be empty.
+   * Canonical TL of `text`; may be empty, and always is for an English word.
    * </pre>
    *
    * <code>string tl = 4;</code>
@@ -213,7 +213,7 @@ public  final class LearningRecord extends
   }
   /**
    * <pre>
-   * Canonical TL of `text`; may be empty.
+   * Canonical TL of `text`; may be empty, and always is for an English word.
    * </pre>
    *
    * <code>string tl = 4;</code>
@@ -522,7 +522,7 @@ public  final class LearningRecord extends
 
     /**
      * <pre>
-     * The word / the phrase's Hanji.
+     * The word / the phrase's Hanji / the English word as it is written.
      * </pre>
      *
      * <code>string text = 3;</code>
@@ -534,7 +534,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * The word / the phrase's Hanji.
+     * The word / the phrase's Hanji / the English word as it is written.
      * </pre>
      *
      * <code>string text = 3;</code>
@@ -547,7 +547,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * The word / the phrase's Hanji.
+     * The word / the phrase's Hanji / the English word as it is written.
      * </pre>
      *
      * <code>string text = 3;</code>
@@ -562,7 +562,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * The word / the phrase's Hanji.
+     * The word / the phrase's Hanji / the English word as it is written.
      * </pre>
      *
      * <code>string text = 3;</code>
@@ -575,7 +575,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * The word / the phrase's Hanji.
+     * The word / the phrase's Hanji / the English word as it is written.
      * </pre>
      *
      * <code>string text = 3;</code>
@@ -591,7 +591,7 @@ public  final class LearningRecord extends
 
     /**
      * <pre>
-     * Canonical TL of `text`; may be empty.
+     * Canonical TL of `text`; may be empty, and always is for an English word.
      * </pre>
      *
      * <code>string tl = 4;</code>
@@ -603,7 +603,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * Canonical TL of `text`; may be empty.
+     * Canonical TL of `text`; may be empty, and always is for an English word.
      * </pre>
      *
      * <code>string tl = 4;</code>
@@ -616,7 +616,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * Canonical TL of `text`; may be empty.
+     * Canonical TL of `text`; may be empty, and always is for an English word.
      * </pre>
      *
      * <code>string tl = 4;</code>
@@ -631,7 +631,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * Canonical TL of `text`; may be empty.
+     * Canonical TL of `text`; may be empty, and always is for an English word.
      * </pre>
      *
      * <code>string tl = 4;</code>
@@ -644,7 +644,7 @@ public  final class LearningRecord extends
     }
     /**
      * <pre>
-     * Canonical TL of `text`; may be empty.
+     * Canonical TL of `text`; may be empty, and always is for an English word.
      * </pre>
      *
      * <code>string tl = 4;</code>

@@ -20,6 +20,52 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
+/// How a word came to stand in the text.
+public nonisolated enum Taigi_Engine_WordFinish: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// Typed key by key, and nothing was made of it.
+  case typed // = 0
+
+  /// The user insisted on its letters: they took the word as typed where others
+  /// were offered, or took back what was written in its place.
+  case chosen // = 1
+
+  /// Written by the keyboard: swiped, picked, corrected to or finished.
+  case written // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .typed
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .typed
+    case 1: self = .chosen
+    case 2: self = .written
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .typed: return 0
+    case .chosen: return 1
+    case .written: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Taigi_Engine_WordFinish] = [
+    .typed,
+    .chosen,
+    .written,
+  ]
+
+}
+
 public nonisolated struct Taigi_Engine_TouchRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -339,6 +385,10 @@ public nonisolated struct Taigi_Engine_SetOwnWordsResult: Sendable {
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "taigi.engine"
+
+nonisolated extension Taigi_Engine_WordFinish: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WORD_FINISH_TYPED\0\u{1}WORD_FINISH_CHOSEN\0\u{1}WORD_FINISH_WRITTEN\0")
+}
 
 nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TouchRequest"

@@ -126,6 +126,32 @@ public  final class ResetUserData extends
     learnedPhrases_ = false;
   }
 
+  public static final int LEARNED_ENGLISH_FIELD_NUMBER = 5;
+  private boolean learnedEnglish_;
+  /**
+   * <code>bool learned_english = 5;</code>
+   * @return The learnedEnglish.
+   */
+  @java.lang.Override
+  public boolean getLearnedEnglish() {
+    return learnedEnglish_;
+  }
+  /**
+   * <code>bool learned_english = 5;</code>
+   * @param value The learnedEnglish to set.
+   */
+  private void setLearnedEnglish(boolean value) {
+
+    learnedEnglish_ = value;
+  }
+  /**
+   * <code>bool learned_english = 5;</code>
+   */
+  private void clearLearnedEnglish() {
+
+    learnedEnglish_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.ResetUserData parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -341,6 +367,34 @@ public  final class ResetUserData extends
       return this;
     }
 
+    /**
+     * <code>bool learned_english = 5;</code>
+     * @return The learnedEnglish.
+     */
+    @java.lang.Override
+    public boolean getLearnedEnglish() {
+      return instance.getLearnedEnglish();
+    }
+    /**
+     * <code>bool learned_english = 5;</code>
+     * @param value The learnedEnglish to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLearnedEnglish(boolean value) {
+      copyOnWrite();
+      instance.setLearnedEnglish(value);
+      return this;
+    }
+    /**
+     * <code>bool learned_english = 5;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLearnedEnglish() {
+      copyOnWrite();
+      instance.clearLearnedEnglish();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ResetUserData)
   }
   @java.lang.Override
@@ -361,10 +415,11 @@ public  final class ResetUserData extends
             "association_",
             "customDictionary_",
             "learnedPhrases_",
+            "learnedEnglish_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0007\u0002\u0007" +
-              "\u0003\u0007\u0004\u0007";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0007\u0002\u0007" +
+              "\u0003\u0007\u0004\u0007\u0005\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

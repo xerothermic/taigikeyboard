@@ -178,6 +178,9 @@ public nonisolated enum Taigi_Engine_LearningRecordKind: SwiftProtobuf.Enum, Swi
 
   /// The phrases the user composed segment by segment.
   case learnedPhrase // = 1
+
+  /// The English words typing taught the keyboard (`OpenUserData.learns_english`).
+  case learnedEnglish // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -188,6 +191,7 @@ public nonisolated enum Taigi_Engine_LearningRecordKind: SwiftProtobuf.Enum, Swi
     switch rawValue {
     case 0: self = .frequency
     case 1: self = .learnedPhrase
+    case 3: self = .learnedEnglish
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -196,6 +200,7 @@ public nonisolated enum Taigi_Engine_LearningRecordKind: SwiftProtobuf.Enum, Swi
     switch self {
     case .frequency: return 0
     case .learnedPhrase: return 1
+    case .learnedEnglish: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -204,6 +209,7 @@ public nonisolated enum Taigi_Engine_LearningRecordKind: SwiftProtobuf.Enum, Swi
   public static let allCases: [Taigi_Engine_LearningRecordKind] = [
     .frequency,
     .learnedPhrase,
+    .learnedEnglish,
   ]
 
 }
@@ -543,6 +549,11 @@ public nonisolated struct Taigi_Engine_OpenUserData: Sendable {
   /// `custom_dictionary.db`, `learned_phrases.db`). Required.
   public var directory: String = String()
 
+  /// Whether `learned_english.db` is opened as well: the English words typing
+  /// teaches the keyboard (touch `LearnWord`). Set by a platform whose English
+  /// key presses the engine reads; the others never have the file.
+  public var learnsEnglish: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -577,6 +588,8 @@ public nonisolated struct Taigi_Engine_ResetUserData: Sendable {
   public var customDictionary: Bool = false
 
   public var learnedPhrases: Bool = false
+
+  public var learnedEnglish: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -888,10 +901,10 @@ public nonisolated struct Taigi_Engine_LearningRecord: Sendable {
 
   public var id: Int64 = 0
 
-  /// The word / the phrase's Hanji.
+  /// The word / the phrase's Hanji / the English word as it is written.
   public var text: String = String()
 
-  /// Canonical TL of `text`; may be empty.
+  /// Canonical TL of `text`; may be empty, and always is for an English word.
   public var tl: String = String()
 
   public var count: Int64 = 0
@@ -1132,7 +1145,7 @@ nonisolated extension Taigi_Engine_BackupRefusal: SwiftProtobuf._ProtoNameProvid
 }
 
 nonisolated extension Taigi_Engine_LearningRecordKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0LEARNING_RECORD_KIND_FREQUENCY\0\u{1}LEARNING_RECORD_KIND_LEARNED_PHRASE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0LEARNING_RECORD_KIND_FREQUENCY\0\u{1}LEARNING_RECORD_KIND_LEARNED_PHRASE\0\u{2}\u{2}LEARNING_RECORD_KIND_LEARNED_ENGLISH\0")
 }
 
 nonisolated extension Taigi_Engine_LearningRecordOrder: SwiftProtobuf._ProtoNameProviding {
@@ -1649,7 +1662,7 @@ nonisolated extension Taigi_Engine_UserDataResponse: SwiftProtobuf.Message, Swif
 
 nonisolated extension Taigi_Engine_OpenUserData: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".OpenUserData"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}association_path\0\u{2}\u{3}journal\0\u{3}in_background\0\u{1}directory\0\u{b}frequency_path\0\u{b}custom_dictionary_path\0\u{b}learned_phrases_path\0\u{c}\u{1}\u{1}\u{c}\u{3}\u{1}\u{c}\u{4}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}association_path\0\u{2}\u{3}journal\0\u{3}in_background\0\u{1}directory\0\u{3}learns_english\0\u{b}frequency_path\0\u{b}custom_dictionary_path\0\u{b}learned_phrases_path\0\u{c}\u{1}\u{1}\u{c}\u{3}\u{1}\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1661,6 +1674,7 @@ nonisolated extension Taigi_Engine_OpenUserData: SwiftProtobuf.Message, SwiftPro
       case 5: try { try decoder.decodeSingularEnumField(value: &self.journal) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.inBackground) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.directory) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.learnsEnglish) }()
       default: break
       }
     }
@@ -1679,6 +1693,9 @@ nonisolated extension Taigi_Engine_OpenUserData: SwiftProtobuf.Message, SwiftPro
     if !self.directory.isEmpty {
       try visitor.visitSingularStringField(value: self.directory, fieldNumber: 7)
     }
+    if self.learnsEnglish != false {
+      try visitor.visitSingularBoolField(value: self.learnsEnglish, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1687,6 +1704,7 @@ nonisolated extension Taigi_Engine_OpenUserData: SwiftProtobuf.Message, SwiftPro
     if lhs.journal != rhs.journal {return false}
     if lhs.inBackground != rhs.inBackground {return false}
     if lhs.directory != rhs.directory {return false}
+    if lhs.learnsEnglish != rhs.learnsEnglish {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1713,7 +1731,7 @@ nonisolated extension Taigi_Engine_UserDataOpened: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension Taigi_Engine_ResetUserData: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ResetUserData"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}frequency\0\u{1}association\0\u{3}custom_dictionary\0\u{3}learned_phrases\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}frequency\0\u{1}association\0\u{3}custom_dictionary\0\u{3}learned_phrases\0\u{3}learned_english\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1725,6 +1743,7 @@ nonisolated extension Taigi_Engine_ResetUserData: SwiftProtobuf.Message, SwiftPr
       case 2: try { try decoder.decodeSingularBoolField(value: &self.association) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.customDictionary) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.learnedPhrases) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.learnedEnglish) }()
       default: break
       }
     }
@@ -1743,6 +1762,9 @@ nonisolated extension Taigi_Engine_ResetUserData: SwiftProtobuf.Message, SwiftPr
     if self.learnedPhrases != false {
       try visitor.visitSingularBoolField(value: self.learnedPhrases, fieldNumber: 4)
     }
+    if self.learnedEnglish != false {
+      try visitor.visitSingularBoolField(value: self.learnedEnglish, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1751,6 +1773,7 @@ nonisolated extension Taigi_Engine_ResetUserData: SwiftProtobuf.Message, SwiftPr
     if lhs.association != rhs.association {return false}
     if lhs.customDictionary != rhs.customDictionary {return false}
     if lhs.learnedPhrases != rhs.learnedPhrases {return false}
+    if lhs.learnedEnglish != rhs.learnedEnglish {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
