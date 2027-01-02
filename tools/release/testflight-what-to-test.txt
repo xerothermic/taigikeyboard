@@ -1,31 +1,23 @@
-New in this build: taller one-hand arcs, the word shows while your finger is still swiping, the keyboard learns your own English words, and you can slide from Shift or 123 to a key.
+New in this build: search for an emoji by a word, and fixes for letters that could get lost.
 
-One-hand arcs
-- Their rows are now as tall as on the normal keyboard. The keyboard itself gets higher while an arc is on, and goes back with the next shape.
-- Is the height right for your thumb, or too much?
-- On the unfolded phone an arc now ends where the thumb does, about 320 pt from the edge, with taller rows when you hold the phone sideways. Its keys are narrower for that. Do you reach p and Backspace now, and are the keys still wide enough?
+Search for an emoji
+- Open the emoji keyboard and tap Search Emoji at the top. Type a word in English or in Taigi (TL or POJ, tone marks are not needed), for example dog, happy birthday, kau, tshia.
+- Tap an emoji, or press Return for the first one. Touch and hold one for its skin tones. The cross ends the search.
+- Nothing you type there goes into your message. The obvious emoji should come first. If it does not, tell me the word and the emoji you wanted.
 
-See the word while you swipe
-- The bar shows the likeliest word as your finger moves, in English and in Taigi. If you rest on the last key and then lift, you get the highlighted word.
-- A pause in the middle of a swipe should no longer change the word.
-- Please watch for a bar that flickers or lags, and for a key that answers late.
+Keys
+- A letter tapped while the keyboard was busy (just opened, or a slow app) could get lost. It is typed now.
+- After a mark on the 123 page, holding the space bar to move the cursor could leave the keys blank. Fixed.
+- English: two spaces make a full stop even when the second one comes a little later, up to one second.
+- On the unfolded phone's narrow one-hand arc, the accents of a long press are wider and easier to pick.
 
-Words of your own (English, needs Full Access)
-- Type a name or a word the keyboard does not know. It is learned the second time you type it and leave it standing, or at once when you tap it in quotes.
-- From then on it is no longer changed, slips in it are corrected, its first letters and Space finish it, and you can swipe it.
-- Forget one under Settings > Learning Records > English Words.
-- Nothing is learned in fields for user names, passwords, codes and addresses.
+Coming next: one word swiped with both thumbs, and English words while typing Taigi.
 
-Slide to a key
-- Finger down on Shift, slide to a letter, lift: one capital. From 123 or #+=: the key you lift on is typed and the letters come back. ABC works the same way on those pages.
-- Hold Shift with one finger and type with another: capitals until you let go of Shift.
-- Space after a mark on the 123 page brings the letters back. So does an apostrophe in English.
-
-Swiping Taigi
-- The swipe reader was trained further, also on Taigi: the h of phah, thak, khuann and tshi should be there more often.
-
-Still worth trying from build 152
+Still worth trying from build 153
+- One-hand arcs are taller, and on the unfolded phone they end where the thumb does. Right height? Keys wide enough?
+- The bar shows the likeliest word while your finger is still swiping.
+- Names and words of your own are learned the second time you type them and leave them standing (English, needs Full Access).
+- Slide from Shift or 123 to a key: one capital, or one digit or mark, and the letters come back.
 - Curved keyboards: two fingers on D and J, hold until a name shows at the top, then move both up, apart or together, or only the outer one outward for a one-hand arc.
-- First letters and Space: tomor gives tomorrow, bec gives because.
 
 If a word comes out wrong, tell me the word and which keyboard shape you were using.
