@@ -1,5 +1,6 @@
 import CoreGraphics
 import KeyboardKit
+import SwiftUI
 @testable import TaigiKeyboard
 import UIKit
 import XCTest
@@ -36,9 +37,42 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         return try XCTUnwrap(space.anchorView).convert(CGPoint(x: frame.midX, y: frame.midY), to: window)
     }
 
+    /// Shift stands at the beginning of the row of `z`.
+    private func shift() throws -> CGPoint {
+        try CGPoint(x: 37, y: place("z").y)
+    }
+
+    /// `123`, and `ABC` on the page that it opens, at the beginning of the row of the space bar.
+    private func pageKey() throws -> CGPoint {
+        try CGPoint(x: 28, y: spaceBar().y)
+    }
+
     func testTaps_typeTheirLettersAndSpace() throws {
         try type("hello you")
         XCTAssertEqual(proxy.fullDocument, "hello you")
+    }
+
+    /// Without auto-capitals Shift alone makes one, for one letter.
+    func testShift_makesOneCapital() throws {
+        try fingers.tap(shift())
+        try type("hi")
+        XCTAssertEqual(proxy.fullDocument, "Hi")
+    }
+
+    /// Also as the first key once the letters are back from another page.
+    func testShift_afterAnotherPage_makesACapital() throws {
+        try type("a")
+        let pageKey = try pageKey()
+        try fingers.tap(pageKey)
+        XCTAssertEqual(controller.state.keyboardContext.keyboardType, .numeric)
+        fingers.wait(0.3)
+        try fingers.tap(pageKey)
+        XCTAssertEqual(controller.state.keyboardContext.keyboardType, .alphabetic)
+        fingers.wait(0.3)
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
+        try fingers.tap(shift())
+        try type("hi")
+        XCTAssertEqual(proxy.fullDocument, "aHi")
     }
 
     /// The first letters of a word, where the fingers landed, and the word before are enough for Space.
@@ -111,35 +145,51 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
             XCTAssertFalse(isCalloutOpen, "\(letter)")
             XCTAssertEqual(proxy.fullDocument, String(letter))
         }
-        proxy.reset()
+    }
+
+    /// The accents stand in a row above the key, each as wide as the key's cap. `e` has them to its right, `o` to its
+    /// left.
+    func testLongPress_picksTheAccentAboveTheFinger() throws {
+        let inset = KeyboardLayoutConfiguration.standard(for: controller.state.keyboardContext).buttonInsets.leading
+        XCTAssertGreaterThan(inset, 0)
+        for (letter, way) in [("e", 1), ("o", -1)] as [(Character, CGFloat)] {
+            let start = try place(letter)
+            let cell = try XCTUnwrap(normalKeys[String(letter)]).width - 2 * inset
+            let accents = try XCTUnwrap(TaigiCallouts.EnglishCallouts.calloutChars(for: String(letter)))
+            for index in 1 ... accents.count {
+                proxy.reset()
+                try fingers.down(at: start, then: 0.7)
+                XCTAssertTrue(isCalloutOpen)
+                try fingers.slide(to: CGPoint(x: start.x + way * cell * CGFloat(index), y: start.y), in: 0.16)
+                try fingers.up()
+                // Past the last one it stays with the last one.
+                XCTAssertEqual(proxy.fullDocument, accents[min(index, accents.count - 1)], "\(letter), cell \(index)")
+            }
+            // And back again.
+            proxy.reset()
+            try fingers.down(at: start, then: 0.7)
+            try fingers.slide(to: CGPoint(x: start.x + way * cell * 3, y: start.y), in: 0.16)
+            try fingers.slide(to: CGPoint(x: start.x - way * cell / 4, y: start.y), in: 0.16)
+            try fingers.up()
+            XCTAssertEqual(proxy.fullDocument, String(letter), "back on the key")
+        }
+    }
+
+    /// A finger that came down near the edge of its key is above the next cell already, or nearly so.
+    func testLongPress_ofAFingerThatRests_writesTheLetterItself() throws {
         let start = try place("e")
         let width = try XCTUnwrap(normalKeys["e"]).width
-        try fingers.down(at: start, then: 0.8)
-        try fingers.slide(to: CGPoint(x: start.x + width, y: start.y), in: 0.2)
-        try fingers.up()
-        let accents = try XCTUnwrap(TaigiCallouts.EnglishCallouts.accents["e"])
-        XCTAssertTrue(accents.contains(proxy.fullDocument), proxy.fullDocument)
-
-        var notes = ["factor \(controller.state.calloutContext.dragIndexScaleFactor), key \(width) wide"]
-        for cell in 1 ... 8 {
+        for side in [-0.45, 0.45] as [CGFloat] {
             proxy.reset()
-            try fingers.down(at: start, then: 0.8)
-            try fingers.slide(to: CGPoint(x: start.x + width * CGFloat(cell), y: start.y), in: 0.2)
-            if cell == 3 {
-                _ = try picture("english-accents-e-slid")
-            }
+            let point = CGPoint(x: start.x + width * side, y: start.y)
+            try fingers.down(at: point, then: 0.7)
+            XCTAssertTrue(isCalloutOpen)
+            try fingers.slide(to: CGPoint(x: point.x + 4, y: point.y), in: 0.05)
+            try fingers.slide(to: CGPoint(x: point.x - 4, y: point.y), in: 0.05)
+            try fingers.slide(to: CGPoint(x: point.x + 3, y: point.y), in: 0.05)
             try fingers.up()
-            notes.append("under cell \(cell): \(proxy.fullDocument)")
+            XCTAssertEqual(proxy.fullDocument, "e", "\(side) of a key beside the middle")
         }
-        for (off, by) in [(0.45, 2.0), (0.35, 2.0), (-0.45, -2.0), (0.45, -2.0)] as [(CGFloat, CGFloat)] {
-            proxy.reset()
-            let point = CGPoint(x: start.x + width * off, y: start.y)
-            try fingers.down(at: point, then: 0.8)
-            try fingers.slide(to: CGPoint(x: point.x + by, y: point.y), in: 0.1)
-            try fingers.up()
-            notes.append("rested \(off) of a key beside the middle, moved \(by) pt: \(proxy.fullDocument)")
-        }
-        try keep(notes.joined(separator: "\n"), as: "accents")
     }
 
     /// The first repeat comes after half a second, then ten a second.

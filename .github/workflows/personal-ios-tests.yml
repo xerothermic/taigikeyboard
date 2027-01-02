@@ -140,9 +140,3 @@ jobs:
             base64 -b 1000 -i "$picture"
           done
           echo "--- pictures end"
-          for note in "$RUNNER_TEMP"/pictures/*.txt; do
-            [ -f "$note" ] || continue
-            echo "--- note $(basename "$note" .txt)"
-            cat "$note"
-          done
-          echo "--- notes end"

@@ -1,4 +1,3 @@
-import Combine
 import CoreGraphics
 import KeyboardKit
 @testable import TaigiKeyboard
@@ -22,9 +21,6 @@ class KeyboardOnScreenTestCase: XCTestCase {
     /// The letter keys of the normal keyboard, in the window.
     private(set) var normalKeys: [String: CGRect] = [:]
     private var restoreSettings: () -> Void = {}
-    /// What has set the keyboard case since the controller was made, and when.
-    private var caseChanges: [String] = []
-    private var caseObservation: AnyCancellable?
 
     override func setUp() async throws {
         let settings = SharedSettings.shared
@@ -53,24 +49,12 @@ class KeyboardOnScreenTestCase: XCTestCase {
         settings.isSpacePickEnabled = false
         settings.oneHandedMode = .off
         settings.selectedThemeId = Self.theme
-        // Before there is a keyboard: it picks its case while it appears, and not at once.
+        // Before there is a keyboard: it picks its case while it appears.
         UserDefaults.keyboardSettings.set(false, forKey: Self.autocapitalization)
         // A window without a scene never lays the keys out.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
         controller = KeyboardViewController()
-        let start = Date()
-        func note(_ event: String) {
-            caseChanges.append(String(format: "%.3f s ", Date().timeIntervalSince(start)) + event)
-        }
-        caseChanges = []
-        caseObservation = controller.state.keyboardContext.$keyboardCase.sink { keyboardCase in
-            let callers = Thread.callStackSymbols.dropFirst(2).prefix(24).map { line in
-                line.split(separator: " ", omittingEmptySubsequences: true).enumerated()
-                    .filter { $0.offset == 1 || $0.offset > 2 }.map(\.element).joined(separator: " ")
-            }
-            note("case \(keyboardCase)\n      " + callers.joined(separator: "\n      "))
-        }
         window.rootViewController = controller
         window.isHidden = false
         // Asleep and not in the run loop: an `async` function runs in the main queue, and what else waits in the queue
@@ -80,26 +64,20 @@ class KeyboardOnScreenTestCase: XCTestCase {
         }
         XCTAssertNotNil(controller.keyTouches)
         XCTAssertEqual(surface.keys.count, 26)
-        note("keys are there")
-        if name.contains("RealTouch") {
-            try await Task.sleep(for: .milliseconds(500))
-            note("half a second later")
-        }
+        // KeyboardKit sets a case of its own a moment after the keys are there. They stay in small letters.
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
         normalKeys = Dictionary(uniqueKeysWithValues: surface.keys.map { ($0.letter, $0.frame) })
 
         proxy = StatefulTextDocumentProxy()
         controller.state.controllerContext.originalTextDocumentProxy = proxy
         controller.state.controllerContext.textInputProxy = proxy
         XCTAssertFalse(controller.state.keyboardContext.settings.isAutocapitalizationEnabled)
-        note("document is there")
         controller.state.keyboardContext.keyboardCase = .lowercased
         fingers = try RealFingers(in: window)
         // A key types what it was drawn with when the finger came down.
         try await Task.sleep(for: .milliseconds(100))
-        note("end")
-        try keep(caseChanges.joined(separator: "\n"), as: "case-\(name.filter { $0.isLetter || $0 == "_" })")
         XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
-        caseObservation = nil
     }
 
     override func tearDown() async throws {
@@ -138,13 +116,6 @@ class KeyboardOnScreenTestCase: XCTestCase {
     }
 
     // MARK: - Pictures
-
-    /// Keeps `text` beside the pictures.
-    func keep(_ text: String, as name: String) throws {
-        guard let directory = ProcessInfo.processInfo.environment["PICTURES_DIR"] else { return }
-        let url = URL(fileURLWithPath: directory).appendingPathComponent("\(name).txt")
-        try (text + "\n").write(to: url, atomically: true, encoding: .utf8)
-    }
 
     static let pictureScale: CGFloat = 2
 
