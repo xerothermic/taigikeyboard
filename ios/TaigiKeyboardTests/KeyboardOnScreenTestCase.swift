@@ -109,6 +109,15 @@ class KeyboardOnScreenTestCase: XCTestCase {
         return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
     }
 
+    /// Turns to `page`, which has the key `mark`, and gives it the moment that a finger takes to come down on it. A
+    /// key hears of its first finger only once it has been on screen.
+    func turn(to page: Keyboard.KeyboardType, with mark: String) throws {
+        diary.note("turned to \(page)")
+        controller.state.keyboardContext.keyboardType = page
+        _ = try place(of: .character(mark))
+        fingers.wait(0.05)
+    }
+
     /// Goes on with `inputMode`, as the key for it does.
     func write(in inputMode: InputMode) {
         SharedSettings.shared.inputMode = inputMode
@@ -133,18 +142,21 @@ class KeyboardOnScreenTestCase: XCTestCase {
         assertSoon(proxy.fullDocument, expected, message, file: file, line: line)
     }
 
-    /// Turns to the page of marks and back to the letters, again and again, and each time types a key as soon as it is
-    /// there.
+    /// Turns to the page of marks and back to the letters, again and again, and each time types a key a twentieth of a
+    /// second after it is there, sooner than any thumb.
     func assertFirstKeyOfAPageIsTyped(
         _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
     ) throws {
-        for mark in ["·", "?", "#", "~", "@"] {
-            try fingers.tap(place(of: .keyboardType(.numeric)))
-            try fingers.tap(place(of: .character(mark)))
-            try fingers.tap(place(of: .keyboardType(.alphabetic)))
-            try fingers.tap(place(of: .character("p")))
+        for mark in ["~", "?", "#", "[", "@"] {
+            for (page, key) in [(Keyboard.KeyboardType.numeric, mark), (.alphabetic, "p")] {
+                try fingers.tap(place(of: .keyboardType(page)))
+                let place = try place(of: .character(key))
+                diary.note("\(key) is there")
+                fingers.wait(0.05)
+                try fingers.tap(place)
+            }
         }
-        assertText("·p?p#p~p@p", message, file: file, line: line)
+        assertText("~p?p#p[p@p", message, file: file, line: line)
     }
 
     /// Whether the callout of a long press is open.

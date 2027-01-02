@@ -402,8 +402,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     func testKeys_areWhereASlideLooksForThem() throws {
         for choice in [ErgonomicShapeChoice.normal] + Self.choices {
             choose(choice)
-            controller.state.keyboardContext.keyboardType = .symbolic
-            _ = try place(of: .character("€"))
+            try turn(to: .symbolic, with: "€")
             var marks = ""
             for (index, key) in surface.map.keys.enumerated() {
                 guard case let .character(mark) = key.action else { continue }

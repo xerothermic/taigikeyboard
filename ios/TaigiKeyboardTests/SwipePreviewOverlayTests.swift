@@ -7,7 +7,7 @@ import XCTest
 
 @MainActor
 final class SwipePreviewOverlayTests: XCTestCase {
-    private static let size = CGSize(width: 392, height: 50)
+    private static let size = CGSize(width: 392, height: CandidateTheme.standard.rowHeight)
 
     /// The strip with `words` of its own while a swipe may mean `swiped`.
     private func draw(_ words: [String], in inputMode: InputMode, swiping swiped: [String] = []) throws -> RenderedPixels {
