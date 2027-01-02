@@ -420,6 +420,11 @@ struct SwipeTouches: Equatable {
         standingCount == 0 || mayBeOneWord ? standing?.place : nil
     }
 
+    /// The path of the finger that still draws.
+    var pathUnderWay: SwipePath? {
+        touches.last { $0.state == .drawing }?.path
+    }
+
     /// The path that went on last.
     var newestPath: SwipePath? {
         toRead.filter(\.isSwipe).max { $0.lastHeard < $1.lastHeard }?.path

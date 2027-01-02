@@ -155,6 +155,24 @@ final class SwipeReaderTests: XCTestCase {
         }
     }
 
+    /// The thumb that moved last has lifted, and the other one rests until it lifts too: what counts is what the strip says
+    /// of that one.
+    func testFinish_afterTheOtherThumbLifted_takesTheAnswerOnTheStrip() {
+        follow("he")
+        answer("he")
+        time = 10.2
+        var path = DrawnSwipe.path("lo")
+        reader.tapped(nextTo: path)
+        XCTAssertEqual(reads.count, 2)
+        XCTAssertEqual(reads.last?.question.path, path)
+        answer("zebra")
+        time = 10.6
+        var point = DrawnSwipe.center(of: "o")
+        point.x += 0.1 * DrawnSwipe.keySize.width
+        path.add(point, at: 1.6)
+        XCTAssertEqual(reader.finish(path).first?.word, "zebra")
+    }
+
     /// An empty strip is on its way to the words for the swipe.
     func testWords_stayUntilTheStripHasItsOwn() {
         follow("he")
