@@ -171,23 +171,20 @@ struct KeyTouchSurfaceHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(KeyTouchAnchor(surface: surface))
+            // The anchor is updated for every change that reaches it. An `onPreferenceChange` action may miss the last
+            // one when the keys change more than once within a frame, and the surface then keeps the keys before it.
+            .backgroundPreferenceValue(TouchedKeyFrames.self) { [surface, isPanelOpen] keys in
+                KeyTouchAnchor(surface: surface, keys: keys, isPanelOpen: isPanelOpen)
+            }
             .coordinateSpace(name: KeyTouchSurface.coordinateSpaceName)
-            .onPreferenceChange(TouchedKeyFrames.self) { [surface] keys in
-                surface?.map = keys.map
-                surface?.keys = keys.letters
-                surface?.otherKeys = keys.others
-                surface?.bend = keys.bend
-            }
-            .onChange(of: isPanelOpen, initial: true) { _, isOpen in
-                surface?.isPanelOpen = isOpen
-            }
     }
 }
 
-/// An empty, non-interactive UIKit view the size of the key area.
+/// An empty, non-interactive UIKit view the size of the key area. Every update writes the surface afresh.
 private struct KeyTouchAnchor: UIViewRepresentable {
     let surface: KeyTouchSurface?
+    let keys: TouchedKeyFrames.Value
+    let isPanelOpen: Bool
 
     func makeUIView(context _: Context) -> UIView {
         let view = UIView()
@@ -197,6 +194,12 @@ private struct KeyTouchAnchor: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context _: Context) {
-        surface?.anchorView = uiView
+        guard let surface else { return }
+        surface.anchorView = uiView
+        surface.map = keys.map
+        surface.keys = keys.letters
+        surface.otherKeys = keys.others
+        surface.bend = keys.bend
+        surface.isPanelOpen = isPanelOpen
     }
 }

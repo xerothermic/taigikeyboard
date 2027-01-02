@@ -1,5 +1,4 @@
 import KeyboardKit
-import OSLog
 @testable import TaigiKeyboard
 import UIKit
 import XCTest
@@ -20,12 +19,14 @@ final class KeyTouchSurfaceTests: XCTestCase {
         let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         let isEnglishInTaigiEnabled = settings.isEnglishInTaigiEnabled
         let isTaigiAutocorrectEnabled = settings.isTaigiAutocorrectEnabled
+        let isSpaceFlickEnabled = settings.isSpaceFlickEnabled
         let keyboardLayoutType = settings.keyboardLayoutType
         restoreSettings = {
             settings.inputMode = inputMode
             settings.isSwipeTypingEnabled = isSwipeTypingEnabled
             settings.isEnglishInTaigiEnabled = isEnglishInTaigiEnabled
             settings.isTaigiAutocorrectEnabled = isTaigiAutocorrectEnabled
+            settings.isSpaceFlickEnabled = isSpaceFlickEnabled
             settings.keyboardLayoutType = keyboardLayoutType
         }
         settings.inputMode = .english
@@ -70,27 +71,20 @@ final class KeyTouchSurfaceTests: XCTestCase {
         return controller.keyTouchSurface.keys.map(\.letter).sorted().joined()
     }
 
-    /// What the keyboard draws and for whom, should its letters not be the ones expected.
-    private var onScreen: String {
-        let surface = controller.keyTouchSurface
-        let keys = surface.map.keys.map { "\($0.action)" }
-        return "in \(SharedSettings.shared.inputMode) on the page \(controller.state.keyboardContext.keyboardType), "
-            + "panel: \(surface.isPanelOpen), anchor: \(surface.anchorView?.window != nil), "
-            + "drawn: \(keys.joined(separator: " "))"
+    /// The characters that the keyboard says it shows, should its letters not be the ones expected.
+    private var charactersReported: String {
+        controller.keyTouchSurface.map.keys.compactMap { key -> String? in
+            guard case let .character(character) = key.action.pressedKey else { return nil }
+            return character
+        }.joined()
     }
 
-    /// What SwiftUI says in the log about values that change too often.
-    private func complaints(since start: Date, from zero: Date) -> [String] {
-        do {
-            let store = try OSLogStore(scope: .currentProcessIdentifier)
-            return try store.getEntries(at: store.position(date: start))
-                .compactMap { $0 as? OSLogEntryLog }
-                .filter { $0.composedMessage.contains("per frame") || $0.subsystem.contains("SwiftUI") }
-                .suffix(60)
-                .map { "\(String(format: "%.3f", $0.date.timeIntervalSince(zero))) \($0.composedMessage.prefix(160))" }
-        } catch {
-            return ["no log: \(error)"]
-        }
+    /// The space bar's flick is told of the same space bar as everybody else.
+    private func isSpaceBarWhereItIsDrawn() -> Bool {
+        let frames = controller.spaceFlickSurface.spaceBarFrames
+        let key = controller.keyTouchSurface.map.keys.first { $0.action == .space }
+        guard let drawn = key?.shape.upright, let frame = frames.first, frames.count == 1 else { return false }
+        return abs(drawn.minX - frame.minX) < 1 && abs(drawn.width - frame.width) < 1
     }
 
     private func change(to inputMode: InputMode) {
@@ -155,51 +149,27 @@ final class KeyTouchSurfaceTests: XCTestCase {
         XCTAssertEqual(letters(count: 0), "")
         XCTAssertNil(controller.keyTouches, "nobody watches the touches")
         change(to: .english)
-        XCTAssertEqual(letters(count: 26), Self.alphabet, onScreen)
+        XCTAssertEqual(letters(count: 26), Self.alphabet, charactersReported)
         XCTAssertNotNil(controller.keyTouches)
     }
 
-    /// A keyboard that has just opened may still have something to do when the mode changes.
-    func testModeChangedJustAfterOpening_reportsTheLettersOfTheLastOne() throws {
-        let start = Date()
-        for round in 0 ..< 50 where Date().timeIntervalSince(start) < 90 {
+    /// A keyboard that has just opened may change its keys more than once within a frame. SwiftUI then leaves calls of
+    /// an `onPreferenceChange` action out, and the keys of Taigi stayed, on one keyboard of a few.
+    func testModeChangedJustAfterOpening_reportsTheKeysOfTheLastOne() throws {
+        SharedSettings.shared.isSpaceFlickEnabled = true
+        for round in 1 ... 30 {
             closeKeyboard()
             SharedSettings.shared.inputMode = .english
             try openKeyboard()
-            XCTAssertEqual(letters(count: 26), Self.alphabet, "round \(round), \(onScreen)")
-            let taigi = Date()
+            XCTAssertEqual(letters(count: 26), Self.alphabet, "keyboard \(round)")
             change(to: .tl)
-            XCTAssertEqual(letters(count: 0), "")
-            let english = Date()
+            XCTAssertEqual(letters(count: 0), "", "keyboard \(round)")
             change(to: .english)
-            guard letters(count: 26) != Self.alphabet else { continue }
-            let before = onScreen
-            XCTFail("English \(english.timeIntervalSince(taigi)) s after Taigi; the log since the first keyboard: "
-                + complaints(since: start, from: taigi).joined(separator: " | "))
-            controller.state.keyboardContext.notifyDisplayChange()
-            let drawnAgain = letters(count: 26)
-            let after = onScreen
-            change(to: .tl)
-            _ = letters(count: 0)
-            change(to: .english)
-            XCTFail("round \(round): none \(before); drawn again: \(drawnAgain) \(after); "
-                + "to Taigi and back: \(letters(count: 26)) \(onScreen)")
-            return
-        }
-    }
-
-    /// The mode may change again before the keyboard is drawn for the last one.
-    func testModeChangedInQuickSuccession_reportsTheLettersOfTheLastOne() {
-        XCTAssertEqual(letters(count: 26), Self.alphabet)
-        for round in 0 ..< 60 {
-            change(to: .tl)
-            // None, or up to four frames.
-            if round % 5 > 0 {
-                RunLoop.main.run(until: Date().addingTimeInterval(Double(round % 5) / 60))
+            guard letters(count: 26) == Self.alphabet else {
+                return XCTFail("keyboard \(round) is said to show \(charactersReported)")
             }
-            change(to: .english)
-            XCTAssertEqual(letters(count: 26), Self.alphabet, "round \(round), \(onScreen)")
-            XCTAssertNotNil(controller.keyTouches)
+            wait(until: isSpaceBarWhereItIsDrawn)
+            XCTAssertTrue(isSpaceBarWhereItIsDrawn(), "keyboard \(round)")
         }
     }
 

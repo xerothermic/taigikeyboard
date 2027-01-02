@@ -60,11 +60,11 @@ struct SpaceFlickSurfaceHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(SpaceFlickAnchor(surface: surface, isPanelOpen: isPanelOpen))
-            .coordinateSpace(name: SpaceFlickSurface.coordinateSpaceName)
-            .onPreferenceChange(SpaceBarFrames.self) { [surface] frames in
-                surface?.spaceBarFrames = frames
+            // As in `KeyTouchSurfaceHost`.
+            .backgroundPreferenceValue(SpaceBarFrames.self) { [surface, isPanelOpen] frames in
+                SpaceFlickAnchor(surface: surface, frames: frames, isPanelOpen: isPanelOpen)
             }
+            .coordinateSpace(name: SpaceFlickSurface.coordinateSpaceName)
     }
 }
 
@@ -72,6 +72,7 @@ struct SpaceFlickSurfaceHost: ViewModifier {
 /// afresh, so a panel state that changed while the surface was nil (the setting off) is never stale.
 private struct SpaceFlickAnchor: UIViewRepresentable {
     let surface: SpaceFlickSurface?
+    let frames: [CGRect]
     let isPanelOpen: Bool
 
     func makeUIView(context _: Context) -> UIView {
@@ -83,6 +84,7 @@ private struct SpaceFlickAnchor: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context _: Context) {
         surface?.anchorView = uiView
+        surface?.spaceBarFrames = frames
         surface?.isPanelOpen = isPanelOpen
     }
 }

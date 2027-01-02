@@ -15,6 +15,10 @@ The extension runs under a ~64 MB cap and is re-shown many times per process, so
 - `viewWillDisappear` unparents the KeyboardKit hosting child (`KeyboardViewController+Cleanup.swift`); a child left parented keeps the dismissed controller alive.
 - A PR that changes ownership or teardown says what it risks.
 
+## What SwiftUI tells UIKit
+
+Frames that the keyboard's views publish for UIKit code (`KeyTouchSurface`, `SpaceFlickSurface`) are written in the `updateUIView` of a representable that `backgroundPreferenceValue` builds. Never in an `onPreferenceChange` action: when the value changes again within a frame, SwiftUI leaves the call out ("Bound preference … tried to update multiple times per frame" in the log) and does not make up for it, so the last value may never arrive. Test: `testModeChangedJustAfterOpening_reportsTheKeysOfTheLastOne` in `ios/TaigiKeyboardTests/KeyTouchSurfaceTests.swift`.
+
 ## User data and Full Access
 
 The five user-data stores live in `engine/userdata`; the app and the keyboard each open them once through `Engine/UserDataOpening.swift` in the App Group directory. The keyboard opens them only with Full Access (`RequestsOpenAccess`), because without it the App Group container is read-only to the extension; the app never opens them under XCTest. Pages go through `UserDataClient`; the engine counts every pick itself (`CommitContinuous` / `CommitPrediction`), and learns English words from what the keyboard tells it (`LearnWord`).
