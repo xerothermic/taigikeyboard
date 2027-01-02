@@ -413,6 +413,24 @@ fn ss_surfaces_abbreviated_words_after_the_literal() {
 }
 
 #[test]
+fn a_tail_is_told_to_be_an_abbreviation() {
+    let _lock = engine_install_lock();
+    install_fixture();
+    for (tail, mode, expected) in [
+        ("ss", "tl", true),
+        ("SS", "poj", true),
+        ("s-s", "tl", true),
+        ("sooi", "tl", false),
+        ("s", "tl", false),
+        ("ss", "english", false),
+    ] {
+        let config = config(mode);
+        let engine = crate::common::continuous_engine(&config, tail);
+        assert_eq!(engine.has_abbreviation(&config), expected, "{tail} {mode}");
+    }
+}
+
+#[test]
 fn abbreviation_block_trails_partial_hits() {
     let _lock = engine_install_lock();
     install_fixture();
@@ -841,8 +859,8 @@ fn a_fetch_landing_after_the_state_moved_on_is_dropped() {
         Method::FetchAtPos(FetchAtPos::default()),
         &config,
     );
-    let (_, listing) = requests::query_listing(&Fetch::default().intent(), &stale, &config);
-    let listing = listing.expect("composing `s`");
+    let listing = requests::query_listing(&Fetch::default().intent(), &stale, &config);
+    let listing = listing.abbreviations.expect("composing `s`");
     handle.remember_listing(1, Some(listing), &config);
     let applied = send(&handle, 1, sooi, &config);
     assert_eq!(applied.learning.usage.map(|u| u.abbreviation), Some(true));
@@ -859,8 +877,8 @@ fn a_fetch_from_an_older_generation_is_dropped() {
     let sooi = sooi_pick(&config);
     let handle = continuous("si", 1, &config);
     let older = handle.engine_at(1).expect("generation 1");
-    let (_, listing) = requests::query_listing(&Fetch::default().intent(), &older, &config);
-    let listing = listing.expect("composing `si`");
+    let listing = requests::query_listing(&Fetch::default().intent(), &older, &config);
+    let listing = listing.abbreviations.expect("composing `si`");
     // A new context composes the same buffer again (the drop resets).
     send(
         &handle,
@@ -1228,6 +1246,7 @@ fn hyphenated_and_unhyphenated_abbreviations_share_abbrev_learning_bucket() {
             now_ms: crate::common::NOW_MS,
             literal_roman_candidate_disabled: false,
             alternative_raws: Vec::new(),
+            first_row_stays: false,
             user_rows: composing::UserRows {
                 frequency: freq,
                 ..Default::default()
@@ -2220,6 +2239,7 @@ fn tps_boundary_and_unseparated_abbreviations_share_bucket_and_user_rows() {
                 now_ms: crate::common::NOW_MS,
                 literal_roman_candidate_disabled: false,
                 alternative_raws: Vec::new(),
+                first_row_stays: false,
                 user_rows: composing::UserRows {
                     frequency: freq.clone(),
                     ..Default::default()

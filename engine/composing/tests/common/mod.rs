@@ -566,6 +566,7 @@ impl Fetch {
             now_ms: self.now_ms,
             literal_roman_candidate_disabled: self.literal_roman_candidate_disabled,
             alternative_raws: self.alternative_raws,
+            first_row_stays: false,
             user_rows: UserRows {
                 frequency,
                 custom: self.custom,

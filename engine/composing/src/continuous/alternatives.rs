@@ -102,10 +102,13 @@ pub(crate) fn walk_user_rows(
 }
 
 /// The tail's own list `listed` with the best rows of `alternatives` set into
-/// it. `walked`: the edges the tail's walk looked up.
+/// it. `first_row_stays`: behind its first row, whatever that reads. `walked`:
+/// the edges the tail's walk looked up.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn with_alternatives(
     listed: Listed,
     alternatives: &[String],
+    first_row_stays: bool,
     now_ms: i64,
     user_rows: &UserRows,
     context: &ranking::ContextRanks,
@@ -178,6 +181,7 @@ pub(crate) fn with_alternatives(
         usize::from(literal_at.is_some()),
         tail.len() as u32,
         lists,
+        first_row_stays,
         CellText::shown_under(config, mode),
     )
 }
@@ -229,9 +233,10 @@ impl CellText {
 ///
 /// Behind the literal and the [`LEADING_ROWS`], the first row of each
 /// alternative and the next own row take turns; where no own row reads the
-/// whole tail, an alternative's therefore leads. The alternatives' further rows
-/// follow the last own row that reads the whole tail as typed, ahead of the
-/// extensions, abbreviations and front segments still to come.
+/// whole tail, an alternative's therefore leads, unless the `first_row_stays`.
+/// The alternatives' further rows follow the last own row that reads the whole
+/// tail as typed, ahead of the extensions, abbreviations and front segments
+/// still to come.
 ///
 /// No cell of one buffer repeats a cell of another. An alternative's row that
 /// would repeat an own row reading the whole tail, or any row ahead of it,
@@ -242,9 +247,10 @@ fn merge(
     literal_rows: usize,
     own_len: u32,
     lists: Vec<(u32, Vec<RawCandidate>)>,
+    first_row_stays: bool,
     cells: CellText,
 ) -> Vec<BufferRow> {
-    let order = merged_order(&own, literal_rows, own_len, &lists, cells);
+    let order = merged_order(&own, literal_rows, own_len, &lists, first_row_stays, cells);
     let mut rows: Vec<(u32, Vec<Option<RawCandidate>>)> = std::iter::once((0, own))
         .chain(lists)
         .map(|(buffer_index, list)| (buffer_index, list.into_iter().map(Some).collect()))
@@ -268,6 +274,7 @@ fn merged_order(
     literal_rows: usize,
     own_len: u32,
     lists: &[(u32, Vec<RawCandidate>)],
+    first_row_stays: bool,
     cells: CellText,
 ) -> Vec<(usize, usize)> {
     let reads_tail = |row: &RawCandidate| {
@@ -278,7 +285,8 @@ fn merged_order(
         .skip(literal_rows)
         .take(LEADING_ROWS)
         .take_while(|row| reads_tail(row))
-        .count();
+        .count()
+        .max(usize::from(first_row_stays));
     let behind_last_reading = own.iter().rposition(reads_tail).map_or(0, |last| last + 1);
 
     let mut merged = MergedOrder {
@@ -408,12 +416,22 @@ mod tests {
         alternatives: Vec<Vec<RawCandidate>>,
         cells: CellText,
     ) -> Vec<String> {
+        merged_with(own, alternatives, false, cells)
+    }
+
+    fn merged_with(
+        own: Vec<RawCandidate>,
+        alternatives: Vec<Vec<RawCandidate>>,
+        first_row_stays: bool,
+        cells: CellText,
+    ) -> Vec<String> {
         let literal_rows = own.iter().take_while(|row| row.hanji.is_none()).count();
         merge(
             own,
             literal_rows,
             TAIL,
             (1..).zip(alternatives).collect(),
+            first_row_stays,
             cells,
         )
         .into_iter()
@@ -494,6 +512,31 @@ mod tests {
         assert_eq!(
             merged(own(), vec![vec![]], CellText::Word),
             ["0 tshia̍u", "0 車", "0 斜"]
+        );
+    }
+
+    // INVARIANT_KEYS_HIT_BESIDE (§71): a guess at a slip does not take the first
+    // place, not with a cell the first row shows either.
+    #[test]
+    fn a_first_row_that_stays_leads_whatever_it_reads() {
+        let own = || vec![literal("tshia"), front("tshia", "車"), front("tshiâ", "斜")];
+        let lists = || {
+            vec![
+                vec![whole("tshia", "車"), whole("tsia̍h", "食")],
+                vec![whole("tsiah", "才")],
+            ]
+        };
+        assert_eq!(
+            merged_with(own(), lists(), true, CellText::Hanji),
+            ["0 tshia", "0 車", "1 食", "0 斜", "2 才"]
+        );
+        assert_eq!(
+            merged_with(own(), lists(), false, CellText::Hanji),
+            ["0 tshia", "1 車", "0 斜", "2 才", "1 食"]
+        );
+        assert_eq!(
+            merged_with(Vec::new(), lists(), true, CellText::Hanji),
+            ["1 車", "2 才", "1 食"]
         );
     }
 

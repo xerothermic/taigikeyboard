@@ -8,7 +8,7 @@
 
 use composing::explain::mechanism;
 use composing::requests::{
-    fetch_at_pos_intent, query_listing, walker_edge_keys, walker_edge_words,
+    fetch_at_pos_intent, query_listing, walker_edge_keys, walker_edge_words, Listing,
 };
 use composing::{ConversionFrequency, Engine, EngineHandle, UserRows};
 use protos::engine::{AppConfig, ComposingResponse, FetchAtPos};
@@ -43,26 +43,44 @@ pub(crate) fn fetch_at_pos(
     let Some(engine) = handle.engine_at(generation) else {
         return Engine::idle_snapshot(config);
     };
-    let (mut rows, context) = ranking_inputs(source, &engine, sent, config);
-    let (response, listing) = match source {
-        None => query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config),
-        Some(source) => {
-            let neutral = query_listing(
-                &fetch_at_pos_intent(sent, rows.clone(), context.clone()),
-                &engine,
-                config,
-            );
-            let frequency = candidate_frequency(source, &neutral.0, &engine, sent, &rows, config);
-            if frequency.is_empty() {
-                neutral
-            } else {
-                rows.frequency = frequency;
-                query_listing(&fetch_at_pos_intent(sent, rows, context), &engine, config)
-            }
-        }
-    };
-    handle.remember_listing(generation, listing, config);
-    response
+    let listing = list(source, &engine, sent, false, config);
+    handle.remember_listing(generation, listing.abbreviations, config);
+    listing.response
+}
+
+/// The list of `engine`'s composition, ranked with what the user picked before.
+fn list(
+    source: Option<&dyn UserRowSource>,
+    engine: &Engine,
+    sent: &FetchAtPos,
+    first_row_stays: bool,
+    config: &AppConfig,
+) -> Listing {
+    let (neutral, rows, context) = neutral_list(source, engine, sent, first_row_stays, config);
+    if rows.frequency.is_empty() {
+        return neutral;
+    }
+    let intent = fetch_at_pos_intent(sent, first_row_stays, rows, context);
+    query_listing(&intent, engine, config)
+}
+
+/// The list before it is ranked with the learned counts, and what ranks it:
+/// the user's rows with those counts, and the continuations.
+fn neutral_list(
+    source: Option<&dyn UserRowSource>,
+    engine: &Engine,
+    sent: &FetchAtPos,
+    first_row_stays: bool,
+    config: &AppConfig,
+) -> (Listing, UserRows, ContextRanks) {
+    let (mut rows, context) = ranking_inputs(source, engine, sent, config);
+    let intent = fetch_at_pos_intent(sent, first_row_stays, rows.clone(), context.clone());
+    let neutral = query_listing(&intent, engine, config);
+    if let Some(source) = source {
+        rows.frequency =
+            candidate_frequency(source, &neutral.response, engine, sent, &rows, config);
+    }
+    (neutral, rows, context)
 }
 
 /// The open composition's cut and candidate order, ranked with the rows the
@@ -77,11 +95,11 @@ pub(crate) fn explain(
     let (mut rows, context) = ranking_inputs(source, &engine, sent, config);
     if let Some(source) = source {
         let neutral = query_listing(
-            &fetch_at_pos_intent(sent, rows.clone(), context.clone()),
+            &fetch_at_pos_intent(sent, false, rows.clone(), context.clone()),
             &engine,
             config,
         )
-        .0;
+        .response;
         rows.frequency = candidate_frequency(source, &neutral, &engine, sent, &rows, config);
     }
     mechanism(

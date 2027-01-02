@@ -210,6 +210,7 @@ fn tps_standalone_aliases_khinsiann_and_leading_boundary_on_production() {
                 now_ms: crate::common::NOW_MS,
                 literal_roman_candidate_disabled: false,
                 alternative_raws: Vec::new(),
+                first_row_stays: false,
                 user_rows: composing::UserRows {
                     frequency: freq.clone(),
                     ..Default::default()

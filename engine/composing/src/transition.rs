@@ -594,7 +594,7 @@ fn replace_pending(
 /// the nailed segments and the auto-space arm the composition began with
 /// stay. `false`, the state untouched, when nothing is being composed or `raw`
 /// is empty.
-fn replace_tail(
+pub(crate) fn replace_tail(
     state: &mut EngineState,
     raw: String,
     config: &AppConfig,

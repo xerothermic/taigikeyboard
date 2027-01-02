@@ -205,10 +205,15 @@ impl ListedAbbreviations {
         display_text: &str,
         canonical_tl: &str,
     ) -> bool {
-        self.basis.matches(phase, config)
-            && self.rows.iter().any(|(end, display, tl)| {
-                *end as usize == consumed_bytes && display == display_text && tl == canonical_tl
-            })
+        self.basis.matches(phase, config) && self.has(consumed_bytes, display_text, canonical_tl)
+    }
+
+    /// Whether one of the rows is `(display_text, canonical_tl)` and ends at
+    /// `consumed_bytes`.
+    pub fn has(&self, consumed_bytes: usize, display_text: &str, canonical_tl: &str) -> bool {
+        self.rows.iter().any(|(end, display, tl)| {
+            *end as usize == consumed_bytes && display == display_text && tl == canonical_tl
+        })
     }
 }
 
@@ -467,6 +472,10 @@ pub enum Intent {
         /// first: their best rows join the list (§68). Empty = the tail's
         /// own list alone.
         alternative_raws: Vec<String>,
+        /// Whether the tail's own first row stays in front of theirs even where
+        /// it does not read the whole tail: they are guesses at slips, not other
+        /// readings of a swipe.
+        first_row_stays: bool,
         /// User frequency, custom dictionary, and learned-phrase rows for ranking.
         user_rows: UserRows,
         /// The previous word's continuations, user-learned and bundled
@@ -737,6 +746,31 @@ impl Engine {
                 .map_or(ListContext::Cut, |(word, roman)| {
                     ListContext::Word(word, roman)
                 }),
+        })
+    }
+
+    /// This composition with `raw` as its pending tail: what a fetch lists when
+    /// another spelling stands in for the letters as typed. The composition as
+    /// it is when nothing is pending.
+    pub fn with_pending(&self, raw: String, config: &AppConfig) -> Self {
+        let mut engine = self.clone();
+        crate::transition::replace_tail(&mut engine.state, raw, config, None);
+        engine
+    }
+
+    /// Whether the pending tail is the first letters of the syllables of a word
+    /// the dictionary has (§46).
+    pub fn has_abbreviation(&self, config: &AppConfig) -> bool {
+        let Phase::Continuous { raw, .. } = &self.state.phase else {
+            return false;
+        };
+        let mode = crate::derived::buffer_input_mode(raw, config);
+        crate::shadow::abbrev_query(raw, mode).is_some_and(|query| {
+            lexicon::EngineHandle::with_state(|state| {
+                let index = state.prefix_index.as_ref();
+                Ok(index.is_some_and(|index| index.has_key(&query.fst_key)))
+            })
+            .unwrap_or(false)
         })
     }
 

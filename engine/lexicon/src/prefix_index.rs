@@ -369,6 +369,16 @@ impl PrefixIndex {
     /// Exact-match lookup — returns rowids whose key equals `key` exactly.
     /// Filters the prefix-scan output by entry-length parity.
     pub fn lookup_exact(&self, key: &str) -> Vec<u32> {
+        self.rowids_of(key, usize::MAX)
+    }
+
+    /// Whether any row has the key `key`.
+    pub fn has_key(&self, key: &str) -> bool {
+        !self.rowids_of(key, 1).is_empty()
+    }
+
+    /// The rowids whose key equals `key`, no more than `most`.
+    fn rowids_of(&self, key: &str, most: usize) -> Vec<u32> {
         let key_bytes = key.as_bytes();
         if key_bytes.is_empty() {
             return Vec::new();
@@ -385,7 +395,10 @@ impl PrefixIndex {
         };
         let mut stream = self.set.range().ge(&lo).lt(&hi).into_stream();
         let mut out: Vec<u32> = Vec::new();
-        while let Some(entry) = stream.next() {
+        while out.len() < most {
+            let Some(entry) = stream.next() else {
+                break;
+            };
             if entry.len() != key_bytes.len() + WIRE_SUFFIX_LEN {
                 continue;
             }

@@ -32,7 +32,7 @@ use crate::api::{
 use crate::continuous::{
     alternative_buffers, edge_homophone_words, edge_toneless_bodies, listed_candidates,
     listing_buffer, lists_roman_twins, walk_user_rows, whole_toneless_body, with_alternatives,
-    BufferRow, ListingBuffer, WalkedEdges,
+    BufferRow, Listed, ListingBuffer, WalkedEdges,
 };
 use crate::pending::check_pending_raw;
 use crate::shadow::build_continuous_keys;
@@ -66,9 +66,12 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         Method::Reset(_) => Intent::Reset,
         // The user rows are the engine's own reads (`UserRows`); a platform
         // sends none.
-        Method::FetchAtPos(m) => {
-            fetch_at_pos_intent(&m, UserRows::default(), ranking::ContextRanks::default())
-        }
+        Method::FetchAtPos(m) => fetch_at_pos_intent(
+            &m,
+            false,
+            UserRows::default(),
+            ranking::ContextRanks::default(),
+        ),
         Method::CommitContinuous(m) if m.pending_raw.is_some() => {
             Intent::CommitReading(continuous_pick(m))
         }
@@ -130,8 +133,10 @@ pub(crate) fn checked_intent(
 /// The fetch intent for a wire `FetchAtPos`, ranked with `user_rows` and
 /// `context`. Its source filter is the request config's
 /// (`source_filter_bitmask`), resolved when the fetch is answered.
+/// `first_row_stays`: see [`Intent::FetchAtPos`].
 pub fn fetch_at_pos_intent(
     fetch: &FetchAtPos,
+    first_row_stays: bool,
     user_rows: UserRows,
     context: ranking::ContextRanks,
 ) -> Intent {
@@ -139,6 +144,7 @@ pub fn fetch_at_pos_intent(
         now_ms: fetch.now_ms,
         literal_roman_candidate_disabled: fetch.literal_roman_candidate_disabled,
         alternative_raws: fetch.alternative_raws.clone(),
+        first_row_stays,
         user_rows,
         context,
     }
@@ -167,9 +173,9 @@ pub fn handle(
 ) -> Result<ComposingResponse, ComposingError> {
     let intent = checked_intent(req, config)?;
     if intent.is_read_only() {
-        let (response, listing) = query_listing(&intent, engine, config);
-        engine.remember_listing(listing, config);
-        Ok(response)
+        let listing = query_listing(&intent, engine, config);
+        engine.remember_listing(listing.abbreviations, config);
+        Ok(listing.response)
     } else {
         Ok(engine
             .apply_ranked_with_cursor(intent, config, None, req.host_cursor.as_ref())
@@ -182,9 +188,9 @@ pub fn handle(
 /// a fetch listed are recorded on `engine` (`Engine::remember_listing`).
 pub fn apply(intent: Intent, engine: &mut Engine, config: &AppConfig) -> ComposingResponse {
     if intent.is_read_only() {
-        let (response, listing) = query_listing(&intent, engine, config);
-        engine.remember_listing(listing, config);
-        response
+        let listing = query_listing(&intent, engine, config);
+        engine.remember_listing(listing.abbreviations, config);
+        listing.response
     } else {
         engine.apply(intent, config)
     }
@@ -194,19 +200,14 @@ pub fn apply(intent: Intent, engine: &mut Engine, config: &AppConfig) -> Composi
 /// mutating it — the `&Engine` receiver is the type-level guarantee that
 /// `EngineHandle` relies on when it runs a fetch against a released-lock
 /// clone. Callers gate on `is_read_only`; a mutating intent here is a
-/// programming error. Also answers the rows the list holds
-/// ([`ListedAbbreviations`]) for the caller to record on the engine it
-/// answered for (`Engine::remember_listing`) — `None` when not composing.
-pub fn query_listing(
-    intent: &Intent,
-    engine: &Engine,
-    config: &AppConfig,
-) -> (ComposingResponse, Option<ListedAbbreviations>) {
+/// programming error.
+pub fn query_listing(intent: &Intent, engine: &Engine, config: &AppConfig) -> Listing {
     match intent {
         Intent::FetchAtPos {
             now_ms,
             literal_roman_candidate_disabled,
             alternative_raws,
+            first_row_stays,
             user_rows,
             context,
         } => handle_fetch_at_pos(
@@ -216,10 +217,23 @@ pub fn query_listing(
             context,
             *literal_roman_candidate_disabled,
             alternative_raws,
+            *first_row_stays,
             config,
         ),
         mutating => unreachable!("query_listing() called with mutating intent {mutating:?}"),
     }
+}
+
+/// What a fetch lists, and what the caller is to know of it beside the wire.
+pub struct Listing {
+    /// The answer as it is sent.
+    pub response: ComposingResponse,
+    /// The abbreviation rows, to record on the engine the list was made for
+    /// (`Engine::remember_listing`); `None` when not composing.
+    pub abbreviations: Option<ListedAbbreviations>,
+    /// Whether a row that takes the whole listed buffer is the user's own: a
+    /// word of their dictionary or a phrase they have written.
+    pub holds_users_word: bool,
 }
 
 /// Phase 6 read-only continuous-input candidate query.
@@ -246,6 +260,7 @@ pub fn query_listing(
 /// The best rows of `alternative_raws` join that list (§68,
 /// `continuous::alternatives`), each under the number of the buffer it reads.
 /// None of them is an abbreviation, so the listing recorded is the tail's.
+#[allow(clippy::too_many_arguments)]
 fn handle_fetch_at_pos(
     engine: &Engine,
     now_ms: i64,
@@ -253,8 +268,9 @@ fn handle_fetch_at_pos(
     context: &ranking::ContextRanks,
     literal_roman_candidate_disabled: bool,
     alternative_raws: &[String],
+    first_row_stays: bool,
     config: &AppConfig,
-) -> (ComposingResponse, Option<ListedAbbreviations>) {
+) -> Listing {
     let snapshot = engine.snapshot(config);
     let mut walked = (!alternative_raws.is_empty()).then(WalkedEdges::default);
     let Some(listed) = listed_candidates(
@@ -266,11 +282,15 @@ fn handle_fetch_at_pos(
         config,
         walked.as_mut(),
     ) else {
-        return (snapshot, None);
+        return Listing {
+            response: snapshot,
+            abbreviations: None,
+            holds_users_word: false,
+        };
     };
     // Before the wire encoding drops `coverage_kind`; the spans are already
     // in the coordinates a pick's `consumed_bytes` uses.
-    let listing = engine.listing_basis(config).map(|basis| {
+    let abbreviations = engine.listing_basis(config).map(|basis| {
         let rows = listed
             .candidates
             .iter()
@@ -286,9 +306,11 @@ fn handle_fetch_at_pos(
         ListedAbbreviations::new(basis, rows)
     });
     let roman_twins = listed.roman_twins;
+    let holds_users_word = holds_users_word(&listed, user_rows);
     let rows = with_alternatives(
         listed,
         alternative_raws,
+        first_row_stays,
         now_ms,
         user_rows,
         context,
@@ -338,10 +360,25 @@ fn handle_fetch_at_pos(
     } else {
         candidates
     };
-    (
-        with_continuous(snapshot, ContinuousResponse { candidates }),
-        listing,
-    )
+    let continuous = ContinuousResponse { candidates };
+    Listing {
+        response: with_continuous(snapshot, continuous),
+        abbreviations,
+        holds_users_word,
+    }
+}
+
+/// See [`Listing::holds_users_word`].
+fn holds_users_word(listed: &Listed, user_rows: &UserRows) -> bool {
+    let whole = (0, listed.raw.len() as u32);
+    listed.candidates.iter().any(|row| {
+        let is_learned = || {
+            user_rows.learned.iter().any(|phrase| {
+                phrase.hanji == row.display_text && phrase.canonical_tl == row.canonical_tl
+            })
+        };
+        row.consumed_span == whole && (row.is_custom || is_learned())
+    })
 }
 
 /// The toneless body of every edge of the sentence walks a fetch of `engine`

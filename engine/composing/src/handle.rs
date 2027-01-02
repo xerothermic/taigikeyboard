@@ -149,9 +149,9 @@ impl EngineHandle {
         let Some(snapshot) = self.engine_at(generation) else {
             return Engine::idle_snapshot(config);
         };
-        let (response, listing) = requests::query_listing(intent, &snapshot, config);
-        self.remember_listing(generation, listing, config);
-        response
+        let listing = requests::query_listing(intent, &snapshot, config);
+        self.remember_listing(generation, listing.abbreviations, config);
+        listing.response
     }
 
     /// [`Engine::remember_listing`] for a fetch answered from a clone as of

@@ -181,6 +181,7 @@ fn engine_reads_answer_what_the_same_rows_answer() {
                 now_ms: NOW_MS,
                 literal_roman_candidate_disabled: false,
                 alternative_raws: Vec::new(),
+                first_row_stays: false,
                 user_rows: rows,
             },
             &tl_config(true),

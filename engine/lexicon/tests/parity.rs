@@ -110,6 +110,8 @@ fn invariant_lex_fst_rowid_payload_round_trip() {
         "prefix lookup preserves insertion order; got {gua_hits:?}"
     );
 
+    assert!(index.has_key("tl:gua2"));
+    assert!(!index.has_key("tl:gu"), "the beginning of a key is none");
     let exact_gua2 = index.lookup_exact("tl:gua2");
     assert_eq!(
         exact_gua2,
