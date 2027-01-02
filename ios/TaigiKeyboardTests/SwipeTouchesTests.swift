@@ -46,7 +46,7 @@ final class SwipeTouchesTests: XCTestCase {
             )
             if isSwipeNow {
                 // As `ActionHandler.beginSwipeTyping`, once the taps KeyboardKit said nothing of are typed.
-                touches.forgetUntypedTaps()
+                touches.forgetUntypedTaps(but: [])
             }
         }
         return touches.touch(of: ObjectIdentifier(finger))?.isSwipe == true

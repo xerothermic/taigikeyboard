@@ -128,11 +128,19 @@ impl EngineHandle {
 }
 
 /// One loaded part, and what it was loaded from.
-struct Slot<K, T>(Mutex<Option<(K, Arc<T>)>>);
+struct Slot<K, T> {
+    /// Held for as long as a part is loaded: who wants one waits for it.
+    loading: Mutex<()>,
+    /// Never held for longer than it takes to look.
+    loaded: Mutex<Option<(K, Arc<T>)>>,
+}
 
 impl<K, T> Default for Slot<K, T> {
     fn default() -> Self {
-        Self(Mutex::new(None))
+        Self {
+            loading: Mutex::new(()),
+            loaded: Mutex::new(None),
+        }
     }
 }
 
@@ -142,24 +150,26 @@ impl<K: PartialEq, T> Slot<K, T> {
         key: K,
         load: impl FnOnce(&K) -> Result<T, TouchError>,
     ) -> Result<Arc<T>, TouchError> {
-        let mut slot = self.0.lock().expect("touch slot mutex poisoned");
-        if let Some((loaded, part)) = &*slot {
-            if *loaded == key {
-                return Ok(Arc::clone(part));
-            }
+        let _loading = self.loading.lock().expect("touch slot mutex poisoned");
+        if let Some(part) = self.at_hand(&key) {
+            return Ok(part);
         }
         // The old part goes first: two at once would double the memory.
-        *slot = None;
+        self.set(None);
         let part = Arc::new(load(&key)?);
-        *slot = Some((key, Arc::clone(&part)));
+        self.set(Some((key, Arc::clone(&part))));
         Ok(part)
     }
 
     /// The part if it is the one of `key`. None while another thread loads one.
     fn at_hand(&self, key: &K) -> Option<Arc<T>> {
-        let slot = self.0.try_lock().ok()?;
+        let slot = self.loaded.lock().expect("touch slot mutex poisoned");
         let (loaded, part) = slot.as_ref()?;
         (loaded == key).then(|| Arc::clone(part))
+    }
+
+    fn set(&self, part: Option<(K, Arc<T>)>) {
+        *self.loaded.lock().expect("touch slot mutex poisoned") = part;
     }
 }
 
@@ -229,5 +239,8 @@ mod tests {
         let at_hand = handle.taigi_at_hand(scope(1)).unwrap();
         assert!(Arc::ptr_eq(&loaded, &at_hand));
         assert!(handle.taigi_at_hand(scope(2)).is_none());
+        // Another thread asks for the part at this moment, or waits for it.
+        let _asking = handle.taigi.loading.lock().unwrap();
+        assert!(handle.taigi_at_hand(scope(1)).is_some());
     }
 }

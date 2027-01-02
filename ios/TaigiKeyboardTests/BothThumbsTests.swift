@@ -41,8 +41,15 @@ final class BothThumbsTests: KeyTouchTestCase {
         case fromTheStart
     }
 
-    /// Draws `word` as `ThumbedWord` has it. The thumbs stay where they are at the end where `lifts` is false.
-    private func swipe(_ word: String, order: Order = .touchFirst, late: Late = .never, lifts: Bool = true) {
+    /// Draws `word` as `ThumbedWord` has it, and calls `note` after every step. The thumbs stay where they are at the end
+    /// where `lifts` is false.
+    private func swipe(
+        _ word: String,
+        order: Order = .touchFirst,
+        late: Late = .never,
+        lifts: Bool = true,
+        then note: (_ time: TimeInterval) -> Void = { _ in },
+    ) {
         let steps = ThumbedWord(word, place: place(of:isRight:)).steps
         let start = time
         var thumbs: [Bool: (finger: Finger, start: CGPoint)] = [:]
@@ -61,6 +68,7 @@ final class BothThumbsTests: KeyTouchTestCase {
                 let (finger, start) = thumbs[step.isRight]!
                 lift(finger, from: step.key, isNear: step.point == start, order: order)
             }
+            note(time)
         }
         if late != .never {
             proxy.endTurn()
@@ -609,6 +617,217 @@ final class BothThumbsTests: KeyTouchTestCase {
             settle()
             XCTAssertEqual(text, "my work ", "\(order)")
         }
+    }
+
+    /// The host is 50 ms late to report what the first key has typed when its finger begins to swipe.
+    func testLetterTypedInAHostThatIsLate_isTakenBack() {
+        for order in Order.allCases {
+            for word in ["sHe", "wHat", "gOOd"] {
+                startEnglish(with: "my ")
+                time += 1
+                var reports = [(time: 0.0, text: text)]
+                swipe(word, order: order) { time in
+                    self.proxy.lateContextBeforeInput = nil
+                    if reports.last?.text != self.text {
+                        reports.append((self.time, self.text))
+                    }
+                    self.proxy.lateContextBeforeInput = reports.last { $0.time <= time - 0.05 }?.text
+                }
+                proxy.lateContextBeforeInput = nil
+                settle()
+                XCTAssertEqual(text, "my \(word.lowercased()) ", "\(order)")
+            }
+        }
+    }
+
+    /// One turn of a busy main thread has all of a word whose first letter was typed. The composition is emptied for it
+    /// and begun again: the document has it once.
+    func testLetterTypedInTheTurnOfItsWholeWord_isWrittenOnce() {
+        startTaigi()
+        time += 1
+        hasTurns = false
+        proxy.mergesTurn = true
+        let first = down(on: "g")
+        time += 0.05
+        let second = down(on: "u")
+        for letter in "fda" {
+            move(first, to: center(of: letter), at: time + 0.08)
+        }
+        second.time = time
+        up(second, from: "u")
+        time += 0.02
+        first.time = time
+        upFarAway(first, from: .character("g"))
+        // What a turn has left for the next one is done in one.
+        for _ in 0 ..< 3 {
+            proxy.endTurn()
+            proxy.mergesTurn = true
+            takeTurn()
+        }
+        proxy.endTurn()
+        XCTAssertEqual(text, "gua")
+        XCTAssertEqual(proxy.fullDocument, "gua")
+        hasTurns = true
+        time += 0.3
+        let next = down(on: "k")
+        time += 0.05
+        next.time = time
+        up(next, from: "k")
+        settle()
+        XCTAssertEqual(proxy.fullDocument, text)
+    }
+
+    /// KeyboardKit releases the key of a tap only when the other thumb swipes already.
+    func testTapReleasedAfterTheOtherThumbSwiped_isPartOfTheWord() {
+        startEnglish(with: "my ")
+        time += 1
+        let first = down(on: "t")
+        time += 0.05
+        let second = down(on: "h")
+        time += 0.08
+        second.time = time
+        recognizer.touchesEnded([second], with: UIEvent())
+        endTurn()
+        move(first, to: center(of: "r"), at: time + 0.008)
+        move(first, to: center(of: "e"), at: time + 0.004)
+        XCTAssertTrue(handler.swipeTouches.isDrawing)
+        lift(.character("h"))
+        endTurn()
+        time += 0.1
+        first.time = time
+        upFarAway(first, from: .character("t"))
+        settle()
+        XCTAssertEqual(text, "my the ")
+    }
+
+    /// The press of the finger that swipes is not known: KeyboardKit has not reported it, or the lift of the key's twin
+    /// has had it typed. The next key is not taken for it, and types its letter.
+    func testLetterOfTheOtherThumb_isNotTakenForTheKeyOfTheSwipe() {
+        for order in Order.allCases {
+            startEnglish(with: "my ")
+            time += 1
+            var first = down(at: center(of: "w"), on: nil, order: order)
+            move(first, to: center(of: "e"), at: time + 0.1)
+            typeTheO(behind: first, to: "t", key: nil, order: order)
+            XCTAssertEqual(text, "my we o", "\(order), unheard")
+
+            startEnglish(with: "my ")
+            time += 1
+            let twin = down(at: place(of: "g", isRight: true), on: .character("g"), order: order)
+            time += 0.05
+            first = down(on: "g", order: order)
+            time += 0.03
+            twin.time = time
+            up(twin, from: "g")
+            move(first, to: center(of: "e"), at: time + 0.12)
+            typeTheO(behind: first, to: "t", key: "g", order: order)
+            XCTAssertEqual(text, "my g get o", "\(order), twins")
+        }
+    }
+
+    /// The right thumb comes down on `o` while `finger`, which KeyboardKit has on `key`, draws to `letter` and lifts.
+    private func typeTheO(behind finger: Finger, to letter: Character, key: Character?, order: Order) {
+        let last = down(on: "o", order: order)
+        move(finger, to: center(of: letter), at: time + 0.05)
+        time += 0.02
+        finger.time = time
+        if let key {
+            upFarAway(finger, from: .character(String(key)))
+        } else {
+            up(finger, from: nil)
+        }
+        time += 0.05
+        last.time = time
+        up(last, from: "o")
+        settle()
+    }
+
+    /// The digit above a letter and the mark in the place of one begin a swipe too. KeyboardKit may report them late.
+    func testLatePressOfADigitOrMark_isThatOfTheSwipe() {
+        (surface.keys, surface.otherKeys) = DrawnSwipe.phahTaigi
+        startTaigi(hasEnglish: true)
+        time += 1
+        let mark = surface.otherKeys.first { $0.letter == "?" }!
+        let finger = down(at: CGPoint(x: mark.frame.midX, y: mark.frame.midY), on: nil)
+        move(finger, to: center(of: "r"), at: time + 0.1)
+        XCTAssertTrue(handler.swipeTouches.isDrawing)
+        press(.character("?"))
+        endTurn()
+        XCTAssertTrue(handler.swipeTouches.isDrawing)
+        move(finger, to: center(of: "e"), at: time + 0.1)
+        upFarAway(finger, from: .character("?"))
+        settle()
+        XCTAssertFalse(text.isEmpty)
+        XCTAssertFalse(text.contains("?"))
+    }
+
+    /// KeyboardKit says nothing of a tap during the swipe, and the thumb is on its next letter when the tap is given up
+    /// on (`UnheardTaps`).
+    func testUnheardTapDuringTheSwipe_isTypedOnce() {
+        startEnglish(with: "my ")
+        time += 1
+        let first = down(on: "w")
+        handler.finger(ObjectIdentifier(first), cameDownOn: .character("w"))
+        move(first, to: center(of: "e"), at: time + 0.1)
+        let tap = down(at: center(of: "h"), on: nil)
+        handler.finger(ObjectIdentifier(tap), cameDownOn: .character("h"))
+        move(first, to: center(of: "r"), at: time + 0.05)
+        tap.time = time
+        up(tap, from: nil)
+        handler.fingerLeft(ObjectIdentifier(tap), isCancelled: false)
+        time += 0.03
+        let next = down(on: "i")
+        handler.finger(ObjectIdentifier(next), cameDownOn: .character("i"))
+        time += 0.03
+        handler.typeMissedTaps()
+        endTurn()
+        XCTAssertTrue(handler.swipeTouches.isDrawing)
+        time += 0.03
+        next.time = time
+        up(next, from: "i")
+        move(first, to: center(of: "t"), at: time + 0.05)
+        first.time = time
+        upFarAway(first, from: .character("w"))
+        settle()
+        XCTAssertEqual(text.filter { $0 == "h" }.count, 1, text)
+        XCTAssertEqual(text.filter { $0 == "i" }.count, 1, text)
+    }
+
+    /// One turn of a busy main thread has the lifts of a word and both thumbs down again, before the first key of these
+    /// is reported.
+    func testLettersPressedInTheTurnOfTheWordsLifts_areTypedOnce() {
+        startEnglish(with: "my ")
+        time += 1
+        let first = down(on: "w")
+        move(first, to: CGPoint(x: center(of: "w").x + 30, y: center(of: "w").y), at: time + 0.06)
+        let second = down(on: "o")
+        move(first, to: center(of: "r"), at: time + 0.1)
+        move(second, to: center(of: "k"), at: time + 0.1)
+        hasTurns = false
+        proxy.mergesTurn = true
+        second.time = time
+        upFarAway(second, from: .character("o"))
+        time += 0.02
+        first.time = time
+        upFarAway(first, from: .character("w"))
+        time += 0.03
+        let fingers = ["a", "n"].map { key in
+            time += 0.01
+            return (key, down(at: center(of: Character(key)), on: nil))
+        }
+        for (key, _) in fingers {
+            press(.character(key))
+        }
+        proxy.endTurn()
+        hasTurns = true
+        endTurn()
+        for (key, finger) in fingers {
+            time += 0.03
+            finger.time = time
+            up(finger, from: .character(key))
+        }
+        settle()
+        XCTAssertEqual(text, "my work an")
     }
 
     func testFastTyping_isLetterByLetter() {

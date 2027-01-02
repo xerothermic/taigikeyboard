@@ -147,6 +147,11 @@ struct SwipeTouches: Equatable {
         touches.dropFirst(standing?.word == nil ? 0 : standingCount).contains(where: \.isSwipe)
     }
 
+    /// Whether a finger is drawing that came down on the key of `letter`.
+    func isDrawing(from letter: String) -> Bool {
+        touches.contains { $0.state == .drawing && $0.character == letter }
+    }
+
     /// Whether the finger that came down last put an end to the word, which is written before it has its say.
     var isOvertaken: Bool {
         next != nil
@@ -236,6 +241,9 @@ struct SwipeTouches: Equatable {
     /// It came down in the same moment, but whether that is known before its key is not certain.
     func isPressedForTheWord(_ letter: String, at time: TimeInterval) -> Bool {
         guard hasSwipeToWrite, !isOvertaken, let halves else { return false }
+        if awaits(letter) {
+            return true
+        }
         if let newest = touches.last, newest.state == .resting, newest.isDown, newest.character == letter {
             return true
         }
@@ -270,10 +278,12 @@ struct SwipeTouches: Equatable {
         return true
     }
 
-    /// A tap before the swipe that begins whose key has typed nothing by now never will: it slid off.
-    mutating func forgetUntypedTaps() {
+    /// A tap before the swipe that begins whose key has typed nothing by now never will: it slid off. Not one of
+    /// `waiting`, the letters whose keys are still held as far as KeyboardKit has told.
+    mutating func forgetUntypedTaps(but waiting: [String]) {
         let written = touches.prefix(standingCount)
-        touches = written + touches.dropFirst(standingCount).filter { $0.state != .resting || $0.isDown }
+        touches = written + touches.dropFirst(standingCount)
+            .filter { $0.state != .resting || $0.isDown || waiting.contains($0.character) }
     }
 
     /// `finger` began to swipe after its key had typed its letter, for another finger was quick to follow. Returns that

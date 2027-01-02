@@ -38,7 +38,7 @@ Memory, counted in allocated bytes: 6 MB with one mode's words (3 MB of it the n
 
 1. **Keys and points** (`keyboard.rs`, `geometry.rs`) — distances are in key widths, so nothing depends on the size of the keyboard. `o͘` is a key of its own where a POJ layout has it.
 2. **Network** (`network.rs`) — 64 points, spaced evenly *in time*, in the unit box around the letter keys → for each of 32 frames the probability of every key, or of no new key. Slowing down is what tells a key meant from a key passed, so the samples' times matter. A finger that stops, to look for a key or at the strip, would take points away from the rest of the word, so a stay within a quarter of a key that lasts longer than a fifth of the time the finger moves is cut down to that (`geometry::without_long_rests`). 760,000 weights, 1.5 MB in half precision, 3–4 ms on one core of a server.
-3. **Search** (`search.rs`, `vocabulary.rs`) — the words of the vocabulary with the highest probability under the network's output (connectionist temporal classification), less 0.8 times the word's −ln p. Words are kept in an in-memory `fst::Map` by their keys, doubled letters once, each branch with its cheapest word; depth first with that bound, so the 60 best words are exact, not a beam's guess.
+3. **Search** (`search.rs`, `vocabulary.rs`) — the words of the vocabulary with the highest probability under the network's output (connectionist temporal classification), less 0.8 times the word's −ln p. Words are kept in an in-memory `fst::Map` by their keys, doubled letters once, each branch with its cheapest word; depth first with that bound, so the 60 best words are exact, not a beam's guess. A path that is like no word would take its time; the work ends after 500,000 frames (`swipe::BOUNDS`), by when the words found are the likeliest or nearly so. Of several touches a word below −50 is none (`thumbs::BOUNDS`): they may be pieces of two. Neither bound costs a word of the sets measured below.
 4. **Alignment** (`alignment.rs`) — for each of the 60, how close the path passes its keys in order, how straight it heads for the next one, and how far it begins and ends from the first and the last key.
 5. **Rank** (`swipe.rs`) — a weighted sum of the above, the word's −ln p, and what the word before adds to its ln p. The weights come from softmax regression, so the scores are on the scale of natural logarithms and the softmax over the 60 is a probability. A word just taken back is 3 nats worse.
 6. **Answer** (`swipe.rs`, `worth_showing`) — the likeliest reading, in English the second as well, the others of 1 % or more, and, however unlikely, the first one with an `h` more or less inside it (`tsi` and `tshi`, `then` and `ten`): the key lies on the way between many others, and the network can be far too sure of a finger that came past it. A second word nearly never meant would push a Hanji candidate aside in the Taigi strip.
@@ -67,7 +67,7 @@ What comes out of words that a program has drawn with two thumbs, on words that 
 | TL with English among it: Taigi words | 87.7 / 94.6 % | 74.6 / 92.5 % |
 | TL with English among it: English words | 75.0 / 87.1 % | 68.4 / 88.9 % |
 
-An answer takes 8 to 15 ms on one core of a server.
+What it costs is under § Measured.
 
 ## Reading key presses
 
@@ -303,4 +303,4 @@ Two words in a row, each drawn by one thumb, the second begun between 0.1 s befo
 
 A letter that the word has twice in a row may be tapped twice at the end of a touch: of 67 English words 66 come out right that way (65 without it), of 33 in TL 31 (25).
 
-A question takes as long as reading each of its swipes does, and is asked again with every touch: 7 to 11 ms on average, 56 ms at most, on one core of a server.
+The question is asked again with every touch, and takes 7 to 12 ms on average on one core of a server. Where the next word begins within a quarter of a second of the last one, the touches of both are read as one word too: 23 ms (English) and 44 ms (TL with English) in the median of 60 such pairs, 50 and 120 ms at most; without the bounds of the search it was 50 and 240 ms, and up to 2 s. Four words in one question, which only a main thread that is late can ask, take half a second.

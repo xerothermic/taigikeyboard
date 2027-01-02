@@ -45,13 +45,21 @@ extension ActionHandler {
         key.swipeLetter.map { swipeTouches.isPressedForTheWord($0, at: uptime()) } ?? false
     }
 
+    /// Whether `key` may be the one the swipe under way began on. A swipe also begins on a digit above a letter and on a
+    /// mark in the place of one.
+    func mayBeginOpenSwipe(_ key: KeyboardAction) -> Bool {
+        guard case .character = key else { return false }
+        return key.swipeLetter.map(swipeTouches.isDrawing(from:)) ?? true
+    }
+
     /// Whether the letter of `key`, which is held, would be read with the swipe under way.
     func isReadWithSwipe(_ key: KeyboardAction) -> Bool {
         key.swipeLetter.map(swipeTouches.awaits) ?? false
     }
 
     /// The touch of `finger` has become a swipe. If its key had typed its letter by then, for the other thumb was quick
-    /// to follow, that letter goes again, as no swipe types the key it starts on.
+    /// to follow, that letter goes again, as no swipe types the key it starts on. In English the keyboard's own record
+    /// says whether it stands at the end: a host may be late to report it.
     func takeBackLetters(of finger: SwipeTouches.Finger) {
         guard !hasWrittenInThisTurn else {
             DispatchQueue.main.async { [weak self] in
@@ -59,8 +67,10 @@ extension ActionHandler {
             }
             return
         }
-        let isStanding = standingText(of: swipeTouches) != nil
-        let count = swipeTouches.takeBackLetters(of: finger).count
+        let isInComposition = standingText(of: swipeTouches) != nil
+        let letters = swipeTouches.takeBackLetters(of: finger)
+        let count = letters.count
+        let isStanding = settings.inputMode == .english ? typedTouches.hasTyped(letters.joined()) : isInComposition
         guard isStanding, count > 0 else { return }
         TraceContext.with(TraceId.next()) {
             performInputEvent {
@@ -77,6 +87,8 @@ extension ActionHandler {
                 noteBackspaceEdit(EnglishBackspaceEdit(deleting: count, from: textBefore))
             }
             syncEnglishKeyboardCase()
+            // A composition emptied and begun again in one turn would be in the document twice (`HostTextWriter`).
+            noteWrittenInThisTurn()
             logger.debug("[SWIPE] took back letters=\(count)")
         }
     }
