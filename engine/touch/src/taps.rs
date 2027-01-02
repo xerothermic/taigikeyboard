@@ -63,6 +63,8 @@ const MOST_DRAWN_OUT: usize = 3;
 const KNOWN_ELSEWHERE: f32 = 12.0;
 /// How much less a word no list has costs when the user gave it a capital: it is a name.
 const CAPITAL: f32 = 3.0;
+/// An abbreviation no list has (`HDR`), on top of its letters, of which any may follow any.
+const ABBREVIATION: f32 = 4.0;
 /// A word with `'s` after it, on top of the word, and the least the word itself costs then.
 const POSSESSIVE: f32 = 4.5;
 const COMMONEST_OWNER: f32 = 7.0;
@@ -542,6 +544,10 @@ impl Typed<'_> {
         if !self.previous.is_empty() && self.text.starts_with(char::is_uppercase) {
             cost -= CAPITAL;
         }
+        // Who shouts does so for more than a word.
+        if is_in_capitals(self.text) && !is_in_capitals(self.previous) {
+            cost = cost.min(ABBREVIATION + letters.len() as f32 * 26f32.ln());
+        }
         cost + touches.as_typed(0..touches.len())
     }
 
@@ -813,6 +819,12 @@ fn undrawn(letters: &str) -> Vec<String> {
 /// `text` in lower case, its apostrophes plain.
 fn plain(text: &str) -> String {
     text.to_lowercase().replace('\u{2019}', "'")
+}
+
+/// Whether `text` is written in capitals throughout, more than one of them.
+fn is_in_capitals(text: &str) -> bool {
+    let mut letters = text.chars().filter(|letter| letter.is_alphabetic());
+    letters.clone().count() > 1 && letters.all(char::is_uppercase)
 }
 
 /// Whether two words have the same letter keys: capitals and apostrophes take others.
@@ -1232,6 +1244,25 @@ mod tests {
         assert_eq!(change("hebert", "", ""), Some("herbert".to_owned()));
         assert_eq!(change("hebert", "", "hebert"), None);
         assert_eq!(change("hebert", "", "Hebert"), Some("Hebert".to_owned()));
+    }
+
+    #[test]
+    fn a_word_in_capitals_among_others_is_an_abbreviation_unless_it_is_an_obvious_slip() {
+        for (typed, previous, word) in [
+            ("HKP", "the", None),
+            ("hkp", "the", Some("help")),
+            // One that is shouted with the word before it.
+            ("HKP", "OH", Some("help")),
+            ("HLP", "the", Some("help")),
+            ("TEH", "of", Some("the")),
+        ] {
+            let case = Case {
+                off: Some(&[]),
+                previous,
+                ..Case::of(typed)
+            };
+            assert_eq!(case.correction().as_deref(), word, "{typed} {previous}");
+        }
     }
 
     #[test]
