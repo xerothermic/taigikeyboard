@@ -98,7 +98,7 @@ final class ActionHandlerEnglishInTaigiTests: KeyGestureTestCase {
     /// Letters that no Taigi word takes in, and those far likelier to be English.
     func testSpace_writesTheEnglishWord() {
         for mode in [InputMode.tl, .poj] {
-            for word in ["hello", "Hello", "HELLO", "send", "good", "email", "app", "typing", "mp3"] {
+            for word in ["hello", "Hello", "HELLO", "send", "good", "email", "app", "ok", "typing", "mp3"] {
                 XCTAssertEqual(document(after: word + " ", in: mode), word + " ")
                 XCTAssertFalse(handler.composingManager.isComposing)
             }
