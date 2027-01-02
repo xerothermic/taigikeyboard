@@ -750,8 +750,10 @@ fn in_other_number(typed: &Typed, words: &Words) -> Option<(f32, String)> {
     } else {
         format!("{letters}s")
     };
-    let users = [words.own, words.learned].into_iter();
-    users
+    // An `s` at the end of a contact belongs to the name.
+    let own = is_plural.then_some(words.own);
+    own.into_iter()
+        .chain([words.learned])
         .flat_map(|users| users.spelled(&known))
         .filter_map(|(text, cost)| {
             let cost = cost - words.english.gain(typed.previous, &text);
@@ -1021,7 +1023,10 @@ pub(crate) mod tests {
         }
 
         fn read(&self, finished: bool) -> Meanings {
-            let (english, own) = (english(), own_words(["Ragland", "Field"].into_iter()));
+            let (english, own) = (
+                english(),
+                own_words(["Ragland", "Field", "Tobias"].into_iter()),
+            );
             let words = Words {
                 english: &english,
                 own: &own,
@@ -1417,8 +1422,9 @@ pub(crate) mod tests {
         assert_eq!(read("kwames").words(false)[0], "kwames");
         for (typed, word) in [
             ("hkps", "HKPs"),
-            // A contact's.
+            // Contacts: several of one name, and a name with an `s` of its own.
             ("raglands", "Raglands"),
+            ("tobia", "Tobias"),
             // Any other letter is a slip.
             ("kwamed", "kwame"),
             ("zolta", "zoltans"),
