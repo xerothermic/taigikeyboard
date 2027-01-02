@@ -38,12 +38,16 @@ final class SwipeTouchesTests: XCTestCase {
     private func draw(_ finger: Finger, over letters: String) -> Bool {
         for letter in letters {
             time += 0.1
-            _ = touches.move(
+            let isSwipeNow = touches.move(
                 ObjectIdentifier(finger),
                 to: point(of: String(letter), for: finger),
                 time: time,
                 isCalloutOpen: false,
             )
+            if isSwipeNow {
+                // As `ActionHandler.beginSwipeTyping`, once the taps KeyboardKit said nothing of are typed.
+                touches.forgetUntypedTaps()
+            }
         }
         return touches.touch(of: ObjectIdentifier(finger))?.isSwipe == true
     }

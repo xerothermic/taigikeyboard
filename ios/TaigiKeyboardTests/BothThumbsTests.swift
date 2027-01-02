@@ -334,6 +334,26 @@ final class BothThumbsTests: KeyTouchTestCase {
         }
     }
 
+    /// KeyboardKit says nothing of a tap, nor of the swipe that the other thumb begins before the tap is given up on
+    /// (`UnheardTaps`).
+    func testTapWithoutItsPress_isPartOfTheWord() {
+        time += 1
+        let tap = down(at: center(of: "h"), on: nil)
+        handler.finger(ObjectIdentifier(tap), cameDownOn: .character("h"))
+        time += 0.08
+        tap.time = time
+        up(tap, from: nil)
+        handler.fingerLeft(ObjectIdentifier(tap), isCancelled: false)
+        time += 0.02
+        let swipe = down(at: center(of: "a"), on: nil)
+        handler.finger(ObjectIdentifier(swipe), cameDownOn: .character("a"))
+        draw(swipe, over: "at")
+        up(swipe, from: nil)
+        handler.fingerLeft(ObjectIdentifier(swipe), isCancelled: false)
+        settle()
+        XCTAssertEqual(text, "hat ")
+    }
+
     /// Nothing is written before the swipe is over.
     func testTapDuringTheSwipe_isPartOfTheWord() {
         for order in Order.allCases {
@@ -542,6 +562,37 @@ final class BothThumbsTests: KeyTouchTestCase {
         settle()
         XCTAssertEqual(text, "")
         XCTAssertFalse(TaigiCallouts.isSwipeTypingActive)
+    }
+
+    // MARK: - In the search for an emoji
+
+    /// The text has nothing to do with them there, and each thumb writes words of its own.
+    func testThumbsInTheEmojiSearch_writeWordsOfTheirOwn() {
+        handler.emojiSearch = EmojiSearch { _, then in
+            then([])
+            return DispatchWorkItem {}
+        }
+        startEnglish(with: "see you ")
+        controller.state.keyboardContext.keyboardType = .emojis
+        handler.openEmojiSearch()
+        for order in Order.allCases {
+            swipe("after", order: order)
+            time += 0.05
+            swipe("HIM", order: order)
+            settle()
+            XCTAssertEqual(handler.emojiSearch.query, "after him", "\(order)")
+            for _ in 1 ... 2 {
+                tap(.backspace)
+            }
+            swipe("wOrK", order: order)
+            settle()
+            XCTAssertEqual(text, "see you ", "\(order)")
+            handler.leaveEmojiSearch()
+            handler.openEmojiSearch()
+            XCTAssertEqual(handler.emojiSearch.query, "", "\(order)")
+        }
+        handler.leaveEmojiSearch()
+        controller.state.keyboardContext.keyboardType = .alphabetic
     }
 
     // MARK: - The strip and the trails
