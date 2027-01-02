@@ -14,9 +14,9 @@ final class ErgonomicShapeTrigger {
         let isPairHeld: () -> Bool
         /// How the keys are now.
         let source: () -> ErgonomicShapeGesture.Source
-        /// The two fingers take hold of the keys.
-        let begin: () -> Void
-        /// They have the keys like this.
+        /// The two fingers take hold of the keys, and have them like this.
+        let begin: (ErgonomicShapeTracker) -> Void
+        /// They have moved the keys, like this.
         let follow: (ErgonomicShapeTracker) -> Void
         /// Another shape is kept now if they let go.
         let tick: () -> Void
@@ -96,8 +96,7 @@ final class ErgonomicShapeTrigger {
         guard hold.isResting, dependencies.isPairHeld(), let view = recognizer.view else { return }
         hold.takeHold(from: dependencies.source(), width: view.bounds.width)
         guard let tracker = hold.tracker else { return }
-        dependencies.begin()
-        dependencies.follow(tracker)
+        dependencies.begin(tracker)
     }
 }
 

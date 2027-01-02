@@ -20,12 +20,15 @@ final class RealFingers {
     private let context: UInt32
     /// Where the fingers that are down are, in the window.
     private var places: [Int: CGPoint] = [:]
+    private let diary: TouchDiary
     /// What UIKit has handed on of them.
-    private let witness = TouchWitness(target: nil, action: nil)
+    private let witness: TouchWitness
     private var isKeyboardBusy = false
 
-    init(in window: UIWindow) throws {
+    init(in window: UIWindow, diary: TouchDiary) throws {
         self.window = window
+        self.diary = diary
+        witness = TouchWitness(diary: diary)
         hid = try HID()
         let contextId = "_contextId"
         XCTAssertTrue(UIApplication.shared.responds(to: Self.enqueue))
@@ -36,6 +39,7 @@ final class RealFingers {
 
     func down(_ finger: Int = 1, at point: CGPoint, then pause: TimeInterval = 0.04) throws {
         XCTAssertNil(places[finger], "finger \(finger) is down already")
+        diary.note("finger \(finger) down at \(Int(point.x)),\(Int(point.y))")
         places[finger] = point
         try send(finger, mask: HID.touch | HID.range)
         wait(pause)
@@ -59,6 +63,7 @@ final class RealFingers {
     }
 
     func up(_ finger: Int = 1, then pause: TimeInterval = 0.04) throws {
+        diary.note("finger \(finger) up")
         try send(finger, mask: HID.touch | HID.range, isLifting: true)
         places[finger] = nil
         wait(pause)
@@ -118,9 +123,11 @@ final class RealFingers {
 private final class TouchWitness: UIGestureRecognizer {
     /// Where the fingers that are down are, in the window.
     private(set) var places: [CGPoint] = []
+    private let diary: TouchDiary
 
-    override init(target: Any?, action: Selector?) {
-        super.init(target: target, action: action)
+    init(diary: TouchDiary) {
+        self.diary = diary
+        super.init(target: nil, action: nil)
         cancelsTouchesInView = false
         delaysTouchesBegan = false
         delaysTouchesEnded = false
@@ -133,6 +140,7 @@ private final class TouchWitness: UIGestureRecognizer {
     }
 
     override func touchesBegan(_: Set<UITouch>, with event: UIEvent) {
+        diary.note("touch began")
         note(event)
     }
 
@@ -141,10 +149,12 @@ private final class TouchWitness: UIGestureRecognizer {
     }
 
     override func touchesEnded(_: Set<UITouch>, with event: UIEvent) {
+        diary.note("touch ended")
         note(event)
     }
 
     override func touchesCancelled(_: Set<UITouch>, with event: UIEvent) {
+        diary.note("touch cancelled")
         note(event)
     }
 

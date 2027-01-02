@@ -119,6 +119,17 @@ final class TypedTouches {
         return agreement > 0 && (1 ... Self.mostUnreported).allSatisfy { agreement >= self.agreement(with: text, before: $0) }
     }
 
+    /// Whether the caret, now between `textBefore` and `textAfter`, was moved back into the last `length`
+    /// characters the keyboard wrote: some of them stand behind it. None do where the host is late to report.
+    func isCaretBack(into length: Int, textBefore: String, textAfter: String) -> Bool {
+        (1 ... max(length, 1)).contains { count in
+            let behind = written.suffix(count)
+            return behind.count == count && textAfter.count >= count
+                && zip(behind, textAfter).allSatisfy { Self.isSame($0.character, $1) }
+                && (textBefore.isEmpty || written.count == count || agreement(with: textBefore, before: count) > 0)
+        }
+    }
+
     /// Whether keys typed every character of `word`, which stands before the caret.
     func hasTyped(_ word: String) -> Bool {
         let end = written.suffix(word.count)

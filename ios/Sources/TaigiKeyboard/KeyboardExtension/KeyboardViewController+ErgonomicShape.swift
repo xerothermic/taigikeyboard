@@ -47,11 +47,15 @@ extension KeyboardViewController {
                 session.canTakeHold && self?.actionHandler?.isShapingPairHeld == true
             },
             source: { session.source },
-            begin: { [weak self] in
+            begin: { [weak self] tracker in
                 self?.actionHandler?.beginShaping()
                 self?.keyTouches?.forgetTouch()
+                session.follow(tracker)
             },
-            follow: { session.follow($0) },
+            follow: { [weak self] tracker in
+                self?.actionHandler?.shapingPair.shape()
+                session.follow(tracker)
+            },
             tick: { [weak self] in
                 guard let handler = self?.actionHandler, handler.feedbackContext.settings.isHapticFeedbackEnabled
                 else { return }

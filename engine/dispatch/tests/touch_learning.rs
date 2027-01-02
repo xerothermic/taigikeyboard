@@ -16,7 +16,7 @@ use protos::engine::{
     LearnWord, OpenUserData, ReadTaps, ResetUserData, TouchRequest, UserDataJournal, WordFinish,
 };
 use userdata::{JournalMode, LearnedEnglishStore, LEARNED_ENGLISH_FILE};
-use WordFinish::{Chosen, Typed, Written};
+use WordFinish::{Chosen, TakenBack, Typed, Written};
 
 /// The reader and an empty store, one test at a time.
 fn ready() -> MutexGuard<'static, ()> {
@@ -103,6 +103,15 @@ fn a_chosen_word_is_kept_at_once_and_no_longer_changed() {
     assert_eq!(tapped(taps("teh", 0.0)).correction, "the");
 
     finish("teh", Chosen);
+    assert_eq!(tapped(taps("teh", 0.0)).correction, "");
+}
+
+#[test]
+fn a_correction_taken_back_twice_is_no_longer_made() {
+    let _turn = ready();
+    finish("teh", TakenBack);
+    assert_eq!(tapped(taps("teh", 0.0)).correction, "the");
+    finish("teh", TakenBack);
     assert_eq!(tapped(taps("teh", 0.0)).correction, "");
 }
 

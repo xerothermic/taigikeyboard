@@ -8,7 +8,8 @@ import XCTest
 /// The real keyboard in a window of the app, over a document in memory. English, swipe typing on, the normal keyboard, a
 /// theme whose keys are white on pink; no capital at the start of a sentence, and Space changes no word.
 ///
-/// Set `TEST_RUNNER_PICTURES_DIR` on the `xcodebuild` command line to keep the pictures the tests take, as PNG files.
+/// Set `TEST_RUNNER_PICTURES_DIR` on the `xcodebuild` command line to keep the pictures the tests take, as PNG files, and
+/// the diary of each test.
 @MainActor
 class KeyboardOnScreenTestCase: XCTestCase {
     private static let theme = BuiltInThemes.families[0].themes[1].id
@@ -19,6 +20,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
     private(set) var controller: KeyboardViewController!
     private(set) var proxy: StatefulTextDocumentProxy!
     private(set) var fingers: RealFingers!
+    let diary = TouchDiary()
     /// The letter keys of the normal keyboard, in the window.
     private(set) var normalKeys: [String: CGRect] = [:]
     private let defaults = SharedSettings.sharedUserDefaults
@@ -45,6 +47,8 @@ class KeyboardOnScreenTestCase: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
         controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        controller.services.actionHandler = DiaryActionHandler(controller.services.actionHandler, diary: diary)
         window.rootViewController = controller
         window.isHidden = false
         // Asleep and not in the run loop: an `async` function runs in the main queue, and what else waits in the queue
@@ -64,13 +68,17 @@ class KeyboardOnScreenTestCase: XCTestCase {
         controller.state.controllerContext.textInputProxy = proxy
         XCTAssertFalse(controller.state.keyboardContext.settings.isAutocapitalizationEnabled)
         controller.state.keyboardContext.keyboardCase = .lowercased
-        fingers = try RealFingers(in: window)
+        fingers = try RealFingers(in: window, diary: diary)
         // A key types what it was drawn with when the finger came down.
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
     }
 
     override func tearDown() async throws {
+        if let directory = RenderedPixels.directory {
+            let name = name.filter { $0.isLetter || $0.isNumber || $0 == "_" }
+            try diary.text.write(to: directory.appendingPathComponent("\(name).txt"), atomically: true, encoding: .utf8)
+        }
         window.isHidden = true
         window.rootViewController = nil
         controller = nil
@@ -101,6 +109,15 @@ class KeyboardOnScreenTestCase: XCTestCase {
         return try XCTUnwrap(surface.anchorView).convert(middle, to: window)
     }
 
+    /// Turns to `page`, which has the key `mark`, and gives it the moment that a finger takes to come down on it. A
+    /// key hears of its first finger only once it has been on screen.
+    func turn(to page: Keyboard.KeyboardType, with mark: String) throws {
+        diary.note("turned to \(page)")
+        controller.state.keyboardContext.keyboardType = page
+        _ = try place(of: .character(mark))
+        fingers.wait(0.05)
+    }
+
     /// Goes on with `inputMode`, as the key for it does.
     func write(in inputMode: InputMode) {
         SharedSettings.shared.inputMode = inputMode
@@ -115,7 +132,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
         file: StaticString = #filePath, line: UInt = #line,
     ) {
         wait { value() == expected }
-        XCTAssertEqual(value(), expected, message, file: file, line: line)
+        XCTAssertEqual(value(), expected, "\(message) \(diary.summary)", file: file, line: line)
     }
 
     /// Waits for the document to read `expected`.
@@ -123,6 +140,23 @@ class KeyboardOnScreenTestCase: XCTestCase {
         _ expected: String, _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
     ) {
         assertSoon(proxy.fullDocument, expected, message, file: file, line: line)
+    }
+
+    /// Turns to the page of marks and back to the letters, again and again, and each time types a key a twentieth of a
+    /// second after it is there, sooner than any thumb.
+    func assertFirstKeyOfAPageIsTyped(
+        _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
+    ) throws {
+        for mark in ["~", "?", "#", "[", "@"] {
+            for (page, key) in [(Keyboard.KeyboardType.numeric, mark), (.alphabetic, "p")] {
+                try fingers.tap(place(of: .keyboardType(page)))
+                let place = try place(of: .character(key))
+                diary.note("\(key) is there")
+                fingers.wait(0.05)
+                try fingers.tap(place)
+            }
+        }
+        assertText("~p?p#p[p@p", message, file: file, line: line)
     }
 
     /// Whether the callout of a long press is open.
@@ -194,11 +228,11 @@ class KeyboardOnScreenTestCase: XCTestCase {
         let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
             XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
         }
-        if let name, let directory = ProcessInfo.processInfo.environment["PICTURES_DIR"] {
-            let url = URL(fileURLWithPath: directory).appendingPathComponent("\(name).png")
-            try XCTUnwrap(image.pngData()).write(to: url)
+        let pixels = try RenderedPixels(XCTUnwrap(image.cgImage))
+        if let name {
+            try pixels.keep(as: name)
         }
-        return try RenderedPixels(XCTUnwrap(image.cgImage))
+        return pixels
     }
 
     /// A key that a finger has slid to from `start` is to look as one that a finger came down on, pop-up and all, and as

@@ -161,10 +161,13 @@ enum WordFinish {
   // Typed key by key, and nothing was made of it.
   WORD_FINISH_TYPED = 0;
   // The user insisted on its letters: they took the word as typed where others
-  // were offered, or took back what was written in its place.
+  // were offered.
   WORD_FINISH_CHOSEN = 1;
   // Written by the keyboard: swiped, picked, corrected to or finished.
   WORD_FINISH_WRITTEN = 2;
+  // Typed, and the user took back what was written in its place: most likely
+  // meant, but their Backspace may as well have been for the space behind it.
+  WORD_FINISH_TAKEN_BACK = 3;
 }
 
 message LearnWordResult {}

@@ -209,14 +209,15 @@ enum ErgonomicLayout {
     static let fanMaximumCurvature: CGFloat = 2
 
     /// One-hand arc: the share of the width the keys may take (the one-handed dock's 80%), the
-    /// angle the rows sweep, the design height of the rows as a share of the key area's height and
-    /// the widest design row as a multiple of that height. A pivot exactly at the corner would
-    /// leave the inner rows ~100 pt of arc on a ~200 pt tall key area, so the pivot sits below the
-    /// docked corner, at the distance these give; the whole arc is then scaled into the area.
+    /// angle the rows sweep, and the widest arc as a multiple of the key area's height: its bow takes a
+    /// fifth of its width from the height, and a wider one would leave the rows too little. A pivot
+    /// exactly at the corner would leave the inner rows ~100 pt of arc on a ~200 pt tall key area, so
+    /// the pivot sits below the docked corner, at the distance these give.
     static let arcAreaFraction: CGFloat = 0.8
     static let arcSweep: CGFloat = 22 * .pi / 180
-    static let arcRowHeightRatio: CGFloat = 0.7
-    static let arcMaximumWidthToHeight: CGFloat = 2.4
+    static let arcMaximumWidthToHeight: CGFloat = 2.1
+    /// The key area grows by the bow of an arc, up to this share of the screen's height.
+    static let arcMaximumScreenShare: CGFloat = 0.45
 
     // MARK: - Resolving the setting
 
@@ -549,19 +550,28 @@ enum ErgonomicLayout {
 
     // MARK: - One-hand arc
 
+    /// How high the key area is for an arc on a keyboard `width` wide whose straight rows are `straightHeight` high
+    /// together: the rows of the arc are as high, and its bow comes on top.
+    static func arcHeight(width: CGFloat, straightHeight: CGFloat, screenHeight: CGFloat) -> CGFloat {
+        let bow = (width * arcAreaFraction - 2 * edgeMargin) * tan(arcSweep / 2)
+        let height = straightHeight * cos(arcSweep) + bow + 2 * edgeMargin
+        return max(straightHeight, min(height, screenHeight * arcMaximumScreenShare))
+    }
+
     private static func arc(rows: [[Key]], size: CGSize, dockSide: DockSide) -> Result {
         let width = size.width
         let height = size.height
         let rowCount = CGFloat(rows.count)
         let areaWidth = width * arcAreaFraction
-        let designHeight = height * arcRowHeightRatio
-        let designWidth = max(1, min(areaWidth, height * arcMaximumWidthToHeight))
+        // The top row's outer edge starts upright at the docked side and ends as far up as its far corner is below the
+        // top; the bottom row's inner one ends at the area's bottom (`arcHeight` has the same the other way round).
+        let designWidth = max(1, min(areaWidth, height * arcMaximumWidthToHeight) - 2 * edgeMargin)
+        let designHeight = max(1, (height - 2 * edgeMargin - designWidth * tan(arcSweep / 2)) / cos(arcSweep))
         let rowStep = designHeight / rowCount
         let widths = rowLetterWidths(rows)
         let widestRow = max(1, widths.map { $0.reduce(0, +) }.max() ?? 1)
         let unitAngle = arcSweep / widestRow
-        let referenceRadius = designWidth / arcSweep
-        let innerRadius = referenceRadius - designHeight / 2
+        let innerRadius = designWidth / sin(arcSweep) - designHeight
 
         // Laid out for a right thumb around a pivot at the origin; φ = 0 points straight up and
         // grows to the left. Each row starts at φ = 0 with its key on the docked edge: the last
@@ -608,7 +618,8 @@ enum ErgonomicLayout {
         let leftHanded = laidOut(fromFirstKey: true)
         var placements = dockSide == .left ? leftHanded : rightHanded
 
-        // Scale the whole arc (pivot included) into the docked area, flush with its bottom corner.
+        // Scale the whole arc (pivot included) into the docked area, flush with its bottom corner: rows that do not
+        // take the whole sweep leave it some room.
         // Both hands' key orders share one box, so the two arcs are exact mirrors of each other.
         let bounds = boundingBox(of: rightHanded).union(boundingBox(of: leftHanded))
         let scale = min(
@@ -734,8 +745,8 @@ enum ErgonomicLayout {
 
     // MARK: - Back to the straight keyboard
 
-    /// `placements` with the place of each key on the straight keyboard of the same `rows` in the same key
-    /// area; `letters` are the ids of the keys that type a letter.
+    /// `placements` with the place of each key on the straight keyboard of the same `rows`, whose key area has `size`;
+    /// `letters` are the ids of the keys that type a letter.
     static func bentKeys(_ placements: [Placement], rows: [[Key]], size: CGSize, letters: Set<String>) -> BentKeys {
         let straight = layout(rows: rows, size: size, shape: .flat).placements.map { key in
             // The touch areas tile a row.

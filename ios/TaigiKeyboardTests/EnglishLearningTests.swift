@@ -106,6 +106,37 @@ final class EnglishLearningTests: EnglishTypingTestCase {
         XCTAssertEqual(words(.typed), ["xiulan"])
     }
 
+    /// Who selects the word to type over it, or moves the caret back into it, mends it.
+    func testTyped_isNotLeftStandingByACaretThatComesBack() {
+        leaveWordsAsTyped()
+        let field = SelectingProxy()
+        controller.state.controllerContext.textInputProxy = field
+        for (back, selects) in [(7, true), (7, false), (4, false), (1, false)] {
+            field.reset()
+            handler.clearSpaceMarks()
+            finished = []
+            typeOnKeys("see xiulan ")
+            field.moveCaret(back: back)
+            field.selectedText = selects ? "xiulan" : nil
+            typeOnKeys("x")
+            XCTAssertEqual(words(.typed), ["see"], "\(back) characters back")
+            field.selectedText = nil
+        }
+
+        // Anywhere else the word is left alone: in front of the word before it, and where text follows.
+        for back in [0, 11] {
+            field.reset()
+            handler.clearSpaceMarks()
+            finished = []
+            field.insertText(" an")
+            field.moveCaret(back: 3)
+            typeOnKeys("see xiulan ")
+            field.moveCaret(back: back)
+            typeOnKeys("x")
+            XCTAssertEqual(words(.typed), ["see", "xiulan"], "\(back) characters back")
+        }
+    }
+
     /// The field or the keyboard goes with the word in it.
     func testTyped_countsWhenTheFieldOrTheKeyboardGoes() {
         leaveWordsAsTyped()
@@ -176,22 +207,33 @@ final class EnglishLearningTests: EnglishTypingTestCase {
         }
     }
 
-    /// Backspace right after a correction brings the letters back, which then stand.
-    func testChosen_byABackspaceBehindACorrection() {
+    /// Backspace right after a correction brings the letters back, which then stand. It may as well have been for
+    /// the space, so that is less than a choice.
+    func testTakenBack_byABackspaceBehindACorrection() {
         for (letters, ending) in [("teh", " "), ("thw", ",")] {
             start(typing: letters + ending)
             tap(.backspace)
             XCTAssertEqual(proxy.fullDocument, letters + ending)
-            XCTAssertEqual(words(.chosen), [])
+            XCTAssertEqual(words(.takenBack), [])
             tap(.space)
-            XCTAssertEqual(words(.chosen), [letters])
-            XCTAssertEqual(words(.written), [])
+            XCTAssertEqual(words(.takenBack), [letters])
+            XCTAssertEqual(finished.count, 1)
         }
         start(typing: "thr ")
         tap(.backspace)
         tap(.backspace)
         typeOnKeys(" a")
-        XCTAssertEqual(words(.chosen), [], "deleted further")
+        XCTAssertEqual(words(.takenBack), [], "deleted further")
+    }
+
+    /// A tap on the quoted letters behind a correction is a choice.
+    func testChosen_byATapOnTheLettersBehindACorrection() async throws {
+        start(typing: "see teh ")
+        let strip = try await strip()
+        XCTAssertEqual(strip.first?.title, "\u{201C}teh\u{201D}")
+        try handler.handle(XCTUnwrap(strip.first))
+        XCTAssertEqual(proxy.fullDocument, "see teh ")
+        XCTAssertEqual(words(.chosen), ["teh"])
     }
 
     /// Behind a word finished too soon it brings back the letters to type on from: they are a word when they end
@@ -280,6 +322,27 @@ final class EnglishLearningTests: EnglishTypingTestCase {
         }
     }
 
+    /// Many a field for a name or a password to sign in with leaves auto-correction on.
+    func testNothing_ofWhatOneSignsInWith() {
+        leaveWordsAsTyped()
+        let field = TraitsProxy()
+        controller.state.controllerContext.textInputProxy = field
+        for (contentType, isSecure, learned) in [
+            (UITextContentType.username, false, []),
+            (.newPassword, false, []),
+            (nil, true, []),
+            (nil, false, ["xiulan"]),
+        ] as [(UITextContentType?, Bool, [String])] {
+            field.reset()
+            handler.clearSpaceMarks()
+            finished = []
+            field.textContentType = contentType
+            field.isSecureTextEntry = isSecure
+            typeOnKeys("xiulan a")
+            XCTAssertEqual(words(.typed), learned, "\(contentType?.rawValue ?? "-") \(isSecure)")
+        }
+    }
+
     // MARK: - What is said of a word
 
     /// A capital at the start of a sentence is the keyboard's; where the field wants one for every word, all are.
@@ -313,4 +376,22 @@ final class EnglishLearningTests: EnglishTypingTestCase {
 private final class TraitsProxy: StatefulTextDocumentProxy {
     @objc var autocorrectionType = UITextAutocorrectionType.default
     @objc var autocapitalizationType = UITextAutocapitalizationType.sentences
+    @objc var textContentType: UITextContentType!
+    @objc var isSecureTextEntry = false
+}
+
+/// A field that says what of its text is selected.
+private final class SelectingProxy: StatefulTextDocumentProxy {
+    private var selection: String?
+
+    override var selectedText: String? {
+        get { selection }
+        set { selection = newValue }
+    }
+
+    func moveCaret(back count: Int) {
+        for _ in 0 ..< count {
+            adjustTextPosition(byCharacterOffset: -1)
+        }
+    }
 }

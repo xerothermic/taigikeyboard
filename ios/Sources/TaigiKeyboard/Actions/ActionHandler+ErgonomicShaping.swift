@@ -30,11 +30,18 @@ extension ActionHandler {
         shapingPair.letGo(havingShaped: hasShaped, at: uptime()).forEach { performRelease(of: $0) }
     }
 
-    /// A finger went down on `key` while two others shape the keyboard. It sees the keys where they are not
-    /// (`ErgonomicShapeHold`): it does nothing until it lifts.
-    func pressWhileShaping(_ key: KeyboardAction) {
+    /// A finger went down on `key`. True if it does nothing until it lifts: two others have moved the keys, and it sees
+    /// them where they are not (`ErgonomicShapeHold`). If these two have moved none, they let go of the keyboard, and all
+    /// three type. KeyboardKit may report the key before the trigger hears of the finger.
+    func swallowsPressWhileShaping(of key: KeyboardAction) -> Bool {
+        guard shapingPair.isHeld else { return false }
+        guard shapingPair.hasShaped else {
+            endShaping(hasShaped: false)
+            return false
+        }
         _ = heldKeys.press(key, isText: true, hasTwin: true, on: keyPage, at: uptime())
         heldKeys.settle(key)
+        return true
     }
 
     /// The first key of the pair is a letter like any other after all: its text goes in ahead of what comes next.

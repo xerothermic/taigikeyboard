@@ -53,6 +53,65 @@ pub fn length(points: impl IntoIterator<Item = Point>) -> f32 {
     total
 }
 
+/// How far a resting finger strays from where it came to rest, in key widths.
+const REST_RADIUS: f32 = 0.25;
+/// The longest rest that is part of drawing a word, as a share of the time the finger moves.
+const LONGEST_REST: f32 = 0.2;
+
+/// `samples` with every rest cut down to the longest one that is part of drawing a word: a finger
+/// that stays longer waits for its user, who looks for a key or at the words offered.
+/// `samples` must not be empty.
+pub fn without_long_rests(samples: &[Sample]) -> Vec<Sample> {
+    let duration = |&(from, to): &(usize, usize)| samples[to].time - samples[from].time;
+    let mut rests = rests(samples);
+    rests.sort_by(|one, other| duration(other).total_cmp(&duration(one)));
+    // A rest is long beside the time that is left without it and the longer ones.
+    let mut moving = samples[samples.len() - 1].time - samples[0].time;
+    rests.retain(|rest| {
+        let left = moving - duration(rest);
+        let is_long = duration(rest) > LONGEST_REST * left;
+        if is_long {
+            moving = left;
+        }
+        is_long
+    });
+
+    let mut cut = vec![samples[0]];
+    let (mut index, mut time) = (0, samples[0].time);
+    while index + 1 < samples.len() {
+        let rest = rests.iter().find(|(from, _)| *from == index);
+        let next = rest.map_or(index + 1, |&(_, to)| to);
+        time += if rest.is_some() {
+            LONGEST_REST * moving
+        } else {
+            samples[next].time - samples[index].time
+        };
+        cut.push(Sample {
+            at: samples[next].at,
+            time,
+        });
+        index = next;
+    }
+    cut
+}
+
+/// The first and the last sample of each stretch on which the finger stays about where it began.
+fn rests(samples: &[Sample]) -> Vec<(usize, usize)> {
+    let mut rests = Vec::new();
+    let mut from = 0;
+    while from + 1 < samples.len() {
+        let stays = samples[from + 1..]
+            .iter()
+            .take_while(|sample| sample.at.distance(samples[from].at) <= REST_RADIUS)
+            .count();
+        if stays > 0 {
+            rests.push((from, from + stays));
+        }
+        from += stays.max(1);
+    }
+    rests
+}
+
 /// `count` points spaced evenly in time along `samples`, both ends included: where the finger
 /// slowed down they lie close together. `samples` must not be empty.
 pub fn evenly_in_time(samples: &[Sample], count: usize) -> Vec<Point> {
@@ -177,6 +236,46 @@ mod tests {
         }
         let still = samples(&[(3.0, 1.0, 0.0), (3.0, 1.0, 1.0)]);
         assert_eq!(evenly_along(&still, 3), [Point { x: 3.0, y: 1.0 }; 3]);
+    }
+
+    #[test]
+    fn a_long_rest_is_cut_down_and_a_short_one_stays() {
+        // A second on the way to each of two keys, and a rest in between and at the end.
+        let with_rests = |between: f32, last: f32| {
+            samples(&[
+                (0.0, 0.0, 3.0),
+                (2.0, 0.0, 4.0),
+                (2.1, 0.0, 4.0 + between / 2.0),
+                (2.0, 0.1, 4.0 + between),
+                (4.0, 0.0, 5.0 + between),
+                (4.0, 0.1, 5.0 + between + last),
+            ])
+        };
+        let times = |samples: &[Sample]| -> Vec<f32> {
+            let times = samples.iter().map(|sample| sample.time - 3.0);
+            times.map(|time| (time * 100.0).round() / 100.0).collect()
+        };
+        let short = with_rests(0.3, 0.3);
+        assert_eq!(without_long_rests(&short), short);
+        // Of two seconds of moving 0.4 are a fifth.
+        assert_eq!(
+            times(&without_long_rests(&with_rests(1.0, 9.0))),
+            [0.0, 1.0, 1.4, 2.4, 2.8]
+        );
+        // A rest that is not cut counts as moving.
+        assert_eq!(
+            times(&without_long_rests(&with_rests(0.2, 1.0))),
+            [0.0, 1.0, 1.1, 1.2, 2.2, 2.64]
+        );
+    }
+
+    #[test]
+    fn a_finger_that_only_rests_does_no_harm() {
+        let still = samples(&[(3.0, 1.0, 0.0), (3.1, 1.0, 1.0), (3.0, 1.0, 2.0)]);
+        let cut = without_long_rests(&still);
+        assert!(cut.iter().all(|sample| sample.time == 0.0));
+        let one = samples(&[(3.0, 1.0, 5.0)]);
+        assert_eq!(without_long_rests(&one), one);
     }
 
     #[test]

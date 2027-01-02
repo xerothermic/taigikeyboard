@@ -1,7 +1,7 @@
 //! From a swipe to the words it may mean.
 
 use crate::alignment::{Aligner, Fit};
-use crate::geometry::{evenly_in_time, Sample};
+use crate::geometry::{evenly_in_time, without_long_rests, Sample};
 use crate::keyboard::Keyboard;
 use crate::network::{Emissions, Network, Waves};
 use crate::reading::{ranked, Reading};
@@ -81,70 +81,75 @@ pub fn candidates(
     vocabularies: &[&Vocabulary],
     limit: usize,
 ) -> Vec<Candidate> {
-    if !has_moved(samples) {
-        return Vec::new();
-    }
-    let waves = read(network, keyboard, samples);
-    candidates_read(&waves, keyboard, samples, vocabularies, limit)
+    Swipe::read(network, keyboard, samples).map_or_else(Vec::new, |swipe| {
+        swipe.candidates(keyboard, vocabularies, limit)
+    })
 }
 
-/// Whether a touch went anywhere. One that did not is a tap.
-pub(crate) fn has_moved(samples: &[Sample]) -> bool {
-    samples.iter().any(|sample| sample.at != samples[0].at)
+/// A swipe with its long rests cut down, and what the network read in it.
+pub(crate) struct Swipe {
+    samples: Vec<Sample>,
+    waves: Waves,
 }
 
-/// A swipe as the network reads it.
-pub(crate) fn read(network: &Network, keyboard: &Keyboard, samples: &[Sample]) -> Waves {
-    let path: Vec<_> = evenly_in_time(samples, network.points())
-        .into_iter()
-        .map(|point| keyboard.share(point))
-        .collect();
-    network.read(&path)
-}
-
-/// Which of the keys on `keyboard` the swipe read as `waves` means.
-pub(crate) fn emissions(waves: &Waves, keyboard: &Keyboard) -> Emissions {
-    let keys: Vec<_> = keyboard
-        .keys()
-        .map(|(unit, centre)| (unit, keyboard.share(centre)))
-        .collect();
-    waves.emissions(&keys)
-}
-
-/// [`candidates`] of a swipe the network has read already.
-pub(crate) fn candidates_read(
-    waves: &Waves,
-    keyboard: &Keyboard,
-    samples: &[Sample],
-    vocabularies: &[&Vocabulary],
-    limit: usize,
-) -> Vec<Candidate> {
-    let emissions = emissions(waves, keyboard);
-    let mut aligner = Aligner::new(keyboard, samples);
-    let mut candidates = Vec::with_capacity(limit);
-    for vocabulary in vocabularies {
-        for found in search(vocabulary, &emissions, SEARCH_COST_WEIGHT, limit) {
-            let Found {
-                word,
-                path,
-                spelled,
-                cost,
-                ..
-            } = found;
-            let Some(fit) = aligner.fit(&path) else {
-                continue;
-            };
-            candidates.push(Candidate {
-                text: vocabulary.text(word, &path),
-                path,
-                spelled,
-                fit,
-                cost,
-                together: 0.0,
-            });
+impl Swipe {
+    /// None for a touch that did not move.
+    pub(crate) fn read(network: &Network, keyboard: &Keyboard, samples: &[Sample]) -> Option<Self> {
+        if !samples.iter().any(|sample| sample.at != samples[0].at) {
+            return None;
         }
+        let samples = without_long_rests(samples);
+        let path: Vec<_> = evenly_in_time(&samples, network.points())
+            .into_iter()
+            .map(|point| keyboard.share(point))
+            .collect();
+        let waves = network.read(&path);
+        Some(Self { samples, waves })
     }
-    best(candidates, limit)
+
+    /// Which of the keys on `keyboard` it means when.
+    pub(crate) fn emissions(&self, keyboard: &Keyboard) -> Emissions {
+        let keys: Vec<_> = keyboard
+            .keys()
+            .map(|(unit, centre)| (unit, keyboard.share(centre)))
+            .collect();
+        self.waves.emissions(&keys)
+    }
+
+    /// As the function [`candidates`].
+    pub(crate) fn candidates(
+        &self,
+        keyboard: &Keyboard,
+        vocabularies: &[&Vocabulary],
+        limit: usize,
+    ) -> Vec<Candidate> {
+        let emissions = self.emissions(keyboard);
+        let mut aligner = Aligner::new(keyboard, &self.samples);
+        let mut candidates = Vec::with_capacity(limit);
+        for vocabulary in vocabularies {
+            for found in search(vocabulary, &emissions, SEARCH_COST_WEIGHT, limit) {
+                let Found {
+                    word,
+                    path,
+                    spelled,
+                    cost,
+                    ..
+                } = found;
+                let Some(fit) = aligner.fit(&path) else {
+                    continue;
+                };
+                candidates.push(Candidate {
+                    text: vocabulary.text(word, &path),
+                    path,
+                    spelled,
+                    fit,
+                    cost,
+                    together: 0.0,
+                });
+            }
+        }
+        best(candidates, limit)
+    }
 }
 
 /// The `limit` best of `candidates`, best first.

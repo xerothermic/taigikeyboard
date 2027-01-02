@@ -28,11 +28,15 @@ public nonisolated enum Taigi_Engine_WordFinish: SwiftProtobuf.Enum, Swift.CaseI
   case typed // = 0
 
   /// The user insisted on its letters: they took the word as typed where others
-  /// were offered, or took back what was written in its place.
+  /// were offered.
   case chosen // = 1
 
   /// Written by the keyboard: swiped, picked, corrected to or finished.
   case written // = 2
+
+  /// Typed, and the user took back what was written in its place: most likely
+  /// meant, but their Backspace may as well have been for the space behind it.
+  case takenBack // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -44,6 +48,7 @@ public nonisolated enum Taigi_Engine_WordFinish: SwiftProtobuf.Enum, Swift.CaseI
     case 0: self = .typed
     case 1: self = .chosen
     case 2: self = .written
+    case 3: self = .takenBack
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -53,6 +58,7 @@ public nonisolated enum Taigi_Engine_WordFinish: SwiftProtobuf.Enum, Swift.CaseI
     case .typed: return 0
     case .chosen: return 1
     case .written: return 2
+    case .takenBack: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -452,7 +458,7 @@ public nonisolated struct Taigi_Engine_LearnWordResult: Sendable {
 fileprivate nonisolated let _protobuf_package = "taigi.engine"
 
 nonisolated extension Taigi_Engine_WordFinish: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WORD_FINISH_TYPED\0\u{1}WORD_FINISH_CHOSEN\0\u{1}WORD_FINISH_WRITTEN\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WORD_FINISH_TYPED\0\u{1}WORD_FINISH_CHOSEN\0\u{1}WORD_FINISH_WRITTEN\0\u{1}WORD_FINISH_TAKEN_BACK\0")
 }
 
 nonisolated extension Taigi_Engine_TouchRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

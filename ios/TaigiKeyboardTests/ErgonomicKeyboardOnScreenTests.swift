@@ -23,6 +23,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
 
     /// Picks `choice` and waits until its keys stand.
     private func choose(_ choice: ErgonomicShapeChoice) {
+        diary.begin("\(choice)")
         controller.selectErgonomicShape(choice)
         controller.syncSettings()
         wait {
@@ -64,17 +65,32 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         try XCTUnwrap(drawnLetters.first { $0.letter == letter }, letter).key
     }
 
+    /// How high the key area with the toolbar above it is now.
+    private func keyboardHeight() throws -> CGFloat {
+        try XCTUnwrap(surface.anchorView).bounds.height
+    }
+
     // MARK: - Where the keys are
 
     func testShapes_keysAreDrawnWhereTheTouchesAreReadForThem() throws {
         let anchor = try XCTUnwrap(surface.anchorView)
-        let height = anchor.bounds.height
+        let height = try keyboardHeight()
+        let straightHeight = try XCTUnwrap(normalKeys["v"]).height * 4
         let insets = KeyboardLayoutConfiguration.standard(for: controller.state.keyboardContext).buttonInsets
         _ = try picture("normal")
         for choice in Self.choices {
             choose(choice)
             let picture = try picture("\(choice)")
-            XCTAssertEqual(anchor.bounds.height, height, accuracy: 0.5, "\(choice): the keyboard keeps its height")
+            let growth = choice.shape == .oneHandArc
+                ? ErgonomicLayout.arcHeight(
+                    width: window.bounds.width,
+                    straightHeight: straightHeight,
+                    screenHeight: window.bounds.height,
+                ) - straightHeight
+                : 0
+            XCTAssertEqual(try keyboardHeight(), height + growth, accuracy: 0.5, "\(choice)")
+            let straightKey = try XCTUnwrap(normalKeys["g"]).height
+            XCTAssertGreaterThan(try key("g").size.height, straightKey * 0.8, "\(choice)")
             XCTAssertEqual(Set(drawnLetters.map(\.letter)).count, 26, "\(choice)")
             for (letter, key) in drawnLetters {
                 // Near the corners of the cap, which are round.
@@ -91,7 +107,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
 
     /// Swipes and taps are read on the straight keyboard: the one that is there without a shape.
     func testShapes_goBackToTheNormalKeyboard() throws {
-        for choice in [ErgonomicShapeChoice.smile, .fanSplit] {
+        for choice in Self.choices {
             choose(choice)
             for (letter, key) in drawnLetters {
                 let normal = try XCTUnwrap(normalKeys[letter])
@@ -109,6 +125,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         let space = controller.spaceFlickSurface
         wait { space.spaceBarFrames.count == 1 }
         let normal = try XCTUnwrap(space.spaceBarFrames.first)
+        let height = try keyboardHeight()
         for choice in Self.choices {
             choose(choice)
             // The fan has one for each hand.
@@ -116,7 +133,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
             wait { space.spaceBarFrames.count == count }
             XCTAssertEqual(space.spaceBarFrames.count, count, "\(choice)")
             let lowest = try XCTUnwrap(space.spaceBarFrames.map(\.maxY).max())
-            XCTAssertLessThan(lowest, normal.maxY + 1, "\(choice)")
+            XCTAssertLessThan(lowest, try normal.maxY + keyboardHeight() - height + 1, "\(choice)")
             let letters = try (key("v").center.y, key("v").size.height)
             XCTAssertGreaterThan(lowest, letters.0 + letters.1, "\(choice): below the letters")
         }
@@ -151,6 +168,29 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 try fingers.tap(place(CGPoint(x: x, y: y), of: key))
             }
             assertText(letters.map(\.letter).joined(), "\(choice)")
+        }
+    }
+
+    /// The keys take the fingers in their new places from the first moment on, while they are still drawn on their way.
+    func testTaps_whileTheKeysAreOnTheirWay_typeTheirLetters() throws {
+        for choice in Self.choices {
+            choose(.normal)
+            diary.begin("to \(choice)")
+            controller.selectErgonomicShape(choice)
+            controller.syncSettings()
+            wait { surface.bend != nil && drawnLetters.count == surface.keys.count }
+            for letter in ["g", "p"] {
+                diary.note("\(session.phase)")
+                try fingers.tap(place(of: key(letter)))
+            }
+            assertText("gp", "\(choice)")
+        }
+    }
+
+    func testFirstKeyOfAPage_isTyped() throws {
+        for choice in Self.choices {
+            choose(choice)
+            try assertFirstKeyOfAPageIsTyped("\(choice)")
         }
     }
 
@@ -318,10 +358,12 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 choose(choice)
                 let button = try panelButton(isArrow: false)
                 if isGrid {
+                    let height = try keyboardHeight()
                     settings.selectGoodTaigi(.tl)
                     write(in: .tl)
                     wait { surface.keys.isEmpty }
                     XCTAssertTrue(surface.keys.isEmpty, "the grid is there")
+                    XCTAssertEqual(try keyboardHeight(), height, accuracy: 0.5, "the grid is as high as the arc")
                 }
                 _ = try picture("\(choice)-panel\(isGrid ? "-grid" : "")")
                 try fingers.tap(button)
@@ -360,8 +402,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     func testKeys_areWhereASlideLooksForThem() throws {
         for choice in [ErgonomicShapeChoice.normal] + Self.choices {
             choose(choice)
-            controller.state.keyboardContext.keyboardType = .symbolic
-            _ = try place(of: .character("€"))
+            try turn(to: .symbolic, with: "€")
             var marks = ""
             for (index, key) in surface.map.keys.enumerated() {
                 guard case let .character(mark) = key.action else { continue }
@@ -425,8 +466,16 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         XCTAssertEqual(proxy.fullDocument, "", "neither letter is typed")
     }
 
+    /// However slow this Mac is, the fingers are not (`ShapingPair.slowTypingLimit`).
+    private func stopTheClock() throws {
+        let handler = try XCTUnwrap(controller.actionHandler)
+        let time = handler.uptime()
+        handler.uptime = { time }
+    }
+
     /// Whoever types slowly has both fingers down for long enough to take hold of the keys.
     func testTwoFingers_slowOnTheirLetters_typeThem() throws {
+        try stopTheClock()
         try takeHoldOfTheKeys(at: places())
         try fingers.up(1)
         assertText("dj")
@@ -436,6 +485,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     }
 
     func testTwoFingers_slowWithAThirdOneAfterThem_typeAllThree() throws {
+        try stopTheClock()
         let places = try places(of: "djk")
         try takeHoldOfTheKeys(at: places)
         try fingers.down(3, at: places[2])

@@ -10,11 +10,11 @@ use std::ops::Range;
 use crate::alignment::{Aligner, Fit};
 use crate::geometry::{Point, Sample};
 use crate::keyboard::{Keyboard, UNIT_COUNT};
-use crate::network::{Emissions, Network, Waves};
+use crate::network::{Emissions, Network};
 use crate::reading::{ranked, Reading};
 use crate::search::{search_together, Shares, MOST_FINGERS};
 use crate::swipe::{
-    self, best, candidates_read, contenders, costs, has_moved, weight, Candidate, SHORTLIST,
+    best, contenders, costs, weight, Candidate, Swipe, SEARCH_COST_WEIGHT, SHORTLIST,
 };
 use crate::vocabulary::{Vocabulary, WordPath};
 
@@ -52,10 +52,6 @@ pub struct Touch {
 }
 
 impl Touch {
-    fn is_tap(&self) -> bool {
-        !has_moved(&self.samples)
-    }
-
     fn began(&self) -> f32 {
         self.samples[0].time
     }
@@ -121,7 +117,7 @@ impl Words<'_> {
 
 /// The words the touches most likely mean, in their order. What stands in the text stays in one
 /// piece. `gains` is asked what the word before adds to each of some candidates
-/// ([`swipe::rank`]); `taken_back` counts for the first word.
+/// ([`crate::swipe::rank`]); `taken_back` counts for the first word.
 pub fn read_words<E>(
     network: &Network,
     drawn: &Drawn,
@@ -215,28 +211,28 @@ enum Kind {
 pub struct Thumbs<'a> {
     drawn: &'a Drawn,
     words: Words<'a>,
-    /// By touch; none of a tap.
-    waves: Vec<Option<Waves>>,
+    /// By touch; none for a tap.
+    swipes: Vec<Option<Swipe>>,
 }
 
 impl<'a> Thumbs<'a> {
     /// Has `network` read what was `drawn`.
     pub fn new(network: &Network, drawn: &'a Drawn, words: Words<'a>) -> Self {
-        let read = |touch: &Touch| {
-            (!touch.is_tap()).then(|| swipe::read(network, &drawn.keyboard, &touch.samples))
-        };
+        let touches = drawn.touches.iter();
         Self {
             drawn,
             words,
-            waves: drawn.touches.iter().map(read).collect(),
+            swipes: touches
+                .map(|touch| Swipe::read(network, &drawn.keyboard, &touch.samples))
+                .collect(),
         }
     }
 
     fn kind(&self, touches: Range<usize>) -> Option<Kind> {
-        let drawn = &self.drawn.touches[touches];
-        if drawn.iter().all(Touch::is_tap) {
+        if self.swipes[touches.clone()].iter().all(Option::is_none) {
             return Some(Kind::Letters);
         }
+        let drawn = &self.drawn.touches[touches];
         let are_both = drawn.iter().any(|touch| touch.half != drawn[0].half);
         (drawn.len() == 1 || are_both).then_some(Kind::Word)
     }
@@ -271,28 +267,19 @@ impl<'a> Thumbs<'a> {
     /// one swipe as any swipe is read, several touches as those of both thumbs.
     pub fn candidates(&self, touches: Range<usize>, limit: usize) -> Vec<Candidate> {
         let drawn = &self.drawn.touches[touches.clone()];
-        let waves = &self.waves[touches];
-        if let ([touch], [Some(waves)]) = (drawn, waves) {
-            let keyboard = &self.drawn.keyboard;
-            return candidates_read(
-                waves,
-                keyboard,
-                &touch.samples,
-                self.words.vocabularies,
-                limit,
-            );
+        let swipes = &self.swipes[touches];
+        if let [Some(swipe)] = swipes {
+            return swipe.candidates(&self.drawn.keyboard, self.words.vocabularies, limit);
         }
         let halves = &self.drawn.halves;
         let of_half = |half: usize| {
-            drawn
-                .iter()
-                .zip(waves)
-                .filter(move |(touch, _)| touch.half == half)
+            let both = drawn.iter().zip(swipes);
+            both.filter(move |(touch, _)| touch.half == half)
         };
         let read = [0, 1].map(|half| {
             of_half(half)
-                .map(|(touch, waves)| match waves {
-                    Some(waves) => swipe::emissions(waves, &halves[half]),
+                .map(|(touch, swipe)| match swipe {
+                    Some(swipe) => swipe.emissions(&halves[half]),
                     None => tapped(&halves[half], touch.samples[0].at),
                 })
                 .reduce(|before, next| before.then(&next))
@@ -304,13 +291,13 @@ impl<'a> Thumbs<'a> {
         let mut fitter = Fitter {
             thumbs: [0, 1].map(|half| Thumb {
                 touches: of_half(half)
-                    .map(|(touch, _)| Fitted::new(&halves[half], touch))
+                    .map(|(touch, swipe)| Fitted::new(&halves[half], touch, swipe.is_none()))
                     .collect(),
             }),
         };
         let mut candidates = Vec::with_capacity(limit);
         for vocabulary in self.words.vocabularies {
-            for found in search_together(vocabulary, &read, swipe::SEARCH_COST_WEIGHT, limit) {
+            for found in search_together(vocabulary, &read, SEARCH_COST_WEIGHT, limit) {
                 let Some((together, times)) = fitter.fit(&found.path, &found.shares) else {
                     continue;
                 };
@@ -494,9 +481,9 @@ impl Thumb<'_> {
 }
 
 impl<'a> Fitted<'a> {
-    fn new(keyboard: &'a Keyboard, touch: &Touch) -> Self {
+    fn new(keyboard: &'a Keyboard, touch: &Touch, is_tap: bool) -> Self {
         let time = (touch.began(), touch.ended());
-        if touch.is_tap() {
+        if is_tap {
             Self::Tap(keyboard, touch.samples[0].at, time)
         } else {
             Self::Swipe(Box::new(Aligner::new(keyboard, &touch.samples)), time)
@@ -538,8 +525,8 @@ mod tests {
     use super::*;
     use crate::keyboard::tests::{qwerty, qwerty_keys};
     use crate::network::tests::shipped;
-    use crate::swipe::candidates;
     use crate::swipe::tests::drawn as swiped;
+    use crate::swipe::{candidates, rank};
     use crate::vocabulary::tests::vocabulary;
 
     const LEFT: usize = 0;
@@ -763,7 +750,7 @@ mod tests {
         let taken_back = ["something".to_owned()];
         let read = read_words(&network, &drawn, words, &taken_back, gains).unwrap();
         let count = contenders(&alone).len();
-        let expected = swipe::rank(alone, &vec![2.0; count], &taken_back);
+        let expected = rank(alone, &vec![2.0; count], &taken_back);
         assert_eq!(
             read,
             [Word {

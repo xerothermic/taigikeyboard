@@ -4250,19 +4250,19 @@
       }
     },
     "i18n_settings_englishAutocorrectInfo": {
-      "comment": "Help text for the English auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 空白 khang-pe̍h, 拍 phah, 標點符號 piau-tiám-hû-hō, 若隨刣一字 as in swipeTypingInfo) plus 毋著 m̄-tio̍h, 頭前 thâu-tsîng, 引號 ín-hō, 原本 guân-pún, and the bundled dictionary's 毋捌 m̄ bat, 幾若擺 kuí-nā-pái, 後擺 āu-pái; 學習紀錄 as in dictionary.learningRecords. Pending maintainer review.",
+      "comment": "Help text for the English auto-correction toggle. TL/POJ reuse words of this file (揤 tshi̍h, 空白 khang-pe̍h, 拍 phah, 標點符號 piau-tiám-hû-hō, 若隨刣一字 as in swipeTypingInfo) plus 毋著 m̄-tio̍h, 頭前 thâu-tsîng, 引號 ín-hō, 原本 guân-pún, and the bundled dictionary's 毋捌 m̄ bat, 幾若擺 kuí-nā-pái, 後擺 āu-pái; 學習紀錄 as in dictionary.learningRecords; plus 干焦 kan-na and 工 kang (day) of the bundled dictionary. Pending maintainer review.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In English, Space, a punctuation mark or Return corrects a mistyped word in front of it (teh → the), going by where your fingers came down and by the word before. The suggestion bar highlights the word that will be written; tap your own letters, in quotes, to keep them, or press Backspace right after the correction to get them back. A word the keyboard does not know is learned when you keep it this way, or once you have typed it a few times: from then on it is suggested instead of corrected, and Learning Records lists it. Fields that turn auto-correction off, such as user names and web addresses, are never corrected, and nothing is learned there."
+            "value": "In English, Space, a punctuation mark or Return corrects a mistyped word in front of it (teh → the), going by where your fingers came down and by the word before. The suggestion bar highlights the word that will be written; tap your own letters, in quotes, to keep them, or press Backspace right after the correction to get them back. A word the keyboard does not know is learned when you keep it with a tap, or once you have typed it a few times, also while this is off: from then on it is suggested instead of corrected, and Learning Records lists it. A word typed only once is remembered for 30 days. Nothing is corrected or learned in fields that turn auto-correction off, or that are for a user name, a password, a code or a web address."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "英語入力で、スペース・句読点・Enter を入力すると、その前の打ち間違いを自動で修正します（teh → the）。指が触れた位置と前の単語を手がかりにします。書き込まれる単語は候補バーに強調表示されます。引用符付きの、入力したとおりの文字をタップするとそのまま残り、修正の直後にバックスペースを押すと元に戻ります。キーボードの知らない単語は、こうして残したときや何度か入力したときに学習します。以後は修正されずに候補に表示され、「学習記録」で確認できます。ユーザー名や URL など自動修正がオフの入力欄では、修正も学習もしません。"
+            "value": "英語入力で、スペース・句読点・Enter を入力すると、その前の打ち間違いを自動で修正します（teh → the）。指が触れた位置と前の単語を手がかりにします。書き込まれる単語は候補バーに強調表示されます。引用符付きの、入力したとおりの文字をタップするとそのまま残り、修正の直後にバックスペースを押すと元に戻ります。キーボードの知らない単語は、タップして残したときや何度か入力したときに学習します（この設定がオフでも学習します）。以後は修正されずに候補に表示され、「学習記録」で確認できます。一度だけ入力した単語は 30 日間だけ覚えています。自動修正がオフの入力欄や、ユーザー名・パスワード・認証コード・URL の入力欄では、修正も学習もしません。"
           }
         }
       }

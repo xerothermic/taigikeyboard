@@ -7,7 +7,7 @@ import XCTest
 
 @MainActor
 final class SwipePreviewOverlayTests: XCTestCase {
-    private static let size = CGSize(width: 392, height: 50)
+    private static let size = CGSize(width: 392, height: CandidateTheme.standard.rowHeight)
 
     /// The strip with `words` of its own while a swipe may mean `swiped`.
     private func draw(_ words: [String], in inputMode: InputMode, swiping swiped: [String] = []) throws -> RenderedPixels {
@@ -37,9 +37,12 @@ final class SwipePreviewOverlayTests: XCTestCase {
         let words = ["tâi", "tāi", "tái", "tài"]
         for inputMode in [InputMode.english, .tl] {
             let own = try draw(words, in: inputMode)
+            try own.keep(as: "strip-\(inputMode)-own")
             let swiping = try draw(words, in: inputMode, swiping: ["taigi", "tai"])
+            try swiping.keep(as: "strip-\(inputMode)-swiping")
             XCTAssertNotNil(swiping.changes(since: own), "\(inputMode)")
             let emptyStrip = try draw([], in: inputMode, swiping: ["taigi", "tai"])
+            try emptyStrip.keep(as: "strip-\(inputMode)-swiping-alone")
             XCTAssertNil(swiping.changes(since: emptyStrip), "nothing of its own shows, \(inputMode)")
         }
     }

@@ -14,8 +14,6 @@ import UIKit
 class EnglishAutocompleteService: EngineFreeAutocompleteService {
     // MARK: - Properties
 
-    /// The cells of the strip right after a swipe (`swipeStrip`).
-    private static let swipeCellCount = 4
     /// How many readings the engine is asked for: a few cells' worth may be the typed word itself, or the
     /// same word as another once cased.
     private static let readingLimit = EnglishStrip.cellCount + 3
@@ -286,13 +284,14 @@ class EnglishAutocompleteService: EngineFreeAutocompleteService {
     /// other words the swipe could have meant, likeliest first, and in the cells these leave the
     /// next words (`nextWordStrip`): a swipe read with certainty leaves most of them. A cell of the
     /// swipe names its word under `SwipeAlternatives.infoKey`, so a tap replaces the swiped word
-    /// (`ActionHandler.pickEnglishSwipeAlternative`).
+    /// (`ActionHandler.pickEnglishSwipeAlternative`). There are as many cells as while the finger was on its
+    /// way (`SwipePreview`), so that no word moves at the lift.
     static func swipeStrip(
         _ swiped: SwipeAlternatives,
         nextWords: [AutocompleteSuggestion],
     ) -> [AutocompleteSuggestion] {
-        let words = ([swiped.word] + swiped.alternatives).prefix(swipeCellCount)
-        let others = nextWords.filter { !words.contains($0.text) }.prefix(swipeCellCount - words.count)
+        let words = ([swiped.word] + swiped.alternatives).prefix(EnglishStrip.cellCount)
+        let others = nextWords.filter { !words.contains($0.text) }.prefix(EnglishStrip.cellCount - words.count)
         return words.enumerated().map { index, word in
             var info = [SwipeAlternatives.infoKey: word]
             info[EnglishStrip.roleInfoKey] = index == 0 ? EnglishStrip.Role.chosen.rawValue : nil

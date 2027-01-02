@@ -56,6 +56,14 @@ final class ErgonomicFormTests: XCTestCase {
         )
     }
 
+    func testForm_onlyAnArcMakesTheKeyboardHigher() {
+        let heights = ErgonomicHeights(straight: 188, arc: 246)
+        XCTAssertEqual(forms.map { $0.height(in: heights) }, [188, 188, 188, 188, 246, 246])
+        // While two fingers hold the keys, the keyboard stays as high as it was.
+        let held = forms.map { ErgonomicForm.shaping(from: $0.source, ErgonomicShapeGesture.start($0.source)) }
+        XCTAssertEqual(held.map { $0.height(in: heights) }, [188, 188, 188, 188, 246, 246])
+    }
+
     // MARK: - Held
 
     /// Two fingers that take hold of the keys and have not moved yet: every key stays where it is.
