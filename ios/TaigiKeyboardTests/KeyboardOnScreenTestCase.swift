@@ -5,7 +5,7 @@ import UIKit
 import XCTest
 
 /// The real keyboard in a window of the app, over a document in memory. English, swipe typing on, the normal keyboard, a
-/// theme whose keys are white on pink; no capital at the start of a sentence, no autocorrection.
+/// theme whose keys are white on pink; no capital at the start of a sentence, and Space changes no word.
 ///
 /// Set `TEST_RUNNER_PICTURES_DIR` on the `xcodebuild` command line to keep the pictures the tests take, as PNG files.
 @MainActor
@@ -28,6 +28,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
         let isSwipeTypingEnabled = settings.isSwipeTypingEnabled
         let isSpaceFlickEnabled = settings.isSpaceFlickEnabled
         let isEnglishAutocorrectEnabled = settings.isEnglishAutocorrectEnabled
+        let isSpacePickEnabled = settings.isSpacePickEnabled
         let oneHandedMode = settings.oneHandedMode
         let selectedThemeId = settings.selectedThemeId
         let isAutocapitalizationEnabled = UserDefaults.keyboardSettings.object(forKey: Self.autocapitalization)
@@ -36,6 +37,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
             settings.isSwipeTypingEnabled = isSwipeTypingEnabled
             settings.isSpaceFlickEnabled = isSpaceFlickEnabled
             settings.isEnglishAutocorrectEnabled = isEnglishAutocorrectEnabled
+            settings.isSpacePickEnabled = isSpacePickEnabled
             settings.oneHandedMode = oneHandedMode
             settings.selectedThemeId = selectedThemeId
             UserDefaults.keyboardSettings.set(isAutocapitalizationEnabled, forKey: Self.autocapitalization)
@@ -44,6 +46,7 @@ class KeyboardOnScreenTestCase: XCTestCase {
         settings.isSwipeTypingEnabled = true
         settings.isSpaceFlickEnabled = true
         settings.isEnglishAutocorrectEnabled = false
+        settings.isSpacePickEnabled = false
         settings.oneHandedMode = .off
         settings.selectedThemeId = Self.theme
         // Before there is a keyboard: it picks its case while it appears, and not at once.
@@ -69,6 +72,9 @@ class KeyboardOnScreenTestCase: XCTestCase {
         XCTAssertFalse(controller.state.keyboardContext.settings.isAutocapitalizationEnabled)
         controller.state.keyboardContext.keyboardCase = .lowercased
         fingers = try RealFingers(in: window)
+        // A key types what it was drawn with when the finger came down.
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .lowercased)
     }
 
     override func tearDown() async throws {

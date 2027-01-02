@@ -43,7 +43,7 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
 
     /// The first letters of a word, where the fingers landed, and the word before are enough for Space.
     func testFirstLetters_andSpace_writeTheWholeWord() throws {
-        SharedSettings.shared.isEnglishAutocorrectEnabled = true
+        SharedSettings.shared.isSpacePickEnabled = true
         readEnglish()
         try type("see you tomor")
         _ = try picture("first-letters")
