@@ -162,7 +162,11 @@ class KeyTouchTestCase: KeyGestureTestCase {
         endTurn()
     }
 
+    /// The main thread does all there is to do. On a busy Mac one turn of it may take longer than the time here.
     func settle() {
+        for _ in 0 ..< 4 {
+            takeTurn()
+        }
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
     }
 
