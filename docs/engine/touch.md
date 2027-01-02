@@ -238,16 +238,16 @@ Nobody has recorded swipes of both thumbs. These are put together from pieces of
 | | English, 2,339 | TL, 2,881 | POJ, 2,966 |
 |---|---|---|---|
 | One finger draws the same words | 97.4 / 99.6 | 93.9 / 99.5 | 93.8 / 99.6 |
-| **Both thumbs** | 92.1 / 94.5 | 87.4 / 94.7 | 87.1 / 94.8 |
-| …each at its own pace from its first letter on | 89.9 / 92.9 | 86.0 / 93.9 | |
-| …each waiting at a key until it is time for the next one | 92.4 / 95.3 | 88.6 / 95.2 | |
-| …the letters of the two in another order of time than the word has | 87.0 / 90.0 | 77.0 / 85.0 | |
-| …in three touches, one thumb having lifted within the word | 71 | 79 | |
-| …in four | 55 | 70 | |
+| **Both thumbs** | 92.5 / 95.0 | 87.8 / 94.7 | 87.3 / 94.7 |
+| …each at its own pace from its first letter on | 90.0 / 92.9 | 86.1 / 93.7 | |
+| …each waiting at a key until it is time for the next one | 92.6 / 95.3 | 88.9 / 95.3 | |
+| …the letters of the two in another order of time than the word has | 87.3 / 90.3 | 77.5 / 85.1 | |
+| …in three touches, one thumb having lifted within the word | 69 | 80 | |
+| …in four | 51 | 71 | |
 
 Both thumbs are read less surely than one finger: two short strokes say less about a word than a long one, and words with the same letters on either half (`form` and `from`, `how` and `who`) are told apart by the order of time alone, or else the commoner one wins. That is so for 8 % of the English words and a quarter of the Taigi readings.
 
-Two words in a row, each drawn by one thumb, the second begun between 0.1 s before the first is over and 0.3 s after it, are taken for one in 0.4 % of 2,500 English and 4.0 % of 2,500 TL pairs. As close to each other, a word of one letter that the other thumb taps and the swipe after it are taken for one in 0.9 and 2.6 %, and a swipe and the first letter of the next word, tapped by the other thumb, in 3.7 and 9.5 %. How far two words that real thumbs draw one after the other overlap is not known; where they overlap for longer, they are likelier to be taken for one.
+Two words in a row, each drawn by one thumb, the second begun between 0.1 s before the first is over and 0.3 s after it, are taken for one in 0.5 % of 2,500 English and 4.6 % of 2,500 TL pairs. As close to each other, a word of one letter that the other thumb taps and the swipe after it are taken for one in 0.9 and 3.1 %, and a swipe and the first letter of the next word, tapped by the other thumb, in 3.7 and 9.6 %. How far two words that real thumbs draw one after the other overlap is not known; where they overlap for longer, they are likelier to be taken for one.
 
 A letter that the word has twice in a row may be tapped twice at the end of a touch: of 67 English words 66 come out right that way (65 without it), of 33 in TL 31 (25).
 
