@@ -61,6 +61,16 @@ final class KeyTouchSurfaceTests: XCTestCase {
         return controller.keyTouchSurface.keys.map(\.letter).sorted().joined()
     }
 
+    /// What the keyboard draws and for whom, should its letters not be the ones expected.
+    private var onScreen: String {
+        let keys = controller.keyTouchSurface.map.keys.compactMap { key -> String? in
+            guard case let .character(character) = key.action.pressedKey else { return nil }
+            return character
+        }
+        return "in \(SharedSettings.shared.inputMode) on the page \(controller.state.keyboardContext.keyboardType), "
+            + "drawn: \(keys.joined())"
+    }
+
     private func change(to inputMode: InputMode) {
         SharedSettings.shared.inputMode = inputMode
         controller.syncSettings()
@@ -123,8 +133,23 @@ final class KeyTouchSurfaceTests: XCTestCase {
         XCTAssertEqual(letters(count: 0), "")
         XCTAssertNil(controller.keyTouches, "nobody watches the touches")
         change(to: .english)
-        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        XCTAssertEqual(letters(count: 26), Self.alphabet, onScreen)
         XCTAssertNotNil(controller.keyTouches)
+    }
+
+    /// The mode may change again before the keyboard is drawn for the last one.
+    func testModeChangedInQuickSuccession_reportsTheLettersOfTheLastOne() {
+        XCTAssertEqual(letters(count: 26), Self.alphabet)
+        for round in 0 ..< 60 {
+            change(to: .tl)
+            // None, or up to four frames.
+            if round % 5 > 0 {
+                RunLoop.main.run(until: Date().addingTimeInterval(Double(round % 5) / 60))
+            }
+            change(to: .english)
+            XCTAssertEqual(letters(count: 26), Self.alphabet, "round \(round), \(onScreen)")
+            XCTAssertNotNil(controller.keyTouches)
+        }
     }
 
     /// A finger may slide to any key from Shift or `123` (`KeySlide`), whoever watches the letters.
