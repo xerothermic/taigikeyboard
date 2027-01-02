@@ -265,7 +265,7 @@ message FetchAtPos {
 // How the letters waiting to be written, behind the segments already picked, came
 // to be there.
 //
-// With `corrects` and under TL / POJ the engine reads how else they may be
+// With `corrects_taigi` and under TL / POJ the engine reads how else they may be
 // spelled if a key was hit beside the one meant (`docs/engine/touch.md`), and
 // lists the other spellings beside the `alternative_raws` of the request;
 // `ContinuousResponse.alternative_raws` has them all. Where one is far likelier
@@ -285,9 +285,11 @@ message PendingWord {
     // By a swipe: everything it may mean, as `SwipeReadings` had it.
     SwipeReadings swiped = 2;
   }
-  // Whether letters may be read as other ones: as another Taigi spelling, or as an
-  // English word that they are nearly and that cannot be Taigi (`helko`).
-  bool corrects = 3;
+  // Whether an English word may be written in place of letters that are nearly
+  // it and cannot be Taigi (`helko`).
+  bool corrects_english = 3;
+  // Whether the letters may be read as another Taigi spelling.
+  bool corrects_taigi = 4;
 }
 
 // v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The

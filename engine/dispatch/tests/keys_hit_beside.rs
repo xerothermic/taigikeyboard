@@ -123,7 +123,7 @@ fn nothing_changes_where_nothing_is_to_be_put_right() {
         .alternative_raws
         .is_empty());
     let not_asked_to = PendingWord {
-        corrects: false,
+        corrects_taigi: false,
         ..pressed("raigi", NEAR_T)
     };
     assert_eq!(asked(Some(not_asked_to)), plain);
@@ -131,7 +131,7 @@ fn nothing_changes_where_nothing_is_to_be_put_right() {
     assert_eq!(asked(Some(of_another_text)), plain);
     assert_eq!(
         asked(Some(PendingWord {
-            corrects: true,
+            corrects_taigi: true,
             ..PendingWord::default()
         })),
         plain

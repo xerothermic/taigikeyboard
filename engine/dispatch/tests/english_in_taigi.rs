@@ -168,7 +168,8 @@ fn typed(letters: &str, previous_word: &str) -> Option<PendingWord> {
     };
     Some(PendingWord {
         origin: Some(pending_word::Origin::Typed(typed)),
-        corrects: true,
+        corrects_english: true,
+        corrects_taigi: true,
     })
 }
 
@@ -185,7 +186,7 @@ fn swiped(readings: &[(&str, f32, bool)]) -> Option<PendingWord> {
             readings,
             ..Default::default()
         })),
-        corrects: false,
+        ..PendingWord::default()
     })
 }
 

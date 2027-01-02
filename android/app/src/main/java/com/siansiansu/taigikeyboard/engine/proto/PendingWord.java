@@ -10,7 +10,7 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * How the letters waiting to be written, behind the segments already picked, came
  * to be there.
  *
- * With `corrects` and under TL / POJ the engine reads how else they may be
+ * With `corrects_taigi` and under TL / POJ the engine reads how else they may be
  * spelled if a key was hit beside the one meant (`docs/engine/touch.md`), and
  * lists the other spellings beside the `alternative_raws` of the request;
  * `ContinuousResponse.alternative_raws` has them all. Where one is far likelier
@@ -239,45 +239,83 @@ public  final class PendingWord extends
     }
   }
 
-  public static final int CORRECTS_FIELD_NUMBER = 3;
-  private boolean corrects_;
+  public static final int CORRECTS_ENGLISH_FIELD_NUMBER = 3;
+  private boolean correctsEnglish_;
   /**
    * <pre>
-   * Whether letters may be read as other ones: as another Taigi spelling, or as an
-   * English word that they are nearly and that cannot be Taigi (`helko`).
+   * Whether an English word may be written in place of letters that are nearly
+   * it and cannot be Taigi (`helko`).
    * </pre>
    *
-   * <code>bool corrects = 3;</code>
-   * @return The corrects.
+   * <code>bool corrects_english = 3;</code>
+   * @return The correctsEnglish.
    */
   @java.lang.Override
-  public boolean getCorrects() {
-    return corrects_;
+  public boolean getCorrectsEnglish() {
+    return correctsEnglish_;
   }
   /**
    * <pre>
-   * Whether letters may be read as other ones: as another Taigi spelling, or as an
-   * English word that they are nearly and that cannot be Taigi (`helko`).
+   * Whether an English word may be written in place of letters that are nearly
+   * it and cannot be Taigi (`helko`).
    * </pre>
    *
-   * <code>bool corrects = 3;</code>
-   * @param value The corrects to set.
+   * <code>bool corrects_english = 3;</code>
+   * @param value The correctsEnglish to set.
    */
-  private void setCorrects(boolean value) {
+  private void setCorrectsEnglish(boolean value) {
 
-    corrects_ = value;
+    correctsEnglish_ = value;
   }
   /**
    * <pre>
-   * Whether letters may be read as other ones: as another Taigi spelling, or as an
-   * English word that they are nearly and that cannot be Taigi (`helko`).
+   * Whether an English word may be written in place of letters that are nearly
+   * it and cannot be Taigi (`helko`).
    * </pre>
    *
-   * <code>bool corrects = 3;</code>
+   * <code>bool corrects_english = 3;</code>
    */
-  private void clearCorrects() {
+  private void clearCorrectsEnglish() {
 
-    corrects_ = false;
+    correctsEnglish_ = false;
+  }
+
+  public static final int CORRECTS_TAIGI_FIELD_NUMBER = 4;
+  private boolean correctsTaigi_;
+  /**
+   * <pre>
+   * Whether the letters may be read as another Taigi spelling.
+   * </pre>
+   *
+   * <code>bool corrects_taigi = 4;</code>
+   * @return The correctsTaigi.
+   */
+  @java.lang.Override
+  public boolean getCorrectsTaigi() {
+    return correctsTaigi_;
+  }
+  /**
+   * <pre>
+   * Whether the letters may be read as another Taigi spelling.
+   * </pre>
+   *
+   * <code>bool corrects_taigi = 4;</code>
+   * @param value The correctsTaigi to set.
+   */
+  private void setCorrectsTaigi(boolean value) {
+
+    correctsTaigi_ = value;
+  }
+  /**
+   * <pre>
+   * Whether the letters may be read as another Taigi spelling.
+   * </pre>
+   *
+   * <code>bool corrects_taigi = 4;</code>
+   */
+  private void clearCorrectsTaigi() {
+
+    correctsTaigi_ = false;
   }
 
   public static com.siansiansu.taigikeyboard.engine.proto.PendingWord parseFrom(
@@ -368,7 +406,7 @@ public  final class PendingWord extends
    * How the letters waiting to be written, behind the segments already picked, came
    * to be there.
    *
-   * With `corrects` and under TL / POJ the engine reads how else they may be
+   * With `corrects_taigi` and under TL / POJ the engine reads how else they may be
    * spelled if a key was hit beside the one meant (`docs/engine/touch.md`), and
    * lists the other spellings beside the `alternative_raws` of the request;
    * `ContinuousResponse.alternative_raws` has them all. Where one is far likelier
@@ -579,44 +617,84 @@ public  final class PendingWord extends
 
     /**
      * <pre>
-     * Whether letters may be read as other ones: as another Taigi spelling, or as an
-     * English word that they are nearly and that cannot be Taigi (`helko`).
+     * Whether an English word may be written in place of letters that are nearly
+     * it and cannot be Taigi (`helko`).
      * </pre>
      *
-     * <code>bool corrects = 3;</code>
-     * @return The corrects.
+     * <code>bool corrects_english = 3;</code>
+     * @return The correctsEnglish.
      */
     @java.lang.Override
-    public boolean getCorrects() {
-      return instance.getCorrects();
+    public boolean getCorrectsEnglish() {
+      return instance.getCorrectsEnglish();
     }
     /**
      * <pre>
-     * Whether letters may be read as other ones: as another Taigi spelling, or as an
-     * English word that they are nearly and that cannot be Taigi (`helko`).
+     * Whether an English word may be written in place of letters that are nearly
+     * it and cannot be Taigi (`helko`).
      * </pre>
      *
-     * <code>bool corrects = 3;</code>
-     * @param value The corrects to set.
+     * <code>bool corrects_english = 3;</code>
+     * @param value The correctsEnglish to set.
      * @return This builder for chaining.
      */
-    public Builder setCorrects(boolean value) {
+    public Builder setCorrectsEnglish(boolean value) {
       copyOnWrite();
-      instance.setCorrects(value);
+      instance.setCorrectsEnglish(value);
       return this;
     }
     /**
      * <pre>
-     * Whether letters may be read as other ones: as another Taigi spelling, or as an
-     * English word that they are nearly and that cannot be Taigi (`helko`).
+     * Whether an English word may be written in place of letters that are nearly
+     * it and cannot be Taigi (`helko`).
      * </pre>
      *
-     * <code>bool corrects = 3;</code>
+     * <code>bool corrects_english = 3;</code>
      * @return This builder for chaining.
      */
-    public Builder clearCorrects() {
+    public Builder clearCorrectsEnglish() {
       copyOnWrite();
-      instance.clearCorrects();
+      instance.clearCorrectsEnglish();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Whether the letters may be read as another Taigi spelling.
+     * </pre>
+     *
+     * <code>bool corrects_taigi = 4;</code>
+     * @return The correctsTaigi.
+     */
+    @java.lang.Override
+    public boolean getCorrectsTaigi() {
+      return instance.getCorrectsTaigi();
+    }
+    /**
+     * <pre>
+     * Whether the letters may be read as another Taigi spelling.
+     * </pre>
+     *
+     * <code>bool corrects_taigi = 4;</code>
+     * @param value The correctsTaigi to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCorrectsTaigi(boolean value) {
+      copyOnWrite();
+      instance.setCorrectsTaigi(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether the letters may be read as another Taigi spelling.
+     * </pre>
+     *
+     * <code>bool corrects_taigi = 4;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCorrectsTaigi() {
+      copyOnWrite();
+      instance.clearCorrectsTaigi();
       return this;
     }
 
@@ -640,11 +718,12 @@ public  final class PendingWord extends
             "originCase_",
             com.siansiansu.taigikeyboard.engine.proto.ReadTaps.class,
             com.siansiansu.taigikeyboard.engine.proto.SwipeReadings.class,
-            "corrects_",
+            "correctsEnglish_",
+            "correctsTaigi_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0001\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000\u0003\u0007";
+              "\u0000\u0004\u0001\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003\u0007\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

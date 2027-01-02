@@ -23,7 +23,10 @@ pub(crate) fn spellings_of_tail(
     sent: &FetchAtPos,
     config: &AppConfig,
 ) -> Option<Spellings> {
-    let word = sent.pending_word.as_ref().filter(|word| word.corrects)?;
+    let word = sent
+        .pending_word
+        .as_ref()
+        .filter(|word| word.corrects_taigi)?;
     let Some(Origin::Typed(typed)) = &word.origin else {
         return None;
     };

@@ -51,7 +51,8 @@ pub fn pressed(text: &str, slips: &[(usize, f32)]) -> PendingWord {
             keys,
             ..ReadTaps::default()
         })),
-        corrects: true,
+        corrects_english: true,
+        corrects_taigi: true,
     }
 }
 

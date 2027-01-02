@@ -127,7 +127,7 @@ fn offered(
         abbreviated: abbreviated.as_deref(),
         keeps_taigi: around.is_custom,
         is_respelled: around.is_respelled,
-        corrects: word.is_some_and(|word| word.corrects),
+        corrects: word.is_some_and(|word| word.corrects_english),
     };
     Some(offers(&pending, &taigi, &english.as_read()))
 }

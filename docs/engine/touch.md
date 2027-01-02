@@ -73,7 +73,7 @@ About 0.3 ms a word, 2–3 ms for letters that are no word, 30 ms at worst, on o
 
 ## Taigi typed key by key
 
-`FetchAtPos.pending_word` says how the pending tail was typed (`PendingWord`): `typed.typed` is the tail without the spaces at its two ends, and `keys`, `x` and `y` are the touches, one for each of its characters. With `corrects` and under TL / POJ the engine reads how else it may be spelled (`touch::taigi::spellings`) and lists those spellings as other readings of the tail (`../architecture/behavioral-invariants.md` §71); `ContinuousResponse.alternative_raws` names them, and a pick brings the one it reads as `CommitContinuous.pending_raw`. Without the field, without `corrects`, for touches of another text, and until `PrepareTouch` has loaded the words, the list is the one of the letters as typed: a fetch waits for nothing.
+`FetchAtPos.pending_word` says how the pending tail was typed (`PendingWord`): `typed.typed` is the tail without the spaces at its two ends, and `keys`, `x` and `y` are the touches, one for each of its characters. With `corrects_taigi` and under TL / POJ the engine reads how else it may be spelled (`touch::taigi::spellings`) and lists those spellings as other readings of the tail (`../architecture/behavioral-invariants.md` §71); `ContinuousResponse.alternative_raws` names them, and a pick brings the one it reads as `CommitContinuous.pending_raw`. Without the field, without `corrects_taigi`, for touches of another text, and until `PrepareTouch` has loaded the words, the list is the one of the letters as typed: a fetch waits for nothing.
 
 Costs are −ln p, and the slips of a hand cost what they do in § Reading key presses.
 

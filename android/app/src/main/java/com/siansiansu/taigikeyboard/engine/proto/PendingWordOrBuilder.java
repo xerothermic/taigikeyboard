@@ -60,14 +60,24 @@ public interface PendingWordOrBuilder extends
 
   /**
    * <pre>
-   * Whether letters may be read as other ones: as another Taigi spelling, or as an
-   * English word that they are nearly and that cannot be Taigi (`helko`).
+   * Whether an English word may be written in place of letters that are nearly
+   * it and cannot be Taigi (`helko`).
    * </pre>
    *
-   * <code>bool corrects = 3;</code>
-   * @return The corrects.
+   * <code>bool corrects_english = 3;</code>
+   * @return The correctsEnglish.
    */
-  boolean getCorrects();
+  boolean getCorrectsEnglish();
+
+  /**
+   * <pre>
+   * Whether the letters may be read as another Taigi spelling.
+   * </pre>
+   *
+   * <code>bool corrects_taigi = 4;</code>
+   * @return The correctsTaigi.
+   */
+  boolean getCorrectsTaigi();
 
   public com.siansiansu.taigikeyboard.engine.proto.PendingWord.OriginCase getOriginCase();
 }

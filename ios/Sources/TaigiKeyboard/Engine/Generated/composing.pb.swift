@@ -842,7 +842,7 @@ public nonisolated struct Taigi_Engine_FetchAtPos: Sendable {
 /// How the letters waiting to be written, behind the segments already picked, came
 /// to be there.
 ///
-/// With `corrects` and under TL / POJ the engine reads how else they may be
+/// With `corrects_taigi` and under TL / POJ the engine reads how else they may be
 /// spelled if a key was hit beside the one meant (`docs/engine/touch.md`), and
 /// lists the other spellings beside the `alternative_raws` of the request;
 /// `ContinuousResponse.alternative_raws` has them all. Where one is far likelier
@@ -880,9 +880,12 @@ public nonisolated struct Taigi_Engine_PendingWord: Sendable {
     set {origin = .swiped(newValue)}
   }
 
-  /// Whether letters may be read as other ones: as another Taigi spelling, or as an
-  /// English word that they are nearly and that cannot be Taigi (`helko`).
-  public var corrects: Bool = false
+  /// Whether an English word may be written in place of letters that are nearly
+  /// it and cannot be Taigi (`helko`).
+  public var correctsEnglish: Bool = false
+
+  /// Whether the letters may be read as another Taigi spelling.
+  public var correctsTaigi: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2638,7 +2641,7 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension Taigi_Engine_PendingWord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PendingWord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}typed\0\u{1}swiped\0\u{1}corrects\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}typed\0\u{1}swiped\0\u{3}corrects_english\0\u{3}corrects_taigi\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2672,7 +2675,8 @@ nonisolated extension Taigi_Engine_PendingWord: SwiftProtobuf.Message, SwiftProt
           self.origin = .swiped(v)
         }
       }()
-      case 3: try { try decoder.decodeSingularBoolField(value: &self.corrects) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.correctsEnglish) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.correctsTaigi) }()
       default: break
       }
     }
@@ -2694,15 +2698,19 @@ nonisolated extension Taigi_Engine_PendingWord: SwiftProtobuf.Message, SwiftProt
     }()
     case nil: break
     }
-    if self.corrects != false {
-      try visitor.visitSingularBoolField(value: self.corrects, fieldNumber: 3)
+    if self.correctsEnglish != false {
+      try visitor.visitSingularBoolField(value: self.correctsEnglish, fieldNumber: 3)
+    }
+    if self.correctsTaigi != false {
+      try visitor.visitSingularBoolField(value: self.correctsTaigi, fieldNumber: 4)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_PendingWord, rhs: Taigi_Engine_PendingWord) -> Bool {
     if lhs.origin != rhs.origin {return false}
-    if lhs.corrects != rhs.corrects {return false}
+    if lhs.correctsEnglish != rhs.correctsEnglish {return false}
+    if lhs.correctsTaigi != rhs.correctsTaigi {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
