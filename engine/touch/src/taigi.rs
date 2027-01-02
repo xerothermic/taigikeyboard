@@ -8,12 +8,18 @@ use crate::taps::Tap;
 use crate::vocabulary::Vocabulary;
 
 /// How much less than the letters as typed another spelling must cost to be taken for them: it is
-/// 150 times as likely. Whoever hits the keys in their middle gets what they typed.
+/// 150 times as likely.
 const LEADS: f32 = 5.0;
+/// A touch that costs no more than this as the key it typed lies within 0.77 spreads of its middle.
+/// Where all do, each key was meant: whoever types with care gets what they typed.
+const IN_THE_MIDDLE: f32 = 0.3;
 /// How much more than the likeliest spelling one may cost that is offered beside it.
 const WORTH_OFFERING: f32 = 4.0;
 /// The most spellings offered.
 const MOST_OFFERED: usize = 2;
+/// The most letters for which others are offered: a list with more readings takes longer, and every
+/// letter makes it longer still.
+const MOST_LETTERS_WITH_OTHERS: usize = 24;
 /// The most letters read. Nobody writes more in one go, and the time grows with them.
 const MOST_LETTERS: usize = 64;
 
@@ -99,7 +105,8 @@ pub fn spellings(
     words: &TaigiWords,
 ) -> Spellings {
     let runs = runs(typed, points, keyboard);
-    if runs.iter().map(|run| run.touches.len()).sum::<usize>() > MOST_LETTERS {
+    let letters: usize = runs.iter().map(|run| run.touches.len()).sum();
+    if letters > MOST_LETTERS {
         return Spellings::default();
     }
     let meant: Vec<Meant> = runs
@@ -130,7 +137,11 @@ pub fn spellings(
     }
     beside.sort_by(|a, b| a.0.total_cmp(&b.0));
     // The letters as typed are one of them where something else stands in their place.
-    beside.truncate(MOST_OFFERED - usize::from(is_replaced));
+    beside.truncate(if letters > MOST_LETTERS_WITH_OTHERS {
+        0
+    } else {
+        MOST_OFFERED - usize::from(is_replaced)
+    });
     Spellings {
         instead: is_replaced.then(|| written(None)),
         beside: beside
@@ -168,6 +179,8 @@ struct Run<'a> {
     touches: Vec<Touch>,
     /// What the touches cost when the keys pressed were the ones meant.
     as_typed: f32,
+    /// What the one of them costs that lies farthest from its key's middle.
+    farthest: f32,
 }
 
 /// What a run may have been meant to write.
@@ -192,6 +205,7 @@ impl<'a> Run<'a> {
             letters: String::with_capacity(text.len()),
             touches: Vec::with_capacity(text.len()),
             as_typed: 0.0,
+            farthest: 0.0,
         };
         let mut letters = text.chars().zip(points).peekable();
         while let Some((letter, &at)) = letters.next() {
@@ -204,6 +218,7 @@ impl<'a> Run<'a> {
             let typed = Some(unit);
             let touch = Touch::new(&Tap { unit: typed, at }, keyboard);
             run.as_typed += touch.cost_as(unit);
+            run.farthest = run.farthest.max(touch.cost_as(unit));
             run.touches.push(touch);
             run.letters.push(letter.to_ascii_lowercase());
             if has_dot {
@@ -215,6 +230,9 @@ impl<'a> Run<'a> {
 
     /// `may_go_on`: the last word may not be finished.
     fn read(&self, may_go_on: bool, is_abbreviation: bool, words: &TaigiWords) -> Meant {
+        if self.farthest <= IN_THE_MIDDLE {
+            return Meant::default();
+        }
         let cut = words.cut(&self.letters);
         let letters = self.touches.len() as f32;
         let mut as_typed = cut
@@ -298,6 +316,34 @@ mod tests {
     }
 
     const WORDS: &[(&str, f32)] = &[("taigi", 9.0), ("kau", 7.0), ("gua", 4.0)];
+    /// The `u` of `kau` hit towards the `y`, which is in no word here: too far from its middle for
+    /// everything to be taken as typed.
+    const U_OFF_ITS_MIDDLE: (usize, char, f32) = (2, 'y', 0.35);
+
+    // trace: a third of the way to the next key is 0.87 spreads, a quarter 0.66.
+    #[test]
+    fn keys_hit_near_their_middle_were_meant() {
+        let list = [("kau", 12.0), ("lau", 1.0)];
+        for near in [&[][..], &[(0, 'l', 0.25), (2, 'y', 0.25)]] {
+            assert_eq!(spelled("kau", near, &list), Spellings::default());
+            assert_eq!(spelled("ksu", near, &list), Spellings::default());
+        }
+        let farther = spelled("kau", &[(0, 'l', 0.33)], &list);
+        assert_eq!(farther.instead.as_deref(), Some("lau"));
+    }
+
+    #[test]
+    fn beside_a_long_text_nothing_is_offered() {
+        let near_t = [(0, 't', 0.45)];
+        let (kau, near) = ("kau".repeat(6), [(0, 't', 0.45), (4, 'h', 0.5)]);
+        let list = [("taigi", 9.0), ("taihi", 9.1), ("kau", 7.0)];
+        assert_eq!(spelled("raigi", &near, &list).beside, ["taihi"]);
+        let long = spelled(&format!("raigi{kau}"), &near_t, &list);
+        assert_eq!(long.instead, Some(format!("taigi{kau}")));
+        let longer = spelled(&format!("raigi{kau}kau"), &near, &list);
+        assert_eq!(longer.instead, Some(format!("taigi{kau}kau")));
+        assert_eq!(longer.beside, [""; 0]);
+    }
 
     #[test]
     fn a_key_hit_beside_the_one_meant_is_put_right() {
@@ -312,7 +358,7 @@ mod tests {
     // touch; halfway both cost the same, and the words decide: `kau` 12 against `lau` 8, then 6.
     #[test]
     fn letters_that_are_a_word_stay_unless_another_is_far_likelier() {
-        let middle = spelled("kau", &[], &[("kau", 12.0), ("lau", 6.0)]);
+        let middle = spelled("kau", &[U_OFF_ITS_MIDDLE], &[("kau", 12.0), ("lau", 6.0)]);
         assert_eq!(middle.instead, None);
         assert_eq!(middle.beside, ["lau"], "it is offered");
         let between = [(0, 'l', 0.5)];
@@ -329,7 +375,7 @@ mod tests {
     fn letters_that_begin_a_word_stay_at_the_end_only() {
         let list = [("kaunn", 9.0), ("lau", 4.0), ("i", 3.0)];
         let between = [(0, 'l', 0.5)];
-        assert_eq!(instead("kau", &[], &list), None);
+        assert_eq!(instead("kau", &[U_OFF_ITS_MIDDLE], &list), None);
         assert_eq!(
             instead("kau-i", &between, &list).as_deref(),
             Some("lau-i"),
@@ -428,7 +474,7 @@ mod tests {
         let read = |is_abbreviation| {
             spellings(
                 "ksu",
-                &points("ksu", &[]),
+                &points("ksu", &[U_OFF_ITS_MIDDLE]),
                 is_abbreviation,
                 &keyboard,
                 &list,
@@ -443,7 +489,8 @@ mod tests {
     fn no_more_than_two_are_offered() {
         let list = [("lau", 6.0), ("jau", 6.1), ("kai", 6.3), ("lai", 5.0)];
         let whole = [("kau", 8.0)].into_iter().chain(list).collect::<Vec<_>>();
-        assert_eq!(spelled("kau", &[], &whole).beside, ["lau", "jau"]);
+        let offered = spelled("kau", &[U_OFF_ITS_MIDDLE], &whole).beside;
+        assert_eq!(offered, ["lau", "jau"]);
         let found = spelled("kau", &[(0, 'l', 0.5)], &list);
         assert_eq!(found.instead.as_deref(), Some("lau"));
         assert_eq!(found.beside.len(), 1, "the letters as typed are the second");

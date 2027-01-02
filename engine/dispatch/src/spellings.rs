@@ -66,6 +66,7 @@ pub(crate) fn list_spellings(
         let tail = engine.pending_snapshot(config).listed_raw;
         let (own, rows, _) = neutral_list(source, engine, &asked(Vec::new()), false, config);
         if !is_users_word(&tail, &own, &rows) {
+            let shared = shared_front(&tail, &instead);
             let (mut others, mut indexes) = (vec![tail], vec![place_of_instead as u32 + 1, 0]);
             for (place, raw) in raws.iter().enumerate() {
                 if place != place_of_instead {
@@ -79,14 +80,28 @@ pub(crate) fn list_spellings(
             };
             let stand_in = engine.with_pending(instead, config);
             let listing = list(source, &stand_in, &asked, true, config);
-            return in_place_of(own, listing, sent, &indexes, raws, config);
+            return in_place_of(own, listing, sent, &indexes, shared, raws, config);
         }
     }
-    let mut listing = list(source, engine, &asked(raws.clone()), true, config);
+    // A swipe's own readings lead as they do without the touches (§68).
+    let first_row_stays = place_of_instead == 0;
+    let mut listing = list(
+        source,
+        engine,
+        &asked(raws.clone()),
+        first_row_stays,
+        config,
+    );
     if let Some(list) = &mut listing.response.continuous {
         list.alternative_raws = raws;
     }
     listing
+}
+
+/// How many bytes `one` and `other` begin with alike.
+fn shared_front(one: &str, other: &str) -> usize {
+    let pairs = one.bytes().zip(other.bytes());
+    pairs.take_while(|(one, other)| one == other).count()
 }
 
 /// Whether the letters of `tail` have served the user before: a row of `own`,
@@ -102,7 +117,9 @@ fn is_users_word(tail: &str, own: &Listing, rows: &UserRows) -> bool {
 }
 
 /// `own`, the list of the tail as typed, with the rows of `listing` in place of
-/// its own. `indexes`: the `buffer_index` for each of `listing`'s.
+/// its own. `indexes`: the `buffer_index` for each of `listing`'s. A row that
+/// takes only the `shared` front of both reads the tail: what is behind it
+/// stays as typed, with its touches.
 ///
 /// The letters as typed still lead where they are shown first (§34). A
 /// spelling that nobody has typed abbreviates nothing (§46): the rows that read
@@ -112,6 +129,7 @@ fn in_place_of(
     listing: Listing,
     sent: &FetchAtPos,
     indexes: &[u32],
+    shared: usize,
     alternative_raws: Vec<String>,
     config: &AppConfig,
 ) -> Listing {
@@ -136,7 +154,10 @@ fn in_place_of(
         .into_iter()
         .filter(|row| !is_abbreviation(row) && !repeats_literal(row))
         .map(|row| CandidateMessage {
-            buffer_index: indexes[row.buffer_index as usize],
+            buffer_index: match row.buffer_index {
+                0 if row.consumed_span_end as usize <= shared => 0,
+                index => indexes[index as usize],
+            },
             ..row
         });
     let candidates = literal.iter().cloned().chain(others).collect();

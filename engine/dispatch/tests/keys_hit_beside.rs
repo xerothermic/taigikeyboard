@@ -10,7 +10,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use common::keys::{list, listed, pick, prepare, pressed, write};
 use common::production_lexicon_ready;
 use protos::engine::{
-    CandidateMessage, CommitOutcome, ComposingResponse, ErrorCode, FetchAtPos, PendingWord,
+    pending_word, CandidateMessage, CommitOutcome, ComposingResponse, ErrorCode, FetchAtPos,
+    PendingWord,
 };
 
 /// `r` hit almost on the line between it and `t`.
@@ -163,4 +164,58 @@ fn a_spelling_that_stands_in_abbreviates_nothing() {
     assert_eq!(list.alternative_raws[0], "kap");
     assert_eq!(list.candidates[0].buffer_index, 1);
     assert!(!list.candidates.iter().any(abbreviates));
+}
+
+// 我 `guá` is the same in both spellings: what is behind it stays as typed, and
+// with it its key presses.
+#[test]
+fn a_pick_of_the_front_leaves_the_rest_as_typed() {
+    let Some(_turn) = ready() else { return };
+    let list = listed("guaraigi", &[(3, 0.45)]);
+    assert_eq!(list.alternative_raws[0], "guataigi");
+    assert_eq!(list.candidates[0].buffer_index, 1);
+    let front = list
+        .candidates
+        .iter()
+        .find(|row| row.hanji.as_deref() == Some("我") && row.consumed_span_end == 3)
+        .expect("我");
+    assert_eq!(front.buffer_index, 0);
+    let left = pick(front, None).preedit.expect("preedit").raw_input;
+    assert_eq!(left, "raigi");
+}
+
+// Words of the dictionary that others are far more common than.
+#[test]
+fn keys_hit_in_their_middle_change_nothing() {
+    let Some(_turn) = ready() else { return };
+    for typed in ["siauluan", "soookang", "sainnsainn", "guasushi", "tv"] {
+        write(typed);
+        let careful = asked(Some(pressed(typed, &[])));
+        assert_eq!(careful, asked(None), "{typed}");
+    }
+}
+
+// `i` tapped, then `tshiau` swiped and the tone key 8: no word, but `tsiah8`,
+// the other reading of the swipe, is 食 (§68).
+#[test]
+fn another_reading_of_a_swipe_still_leads() {
+    let Some(_turn) = ready() else { return };
+    let typed = "i tshiau8";
+    let first = |pending_word| {
+        write(typed);
+        let (_, list) = list(FetchAtPos {
+            literal_roman_candidate_disabled: true,
+            alternative_raws: vec!["i tsiah8".to_owned()],
+            pending_word,
+            ..FetchAtPos::default()
+        });
+        list.candidates[0].clone()
+    };
+    let mut word = pressed(typed, &[(0, 0.4)]);
+    let Some(pending_word::Origin::Typed(taps)) = &mut word.origin else {
+        unreachable!("a word that was typed")
+    };
+    taps.x[1..].fill(f32::NAN);
+    taps.y[1..].fill(f32::NAN);
+    assert_eq!(first(Some(word)).display_text, first(None).display_text);
 }

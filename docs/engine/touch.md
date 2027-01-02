@@ -79,7 +79,7 @@ Costs are −ln p, and the slips of a hand cost what they do in § Reading key p
 - **Parts** — a digit, a hyphen or a space stays where it is, and the letters on its two sides are read by themselves: no word goes across. Letters with a tone mark or another sign among them stay as they are, for nobody types those by mistake. So does a letter with no known touch (NaN), such as one a swipe has written: nothing is left out in front of it and it changes places with no other. Capitals come back as they were typed.
 - **Reading** (`run.rs`) — where one word ends and the next begins is not known, so the search goes along the touches. After each of them it keeps the 200 best ways to read the touches so far that cost at most 10 nats more than the best one: where in the word tree the word begun stands, and the words before it, each at its own −ln p. A word may stop at the end of the letters for 3 nats.
 - **The letters as typed** — a reading of their own. As Taigi they cost what the cheapest words cost that they are made of, 1 nat more where the last word is unfinished, 11 as the first letters of the syllables of a word (§46), and 6 and 2.5 for each letter at most: a name or an English word is not Taigi, but it was typed all the same.
-- **What comes of it** — another spelling stands in for the letters where it costs 5 nats less, so is 150 times as likely. Whole-word spellings within 4 nats of the likeliest are offered: two, or one and the letters as typed where another spelling stands in.
+- **What comes of it** — where every touch lies within 0.77 spreads of its key's middle each key was meant, and nothing comes of it. Else another spelling stands in for the letters where it costs 5 nats less, so is 150 times as likely. Whole-word spellings within 4 nats of the likeliest are offered as well, up to 24 letters: two, or one and the letters as typed where another spelling stands in.
 
 The words are those a swipe can mean (`TaigiWords`, § Words), and those of one key, which no swipe writes. At most 64 letters are read.
 
@@ -87,28 +87,27 @@ Simulated typing (words by how often they are used, pairs and runs of five words
 
 | | TL, letters as typed alone | TL, with the touches | POJ, with the touches |
 |---|---|---|---|
-| Keys hit in the middle: words | 80 / 92 / 96 | 80 / 91 / 96 | 80 / 91 / 96 |
+| Keys hit in the middle: words | 80 / 92 / 96 | 80 / 92 / 96 | 80 / 92 / 96 |
 | … pairs, runs | 80 / 81 / 81, 72 / 72 / 72 | 80 / 81 / 81, 72 / 72 / 72 | 80 / 81 / 81, 72 / 72 / 72 |
-| Ordinary typing: words | 44 / 51 / 54 | 68 / 86 / 93 | 69 / 87 / 94 |
-| … pairs, runs | 27 / 28 / 28, 5 / 5 / 5 | 64 / 75 / 76, 48 / 57 / 59 | 65 / 75 / 76, 52 / 60 / 62 |
-| Sloppy typing (spread × 1.3): words | 30 / 35 / 38 | 62 / 83 / 91 | 63 / 84 / 92 |
-| … pairs, runs | 14 / 14 / 14, 1 / 1 / 1 | 57 / 70 / 73, 35 / 46 / 46 | 58 / 70 / 73, 40 / 49 / 51 |
-| Narrow keys (24 pt across, 40 pt down): words | 19 / 22 / 24 | 56 / 79 / 87 | 57 / 80 / 87 |
-| … pairs, runs | 6 / 6 / 6, 0 / 0 / 0 | 48 / 62 / 65, 25 / 34 / 34 | 49 / 63 / 67, 29 / 39 / 40 |
+| Ordinary typing: words | 44 / 51 / 54 | 68 / 86 / 93 | 69 / 87 / 93 |
+| … pairs, runs | 27 / 28 / 28, 5 / 5 / 5 | 64 / 75 / 76, 48 / 55 / 56 | 65 / 75 / 76, 52 / 59 / 60 |
+| Sloppy typing (spread × 1.3): words | 30 / 35 / 38 | 62 / 83 / 90 | 63 / 83 / 91 |
+| … pairs, runs | 14 / 14 / 14, 1 / 1 / 1 | 57 / 70 / 73, 35 / 43 / 44 | 58 / 70 / 73, 40 / 48 / 48 |
+| Narrow keys (24 pt across, 40 pt down): words | 19 / 22 / 24 | 56 / 79 / 86 | 57 / 80 / 87 |
+| … pairs, runs | 6 / 6 / 6, 0 / 0 / 0 | 48 / 62 / 65, 25 / 30 / 31 | 49 / 63 / 67, 29 / 34 / 36 |
 
 While a word is still being typed, its Hanji is the first candidate after 19 of 100 key presses of ordinary typing instead of 14, and among the first three after 31 instead of 21.
 
-With every key hit in its middle the first candidate changed for none of 2,000 words and their beginnings and of 1,000 pairs, and for 1 of 500 runs, in both romanizations; over the beginnings of pairs and runs (12,000) for 3 in TL and 2 in POJ. No first candidate that was right was lost. Of 344 English words of chats typed like that under TL another spelling stands in for 41, mostly three or four letters long. None of 870 abbreviations lost its first candidate.
+With every key hit in its middle nothing changes, for words, pairs, runs and their beginnings as little as for 870 abbreviations and 344 English words of chats. With ordinary typing no first candidate that was right was lost under TL, and 1 of 1,000 pairs under POJ; for 77 of the 344 English words another spelling stands in, mostly for those of three or four letters.
 
 Reading takes 0.15 ms for a word, 0.8 ms for 20 letters and 4 ms at worst, on one core of a server. The list takes longer, for another spelling has a list too:
 
 | Mean (95 of 100 within), ms | Words | 17–24 letters | 25–32 letters |
 |---|---|---|---|
-| Letters as typed alone, every key right | 0.7 (1.2) | 2.2 (3.4) | 3.3 (4.9) |
-| With the touches, every key right | 0.9 (1.4) | 4.1 (6.5) | 5.7 (9.3) |
-| With the touches, ordinary typing | 1.1 (2.0) | 5.2 (8.8) | 7.7 (13.1) |
+| Every key hit in its middle, as without the touches | 1.0 (1.7) | 2.7 (4.4) | 3.9 (5.9) |
+| Ordinary typing | 1.1 (2.0) | 5.3 (9.0) | 6.1 (11.2) |
 
-With a user's picks to rank by (1,000 of them) a list is made twice: 2.1, 6.9 and 10.2 ms for the letters as typed, and 2.8, 12.6 and 18.3 ms with the touches of ordinary typing; the longest texts, 40 letters, took up to 67 ms. The words of one key are all that is added to the memory of a swipe's words.
+With a user's picks to rank by (1,000 of them) a list is made twice: 2.1, 6.5 and 9.8 ms with every key hit in its middle, and 2.9, 16.3 and 19.6 ms with ordinary typing; the longest texts, 40 letters, took up to 57 ms. The words of one key are all that is added to the memory of a swipe's words.
 
 ## Words
 
