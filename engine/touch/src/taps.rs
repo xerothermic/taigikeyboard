@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use crate::english::English;
 use crate::geometry::Point;
-use crate::keyboard::{unit_of_letter, Keyboard, UNIT_COUNT};
+use crate::keyboard::{plain_letter, unit_of_letter, Keyboard, UNIT_COUNT};
 use crate::reading::{ranked, Reading};
 use crate::vocabulary::{Place, Step, Vocabulary, WordPath, MAX_KEYS};
 
@@ -76,6 +76,10 @@ const PLURAL: f32 = 1.6;
 /// apostrophe (`its`).
 const LIKELY_ENOUGH: f32 = 0.7;
 const OVER_A_WORD: f32 = 0.95;
+/// What a name only the user has may cost more by its touches than letters nobody knows that begin
+/// with a capital inside a sentence, to be written for them: about one slip. What is further off is
+/// another name.
+const MOST_OVER_A_NAME: f32 = 7.0;
 const OVER_A_TWIN: f32 = 0.9;
 /// A word left unfinished for the space to write the rest of it, and how likely that word must
 /// be.
@@ -585,11 +589,36 @@ impl<'a> Typed<'a> {
             .then(|| (owner, &self.text[owner.len()..]))
     }
 
+    /// Whether a name was typed, by its capital, that is more than a slip away from `text`, which
+    /// only the user has: a contact's or one they taught the keyboard.
+    pub(crate) fn is_another_name(&self, text: &str, words: &Words) -> bool {
+        let letters: String = text.chars().filter_map(plain_letter).collect();
+        let has = |words: &Vocabulary| words.spelled(&letters).any(|(word, _)| word == text);
+        let has_capital = !self.previous.is_empty() && self.text.starts_with(char::is_uppercase);
+        let is_users_own = has(words.learned) || has(words.own);
+        if !has_capital || !is_users_own || has(&words.english.words) {
+            return false;
+        }
+        let as_typed = self.touches.as_typed(0..self.touches.len());
+        WordPath::of_letters(&letters).is_some_and(|path| {
+            self.touches.cost_as(&path, f32::INFINITY).0 - as_typed > MOST_OVER_A_NAME
+        })
+    }
+
     /// The word the keyboard has learned that was typed, as it is to be written.
     pub(crate) fn learned(&self, words: &Words) -> Option<String> {
+        self.found_in(words.learned)
+    }
+
+    /// The same of the names of the user's contacts.
+    fn contact(&self, words: &Words) -> Option<String> {
+        self.found_in(words.own)
+    }
+
+    fn found_in(&self, users: &Vocabulary) -> Option<String> {
         let letters = self.touches.letters(0..self.touches.len());
-        let mut learned = words.learned.spelled(&letters).map(|(text, _)| text);
-        learned.find(|text| self.is(text))
+        let mut spelled = users.spelled(&letters).map(|(text, _)| text);
+        spelled.find(|text| self.is(text))
     }
 
     /// Whether what was typed is a word as it stands: a listed one, drawn out or not, or one the
@@ -783,8 +812,10 @@ fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<Stri
     // So is one the user has taught the keyboard, whatever else is likely. At most it lacks its
     // capitals (`hdr`, and `Hdr` at the beginning of a sentence, for `HDR`).
     if let Some(learned) = typed.learned(words) {
-        let has_inner_capital = learned.chars().skip(1).any(char::is_uppercase);
-        return (has_inner_capital || wants_capital(&learned)).then_some(learned);
+        // A name learned without its capital may have become a contact's since.
+        let written = typed.contact(words).unwrap_or(learned);
+        let has_inner_capital = written.chars().skip(1).any(char::is_uppercase);
+        return (has_inner_capital || wants_capital(&written)).then_some(written);
     }
     if is_same && !wants_capital(&best.text) {
         return None;
@@ -802,7 +833,7 @@ fn correction(typed: &Typed, readings: &[Reading], words: &Words) -> Option<Stri
     } else {
         // `its` and `it's` count together: either is better than `itd`.
         let needed = if is_word { OVER_A_WORD } else { LIKELY_ENOUGH };
-        typed.touches.len() > 1 && keys >= needed
+        typed.touches.len() > 1 && keys >= needed && !typed.is_another_name(&best.text, words)
     };
     is_sure.then(|| best.text.clone())
 }
@@ -1056,6 +1087,60 @@ pub(crate) mod tests {
             let readings = self.read(finished).readings;
             readings.into_iter().map(|reading| reading.text).collect()
         }
+    }
+
+    #[test]
+    fn a_learned_name_is_not_written_over_another_name_typed_right() {
+        for (learned, typed) in [
+            ("Jiahao", "Jiahui"),
+            ("Chiawen", "Chiawei"),
+            ("Xiulan", "Xiulin"),
+        ] {
+            // Every key hit in its middle, or none so well.
+            for off in [Some(&[][..]), None] {
+                let typed = Case {
+                    off,
+                    previous: "with",
+                    learned: &[learned],
+                    ..Case::of(typed)
+                };
+                assert_eq!(typed.correction(), None, "{}", typed.typed);
+            }
+        }
+        // A contact's name either.
+        let typed = Case {
+            previous: "with",
+            ..Case::of("Raglind")
+        };
+        assert_eq!(typed.correction(), None);
+        // One slip away from it is the name, and so is anything close to it without a capital.
+        for (learned, typed) in [
+            ("Jiahao", "Jiahap"),
+            ("Xiulan", "Xiukan"),
+            ("Xiulan", "xiulin"),
+        ] {
+            let typed = Case {
+                previous: "with",
+                learned: &[learned],
+                ..Case::of(typed)
+            };
+            assert_eq!(
+                typed.correction().as_deref(),
+                Some(learned),
+                "{}",
+                typed.typed
+            );
+        }
+    }
+
+    #[test]
+    fn a_word_learned_in_small_letters_gets_the_capital_of_a_contact() {
+        let typed = Case {
+            previous: "with",
+            learned: &["ragland"],
+            ..Case::of("ragland")
+        };
+        assert_eq!(typed.correction().as_deref(), Some("Ragland"));
     }
 
     #[test]

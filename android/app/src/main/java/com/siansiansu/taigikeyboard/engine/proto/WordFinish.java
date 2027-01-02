@@ -26,7 +26,7 @@ public enum WordFinish
   /**
    * <pre>
    * The user insisted on its letters: they took the word as typed where others
-   * were offered, or took back what was written in its place.
+   * were offered.
    * </pre>
    *
    * <code>WORD_FINISH_CHOSEN = 1;</code>
@@ -40,6 +40,15 @@ public enum WordFinish
    * <code>WORD_FINISH_WRITTEN = 2;</code>
    */
   WORD_FINISH_WRITTEN(2),
+  /**
+   * <pre>
+   * Typed, and the user took back what was written in its place: most likely
+   * meant, but their Backspace may as well have been for the space behind it.
+   * </pre>
+   *
+   * <code>WORD_FINISH_TAKEN_BACK = 3;</code>
+   */
+  WORD_FINISH_TAKEN_BACK(3),
   UNRECOGNIZED(-1),
   ;
 
@@ -54,7 +63,7 @@ public enum WordFinish
   /**
    * <pre>
    * The user insisted on its letters: they took the word as typed where others
-   * were offered, or took back what was written in its place.
+   * were offered.
    * </pre>
    *
    * <code>WORD_FINISH_CHOSEN = 1;</code>
@@ -68,6 +77,15 @@ public enum WordFinish
    * <code>WORD_FINISH_WRITTEN = 2;</code>
    */
   public static final int WORD_FINISH_WRITTEN_VALUE = 2;
+  /**
+   * <pre>
+   * Typed, and the user took back what was written in its place: most likely
+   * meant, but their Backspace may as well have been for the space behind it.
+   * </pre>
+   *
+   * <code>WORD_FINISH_TAKEN_BACK = 3;</code>
+   */
+  public static final int WORD_FINISH_TAKEN_BACK_VALUE = 3;
 
 
   @java.lang.Override
@@ -93,6 +111,7 @@ public enum WordFinish
       case 0: return WORD_FINISH_TYPED;
       case 1: return WORD_FINISH_CHOSEN;
       case 2: return WORD_FINISH_WRITTEN;
+      case 3: return WORD_FINISH_TAKEN_BACK;
       default: return null;
     }
   }

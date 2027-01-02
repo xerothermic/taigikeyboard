@@ -76,6 +76,20 @@ extension ActionHandler {
         learningMark = nil
     }
 
+    /// Whether the next event finds the words that `mark` finished left alone: not when the user has selected
+    /// text to type over, or has gone back into a word to mend it.
+    func isLeftAlone(_ mark: LearningMark) -> Bool {
+        guard case let .finished(words) = mark else { return true }
+        let proxy = controllerContext.textDocumentProxy
+        // What ends a word is a space or a mark, and with some marks both.
+        let length = words.reduce(0) { $0 + $1.word.text.count + 2 }
+        return (proxy.selectedText ?? "").isEmpty && !typedTouches.isCaretBack(
+            into: length,
+            textBefore: proxy.documentContextBeforeInput ?? "",
+            textAfter: proxy.documentContextAfterInput ?? "",
+        )
+    }
+
     /// The words that `mark` finished, if any, have been left standing.
     func learn(from mark: LearningMark?) {
         guard case let .finished(words) = mark else { return }

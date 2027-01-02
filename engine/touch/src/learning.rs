@@ -34,9 +34,10 @@ pub struct Use {
 
 impl Finished<'_> {
     /// The use it makes of a word learned already, or of one that may be learned: the user chose
-    /// it or typed it, nobody knows it, and a word typed is no likely slip for another. None for
-    /// any other, and for what no swipe and no search could find again: with digits, with a
-    /// letter three times in a row or more, of one key only.
+    /// it or typed it, nobody knows it, and a word typed is no likely slip for another, unless
+    /// they took back what was written for it. None for any other, and for what no swipe and no
+    /// search could find again: with digits, with a letter three times in a row or more, of one
+    /// key only.
     pub fn teaches(&self, words: &Words) -> Option<Use> {
         let text: String = self.typed.text.nfc().collect();
         let typed = Typed {
@@ -67,7 +68,7 @@ impl Finished<'_> {
             }
             let may_be_learned = match self.finish {
                 WordFinish::Typed => !is_likely_a_slip(typed, words),
-                WordFinish::Chosen => true,
+                WordFinish::Chosen | WordFinish::TakenBack => true,
                 WordFinish::Written => false,
             };
             if !may_be_learned {
@@ -106,7 +107,9 @@ fn is_likely_a_slip(typed: &Typed, words: &Words) -> bool {
         .find(|reading| {
             !typed.is(&reading.text) && !(has_accent && same_keys(&plain, &reading.text))
         })
-        .is_some_and(|other| other.probability >= LIKELY_A_SLIP)
+        .is_some_and(|other| {
+            other.probability >= LIKELY_A_SLIP && !typed.is_another_name(&other.text, words)
+        })
 }
 
 #[cfg(test)]
@@ -114,7 +117,7 @@ mod tests {
     use super::*;
     use crate::english::own_words;
     use crate::taps::tests::{english, learned, touches};
-    use WordFinish::{Chosen, Typed as Pressed, Written};
+    use WordFinish::{Chosen, TakenBack, Typed as Pressed, Written};
 
     /// A finished word, by default one pressed key by key with nothing before it.
     struct Case<'a> {
@@ -191,17 +194,35 @@ mod tests {
     }
 
     #[test]
-    fn a_likely_slip_teaches_only_where_the_user_chose_it() {
+    fn a_likely_slip_teaches_only_where_the_user_insisted_on_it() {
         for text in ["thw", "teh", "ofthe", "definately", "dont"] {
             assert_eq!(Case::of(text).word(), None, "{text}");
-            let chosen = Case::finished(Chosen, text).word();
-            assert_eq!(chosen.as_deref(), Some(text));
+            for finish in [Chosen, TakenBack] {
+                let word = Case::finished(finish, text).word();
+                assert_eq!(word.as_deref(), Some(text), "{finish:?}");
+            }
         }
         // Two of a contact are no slip for one.
         assert_eq!(Case::of("raglands").word().as_deref(), Some("raglands"));
         // Nobody types an accent by accident.
         assert_eq!(Case::of("gód").word().as_deref(), Some("gód"));
         assert_eq!(Case::of("thẃ").word(), None);
+    }
+
+    #[test]
+    fn another_name_is_no_slip_for_one_that_is_learned() {
+        for (known, text) in [
+            ("Jiahao", "Jiahui"),
+            ("Chiawen", "Chiawei"),
+            ("Xiulan", "Xiulin"),
+        ] {
+            let case = Case {
+                previous: "with",
+                learned: &[known],
+                ..Case::of(text)
+            };
+            assert_eq!(case.word().as_deref(), Some(text), "beside {known}");
+        }
     }
 
     #[test]

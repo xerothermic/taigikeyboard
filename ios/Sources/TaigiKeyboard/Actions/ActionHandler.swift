@@ -253,7 +253,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceWasOwnNbsp = false
         englishSubstitutionAtEventStart = englishSubstitution
         englishSubstitution = nil
-        learningMarkAtEventStart = learningMark
+        learningMarkAtEventStart = learningMark.flatMap { isLeftAlone($0) ? $0 : nil }
         learningMark = nil
         englishBackspaceEdit = nil
         swipeTakeBackAtEventStart = swipeTakeBack
@@ -1128,7 +1128,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
             performInputEvent {
                 switch EnglishStrip.role(of: suggestion) {
                 case .replaced:
-                    _ = takeBackEnglishSubstitution(keepsEnding: true)
+                    _ = takeBackEnglishSubstitution(keepsEnding: true, as: .chosen)
                     learnFinishedEnglishWords()
                 case .typed:
                     keptEnglishWords.insert(suggestion.text.lowercased())
@@ -1355,9 +1355,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
     }
 
     /// Right after `substituteEnglishWord(before:)`: the typed letters come back, and are left alone from
-    /// then on. With `keepsEnding` what ended the word is written back behind them. False when the
-    /// previous event replaced no word, or the text before the caret is no longer that word.
-    func takeBackEnglishSubstitution(keepsEnding: Bool) -> Bool {
+    /// then on. With `keepsEnding` what ended the word is written back behind them, and they stand there as a
+    /// word finished by `finish`. False when the previous event replaced no word, or the text before the caret is
+    /// no longer that word.
+    func takeBackEnglishSubstitution(keepsEnding: Bool, as finish: Taigi_Engine_WordFinish) -> Bool {
         guard let substitution = englishSubstitutionAtEventStart,
               let textBeforeCaret = controllerContext.textDocumentProxy.documentContextBeforeInput,
               let edit = EnglishWordEdit.revert(
@@ -1373,7 +1374,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
         keptEnglishWords.insert(substitution.typed.lowercased())
         if keepsEnding {
             let textBefore = textBeforeCaret.dropLast(substitution.written.count + substitution.ending.count)
-            noteFinishedEnglishWords([ownEnglishWord(substitution.typed, .chosen, behind: String(textBefore))])
+            noteFinishedEnglishWords([ownEnglishWord(substitution.typed, finish, behind: String(textBefore))])
         } else {
             learningMark = .broughtBack(substitution.typed)
         }
@@ -1386,7 +1387,7 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// behind it.
     func takeBackEnglishSubstitutionByBackspace() -> Bool {
         guard let substitution = englishSubstitutionAtEventStart else { return false }
-        return takeBackEnglishSubstitution(keepsEnding: !substitution.isCompletion)
+        return takeBackEnglishSubstitution(keepsEnding: !substitution.isCompletion, as: .takenBack)
     }
 
     private func write(_ edit: EnglishWordEdit.Replacement) {
@@ -1404,16 +1405,24 @@ public class ActionHandler: StandardKeyboardActionHandler {
         return Self.allowsEnglishAutocorrection(
             autocorrectionType: proxy.autocorrectionType,
             keyboardType: proxy.keyboardType,
-        )
+            contentType: proxy.textContentType ?? nil,
+        ) && proxy.isSecureTextEntry != true
     }
 
-    /// Whether the field takes auto-correction: not one that turned it off (user names,
-    /// passwords, code), nor one typed for an address or a number.
+    /// Whether the field takes auto-correction: not one that turned it off (code, a search), nor one that is
+    /// for a name or a word to sign in with, an address or a number.
     static func allowsEnglishAutocorrection(
         autocorrectionType: UITextAutocorrectionType?,
         keyboardType: UIKeyboardType?,
+        contentType: UITextContentType? = nil,
     ) -> Bool {
         guard autocorrectionType != .no else { return false }
+        switch contentType {
+        case .username, .password, .newPassword, .oneTimeCode, .emailAddress, .URL:
+            return false
+        default:
+            break
+        }
         switch keyboardType ?? .default {
         case .URL, .emailAddress, .namePhonePad, .numberPad, .phonePad, .decimalPad, .asciiCapableNumberPad,
              .numbersAndPunctuation:
