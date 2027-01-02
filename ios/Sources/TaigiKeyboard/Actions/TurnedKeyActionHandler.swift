@@ -22,8 +22,21 @@ final class TurnedKeyActionHandler: KeyboardActionHandler {
         /// The middle of the touch area.
         let middle: CGPoint
         let touchArea: CGSize
-        /// What the callouts take the key for: an upright rectangle of its size on its middle.
+        /// What the callouts take the key for: an upright rectangle of its size on its middle, but not too narrow.
         let frame: CGRect
+
+        /// The cells of a callout are as wide as the cap of the key, `frame` without the gap around it. Those of the
+        /// narrow keys of an arc that ends where a thumb does (`ErgonomicLayout.arcReach`) would be hard to tell apart
+        /// under a finger.
+        static let leastWidth: CGFloat = 32
+
+        /// `key`: the key without its turn.
+        init(angle: CGFloat, middle: CGPoint, touchArea: CGSize, key: CGRect) {
+            self.angle = angle
+            self.middle = middle
+            self.touchArea = touchArea
+            frame = key.insetBy(dx: min(0, (key.width - Self.leastWidth) / 2), dy: 0)
+        }
     }
 
     /// The finger on the key. The view keeps it: the handler is made anew whenever the key is drawn.
