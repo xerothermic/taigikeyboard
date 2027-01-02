@@ -101,12 +101,12 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
     /// Draws `finger`, which is on the first key of `letters`, over the others.
     private func draw(_ finger: Finger, over letters: String) {
         let start = finger.time
-        for sample in DrawnSwipe.samples(letters).dropFirst() {
+        for sample in DrawnSwipe.samples(letters, on: surface.keys).dropFirst() {
             finger.point = sample.point
             finger.time = start + sample.time
+            time = finger.time
             recognizer.touchesMoved([finger], with: UIEvent())
         }
-        time = finger.time
     }
 
     /// Lifts `finger`, which went down on `action`.
@@ -129,6 +129,14 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
 
     private func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+    }
+
+    private func wait(until isReached: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: 5)
+        while !isReached(), Date() < end {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.005))
+        }
+        XCTAssertTrue(isReached())
     }
 
     // MARK: - One finger
@@ -295,6 +303,125 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
             settle()
             XCTAssertEqual(proxy.fullDocument, "hello ", "lifted at once: \(isLiftedAtOnce)")
         }
+    }
+
+    // MARK: - The strip while the finger is on its way
+
+    /// The words of the swipe under way, in the cells of the strip.
+    private var stripWords: [String?] {
+        handler.swipeReader.preview.cells
+    }
+
+    func testSwipeUnderWay_showsItsWordAndWritesNothing() {
+        let finger = down(on: "h")
+        draw(finger, over: "hel")
+        wait { !stripWords.isEmpty }
+        let halfway = stripWords
+        finger.point = DrawnSwipe.center(of: "l")
+        draw(finger, over: "lo")
+        wait { stripWords.first == "hello" }
+        XCTAssertNotEqual(halfway, stripWords)
+        XCTAssertEqual(proxy.fullDocument, "")
+        up(finger, from: "h")
+        XCTAssertEqual(proxy.fullDocument, "hello ")
+    }
+
+    func testSwipeUnderWay_inTaigi_leavesTheCompositionAlone() {
+        SharedSettings.shared.inputMode = .tl
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .tl)))
+        type("gua")
+        let finger = down(on: "t")
+        draw(finger, over: "taigi")
+        wait { stripWords.first == "taigi" }
+        XCTAssertEqual(handler.composingManager.rawInput, "gua")
+        XCTAssertEqual(proxy.fullDocument, "gua")
+        up(finger, from: "t")
+        XCTAssertEqual(handler.composingManager.rawInput, "gua taigi")
+    }
+
+    /// As the pre-edit will have it: with the case of Shift and the marks of Pe̍h-ōe-jī.
+    func testSwipeUnderWay_showsTheWordAsItWillBeWritten() {
+        let isDoubleTapOOEnabled = SharedSettings.shared.isDoubleTapOOEnabled
+        defer { SharedSettings.shared.isDoubleTapOOEnabled = isDoubleTapOOEnabled }
+        SharedSettings.shared.isDoubleTapOOEnabled = true
+        SharedSettings.shared.inputMode = .poj
+        XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .poj)))
+        surface.keys = DrawnSwipe.qwertyPOJ
+        controller.state.keyboardContext.keyboardCase = .uppercased
+        let finger = down(on: "h")
+        draw(finger, over: "ho\u{0358}")
+        wait { stripWords.first == "Ho\u{0358}" }
+        up(finger, from: "h")
+        XCTAssertEqual(handler.composingManager.composingText, "Ho\u{0358}")
+    }
+
+    func testSwipeThatWritesNothing_givesTheStripItsOwnWordsBack() {
+        let ends: [(name: String, end: (Finger) -> Void)] = [
+            ("the system takes the finger", { [unowned self] in recognizer.touchesCancelled([$0], with: UIEvent()) }),
+            ("the keys are shaped", { [unowned self] _ in swipes.forgetTouch() }),
+            ("Backspace", { [unowned self] _ in tap(.backspace) }),
+            ("the keyboard goes away", { [unowned self] _ in swipes.uninstall() }),
+        ]
+        for (name, end) in ends {
+            let finger = down(on: "h")
+            draw(finger, over: "hello")
+            wait { !stripWords.isEmpty }
+            end(finger)
+            XCTAssertEqual(stripWords, [], name)
+            settle()
+            XCTAssertEqual(stripWords, [], name)
+        }
+        XCTAssertEqual(proxy.fullDocument, "")
+    }
+
+    func testSwipe_offTheLetterPage_isNotRead() {
+        isSwipeAllowed = false
+        let finger = down(on: "h")
+        draw(finger, over: "hello")
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        XCTAssertEqual(stripWords, [])
+        upFarAway(finger, from: .character("h"))
+    }
+
+    /// Has every read for the strip answered with `zebra`, which no swipe over `hello` means. Returns what
+    /// was asked last.
+    private func answerZebraForTheStrip() -> () -> SwipePath? {
+        var path: SwipePath?
+        handler.swipeReader = SwipeReader(
+            questionAbout: { [unowned self] in handler.swipeQuestion(about: $0) },
+            shownText: { $0 },
+            uptime: { [unowned self] in time },
+            readInBackground: { question, then in
+                path = question.path
+                let work = DispatchWorkItem { then([RustEngineBridge.TouchReading(word: "zebra", probability: 1)]) }
+                DispatchQueue.main.async(execute: work)
+                return work
+            },
+        )
+        return { path }
+    }
+
+    /// The finger has come a bit farther since the strip's last read, or stood there a while longer.
+    func testLift_isReadAnew() {
+        let lastPath = answerZebraForTheStrip()
+        let finger = down(on: "h")
+        draw(finger, over: "hello")
+        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
+        up(finger, from: "h")
+        XCTAssertEqual(proxy.fullDocument, "hello ")
+    }
+
+    /// Another finger ends the swipe where the strip's last read found it.
+    func testSamePath_isNotReadTwice() {
+        let lastPath = answerZebraForTheStrip()
+        let first = down(on: "h")
+        draw(first, over: "hello")
+        wait { lastPath()?.samples.last?.point == DrawnSwipe.center(of: "o") && stripWords.first == "zebra" }
+        let second = down(on: "x")
+        XCTAssertEqual(proxy.fullDocument, "zebra ")
+        up(first, from: "h")
+        up(second, from: "x")
+        XCTAssertEqual(proxy.fullDocument, "zebra x")
     }
 
     // MARK: - Recogniser

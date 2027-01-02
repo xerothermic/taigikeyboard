@@ -35,6 +35,20 @@ enum TouchReadingData {
         }
     }
 
+    /// Has a swipe read off the main thread, one after the other and after what is still loading, and hands
+    /// `then` the answer on the main thread. Cancelled before its turn has come, it is not read.
+    static func read(
+        _ question: RustEngineBridge.SwipeQuestion,
+        then: @escaping ([RustEngineBridge.TouchReading]) -> Void,
+    ) -> DispatchWorkItem {
+        let work = DispatchWorkItem {
+            let readings = RustEngineBridge.readSwipe(question)
+            DispatchQueue.main.async { then(readings) }
+        }
+        queue.async(execute: work)
+        return work
+    }
+
     /// Has the engine take the names of the user's contacts for English words, off the main thread.
     static func setOwnWords(_ words: [String]) {
         queue.async {

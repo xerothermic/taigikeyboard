@@ -1,5 +1,5 @@
-// ActionHandler extension: has the engine read a swipe, writes the word it likely means and keeps what
-// else it may mean for the candidate strip.
+// ActionHandler extension: writes the word a swipe likely means and keeps what else it may mean for the
+// candidate strip.
 
 import Foundation
 import KeyboardKit
@@ -8,11 +8,11 @@ import UIKit
 extension ActionHandler {
     /// Writes the word `path` likely means, given the word before it; nothing when it means none.
     func writeSwipe(_ path: SwipePath) {
-        writeSwipedWords(RustEngineBridge.readSwipe(swipeQuestion(about: path)))
+        writeSwipedWords(swipeReader.finish(path))
     }
 
-    /// What the engine is asked about a swipe that has come this far.
-    private func swipeQuestion(about path: SwipePath) -> RustEngineBridge.SwipeQuestion {
+    /// What the engine is asked about a swipe that has come as far as `path`.
+    func swipeQuestion(about path: SwipePath) -> RustEngineBridge.SwipeQuestion {
         RustEngineBridge.SwipeQuestion(
             path: path,
             previousWord: settings.inputMode == .english ? englishWordBeforeSwipe() : "",
@@ -22,6 +22,12 @@ extension ActionHandler {
             config: RustEngineBridge.continuousAppConfig(settings),
             generation: composingManager.currentGeneration,
         )
+    }
+
+    /// A word a swipe under way may mean, as it will be written.
+    func shownSwipeWord(_ word: String) -> String {
+        let text = SwipeTypingText.cased(word, as: keyboardContext.keyboardCase.asLetterCase)
+        return settings.inputMode == .poj ? settings.pojMarkerOptions.rendered(text) : text
     }
 
     /// The word a swipe written now comes after: a typed one as Space would leave it, for the swipe writes

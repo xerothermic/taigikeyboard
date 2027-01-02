@@ -100,6 +100,9 @@ final class KeyTouchController: KeyTouchObserver {
         for touch in touches {
             track(touch, in: anchor)
         }
+        if isSwipeOpen {
+            dependencies.actionHandler()?.swipeReader.follow(path, since: touchDownTime)
+        }
     }
 
     func keyTouchFinished(_ touch: UITouch, cancelled: Bool) {
