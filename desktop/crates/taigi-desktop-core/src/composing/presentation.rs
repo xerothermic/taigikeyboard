@@ -42,7 +42,9 @@ pub(crate) fn presentation(
                     None,
                 ),
             },
-            CellScript::Roman => PresentedCandidate {
+            // No desktop asks for English rows (`AppConfig.english_in_taigi`); one would show as
+            // a candidate without Hanji does.
+            CellScript::Roman | CellScript::English => PresentedCandidate {
                 script: if candidate.nonempty_hanji().is_some() {
                     CandidateScript::Alternate
                 } else {

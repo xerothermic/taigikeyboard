@@ -522,6 +522,7 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            english_in_taigi: false,
         }
     }
 
@@ -550,6 +551,7 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            english_in_taigi: false,
         }
     }
 

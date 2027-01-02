@@ -8,7 +8,8 @@ package com.siansiansu.taigikeyboard.engine.proto;
 /**
  * <pre>
  * Loads what the request's input mode needs and is not loaded yet: the
- * network, and the mode's words. Sent before the first swipe or key press and
+ * network, and the mode's words, the English ones after the Taigi ones where
+ * both are wanted. Sent before the first swipe or key press and
  * again when the input mode or the dictionary switches change, always off the
  * main thread: the words take tenths of a second. Under English the words the
  * keyboard has learned are read from their file again too: another process may
@@ -280,7 +281,8 @@ public  final class PrepareTouch extends
   /**
    * <pre>
    * Loads what the request's input mode needs and is not loaded yet: the
-   * network, and the mode's words. Sent before the first swipe or key press and
+   * network, and the mode's words, the English ones after the Taigi ones where
+   * both are wanted. Sent before the first swipe or key press and
    * again when the input mode or the dictionary switches change, always off the
    * main thread: the words take tenths of a second. Under English the words the
    * keyboard has learned are read from their file again too: another process may

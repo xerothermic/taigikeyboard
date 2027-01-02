@@ -7,6 +7,7 @@ option java_multiple_files = true;
 
 import "lexicon.proto";
 import "nextword.proto";
+import "touch.proto";
 
 // Composing slice — Intent → Effect state machine.
 //
@@ -254,6 +255,26 @@ message FetchAtPos {
   reserved 9;
   reserved "toggles";
   repeated string alternative_raws         = 10;
+  // What is known of the word being typed, for the English candidates
+  // (`AppConfig.english_in_taigi`, which lists none without it set). Left out,
+  // or not about the pending letters: they are read by themselves.
+  PendingWord pending_word                 = 11;
+}
+
+// How the letters waiting to be written, behind the segments already picked, came
+// to be there.
+message PendingWord {
+  oneof origin {
+    // Key by key: `typed` is the letters, `previous_word` the English word right
+    // before them or empty, `keys`, `x` and `y` are the touches. The other fields
+    // are for English alone and not read.
+    ReadTaps typed = 1;
+    // By a swipe: everything it may mean, as `SwipeReadings` had it.
+    SwipeReadings swiped = 2;
+  }
+  // Whether an English word may be written in place of letters that are nearly
+  // it and cannot be Taigi (`helko`).
+  bool corrects = 3;
 }
 
 // v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
@@ -349,6 +370,10 @@ enum CommitScript {
   COMMIT_SCRIPT_OTHER       = 2;  // the other script of the lead (desktop Space)
   COMMIT_SCRIPT_HANJI       = 3;  // a §42 split Hanji cell
   COMMIT_SCRIPT_ROMAN       = 4;  // a §42 split romanization cell
+  // An English word (`CELL_SCRIPT_ENGLISH`): `roman` as it is, under every
+  // display mode. It is no Taigi word, so it is not counted, learned or
+  // predicted from, and the words on its two sides are no pair.
+  COMMIT_SCRIPT_ENGLISH     = 5;
 }
 
 // A tap on a NextWord prediction (`nextword.proto` `EnginePrediction`),
@@ -737,6 +762,8 @@ message CandidateMessage {
   // The §42 split cell this row is, or PAIRED (`nextword.proto` `CellScript`).
   // Under a split, a candidate appears as up to two rows sharing every
   // identity field; the cell index is the row index.
+  // An English row has its word in `display_text` and `roman`, and neither
+  // `hanji` nor `canonical_tl`.
   CellScript     cell_script         = 12;
   // The string the row reads, which `consumed_span_end` is an offset in: 0 is
   // the pending tail (or the text a Hanji conversion lists), i the i-th entry

@@ -5,6 +5,7 @@ use protos::engine::{LetterKey, ReadSwipe, ReadTaps, SwipeReadings, TapReadings,
 use crate::error::TouchError;
 use crate::geometry::Sample;
 use crate::keyboard::{plain_letter, unit_of_key, unit_of_letter, Key, Keyboard};
+use crate::mixed::Swiped;
 use crate::reading::Reading;
 use crate::taps::{Tap, MOST_TAPS};
 
@@ -103,11 +104,46 @@ fn presses(
     Ok((keyboard, taps))
 }
 
-/// The answer to a swipe.
+/// The key presses of `letters` with nothing known of where they were.
+pub fn untouched(letters: &str) -> ReadTaps {
+    let nowhere = vec![f32::NAN; letters.chars().count()];
+    ReadTaps {
+        typed: letters.to_owned(),
+        x: nowhere.clone(),
+        y: nowhere,
+        ..ReadTaps::default()
+    }
+}
+
+/// The answer to a swipe of one language.
 pub fn swipe_readings(readings: Vec<Reading>) -> SwipeReadings {
     SwipeReadings {
         readings: wire(readings),
     }
+}
+
+/// The answer to a swipe that may be Taigi or English.
+pub fn mixed_readings(words: Vec<Swiped>) -> SwipeReadings {
+    let words = words.into_iter().map(|word| TouchReading {
+        text: word.reading.text,
+        probability: word.reading.probability,
+        is_english: word.is_english,
+    });
+    SwipeReadings {
+        readings: words.collect(),
+    }
+}
+
+/// What [`mixed_readings`] answered, sent back.
+pub fn swiped(answer: &SwipeReadings) -> Vec<Swiped> {
+    let words = answer.readings.iter().map(|word| Swiped {
+        reading: Reading {
+            text: word.text.clone(),
+            probability: word.probability,
+        },
+        is_english: word.is_english,
+    });
+    words.collect()
 }
 
 /// The answer to key presses.
@@ -126,7 +162,11 @@ pub fn tap_readings(
 fn wire(readings: Vec<Reading>) -> Vec<TouchReading> {
     readings
         .into_iter()
-        .map(|Reading { text, probability }| TouchReading { text, probability })
+        .map(|Reading { text, probability }| TouchReading {
+            text,
+            probability,
+            is_english: false,
+        })
         .collect()
 }
 
@@ -187,6 +227,26 @@ mod tests {
                 axis.resize(MOST_SAMPLES + 1, 0.0);
             }
         }));
+    }
+
+    #[test]
+    fn words_of_both_languages_come_back_as_they_were_sent() {
+        let word = |text: &str, probability, is_english| Swiped {
+            reading: Reading {
+                text: text.to_owned(),
+                probability,
+            },
+            is_english,
+        };
+        let words = vec![word("tax", 0.5, true), word("tau", 0.25, false)];
+        assert_eq!(swiped(&mixed_readings(words.clone())), words);
+    }
+
+    #[test]
+    fn letters_nobody_saw_typed_were_hit_anywhere() {
+        let (_, taps) = taps(&untouched("o\u{2019}no")).unwrap();
+        assert_eq!(taps.len(), 3);
+        assert!(taps.iter().all(|tap| tap.at.is_none()));
     }
 
     fn typed(text: &str) -> ReadTaps {

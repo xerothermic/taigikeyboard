@@ -45,6 +45,16 @@ public enum CellScript
    * <code>CELL_SCRIPT_ROMAN = 2;</code>
    */
   CELL_SCRIPT_ROMAN(2),
+  /**
+   * <pre>
+   * An English word among Taigi candidates (`AppConfig.english_in_taigi`), in
+   * no script of theirs; a tap commits it as it is written
+   * (`COMMIT_SCRIPT_ENGLISH`). Never an `EnginePrediction`.
+   * </pre>
+   *
+   * <code>CELL_SCRIPT_ENGLISH = 3;</code>
+   */
+  CELL_SCRIPT_ENGLISH(3),
   UNRECOGNIZED(-1),
   ;
 
@@ -72,6 +82,16 @@ public enum CellScript
    * <code>CELL_SCRIPT_ROMAN = 2;</code>
    */
   public static final int CELL_SCRIPT_ROMAN_VALUE = 2;
+  /**
+   * <pre>
+   * An English word among Taigi candidates (`AppConfig.english_in_taigi`), in
+   * no script of theirs; a tap commits it as it is written
+   * (`COMMIT_SCRIPT_ENGLISH`). Never an `EnginePrediction`.
+   * </pre>
+   *
+   * <code>CELL_SCRIPT_ENGLISH = 3;</code>
+   */
+  public static final int CELL_SCRIPT_ENGLISH_VALUE = 3;
 
 
   @java.lang.Override
@@ -97,6 +117,7 @@ public enum CellScript
       case 0: return CELL_SCRIPT_PAIRED;
       case 1: return CELL_SCRIPT_HANJI;
       case 2: return CELL_SCRIPT_ROMAN;
+      case 3: return CELL_SCRIPT_ENGLISH;
       default: return null;
     }
   }

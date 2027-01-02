@@ -85,6 +85,9 @@ pub enum CommitScript {
     Hanji,
     /// A §42 split romanization cell.
     Roman,
+    /// An English word among Taigi candidates, as it is written. It teaches
+    /// nothing.
+    English,
 }
 
 /// One pick the engine counts on the R5 path — the triple each platform's

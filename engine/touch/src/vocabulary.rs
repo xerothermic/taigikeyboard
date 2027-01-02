@@ -642,6 +642,33 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn words_are_found_along_letters_that_go_on() {
+        let words = vocabulary(&[
+            ("ta", 3.0),
+            ("tai", 5.0),
+            ("taigi", 8.0),
+            ("ho", 4.0),
+            ("hoo", 6.0),
+            ("hook", 7.0),
+        ]);
+        let along = |letters| {
+            let along = words.along(letters);
+            (along.words, along.longer)
+        };
+        let none = f32::INFINITY;
+        assert_eq!(along("taik"), (vec![(2, 3.0), (3, 5.0)], none));
+        assert_eq!(along("tai"), (vec![(2, 3.0), (3, 5.0)], 8.0));
+        assert_eq!(along("t"), (vec![], 3.0));
+        // A letter typed twice is another word than the letter typed once, and goes on from it.
+        assert_eq!(along("ho"), (vec![(2, 4.0)], 6.0));
+        assert_eq!(along("hoo"), (vec![(2, 4.0), (3, 6.0)], 7.0));
+        assert_eq!(along("hok"), (vec![(2, 4.0)], none));
+        for letters in ["", "x", "taa", "hooo", "ta1"] {
+            assert_eq!(along(letters).1, none, "{letters}");
+        }
+    }
+
+    #[test]
     fn nothing_is_a_vocabulary_too() {
         assert!(Vocabulary::default().is_empty());
         assert!(all(&Vocabulary::default()).is_empty());

@@ -1,5 +1,6 @@
 //! Typing by touch (`engine/touch`) meets the dictionary and the composition
 //! here: which Taigi words there are to swipe, and which word comes before.
+//! The English words among Taigi candidates are in `english_rows`.
 
 use std::sync::Arc;
 
@@ -13,8 +14,9 @@ use protos::engine::{
 };
 use touch::english::{own_words, English};
 use touch::learning::Finished;
-use touch::swipe::{candidates, contenders, rank, worth_showing, SHORTLIST};
-use touch::taps::{read, Touches, Typed, Words};
+use touch::mixed::{at_most_as_common, changing, swiped, TaigiWords};
+use touch::swipe::{contenders, rank, weigh, worth_showing, Candidate, Drawn, SHORTLIST};
+use touch::taps::{read, Costs, Touches, Typed, Words};
 use touch::vocabulary::{Builder, Entry, Vocabulary, WordPath};
 use touch::{requests, EngineHandle, Files, TaigiScope, TouchError};
 
@@ -64,12 +66,14 @@ fn prepare(files: &PrepareTouch, config: &AppConfig) -> Result<PrepareTouchResul
     if !files.network_path.is_empty() {
         handle.network()?;
     }
-    match Language::of(config)? {
-        Language::English => {
-            handle.english()?;
-            learned_english::refresh();
-        }
-        Language::Taigi(taigi) => drop(taigi.words(handle)?),
+    let language = Language::of(config)?;
+    if let Language::Taigi(taigi) = &language {
+        drop(taigi.words(handle)?);
+    }
+    // After the Taigi words: those are what the mode is for.
+    if matches!(language, Language::English) || config.english_in_taigi {
+        handle.english()?;
+        learned_english::refresh();
     }
     Ok(PrepareTouchResult {})
 }
@@ -83,42 +87,34 @@ fn read_swipe(
     let language = Language::of(config)?;
     let network = handle.network()?;
     let (keyboard, samples) = requests::swipe(swipe)?;
-    let read = |words: &[&Vocabulary]| candidates(&network, &keyboard, &samples, words, SHORTLIST);
+    let Some(mut drawn) = Drawn::read(&network, &keyboard, &samples) else {
+        return Ok(SwipeReadings::default());
+    };
+    let limit = swipe.limit as usize;
     // How many words are shown however unlikely: the English strip has room for the next best one,
     // the Taigi one would push a Hanji candidate aside.
-    let (found, gains, always) = match &language {
+    Ok(match &language {
         Language::English => {
             let words = EnglishWords::now(handle)?;
-            let found = read(&[&words.english.words, &words.own, &words.learned]);
-            let gains = contenders(&found)
-                .iter()
-                .map(|word| words.english.gain(&swipe.previous_word, &word.text))
-                .collect();
-            (found, gains, 2)
+            let (found, gains) = words.swiped(&mut drawn, &swipe.previous_word);
+            let readings = rank(found, &gains, &swipe.taken_back);
+            requests::swipe_readings(worth_showing(readings, 2, limit))
         }
         Language::Taigi(taigi) => {
             let words = taigi.words(handle)?;
-            let found = read(&[&words]);
-            let readings: Vec<String> = contenders(&found)
-                .iter()
-                .map(|word| word.text.clone())
-                .collect();
-            let gains = match previous_word(config, generation, swipe.now_ms) {
-                Some(previous) => {
-                    lexicon::gains_after(&previous, &readings, taigi.mode, taigi.sources)
-                        .map_err(dictionary)?
-                }
-                None => Vec::new(),
-            };
-            (found, gains, 1)
+            let found = drawn.candidates(&[&words.words], SHORTLIST);
+            let gains = taigi.gains(&found, previous_word(config, generation, swipe.now_ms))?;
+            if config.english_in_taigi {
+                let english = EnglishWords::now(handle)?;
+                let english = english.swiped_among_taigi(&mut drawn, swipe);
+                let taigi = weigh(found, &gains, &swipe.taken_back);
+                requests::mixed_readings(swiped(taigi, english, limit))
+            } else {
+                let readings = rank(found, &gains, &swipe.taken_back);
+                requests::swipe_readings(worth_showing(readings, 1, limit))
+            }
         }
-    };
-    let readings = rank(found, &gains, &swipe.taken_back);
-    Ok(requests::swipe_readings(worth_showing(
-        readings,
-        always,
-        swipe.limit as usize,
-    )))
+    })
 }
 
 fn read_taps(request: &ReadTaps, config: &AppConfig) -> Result<TapReadings, TouchError> {
@@ -185,7 +181,7 @@ fn learn_word(request: &LearnWord, config: &AppConfig) -> Result<LearnWordResult
 }
 
 /// The English words there are at one moment: everybody's, and the user's.
-struct EnglishWords {
+pub(crate) struct EnglishWords {
     english: Arc<English>,
     own: Arc<Vocabulary>,
     learned: Arc<Vocabulary>,
@@ -200,30 +196,64 @@ impl EnglishWords {
         })
     }
 
-    fn as_read(&self) -> Words<'_> {
+    /// The words if they are loaded, for the fetch: it must not wait for them.
+    pub(crate) fn at_hand(handle: &EngineHandle) -> Option<Self> {
+        Some(Self {
+            english: handle.english_at_hand()?,
+            own: handle.own_words(),
+            learned: learned_english::words(handle).ok()?,
+        })
+    }
+
+    pub(crate) fn as_read(&self) -> Words<'_> {
         Words {
             english: &self.english,
             own: &self.own,
             learned: &self.learned,
         }
     }
+
+    /// What a swipe may mean, and what the word `previous` adds to the likeliest of them.
+    fn swiped(&self, drawn: &mut Drawn, previous: &str) -> (Vec<Candidate>, Vec<f32>) {
+        let words: [&Vocabulary; 3] = [&self.english.words, &self.own, &self.learned];
+        let found = drawn.candidates(&words, SHORTLIST);
+        let gains = contenders(&found)
+            .iter()
+            .map(|word| self.english.gain(previous, &word.text))
+            .collect();
+        (found, gains)
+    }
+
+    /// The same at what they cost in a Taigi input mode.
+    fn swiped_among_taigi(&self, drawn: &mut Drawn, swipe: &ReadSwipe) -> Costs {
+        let follows_english = !swipe.previous_word.is_empty();
+        let (mut found, gains) = self.swiped(drawn, &swipe.previous_word);
+        for word in &mut found {
+            word.cost = at_most_as_common(word.cost, follows_english);
+        }
+        let mut costs = weigh(found, &gains, &swipe.taken_back);
+        for (cost, _) in &mut costs {
+            *cost += changing(follows_english);
+        }
+        costs
+    }
 }
 
 /// What is typed.
-enum Language {
+pub(crate) enum Language {
     English,
     Taigi(Taigi),
 }
 
 /// The Taigi words of a request: the readings of a romanization, from the
 /// dictionaries switched on.
-struct Taigi {
+pub(crate) struct Taigi {
     mode: InputMode,
     sources: u32,
 }
 
 impl Language {
-    fn of(config: &AppConfig) -> Result<Self, TouchError> {
+    pub(crate) fn of(config: &AppConfig) -> Result<Self, TouchError> {
         match phonetics::api::parse_input_mode(&config.input_mode) {
             InputMode::English => Ok(Self::English),
             mode @ (InputMode::Tl | InputMode::Poj) => Ok(Self::Taigi(Taigi {
@@ -236,21 +266,35 @@ impl Language {
 }
 
 impl Taigi {
-    fn words(&self, handle: &EngineHandle) -> Result<Arc<Vocabulary>, TouchError> {
-        let poj = self.mode == InputMode::Poj;
-        let scope = TaigiScope {
-            poj,
+    fn scope(&self) -> TaigiScope {
+        TaigiScope {
+            poj: self.mode == InputMode::Poj,
             sources: self.sources,
             installation: lexicon::EngineHandle::installation(),
-        };
+        }
+    }
+
+    /// The words if they are loaded, for the fetch: it must not wait for them.
+    pub(crate) fn words_at_hand(&self, handle: &EngineHandle) -> Option<Arc<TaigiWords>> {
+        handle.taigi_at_hand(self.scope())
+    }
+
+    fn words(&self, handle: &EngineHandle) -> Result<Arc<TaigiWords>, TouchError> {
+        let scope = self.scope();
         handle.taigi(scope, || {
             let mut words = Builder::with_capacity(MOST_READINGS);
+            let mut of_one_key: Vec<(Box<str>, f32)> = Vec::new();
             lexicon::for_each_reading(self.mode, self.sources, |reading, cost| {
+                let path = WordPath::of_letters(reading);
+                if path.is_none() && reading.len() < 3 {
+                    of_one_key.push((reading.into(), cost));
+                }
                 // `oo` is two touches of `o`, or one of the key POJ layouts have for it.
-                let with_key = poj
+                let with_key = scope
+                    .poj
                     .then(|| WordPath::of_letters_with_o_dot_key(reading))
                     .flatten();
-                for path in WordPath::of_letters(reading).into_iter().chain(with_key) {
+                for path in path.into_iter().chain(with_key) {
                     words.add(Entry {
                         path,
                         cost,
@@ -259,8 +303,27 @@ impl Taigi {
                 }
             })
             .map_err(dictionary)?;
-            Ok(words.finish())
+            Ok(TaigiWords {
+                words: words.finish(),
+                of_one_key,
+            })
         })
+    }
+
+    /// What the word before adds to the likeliest words of a swipe.
+    fn gains(
+        &self,
+        found: &[Candidate],
+        previous: Option<PreviousWord>,
+    ) -> Result<Vec<f32>, TouchError> {
+        let Some(previous) = previous else {
+            return Ok(Vec::new());
+        };
+        let readings: Vec<String> = contenders(found)
+            .iter()
+            .map(|word| word.text.clone())
+            .collect();
+        lexicon::gains_after(&previous, &readings, self.mode, self.sources).map_err(dictionary)
     }
 }
 

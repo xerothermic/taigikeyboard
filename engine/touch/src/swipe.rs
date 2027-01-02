@@ -3,9 +3,10 @@
 use crate::alignment::{Aligner, Fit};
 use crate::geometry::{evenly_in_time, Sample};
 use crate::keyboard::Keyboard;
-use crate::network::Network;
+use crate::network::{Emissions, Network};
 use crate::reading::{ranked, Reading};
 use crate::search::{search, Found};
+use crate::taps::Costs;
 use crate::vocabulary::{Vocabulary, WordPath};
 
 /// Words the search hands on to be ranked with everything known about them.
@@ -69,54 +70,62 @@ impl Candidate {
     }
 }
 
-/// The words of `vocabularies` that `samples` may mean, best first as far as
-/// the swipe alone tells, at most `limit`. Empty for a touch that did not move.
-pub fn candidates(
-    network: &Network,
-    keyboard: &Keyboard,
-    samples: &[Sample],
-    vocabularies: &[&Vocabulary],
-    limit: usize,
-) -> Vec<Candidate> {
-    let moved = samples.iter().any(|sample| sample.at != samples[0].at);
-    if !moved {
-        return Vec::new();
-    }
-    let path: Vec<_> = evenly_in_time(samples, network.points())
-        .into_iter()
-        .map(|point| keyboard.share(point))
-        .collect();
-    let keys: Vec<_> = keyboard
-        .keys()
-        .map(|(unit, centre)| (unit, keyboard.share(centre)))
-        .collect();
-    let emissions = network.read(&path, &keys);
-    let mut aligner = Aligner::new(keyboard, samples);
-    let mut candidates = Vec::with_capacity(limit);
-    for vocabulary in vocabularies {
-        for found in search(vocabulary, &emissions, SEARCH_COST_WEIGHT, limit) {
-            let Found {
-                word,
-                path,
-                spelled,
-                cost,
-                ..
-            } = found;
-            let Some(fit) = aligner.fit(&path) else {
-                continue;
-            };
-            candidates.push(Candidate {
-                text: vocabulary.text(word, &path),
-                path,
-                spelled,
-                fit,
-                cost,
-            });
+/// A swipe as the network reads it.
+pub struct Drawn<'a> {
+    emissions: Emissions,
+    aligner: Aligner<'a>,
+}
+
+impl<'a> Drawn<'a> {
+    /// Has `network` read `samples` on `keyboard`. None for a touch that did not move.
+    pub fn read(network: &Network, keyboard: &'a Keyboard, samples: &[Sample]) -> Option<Self> {
+        let moved = samples.iter().any(|sample| sample.at != samples[0].at);
+        if !moved {
+            return None;
         }
+        let path: Vec<_> = evenly_in_time(samples, network.points())
+            .into_iter()
+            .map(|point| keyboard.share(point))
+            .collect();
+        let keys: Vec<_> = keyboard
+            .keys()
+            .map(|(unit, centre)| (unit, keyboard.share(centre)))
+            .collect();
+        Some(Self {
+            emissions: network.read(&path, &keys),
+            aligner: Aligner::new(keyboard, samples),
+        })
     }
-    candidates.sort_by(|a, b| a.cost_alone().total_cmp(&b.cost_alone()));
-    candidates.truncate(limit);
-    candidates
+
+    /// The words of `vocabularies` that it may mean, best first as far as the swipe alone tells,
+    /// at most `limit`.
+    pub fn candidates(&mut self, vocabularies: &[&Vocabulary], limit: usize) -> Vec<Candidate> {
+        let mut candidates = Vec::with_capacity(limit);
+        for vocabulary in vocabularies {
+            for found in search(vocabulary, &self.emissions, SEARCH_COST_WEIGHT, limit) {
+                let Found {
+                    word,
+                    path,
+                    spelled,
+                    cost,
+                    ..
+                } = found;
+                let Some(fit) = self.aligner.fit(&path) else {
+                    continue;
+                };
+                candidates.push(Candidate {
+                    text: vocabulary.text(word, &path),
+                    path,
+                    spelled,
+                    fit,
+                    cost,
+                });
+            }
+        }
+        candidates.sort_by(|a, b| a.cost_alone().total_cmp(&b.cost_alone()));
+        candidates.truncate(limit);
+        candidates
+    }
 }
 
 /// The first of `candidates` (best first), as far as the word before could
@@ -138,21 +147,26 @@ pub fn contenders(candidates: &[Candidate]) -> &[Candidate] {
 /// deleted after a swipe.
 pub fn rank(candidates: Vec<Candidate>, gains: &[f32], taken_back: &[String]) -> Vec<Reading> {
     // One word found by two paths (POJ's `oo`, with and without its key) is one reading.
-    ranked(
-        candidates
-            .into_iter()
-            .enumerate()
-            .map(|(index, candidate)| {
-                let gain = gains.get(index).copied().unwrap_or(0.0);
-                let refused = taken_back
-                    .iter()
-                    .any(|word| word.eq_ignore_ascii_case(&candidate.text));
-                let cost = candidate.cost_alone()
-                    + weight::GAIN * gain
-                    + if refused { TAKEN_BACK } else { 0.0 };
-                (cost, candidate.text)
-            }),
-    )
+    ranked(weigh(candidates, gains, taken_back))
+}
+
+/// What [`rank`] ranks: each word with what speaks against it, as −ln p up to a constant that is
+/// the same for every word of a swipe.
+pub fn weigh(candidates: Vec<Candidate>, gains: &[f32], taken_back: &[String]) -> Costs {
+    candidates
+        .into_iter()
+        .enumerate()
+        .map(|(index, candidate)| {
+            let gain = gains.get(index).copied().unwrap_or(0.0);
+            let refused = taken_back
+                .iter()
+                .any(|word| word.eq_ignore_ascii_case(&candidate.text));
+            let cost = candidate.cost_alone()
+                + weight::GAIN * gain
+                + if refused { TAKEN_BACK } else { 0.0 };
+            (cost, candidate.text)
+        })
+        .collect()
 }
 
 /// Of all that a swipe may mean, `readings` with the likeliest first, what is
@@ -235,6 +249,17 @@ mod tests {
             time: start,
         });
         samples
+    }
+
+    fn candidates(
+        network: &Network,
+        keyboard: &Keyboard,
+        samples: &[Sample],
+        vocabularies: &[&Vocabulary],
+        limit: usize,
+    ) -> Vec<Candidate> {
+        Drawn::read(network, keyboard, samples)
+            .map_or_else(Vec::new, |mut drawn| drawn.candidates(vocabularies, limit))
     }
 
     fn read(keys: &str, words: &Vocabulary, gains: &[f32], taken_back: &[String]) -> Vec<Reading> {

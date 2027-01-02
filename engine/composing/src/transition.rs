@@ -152,18 +152,10 @@ pub(crate) fn apply(
                 hanji,
                 consumed_bytes,
                 syllable_count,
-            };
-            return commit_continuous(
-                state,
-                pick,
                 script,
-                &roman,
-                config,
-                frequency,
-                listed,
-                host_cursor,
-            )
-            .0;
+            };
+            return commit_continuous(state, pick, &roman, config, frequency, listed, host_cursor)
+                .0;
         }
         Intent::CommitReading(pick) => {
             return commit_pick(state, pick, config, frequency, listed, host_cursor).0;
@@ -1156,12 +1148,14 @@ fn nail_segment(
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> (Applied, CommitOutcome) {
+    let is_english = pick.is_english();
     let SegmentPick {
         canonical_text: canonical,
         association_tl,
         hanji,
         consumed_bytes,
         syllable_count,
+        ..
     } = pick;
     let Phase::Continuous { raw, nailed, .. } = &state.phase else {
         return (noop(state, config).into(), CommitOutcome::Ignored);
@@ -1179,6 +1173,7 @@ fn nail_segment(
         association_tl,
         hanji,
         syllable_count,
+        !is_english,
         config.learning_paused,
     );
     new_nailed.push(segment);
@@ -1239,6 +1234,7 @@ fn picked_segment(
     association_tl: String,
     hanji: Option<String>,
     syllable_count: u8,
+    is_picked: bool,
     picked_while_paused: bool,
 ) -> NailedSegment {
     NailedSegment {
@@ -1249,7 +1245,7 @@ fn picked_segment(
         association_tl,
         hanji: hanji.filter(|hanji| !hanji.is_empty()),
         syllable_count,
-        is_picked: true,
+        is_picked,
         picked_while_paused,
     }
 }
@@ -1367,12 +1363,14 @@ fn nail_pick_keeping_composition(
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> (Applied, CommitOutcome) {
+    let is_english = pick.is_english();
     let SegmentPick {
         canonical_text,
         association_tl,
         hanji,
         consumed_bytes,
         syllable_count,
+        ..
     } = pick;
     let Phase::Continuous {
         raw,
@@ -1403,6 +1401,7 @@ fn nail_pick_keeping_composition(
         association_tl,
         hanji,
         syllable_count,
+        !is_english,
         config.learning_paused,
     );
     new_nailed.push(segment);
@@ -1478,13 +1477,21 @@ struct SegmentPick {
     hanji: Option<String>,
     consumed_bytes: usize,
     syllable_count: u8,
+    script: Option<CommitScript>,
+}
+
+impl SegmentPick {
+    /// An English word, which is written but not learned (§70).
+    fn is_english(&self) -> bool {
+        self.script == Some(CommitScript::English)
+    }
 }
 
 /// `Intent::CommitContinuous` (R5): [`nail_segment`] with the document text
 /// the engine resolves ([`resolve_commit_text`]), answering
 /// `ComposingResponse.commit` and, for a pick that nailed or finalized, its
-/// usage (`Applied.learning.usage`). A pick with no script, no canonical text, or a
-/// script it does not have, is ignored: no state change, no usage.
+/// usage (`Applied.learning.usage`; none for an English word). A pick with no script, no
+/// canonical text, or a script it does not have, is ignored: no state change, no usage.
 ///
 /// The usage is an abbreviation pick (§46) when `listed` lists it
 /// ([`ListedAbbreviations`]).
@@ -1492,7 +1499,6 @@ struct SegmentPick {
 fn commit_continuous(
     state: &mut EngineState,
     pick: SegmentPick,
-    script: Option<CommitScript>,
     roman: &str,
     config: &AppConfig,
     frequency: Frequency<'_>,
@@ -1501,7 +1507,8 @@ fn commit_continuous(
 ) -> (Applied, bool) {
     let prev_arm = state.auto_space.composing_arm;
     let hanji = pick.hanji.as_deref().filter(|hanji| !hanji.is_empty());
-    let resolved = script
+    let resolved = pick
+        .script
         .filter(|_| !pick.canonical_text.is_empty())
         .and_then(|script| {
             resolve_commit_text(script, roman, hanji, Some(&pick.association_tl), config)
@@ -1522,12 +1529,12 @@ fn commit_continuous(
     // A Hanji pick touches its learned phrase under the stored spelling the
     // pick echoes as `canonical_text`, not the shown `hanji` (POJ mode shows
     // a Han-Lo word's romanization in POJ).
-    let usage = Usage {
+    let usage = (!pick.is_english()).then(|| Usage {
         display_text: pick.canonical_text.clone(),
         canonical_tl: pick.association_tl.clone(),
         hanji: hanji.map(|_| pick.canonical_text.clone()),
         abbreviation,
-    };
+    });
     let word_list_start = ListingBasis::start_of(&state.phase, config);
     let (mut applied, outcome) = match word_list_start {
         Some(WordListStart::InTail(start)) => nail_pick_keeping_composition(
@@ -1555,7 +1562,7 @@ fn commit_continuous(
         None => nail_segment(state, resolved.text.clone(), pick, config, frequency),
     };
     if outcome != CommitOutcome::Ignored {
-        applied.learning.usage = Some(usage);
+        applied.learning.usage = usage;
     }
     let mut resolution = commit_resolution(outcome, Some(resolved));
     if outcome == CommitOutcome::Finalized {
@@ -1623,11 +1630,11 @@ fn commit_pick(
         hanji,
         consumed_bytes,
         syllable_count,
+        script,
     };
     let (applied, is_bracketed) = commit_continuous(
         &mut picked_from,
         pick,
-        script,
         &roman,
         config,
         frequency,
