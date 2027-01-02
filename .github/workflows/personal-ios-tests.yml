@@ -177,3 +177,10 @@ jobs:
             base64 -b 1000 -i "$picture"
           done
           echo "--- pictures end"
+          for diary in "$RUNNER_TEMP"/pictures/*.txt; do
+            [ -f "$diary" ] || continue
+            echo "--- diary $(basename "$diary" .txt)"
+            cat "$diary"
+            echo
+          done
+          echo "--- diaries end"

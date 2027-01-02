@@ -4,9 +4,15 @@ import SwiftUI
 import XCTest
 
 struct RenderedPixels {
+    /// Where the pictures go that a test keeps; nil where nobody wants them (`KeyboardOnScreenTestCase`).
+    static var directory: URL? {
+        ProcessInfo.processInfo.environment["PICTURES_DIR"].map { URL(fileURLWithPath: $0) }
+    }
+
     let width: Int
     let height: Int
     private let rgba: [UInt8]
+    private let image: CGImage
 
     @MainActor
     init(_ view: some View, scale: CGFloat) throws {
@@ -49,6 +55,12 @@ struct RenderedPixels {
         ))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         self.rgba = rgba
+        self.image = image
+    }
+
+    func keep(as name: String) throws {
+        guard let directory = Self.directory else { return }
+        try XCTUnwrap(UIImage(cgImage: image).pngData()).write(to: directory.appendingPathComponent("\(name).png"))
     }
 
     /// (red, green, blue) at column `x`, row `y`.

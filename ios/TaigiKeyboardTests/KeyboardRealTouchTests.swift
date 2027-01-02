@@ -83,6 +83,10 @@ final class KeyboardRealTouchTests: KeyboardOnScreenTestCase {
         assertText("hello you")
     }
 
+    func testFirstKeyOfAPage_isTyped() throws {
+        try assertFirstKeyOfAPageIsTyped()
+    }
+
     /// Without auto-capitals Shift alone makes one, for one letter.
     func testShift_makesOneCapital() throws {
         let context = controller.state.keyboardContext

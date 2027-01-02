@@ -23,6 +23,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
 
     /// Picks `choice` and waits until its keys stand.
     private func choose(_ choice: ErgonomicShapeChoice) {
+        diary.begin("\(choice)")
         controller.selectErgonomicShape(choice)
         controller.syncSettings()
         wait {
@@ -151,6 +152,29 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
                 try fingers.tap(place(CGPoint(x: x, y: y), of: key))
             }
             assertText(letters.map(\.letter).joined(), "\(choice)")
+        }
+    }
+
+    /// The keys take the fingers in their new places from the first moment on, while they are still drawn on their way.
+    func testTaps_whileTheKeysAreOnTheirWay_typeTheirLetters() throws {
+        for choice in Self.choices {
+            choose(.normal)
+            diary.begin("to \(choice)")
+            controller.selectErgonomicShape(choice)
+            controller.syncSettings()
+            wait { surface.bend != nil && drawnLetters.count == surface.keys.count }
+            for letter in ["g", "p"] {
+                diary.note("\(session.phase)")
+                try fingers.tap(place(of: key(letter)))
+            }
+            assertText("gp", "\(choice)")
+        }
+    }
+
+    func testFirstKeyOfAPage_isTyped() throws {
+        for choice in Self.choices {
+            choose(choice)
+            try assertFirstKeyOfAPageIsTyped("\(choice)")
         }
     }
 
@@ -425,8 +449,16 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
         XCTAssertEqual(proxy.fullDocument, "", "neither letter is typed")
     }
 
+    /// However slow this Mac is, the fingers are not (`ShapingPair.slowTypingLimit`).
+    private func stopTheClock() throws {
+        let handler = try XCTUnwrap(controller.actionHandler)
+        let time = handler.uptime()
+        handler.uptime = { time }
+    }
+
     /// Whoever types slowly has both fingers down for long enough to take hold of the keys.
     func testTwoFingers_slowOnTheirLetters_typeThem() throws {
+        try stopTheClock()
         try takeHoldOfTheKeys(at: places())
         try fingers.up(1)
         assertText("dj")
@@ -436,6 +468,7 @@ final class ErgonomicKeyboardOnScreenTests: KeyboardOnScreenTestCase {
     }
 
     func testTwoFingers_slowWithAThirdOneAfterThem_typeAllThree() throws {
+        try stopTheClock()
         let places = try places(of: "djk")
         try takeHoldOfTheKeys(at: places)
         try fingers.down(3, at: places[2])

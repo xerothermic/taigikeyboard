@@ -347,7 +347,10 @@ final class KeyTouchControllerTests: KeyGestureTestCase {
         SharedSettings.shared.inputMode = .poj
         XCTAssertTrue(TouchReadingData.loadNow(for: StubEngineSettings(inputMode: .poj)))
         surface.keys = DrawnSwipe.qwertyPOJ
-        controller.state.keyboardContext.keyboardCase = .uppercased
+        // The keyboard hears of new settings in a later turn, and has small letters then.
+        settle()
+        tap(.shift(.lowercased))
+        XCTAssertEqual(controller.state.keyboardContext.keyboardCase, .uppercased)
         let finger = down(on: "h")
         draw(finger, over: "ho\u{0358}")
         wait { stripWords.first == "Ho\u{0358}" }
