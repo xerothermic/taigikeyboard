@@ -31,15 +31,6 @@ struct CandidateButtonView: View {
         )
     }
 
-    private var displaySubtitle: String? {
-        CandidateCellHelper.displaySubtitle(
-            for: suggestion,
-            isHanjiFirst: isHanjiFirst,
-            isTPSLayout: isTPSLayout,
-            candidateDisplayMode: candidateDisplayMode,
-        )
-    }
-
     /// The subtitle this cell actually renders — single-sourced in
     /// `CandidateCellHelper.renderedSubtitle` (same predicate
     /// `contentHasSubtitles` scans with).
@@ -117,7 +108,7 @@ struct CandidateButtonView: View {
         // Explicit label with `, ` separator (matches ExpandedCandidateGridCell) instead of the
         // auto-derived title+subtitle concat; announce the navigated selection so VoiceOver does
         // not leave the highlighted candidate state purely visual.
-        .accessibilityLabel(Text(verbatim: "\(displayTitle)\(displaySubtitle.map { ", " + $0 } ?? "")"))
+        .accessibilityLabel(Text(verbatim: "\(displayTitle)\(renderedSubtitle.map { ", " + $0 } ?? "")"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
